@@ -61,3 +61,55 @@ screenshot (it lasts 3 s).
 
 **How to test**: open an online room in two browsers, do nothing for 12 s:
 the countdown goes red at 3 s, then your lowest card is played for you.
+
+## Part 2 — Cards, table, animation consistency ✅
+
+**What changed**
+- **One animation module** (`ui/static/js/chkobba-anim.js`, `window.ChkAnim`)
+  now owns deal, play, capture, collect-to-pile and the Chkobba timing for all
+  modes. Moved into it: the opening deal (`animateOpeningDeal`, was copied in
+  solo and online pages), the deal loop (`dealItems`, was a separate copy in
+  2v2), the Chkobba duration (`CHKOBBA_MS`). Removed dead duplicates
+  (old particle / "CHKOBBA" text / tak-sound code in `index.html` and
+  `play.html`). Durations and easing are the module's constants everywhere.
+- **Played card partly hidden — root cause**: the table (`.felt`) has
+  `overflow:hidden` *and* a 3D transform. The new table card was animated
+  inside it, so during its flight it was clipped by the felt edge and painted
+  under the hand / side seats. **Fix**: the flight is done by a copy of the card
+  attached to `<body>` (`z-index:999`, `pointer-events:none`); the real card is
+  shown at its final place when the copy lands (`_flyIn`). A probe that samples
+  every frame during plays (all modes, 3 sizes) found clipped/covered played
+  cards before the fix and none after.
+- **Table fits the viewport**: `ChkAnim.fitTable()` measures the real cards and
+  shrinks them (×0.96 steps, min 34 px) until every card is inside the felt and
+  clear of the deck; re-run on resize. Tested with 10 and 12 cards on the table
+  in solo, 2v2 and bot rooms at the 3 sizes: no overlap, no deck collision, no
+  cut-off, no scrollbar.
+- **Cards**: one fixed ratio everywhere (`--card-h: calc(var(--card-w)*1.42)`,
+  replacing 16 hard-coded heights). Clear states: hover lift (mouse only),
+  selected, and disabled (dimmed) for hand cards that can't be played now. The
+  hover gap under a lifted card is still clickable, so the click area follows
+  the visible card. Less random rotation on table cards (±2.5°).
+- **Sharpness**: pips/ranks are text, backs are SVG, court pictures are
+  400×568 images (3×+ their largest display size), so no blur at any size.
+
+**Files**: `ui/static/js/chkobba-anim.js`, `ui/static/style.css`,
+`ui/templates/index.html`, `ui/templates/play.html`, `ui/templates/team.html`.
+
+**Decisions**
+- The per-page *game flow* code (what happens after a server update, in which
+  order) stays in each page; it only calls the shared animation functions.
+  Merging the flows would mean rewriting three working state machines for no
+  visible gain.
+
+**Verified**: 63 tests, lint clean; screenshots in `screenshots/part2`
+(online with two browsers, solo mid-round, 2v2, bot room × 3 sizes): scroll 0,
+cut-off 0, hand off-screen 0, no console errors; full-table and per-frame
+overlap probes as above.
+
+**Not verified / known**: in 2v2 the "Last moves" list starts empty after a
+page reload (the 2v2 state has no last-move field); unchanged from before.
+
+**How to test**: play a card in any mode at a small window size: it flies
+above everything and lands fully visible. Resize the window during a round:
+the table cards shrink/grow and never overflow the table.

@@ -41,6 +41,8 @@
   var BOT_REVEAL_WATCHDOG_MS = animMs(160);
   var BOT_POST_REVEAL_CAPTURE_MS = animMs(220);
   var BOT_CHKOBBA_PRE_ANIM_MS = animMs(440);
+  /* Chkobba celebration before the swept cards fly to the pile. */
+  var CHKOBBA_MS = animMs(800);
 
   /* Mirrors _place_card_in_slots() in app.py — column fill priority [3,1,2,1,3]. */
   var TABLE_COLUMN_PRIORITIES = [3, 1, 2, 1, 3];
@@ -268,6 +270,66 @@
   // same just-played table card on every subsequent table re-render.
   var _lastAppearedCard = null;
 
+  /* Keep every table card on the felt and clear of the deck: when a big table
+     spills over (many columns, small screen), the cards shrink step by step,
+     keeping their shape, until they fit. Same rule in every mode. */
+  function _overlaps(a, b) {
+    return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+           Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+  }
+  function fitTable(container) {
+    container = container || document.getElementById('table-cards');
+    var felt = container && container.closest('.felt');
+    if (!felt) return;
+    container.style.removeProperty('--card-w');
+    container.style.removeProperty('--card-h');
+    container.style.removeProperty('padding-right');
+    var cards = container.querySelectorAll('.table-card:not(.table-slot-empty)');
+    if (!cards.length) return;
+    // Measured, not read from CSS: the variables may hold min()/calc().
+    var base = cards[0].offsetWidth, ratio = cards[0].offsetHeight / base;
+    if (!(base > 0 && ratio > 0)) return;
+    var deck = felt.querySelector('.deck-badge');
+    var basePad = parseFloat(getComputedStyle(container).paddingRight) || 0;
+    var EDGE = 6;   // stay inside the felt's rim
+    function set(w, padDeck) {
+      if (w < base) {
+        container.style.setProperty('--card-w', w.toFixed(1) + 'px');
+        container.style.setProperty('--card-h', (w * ratio).toFixed(1) + 'px');
+      } else {
+        container.style.removeProperty('--card-w');
+        container.style.removeProperty('--card-h');
+      }
+      if (padDeck) container.style.paddingRight = (basePad + padDeck) + 'px';
+      else container.style.removeProperty('padding-right');
+    }
+    function fits() {
+      var f = felt.getBoundingClientRect(), d = deck ? deck.getBoundingClientRect() : null;
+      for (var i = 0; i < cards.length; i++) {
+        var r = cards[i].getBoundingClientRect();
+        if (r.left < f.left + EDGE || r.right > f.right - EDGE || r.top < f.top + EDGE || r.bottom > f.bottom - EDGE) return false;
+        if (d && d.width && _overlaps(r, { left: d.left - 3, right: d.right + 3, top: d.top - 3, bottom: d.bottom + 3 })) return false;
+      }
+      return true;
+    }
+    // Largest size that fits, with the cards centred or moved off the deck's strip.
+    var deckW = deck ? deck.getBoundingClientRect().width + 6 : 0;
+    var best = null;
+    [0, deckW].forEach(function (pad, i) {
+      if (i && !pad) return;
+      for (var w = base; w >= 34; w *= 0.96) {
+        set(w, pad);
+        if (fits()) { if (!best || w > best.w) best = { w: w, pad: pad }; return; }
+      }
+    });
+    if (best) set(best.w, best.pad); else set(34, 0);
+  }
+  var _fitTimer = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(_fitTimer);
+    _fitTimer = setTimeout(function () { fitTable(); }, 120);
+  });
+
   function scatterAndFlip(container, snap) {
     var cards = Array.from(container.querySelectorAll('.table-card'));
     cards.forEach(function (c) {
@@ -276,11 +338,13 @@
       var h = hashStr(cs);
       var idx = Array.from(c.parentNode.children).indexOf(c);
       var top = (idx % 2 === 0);
-      var yb = top ? -6 : 6;
-      c.style.setProperty('--rx', ((h % 15) - 7).toFixed(1) + 'deg');
-      c.style.setProperty('--tx', ((Math.floor(h / 17) % 19) - 9).toFixed(1) + 'px');
-      c.style.setProperty('--ty', (yb + ((Math.floor(h / 31) % 9) - 4)).toFixed(1) + 'px');
+      // A slight hand-placed look, small enough that neighbours never touch.
+      var yb = top ? -2 : 2;
+      c.style.setProperty('--rx', (((h % 11) - 5) * 0.5).toFixed(1) + 'deg');
+      c.style.setProperty('--tx', ((Math.floor(h / 17) % 5) - 2).toFixed(1) + 'px');
+      c.style.setProperty('--ty', (yb + ((Math.floor(h / 31) % 5) - 2)).toFixed(1) + 'px');
     });
+    fitTable(container);   // after the offsets, which move cards a few pixels
     if (!snap) {
       var appearCard = container.querySelector('.fly-from-human,.fly-from-bot');
       // Only play the appear animation when this card genuinely just landed —
@@ -307,6 +371,10 @@
       var isNew = (c === newCard);
       var old = isNew ? fromRect : (snap.table && snap.table[c.dataset.cardStr]);
       if (!old) return;
+      // The played card flies above the page, not inside the felt: the felt
+      // clips its children (rounded corners), which used to cut off the card
+      // while it was still crossing the felt's edge.
+      if (isNew) { toAnim.push({ el: c, isNew: true, from: old }); return; }
       var nr = c.getBoundingClientRect();
       var dx = (old.left + old.width / 2) - (nr.left + nr.width / 2);
       var dy = (old.top + old.height / 2) - (nr.top + nr.height / 2);
@@ -327,7 +395,7 @@
     }
     toAnim.forEach(function (it) {
       if (REDUCED_MOTION) { it.el.style.transform = ''; settle(it); return; }
-      if (it.isNew && it.el.animate) { _playToTable(it.el); setTimeout(function () { settle(it); }, PLAY_MS + 20); return; }
+      if (it.isNew) { _flyIn(it.el, it.from); return; }
       requestAnimationFrame(function () {
         requestAnimationFrame(function () {
           var ms = it.isNew ? PLAY_MS : SHIFT_MS;
@@ -339,30 +407,35 @@
     });
   }
 
-  /* The inline transform holds the launch position; clearing it reveals the
-     resting one. Animate between the two with a lift in the middle and a tiny
-     rotational overshoot on landing, like a card dropped by hand. */
-  function _playToTable(el) {
-    var from = el.style.transform;
-    el.style.transform = '';
-    var rx = el.style.getPropertyValue('--rx') || '0deg';
-    var tx = el.style.getPropertyValue('--tx') || '0px';
-    var ty = el.style.getPropertyValue('--ty') || '0px';
-    var rest = 'rotate(' + rx + ') translate(' + tx + ',' + ty + ')';
-    var m = /translate\((-?[\d.]+)px,(-?[\d.]+)px\) scale/.exec(from);
-    var dx = m ? parseFloat(m[1]) : 0, dy = m ? parseFloat(m[2]) : 0;
-    el.animate([
-      { transform: from, boxShadow: '0 8px 18px rgba(0,0,0,.45)', offset: 0,
-        easing: 'cubic-bezier(.35,.1,.45,1)' },
-      { transform: rest + ' translate(' + (dx * 0.38).toFixed(1) + 'px,' + (dy * 0.38 - 14).toFixed(1) + 'px)' +
-                   ' rotate(3deg) scale(1.13)',
-        boxShadow: '0 24px 34px rgba(0,0,0,.38)', offset: 0.5,
-        easing: 'cubic-bezier(.3,.45,.3,1)' },
-      { transform: rest + ' translate(0px,0px) rotate(-1.2deg) scale(.985)',
-        boxShadow: '0 3px 8px rgba(0,0,0,.55)', offset: 0.86, easing: 'ease-out' },
-      { transform: rest + ' translate(0px,0px) rotate(0deg) scale(1)',
-        boxShadow: '0 6px 16px rgba(0,0,0,.55)', offset: 1 }
-    ], { duration: PLAY_MS });
+  /* A card played to the table: a copy on top of everything travels from
+     where it was played (hand or opponent) to its resting place, then the real
+     table card is shown under it. Nothing can cover or clip it on the way. */
+  var _flyingIn = null;
+  function _flyIn(el, from) {
+    if (!from || REDUCED_MOTION || !document.body) return;
+    var to = el.getBoundingClientRect();
+    if (!to.width) return;
+    var g = _ghost(el, from);
+    g.el.classList.add('card-in-flight');
+    g.el.style.zIndex = '999';
+    el.style.visibility = 'hidden';
+    document.body.appendChild(g.el);
+    if (_flyingIn && _flyingIn.ghost.parentNode) _flyingIn.done();
+    var dx = (to.left + to.width / 2) - g.cx, dy = (to.top + to.height / 2) - g.cy;
+    _arcFly(g.el, dx, dy, { dur: PLAY_MS, endRot: g.rot, endScale: 1, arc: 0.6,
+                            shadowEnd: '0 6px 16px rgba(0,0,0,.55)' });
+    var job = {
+      ghost: g.el,
+      done: function () {
+        if (job.finished) return;
+        job.finished = true;
+        el.style.visibility = '';
+        if (g.el.parentNode) g.el.parentNode.removeChild(g.el);
+        if (_flyingIn === job) _flyingIn = null;
+      }
+    };
+    _flyingIn = job;
+    setTimeout(job.done, PLAY_MS);
   }
 
   /* ── Flights: deck deals + capture fly ───────────────────────────────── */
@@ -800,18 +873,91 @@
     });
   }
 
+  /* Opening deal after the cut, the same in every mode.
+     keep_cutter: cut card already in hand, 2 more to hand, 3 to the opponent, 4 to the table.
+     discard_cutter: cut card face up on the table, 3 more to the table, 3 to hand, 3 to the opponent.
+     *cutStr* is the cut card (which table card appears first). */
+  function animateOpeningDeal(kind, cutStr, onDone){
+      if (window.playCardDealStartSound) window.playCardDealStartSound(); else _sfx('dealing_middle', 0.25);
+      var DUR = DEAL_FLY_MS;
+      var STAG = DEAL_STEP_MS;
+      var GAP = dealMs(160);
+      var humanCards = Array.from(document.querySelectorAll('#hand-cards .hand-card'));
+      var botCards = Array.from(document.querySelectorAll('#bot-cards .card:not(.bot-capture-card)'));
+      var tableCards = Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
+      function hideAll(els){ els.forEach(function(e){ if(e) e.style.visibility = 'hidden'; }); }
+      function showEl(e){ if(e) e.style.visibility = 'visible'; }
+      var lastEnd = 0;
+      function plan(el, startT, opts){
+          flyFromDeckToEl(el, startT, opts);
+          lastEnd = Math.max(lastEnd, startT + DUR + 80);
+      }
+      if(kind === 'keep_cutter'){
+          hideAll(humanCards.concat(botCards).concat(tableCards));
+          showEl(humanCards[0]);
+          lastEnd = GAP + 120;
+          var t = GAP;
+          plan(humanCards[1], t, {rot: 8, dur: DUR});
+          t += STAG;
+          plan(humanCards[2], t, {rot: 8, dur: DUR});
+          t += STAG + GAP;
+          for(var bi = 0; bi < 3; bi++){
+              plan(botCards[bi], t, {rot: -8, dur: DUR});
+              t += STAG;
+          }
+          t += GAP;
+          for(var ti = 0; ti < tableCards.length; ti++){
+              plan(tableCards[ti], t, {rot: (ti % 2 ? 6 : -6), dur: DUR});
+              t += STAG;
+          }
+      } else if(kind === 'discard_cutter'){
+          hideAll(humanCards.concat(botCards).concat(tableCards));
+          var cutT = null;
+          for(var ci = 0; ci < tableCards.length; ci++){
+              if(tableCards[ci] && cutStr && tableCards[ci].dataset.cardStr === cutStr){ cutT = tableCards[ci]; break; }
+          }
+          if(cutT) showEl(cutT);
+          else if(tableCards[0]){ showEl(tableCards[0]); cutT = tableCards[0]; }
+          lastEnd = GAP + 120;
+          var otherT = tableCards.filter(function(c){ return c !== cutT; });
+          var t2 = GAP;
+          for(var oi = 0; oi < otherT.length; oi++){
+              plan(otherT[oi], t2, {rot: (oi % 2 ? 5 : -5), dur: DUR});
+              t2 += STAG;
+          }
+          t2 += GAP;
+          for(var hi = 0; hi < humanCards.length; hi++){
+              plan(humanCards[hi], t2, {rot: 8, dur: DUR});
+              t2 += STAG;
+          }
+          t2 += GAP;
+          for(var bj = 0; bj < botCards.length; bj++){
+              plan(botCards[bj], t2, {rot: -8, dur: DUR});
+              t2 += STAG;
+          }
+      }
+      if(lastEnd <= 0 && onDone) onDone();
+      else if(onDone) setTimeout(onDone, lastEnd);
+  }
+
+  /* Deal to a list of cards, one after another from the deck.
+     items: [{el, rot}] (rot: -8 toward opponents, 8 toward you). Returns ms
+     until the last card is down. Every deal in every mode goes through here. */
+  function dealItems(items) {
+    items = (items || []).filter(function (it) { return it.el && !it.el.classList.contains('zone-empty'); });
+    items.forEach(function (it) { it.el.style.visibility = 'hidden'; });
+    items.forEach(function (it, i) { flyFromDeckToEl(it.el, i * DEAL_STEP_MS, { rot: it.rot }); });
+    return items.length ? (items.length - 1) * DEAL_STEP_MS + DEAL_FLY_MS + animMs(240) + 100 : 0;
+  }
+
   /* Mid-round draw into the cards at *indices*; returns ms until all are down. */
   function drawCards(selector, indices) {
     if (!indices || !indices.length) return 0;
-    var cards = document.querySelectorAll(selector), count = 0;
-    indices.forEach(function (idx) {
+    var cards = document.querySelectorAll(selector);
+    return dealItems(indices.map(function (idx) {
       var el = cards[idx];
-      if (!el || el.classList.contains('zone-empty')) return;
-      el.style.visibility = 'hidden';
-      flyFromDeckToEl(el, count * DEAL_STEP_MS, { rot: el.classList.contains('card-back') ? -8 : 8 });
-      count++;
-    });
-    return count ? (count - 1) * DEAL_STEP_MS + DEAL_FLY_MS + animMs(240) + 100 : 0;
+      return { el: el, rot: el && el.classList.contains('card-back') ? -8 : 8 };
+    }));
   }
 
   /* When the hand is re-rendered with fewer cards, the survivors glide into
@@ -896,7 +1042,7 @@
     _showChkobbaText(cx, cy);
     _sfx('tak', 0.5);
     haptic([25, 40, 25]);
-    if (onComplete) setTimeout(onComplete, 800);
+    if (onComplete) setTimeout(onComplete, CHKOBBA_MS);
   }
 
   /* Match-win celebration: waves of gold bursts across the top of the screen.
@@ -948,6 +1094,7 @@
     BOT_REVEAL_WATCHDOG_MS: BOT_REVEAL_WATCHDOG_MS,
     BOT_POST_REVEAL_CAPTURE_MS: BOT_POST_REVEAL_CAPTURE_MS,
     BOT_CHKOBBA_PRE_ANIM_MS: BOT_CHKOBBA_PRE_ANIM_MS,
+    CHKOBBA_MS: CHKOBBA_MS,
     TABLE_COLUMN_PRIORITIES: TABLE_COLUMN_PRIORITIES,
     TABLE_INITIAL_COLUMNS: TABLE_INITIAL_COLUMNS,
     // helpers
@@ -962,7 +1109,7 @@
     buildBotHand: buildBotHand, buildCapPile: buildCapPile,
     buildRoundEndTableFromSweepCards: buildRoundEndTableFromSweepCards,
     // snapshots + FLIP
-    takeSnap: takeSnap, scatterAndFlip: scatterAndFlip,
+    takeSnap: takeSnap, scatterAndFlip: scatterAndFlip, fitTable: fitTable,
     // celebration + feedback
     chkobbaAnimation: chkobbaAnimation,
     matchWinCelebration: matchWinCelebration,
@@ -970,6 +1117,7 @@
     // flights
     getDeckFlyOrigin: getDeckFlyOrigin, pileFlyDurationMs: pileFlyDurationMs,
     flyToPile: flyToPile, animateRoundEndSweep: animateRoundEndSweep,
-    flyFromDeckToEl: flyFromDeckToEl, animateDeal: animateDeal, drawCards: drawCards
+    flyFromDeckToEl: flyFromDeckToEl, animateDeal: animateDeal, drawCards: drawCards,
+    animateOpeningDeal: animateOpeningDeal, dealItems: dealItems
   };
 })();

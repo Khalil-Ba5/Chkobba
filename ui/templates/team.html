@@ -488,13 +488,7 @@ function animateEvents(events){
 
 /* ── Deal animation for a fresh batch (all four seats) ────────────────── */
 // Same tempo/feel as the solo deal, ±8° by side.
-function _flyDealEls(items){
-    items.forEach(function(it){ it.el.style.visibility = 'hidden'; });
-    items.forEach(function(it, i){
-        A.flyFromDeckToEl(it.el, i * A.DEAL_STEP_MS, { rot: it.rot });
-    });
-    return items.length * A.DEAL_STEP_MS + A.DEAL_FLY_MS + A.animMs(240) + 80;
-}
+function _flyDealEls(items){ return A.dealItems(items); }   // shared deal (chkobba-anim.js)
 function _collectDealEls(includeTable){
     var items = [];
     if(includeTable){

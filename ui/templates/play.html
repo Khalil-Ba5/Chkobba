@@ -639,49 +639,9 @@
 })();
 </script>
 
-<!-- ════ Chkobba sweep animation ════ -->
+<!-- ════ Sound helpers ════ -->
 <script>
 (function(){
-    var GOLD_COLORS=['#d4af37','#f0d060','#ffe94d','#c9972a','#ffd700'];
-    function spawnParticles(cx,cy){
-        for(var i=0;i<32;i++){(function(){
-            var p=document.createElement('div'); p.className='chk-particle';
-            var size=3+Math.random()*7, angle=Math.random()*Math.PI*2;
-            var speed=55+Math.random()*130, vx=Math.cos(angle)*speed, vy=Math.sin(angle)*speed-55;
-            var col=GOLD_COLORS[Math.floor(Math.random()*GOLD_COLORS.length)];
-            var dur=400+Math.random()*400;
-            p.style.cssText='width:'+size+'px;height:'+size+'px;background:'+col+';';
-            document.body.appendChild(p);
-            var start=null;
-            function step(t){
-                if(!start) start=t;
-                var dt=t-start;
-                if(dt>=dur){if(p.parentNode)p.parentNode.removeChild(p);return;}
-                var f=dt/dur;
-                p.style.left=(cx+vx*(dt/1000))+'px';
-                p.style.top=(cy+vy*(dt/1000)+0.5*320*(dt/1000)*(dt/1000))+'px';
-                p.style.opacity=1-f;
-                requestAnimationFrame(step);
-            }
-            requestAnimationFrame(step);
-        })();}
-    }
-    function showChkobbaText(cx,cy){
-        var el=document.createElement('div'); el.className='chkobba-text';
-        el.textContent='CHKOBBA!'; el.style.left=cx+'px'; el.style.top=cy+'px';
-        document.body.appendChild(el);
-        requestAnimationFrame(function(){
-            el.style.transition='transform 200ms cubic-bezier(.2,1.5,.4,1)';
-            el.style.transform='translate(-50%,-50%) scale(1)';
-                setTimeout(function(){
-                    el.style.transition='opacity 300ms ease'; el.style.opacity='0';
-                    setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},310);
-                },300);
-        });
-    }
-    function playTakSound(){
-        try{var a=_chkAudio('tak',0.5);if(a)a.play().catch(function(){});}catch(e){}
-    }
     window.playCardPlaySound = function(){
         try{var a=_chkAudio('play',0.4);if(a)a.play().catch(function(){});}catch(e){}
     };
@@ -1415,65 +1375,9 @@ function applyRoundOverPanel(st){
 // ── Deal animation: cards fly one-by-one from the deck to each hand ────────
 
 
+// Opening deal: shared, identical in every mode (static/js/chkobba-anim.js).
 function animateOpeningDealSequenced(st, kind, cutStr, onDone){
-    window.playCardDealStartSound();
-    var DUR = window.ChkAnim.DEAL_FLY_MS, STAG = window.ChkAnim.DEAL_STEP_MS, GAP = dealMs(160);
-    var humanCards=Array.from(document.querySelectorAll('#hand-cards .hand-card'));
-    var botCards=Array.from(document.querySelectorAll('#bot-cards .card:not(.bot-capture-card)'));
-    var tableCards=Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
-    function hideAll(els){ els.forEach(function(e){ if(e) e.style.visibility='hidden'; }); }
-    function showEl(e){ if(e) e.style.visibility='visible'; }
-    var lastEnd=0;
-    function plan(el, startT, opts){
-        flyFromDeckToEl(el, startT, opts);
-        lastEnd=Math.max(lastEnd, startT+DUR+80);
-    }
-    if(kind==='keep_cutter'){
-        hideAll(humanCards.concat(botCards).concat(tableCards));
-        showEl(humanCards[0]);
-        lastEnd=GAP+120;
-        var t=GAP;
-        plan(humanCards[1], t, {rot:8, dur:DUR});
-        t += STAG;
-        plan(humanCards[2], t, {rot:8, dur:DUR});
-        t += STAG + GAP;
-        for(var bi=0; bi<3; bi++){
-            plan(botCards[bi], t, {rot:-8, dur:DUR});
-            t += STAG;
-        }
-        t+=GAP;
-        for(var ti=0; ti<tableCards.length; ti++){
-            plan(tableCards[ti], t, {rot:(ti%2?6:-6), dur:DUR});
-            t += STAG;
-        }
-    } else if(kind==='discard_cutter'){
-        hideAll(humanCards.concat(botCards).concat(tableCards));
-        var cutT=null;
-        for(var ci=0; ci<tableCards.length; ci++){
-            if(tableCards[ci] && cutStr && tableCards[ci].dataset.cardStr===cutStr){ cutT=tableCards[ci]; break; }
-        }
-        if(cutT) showEl(cutT);
-        else if(tableCards[0]){ showEl(tableCards[0]); cutT=tableCards[0]; }
-        lastEnd=GAP+120;
-        var otherT=tableCards.filter(function(c){ return c!==cutT; });
-        var t2=GAP;
-        for(var oi=0; oi<otherT.length; oi++){
-            plan(otherT[oi], t2, {rot:(oi%2?5:-5), dur:DUR});
-            t2 += STAG;
-        }
-        t2+=GAP;
-        for(var hi=0; hi<humanCards.length; hi++){
-            plan(humanCards[hi], t2, {rot:8, dur:DUR});
-            t2 += STAG;
-        }
-        t2+=GAP;
-        for(var bj=0; bj<botCards.length; bj++){
-            plan(botCards[bj], t2, {rot:-8, dur:DUR});
-            t2 += STAG;
-        }
-    }
-    if(lastEnd<=0 && onDone) onDone();
-    else if(onDone) setTimeout(onDone, lastEnd);
+    return window.ChkAnim.animateOpeningDeal(kind, cutStr, onDone);
 }
 
 // ── Mid-round draw: animate cards from deck to hand by DOM index ────────
@@ -1484,7 +1388,7 @@ function animateDrawCards(selector, indices){
 // ── Shared bot capture animation (solo / bot replacement) ─────────────────
 var _botCaptureTimer = null;
 var _botAnimating = false;
-var CHKOBBA_ANIM_MS = 800;
+var CHKOBBA_ANIM_MS = window.ChkAnim.CHKOBBA_MS;
 
 function _finishBotCaptureSync(force){
     _botAnimating = false;

@@ -30,7 +30,7 @@ html { height: 100%; }
     --trans:      .15s ease;
     /* Card dimensions — single source of truth so face-up, face-down, piles
        and the bot's flipping/played cards all stay in sync (no size "pop"). */
-    --card-w:      116px; --card-h:      164px;
+    --card-w:      116px; --card-h:      calc(var(--card-w) * 1.42);
     --card-back-w: 78px; --card-back-h: 110px;
     /* Wood table photo — Unsplash (Zoshua Colah), Unsplash License.
        Self-hosted so the table never depends on a third-party CDN. */
@@ -41,13 +41,13 @@ html { height: 100%; }
    table always fits its two rows — nothing ever clips. Every card-derived
    size (zones, felt minimum, pips, piles) follows these vars automatically. */
 @media (max-height: 980px) {
-    :root { --card-w: 100px; --card-h: 141px; --card-back-w: 68px; --card-back-h: 96px; }
+    :root { --card-w: 100px; --card-h: calc(var(--card-w) * 1.42); --card-back-w: 68px; --card-back-h: 96px; }
 }
 @media (max-height: 840px) {
-    :root { --card-w: 88px; --card-h: 124px; --card-back-w: 60px; --card-back-h: 84px; }
+    :root { --card-w: 88px; --card-h: calc(var(--card-w) * 1.42); --card-back-w: 60px; --card-back-h: 84px; }
 }
 @media (max-height: 730px) {
-    :root { --card-w: 76px; --card-h: 108px; --card-back-w: 52px; --card-back-h: 74px; }
+    :root { --card-w: 76px; --card-h: calc(var(--card-w) * 1.42); --card-back-w: 52px; --card-back-h: 74px; }
 }
 
 /* ─── Base ─── */
@@ -2448,7 +2448,7 @@ body:not(.session-game) .hud .conn-dot { display: none; }
 
     .board { padding: .35rem .5rem; gap: .4rem; }
 
-    :root { --card-w: 64px; --card-h: 92px; --card-back-w: 46px; --card-back-h: 66px; }
+    :root { --card-w: 64px; --card-h: calc(var(--card-w) * 1.42); --card-back-w: 46px; --card-back-h: 66px; }
     .c-tl, .c-br { font-size: .75rem; }
     .c-ctr { font-size: 2.2rem; }
     .table-col { min-width: var(--card-w); }
@@ -2474,7 +2474,7 @@ body:not(.session-game) .hud .conn-dot { display: none; }
 }
 
 @media (max-width: 380px) {
-    :root { --card-w: 56px; --card-h: 80px; --card-back-w: 40px; --card-back-h: 58px; }
+    :root { --card-w: 56px; --card-h: calc(var(--card-w) * 1.42); --card-back-w: 40px; --card-back-h: 58px; }
     .c-tl, .c-br { font-size: .68rem; }
     .c-ctr { font-size: 1.9rem; }
     .table-col { min-width: var(--card-w); }
@@ -3543,9 +3543,9 @@ body:not(.session-game) .hud .conn-dot { display: none; }
 /* 2v2 on phones: smaller cards and a felt that shrinks, so both side seats
    stay on screen (the shared felt is otherwise flex:none). */
 @media (max-width: 600px) {
-    body:has(.team-board) { --card-w: 58px; --card-h: 82px; --card-back-w: 40px; --card-back-h: 56px; }
+    body:has(.team-board) { --card-w: 58px; --card-h: calc(var(--card-w) * 1.42); --card-back-w: 40px; --card-back-h: 56px; }
     .team-row-mid .team-felt { flex: 1 1 0; width: auto; min-width: 0; aspect-ratio: auto; }
-    .team-felt .felt-cards { gap: 4px; padding: .75rem .25rem; }
+    .team-felt .felt-cards { gap: 8px; padding: .75rem .25rem; }
 }
 
 @media (max-width: 520px) {
@@ -3556,7 +3556,7 @@ body:not(.session-game) .hud .conn-dot { display: none; }
 }
 /* Laptop screens around 768px tall: one notch smaller so nothing scrolls. */
 @media (min-width: 601px) and (min-height: 731px) and (max-height: 800px) {
-    :root { --card-w: 82px; --card-h: 116px; --card-back-w: 56px; --card-back-h: 78px; }
+    :root { --card-w: 82px; --card-h: calc(var(--card-w) * 1.42); --card-back-w: 56px; --card-back-h: 78px; }
 }
 @media (max-width: 600px) {
     /* Use the whole felt: columns wrap three to a row instead of stacking. */
@@ -3574,7 +3574,7 @@ body:not(.session-game) .hud .conn-dot { display: none; }
 @media (max-width: 600px) {
     body:not(:has(.team-board)) .felt-cards {
         --card-w: min(64px, calc((100vw - 76px) / 5));
-        --card-h: calc(var(--card-w) * 1.44);
+        --card-h: calc(var(--card-w) * 1.42);
         gap: 6px; padding: .75rem .25rem; align-content: center;
     }
 }
@@ -3773,11 +3773,11 @@ body.session-game:not(:has(.team-board)):has(#side-panels.dock) .felt {
 }
 @media (min-width: 601px) and (max-height: 820px) {
     /* Short laptop windows: smaller cards, so the whole table fits without scrolling. */
-    body.session-game:not(:has(.team-board)):has(#side-panels) { --card-w: 76px; --card-h: 108px; --card-back-w: 46px; --card-back-h: 66px; }
-    body.session-game:not(:has(.team-board)):has(#side-panels.dock) { --card-w: 64px; --card-h: 92px; }
+    body.session-game:not(:has(.team-board)):has(#side-panels) { --card-w: 76px; --card-h: calc(var(--card-w) * 1.42); --card-back-w: 46px; --card-back-h: 66px; }
+    body.session-game:not(:has(.team-board)):has(#side-panels.dock) { --card-w: 64px; --card-h: calc(var(--card-w) * 1.42); }
 }
 @media (min-width: 601px) and (max-height: 690px) {
-    body.session-game:not(:has(.team-board)):has(#side-panels) { --card-w: 64px; --card-h: 92px; }
+    body.session-game:not(:has(.team-board)):has(#side-panels) { --card-w: 64px; --card-h: calc(var(--card-w) * 1.42); }
     body.session-game:not(:has(.team-board)):has(#side-panels.wide) .felt {
         height: clamp(calc(2 * var(--card-h) + 80px),
                       calc(100dvh - var(--card-h) - var(--card-back-h) - 262px), 780px);
@@ -3816,16 +3816,16 @@ body:has(.team-board):has(#side-panels.dock) .team-board { padding-bottom: 58px;
     .team-felt .card-spacer, .team-felt .table-slot-empty { display: none; }
 }
 @media (max-width: 380px) {
-    body:has(.team-board) { --card-w: 52px; --card-h: 74px; }
+    body:has(.team-board) { --card-w: 52px; --card-h: calc(var(--card-w) * 1.42); }
 }
 @media (min-width: 601px) and (max-height: 820px) {
-    body:has(.team-board):has(#side-panels) { --card-w: 70px; --card-h: 100px; --card-back-w: 42px; --card-back-h: 60px; }
-    body:has(.team-board):has(#side-panels.dock) { --card-w: 58px; --card-h: 82px; --card-back-w: 36px; --card-back-h: 52px; }
+    body:has(.team-board):has(#side-panels) { --card-w: 70px; --card-h: calc(var(--card-w) * 1.42); --card-back-w: 42px; --card-back-h: 60px; }
+    body:has(.team-board):has(#side-panels.dock) { --card-w: 58px; --card-h: calc(var(--card-w) * 1.42); --card-back-w: 36px; --card-back-h: 52px; }
     body:has(.team-board):has(#side-panels.dock) .team-row-top { min-height: 76px; }
     body:has(.team-board):has(#side-panels.dock) .team-partner .seat-cards { min-height: 52px; }
 }
 @media (min-width: 601px) and (max-height: 690px) {
-    body:has(.team-board):has(#side-panels.wide) { --card-w: 62px; --card-h: 88px; --card-back-w: 38px; --card-back-h: 54px; }
+    body:has(.team-board):has(#side-panels.wide) { --card-w: 62px; --card-h: calc(var(--card-w) * 1.42); --card-back-w: 38px; --card-back-h: 54px; }
     body:has(.team-board) .team-hint { margin-top: 0; }
 }
 
@@ -3858,3 +3858,17 @@ body:has(.team-board):has(#side-panels.dock) .team-board { padding-bottom: 58px;
     .nb-row { padding: 0; line-height: 1.4; }
     .nb-continue { margin-top: .7rem; }
 }
+
+/* ════════════════════════════════════════
+   CARD STATES (all modes)
+   One shape everywhere: --card-h follows --card-w at 1 : 1.42 (the picture
+   cards' ratio). Hover lifts, selected is outlined, and cards you cannot play
+   right now are dimmed. While a card is lifted, a strip under it keeps the
+   pointer "on" it, so the hover never flickers.
+════════════════════════════════════════ */
+.zone-cards .hand-card:not(.selectable):not(.is-played) { filter: saturate(.8) brightness(.9); cursor: default; }
+.zone-cards .hand-card { transition: transform .15s ease, box-shadow .15s ease, filter .2s ease; }
+@media (hover: hover) {
+    .card.selectable:hover::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 16px; }
+}
+.card.card-in-flight { pointer-events: none; }
