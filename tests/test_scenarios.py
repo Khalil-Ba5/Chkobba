@@ -5,7 +5,6 @@ Each test creates a specific game state, applies moves, and validates outcomes.
 Run with: python test_scenarios.py
 """
 
-from typing import List
 import sys
 from pathlib import Path
 

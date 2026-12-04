@@ -595,6 +595,8 @@
     "opponent_avatar_initial":      opponent_avatar_initial|default(none),
     "last_played_card":             last_played_card,
     "last_played_by":               last_played_by,
+    "last_human_action":            last_human_action|default(none),
+    "last_bot_action":              last_bot_action|default(none),
     "room_id":                      blob.room_id,
     "my_seat":                      my_seat,
     "game_mode":                    game_mode,
@@ -3138,6 +3140,7 @@ document.addEventListener('DOMContentLoaded', function(){
             });
         }
         stats(ps);
+        if(!ps.round_over) P.seed(ps, ps.bot_name || 'Opponent');
         window.Game.socket.on('state_snapshot', function(data){ stats(data); setTimeout(P.place, 60); });
 
         // A bot's card is still face down when its event arrives: list it after the reveal.
@@ -3199,7 +3202,7 @@ document.addEventListener('DOMContentLoaded', function(){
             var left = Math.max(0, (end - Date.now()) / 1000);
             label.textContent = who + ' \u00b7 ' + Math.ceil(Math.min(left, turn.total)) + 's';
             fill.style.transform = 'scaleX(' + Math.min(1, left / turn.total) + ')';
-            box.classList.toggle('urgent', turn.mine && left <= 8);
+            box.classList.toggle('urgent', left <= 3);
             if(left <= 0) clearInterval(_turnIv);
         }
         box.classList.toggle('mine', !!turn.mine);

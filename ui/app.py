@@ -43,7 +43,6 @@ from engine.game_state import (
     Suit,
     Rank,
     PlayerState,
-    create_initial_state,
     create_team_initial_state,
     tunisian_barmila_points,
     full_deck,
@@ -60,8 +59,20 @@ BOT_DIFFICULTIES = ("easy", "medium", "hard")
 
 # 1v1 turn clock: seconds a player has to act before the server acts for them
 # (0 turns the clock off).  The grace covers deal and capture animations.
-TURN_SECONDS = int(os.environ.get("TURN_SECONDS", "30"))
-TURN_GRACE_SECONDS = 3
+TURN_SECONDS = int(os.environ.get("TURN_SECONDS", "12"))
+TURN_GRACE_SECONDS = 2
+
+
+def timeout_move(state):
+    """The move made for a player whose time ran out: their lowest-value card.
+
+    Capturing stays mandatory, so the move is one of the legal moves for that
+    card; when it can take several groups, the one taking the most cards wins
+    (then the first listed, so the choice is always the same)."""
+    moves = state.legal_moves()
+    low = min(m.played_card.value for m in moves)
+    options = [m for m in moves if m.played_card.value == low]
+    return max(options, key=lambda m: len(m.captured_cards))
 
 
 def _choose_bot_move(state, difficulty: str | None = None):
@@ -84,8 +95,6 @@ from engine.utils import card_to_str
 from engine.persistence import (
     save_match,
     init_database,
-    get_match_history,
-    get_statistics,
 )
 
 from services.game_store import GameStore, get_game_store
@@ -2499,8 +2508,6 @@ def index():
 
     _apply_guest_profile(ctx)
 
-    guest_id = session.get("guest_id", "")
-    from models.social import list_friend_ids
 
     ctx["friends"] = _friends_list_for_session()
 
@@ -3291,7 +3298,6 @@ def play_room(room_id: str):
     """Multiplayer game room — show join gate or waiting screen; seats need explicit join."""
     _ensure_guest_session()
     guest_id = session.get("guest_id", "")
-    display_name = session.get("display_name", "Guest")
 
     blob = app.game_store.get(room_id)
     profile = _guest_profile_kwargs()

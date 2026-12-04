@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from engine.game_state import (
     GameState, Move, Card, Suit, Rank, PlayerState,
-    create_initial_state, tunisian_barmila_points
+    tunisian_barmila_points
 )
 
 

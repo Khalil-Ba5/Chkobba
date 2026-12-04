@@ -3619,8 +3619,9 @@ body:not(.session-game) .hud .conn-dot { display: none; }
 .turn-timer-track { display: block; width: 100%; height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); overflow: hidden; }
 #turn-timer-fill { display: block; width: 100%; height: 100%; background: #ffb27a; transform-origin: left center; transition: transform .25s linear; }
 .turn-timer.mine #turn-timer-fill { background: #7fe0a8; }
-.turn-timer.urgent { background: #5c150f; color: #fff; }
-.turn-timer.urgent #turn-timer-fill { background: #ffd0c8; }
+.turn-timer.urgent { background: #b3261e; color: #fff; animation: timerPulse .5s ease-in-out infinite alternate; }
+@keyframes timerPulse { to { box-shadow: 0 0 0 4px rgba(179,38,30,.35); } }
+.turn-timer.urgent #turn-timer-fill { background: #fff; }
 .turn-timer.idle { visibility: hidden; }
 @media (max-width: 759px) {
     /* The 1v1 table gives up the clock's line, so the page never needs to scroll. */

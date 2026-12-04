@@ -4,6 +4,7 @@
 (function () {
   'use strict';
 
+  var MOVES_SHOWN = 2;
   var root = null, seen = { you: '', opp: '' }, sweeps = {}, target = 11;
 
   function $(id) { return document.getElementById(id); }
@@ -86,9 +87,15 @@
     name.textContent = who;
     li.appendChild(name);
     li.appendChild(document.createTextNode(' ' + text));
-    list.appendChild(li);
-    while (list.children.length > 30) list.firstChild.remove();
-    list.scrollTop = list.scrollHeight;
+    // Moves: only the two most recent, newest first. Talk: a running log.
+    if (listId === 'qc-moves') {
+      list.insertBefore(li, list.firstChild);
+      while (list.children.length > MOVES_SHOWN) list.lastChild.remove();
+    } else {
+      list.appendChild(li);
+      while (list.children.length > 30) list.firstChild.remove();
+      list.scrollTop = list.scrollHeight;
+    }
     // Against bots the bar reports moves; with a person it follows the talk too.
     var latest = $('qc-latest');
     if (!latest) return;
@@ -115,7 +122,10 @@
       cards: [st.human_captured_count, st.bot_captured_count],
       chkobbas: [st.human_chkobbas, st.bot_chkobbas]
     });
-    [['you', st.last_human_action, st.human_chkobbas], ['opp', st.last_bot_action, st.bot_chkobbas]].forEach(function (row) {
+    var rows = [['you', st.last_human_action, st.human_chkobbas], ['opp', st.last_bot_action, st.bot_chkobbas]];
+    // Oldest first, so the newest ends on top.
+    if (st.last_played_by === 'human') rows.reverse();
+    rows.forEach(function (row) {
       var side = row[0], a = row[1], count = row[2] || 0;
       var swept = sweeps[side] !== undefined && count > sweeps[side];
       sweeps[side] = count;
@@ -128,6 +138,15 @@
            { played: a.played, captured: a.captured, chkobba: swept }, side === 'you');
     });
     setTimeout(place, 60);
+  }
+
+  /* After a page load: the last move of each side, oldest first. */
+  function seed(st, oppName) {
+    if (!root || !st || seen.seeded) return;
+    seen.seeded = true;
+    var rows = [['You', st.last_human_action, true], [oppName, st.last_bot_action, false]];
+    if (st.last_played_by === 'human') rows.reverse();
+    rows.forEach(function (r) { if (r[1] && r[1].played) move(r[0], r[1], r[2]); });
   }
 
   function setOpen(on) {
@@ -159,7 +178,7 @@
   }
 
   window.ChkPanels = {
-    init: init, place: place, stats: stats, add: add, move: move, solo: solo,
+    init: init, place: place, stats: stats, add: add, move: move, solo: solo, seed: seed,
     close: function () { if (root) setOpen(false); }
   };
 })();

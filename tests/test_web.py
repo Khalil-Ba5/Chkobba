@@ -328,6 +328,29 @@ class TurnClockTests(WebTestCase):
         manager.save()
         self.assertIsNone(self.turn(room_id))
 
+    def test_timeout_plays_the_lowest_value_card(self):
+        _a, _b, room_id, manager = self.room_1v1()
+        hand = manager.state.players[0].hand
+        lowest = min(c.value for c in hand)
+        self.expire(room_id)
+        played = self.load(room_id).state.move_history[-1].played_card
+        self.assertEqual(played.value, lowest)
+
+    def test_timeout_move_still_captures_when_it_must(self):
+        from engine.game_state import Card, Suit, Rank
+        state = create_initial_state()
+        state.current_player = 0
+        state.players[0].hand = [Card(Suit.DENARI, Rank.KING), Card(Suit.SWORDS, Rank.ACE)]
+        state.table_cards = [Card(Suit.CUPS, Rank.ACE)]
+        move = web.timeout_move(state)
+        self.assertEqual(move.played_card.rank, Rank.ACE)
+        self.assertEqual(len(move.captured_cards), 1)
+
+    def test_clock_is_twelve_seconds(self):
+        self.assertEqual(web.TURN_SECONDS, 12)
+        _a, _b, _room_id, manager = self.room_1v1()
+        self.assertEqual(manager.view_data(viewer_seat=0)["turn"]["total"], 12)
+
     def test_solo_has_no_clock(self):
         player = Player()
         room_id = player.post("/api/rooms/create-bot").get_json()["room_id"]

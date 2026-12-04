@@ -55,12 +55,11 @@ from ui.app import (
     _ensure_blob_player_avatars,
     _room_seat,
     _was_replaced,
-    _choose_bot_move,
+    timeout_move,
     QUICK_CHAT_EMOJIS,
     QUICK_CHAT_PHRASES,
 )
 from engine.utils import card_to_str
-from services.names import avatar_color
 from models.db import record_match
 
 logger = logging.getLogger(__name__)
@@ -646,7 +645,6 @@ def _play_card_locked(room_id: str, acting_seat: int, played_raw, captures_raw) 
         emit("error", {"message": "No active game state"})
         return
 
-    is_mp = (manager.mode == "1v1")
 
     # ------------------------------------------------------------------
     # Convert card-data payloads → hand / table indices
@@ -839,7 +837,7 @@ def _expire_turn(room_id: str, store, key: str) -> None:
             )
             return
 
-        move = _choose_bot_move(manager.state, "medium")
+        move = timeout_move(manager.state)
         hand_index = manager.state.players[seat].hand.index(move.played_card)
         table_indices = [manager.state.table_cards.index(c) for c in move.captured_cards]
         if not _perform_play(manager, room_id, seat, hand_index, table_indices, timed_out=True):
