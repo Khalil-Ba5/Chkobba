@@ -1,0 +1,152 @@
+/* The one place game sounds are played (window.ChkAudio).
+
+   - Preloads every effect once; each play reuses a small pool of players.
+   - Volume and mute are saved per player (localStorage, keyed by guest id).
+   - No stacking: the same sound asked for twice within its gap plays once,
+     and a new voice line cuts the previous one instead of talking over it.
+
+   Files: /static/assets/sounds/<name>.mp3 (URLs come from
+   partials/sound_urls.html so they carry a cache-busting version). */
+(function () {
+  'use strict';
+
+  // name -> base volume (0..1, before the player's volume), min gap in ms.
+  var SOUNDS = {
+    card_play:     { vol: 0.40, gap: 60 },
+    card_flip:     { vol: 0.30, gap: 60, file: 'card_play' },
+    capture:       { vol: 0.35, gap: 120 },
+    tap:           { vol: 0.25, gap: 60 },
+    deal:          { vol: 0.25, gap: 40 },
+    deal_start:    { vol: 0.25, gap: 400 },
+    chkobba:       { vol: 0.55, gap: 800 },
+    chkobba_voice: { vol: 0.90, gap: 800, voice: true },
+    haya:          { vol: 0.55, gap: 600 },
+    haya_voice:    { vol: 0.90, gap: 600, voice: true }
+  };
+  var POOL = 3;            // most copies of one sound playing at once
+  var DEFAULTS = { volume: 0.8, muted: false };
+
+  var urls = window.CHK_SOUND_URLS || {};
+  var pools = {}, lastAt = {}, voiceNow = null, prefs = null;
+
+  function storeKey() {
+    var id = '';
+    try { id = localStorage.getItem('chk_guest_id') || ''; } catch (e) {}
+    return 'chk_audio' + (id ? ':' + id : '');
+  }
+
+  function load() {
+    if (prefs) return prefs;
+    prefs = { volume: DEFAULTS.volume, muted: DEFAULTS.muted };
+    try {
+      var saved = JSON.parse(localStorage.getItem(storeKey()) || 'null');
+      if (!saved) {
+        // Before this module there was one shared on/off switch.
+        saved = { muted: localStorage.getItem('chk_sound') === 'off' };
+      }
+      if (typeof saved.volume === 'number') prefs.volume = Math.max(0, Math.min(1, saved.volume));
+      prefs.muted = !!saved.muted;
+    } catch (e) {}
+    return prefs;
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(storeKey(), JSON.stringify(prefs));
+      localStorage.setItem('chk_sound', prefs.muted ? 'off' : 'on');   // older pages read this
+    } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent('chk-audio-change', { detail: settings() })); } catch (e) {}
+  }
+
+  function urlFor(name) {
+    var s = SOUNDS[name];
+    return urls[(s && s.file) || name] || null;
+  }
+
+  function pool(name) {
+    if (pools[name]) return pools[name];
+    var u = urlFor(name);
+    if (!u) return null;
+    var first = new Audio(u);
+    first.preload = 'auto';
+    first.onerror = function () { this._broken = true; };
+    pools[name] = [first];
+    return pools[name];
+  }
+
+  function preload() { Object.keys(SOUNDS).forEach(pool); }
+
+  function play(name, volScale) {
+    var s = SOUNDS[name];
+    if (!s || load().muted || prefs.volume <= 0) return null;
+    var now = Date.now();
+    if (lastAt[name] && now - lastAt[name] < s.gap) return null;
+    lastAt[name] = now;
+    var p = pool(name);
+    if (!p || p[0]._broken) return null;
+    var a = null;
+    for (var i = 0; i < p.length; i++) { if (p[i].paused || p[i].ended) { a = p[i]; break; } }
+    if (!a) {
+      if (p.length >= POOL) return null;
+      a = p[0].cloneNode(true);
+      p.push(a);
+    }
+    if (s.voice) {
+      if (voiceNow && voiceNow !== a) { try { voiceNow.pause(); } catch (e) {} }
+      voiceNow = a;
+    }
+    try {
+      a.currentTime = 0;
+      a.volume = Math.max(0, Math.min(1, s.vol * (volScale == null ? 1 : volScale) * prefs.volume));
+      var pr = a.play();
+      if (pr && pr.catch) pr.catch(function () {});
+    } catch (e) {}
+    return a;
+  }
+
+  function settings() { load(); return { volume: prefs.volume, muted: prefs.muted }; }
+  function setMuted(on) { load(); prefs.muted = !!on; save(); }
+  function setVolume(v) { load(); prefs.volume = Math.max(0, Math.min(1, Number(v) || 0)); save(); }
+
+  window.ChkAudio = {
+    play: play, preload: preload, settings: settings,
+    isMuted: function () { return load().muted; },
+    setMuted: setMuted, toggleMuted: function () { setMuted(!load().muted); return prefs.muted; },
+    setVolume: setVolume, SOUNDS: Object.keys(SOUNDS)
+  };
+
+  // Old helper names used by the pages and the animation module.
+  var OLD = { play: 'card_play', tak: 'tap', capture: 'capture',
+              dealing_start: 'deal_start', dealing_middle: 'deal' };
+  window.ChkAudio.legacy = function (kind) { return OLD[kind] || kind; };
+
+  // Card sounds every page uses.
+  window.playCardPlaySound = function () { play('card_play'); };
+  window.playCardCaptureSound = function () { play('capture'); };
+  window.playCardFlipSound = function () { play('card_flip'); };
+  window.playCardDealMiddleSound = function () { play('deal'); };
+  window.playCardDealStartSound = function () {
+    play('deal');
+    setTimeout(function () { play('deal'); }, 240);
+  };
+
+  /* Any button with data-audio-toggle mutes/unmutes and shows the state. */
+  function paintToggles() {
+    var m = load().muted;
+    document.querySelectorAll('[data-audio-toggle]').forEach(function (b) {
+      b.classList.toggle('is-muted', m);
+      b.setAttribute('aria-pressed', m ? 'true' : 'false');
+      b.title = m ? 'Sound off — click to turn on' : 'Sound on — click to mute';
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-audio-toggle]');
+    if (!b) return;
+    window.ChkAudio.toggleMuted();
+  });
+  window.addEventListener('chk-audio-change', paintToggles);
+
+  function ready() { preload(); paintToggles(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
+  else ready();
+})();

@@ -1317,25 +1317,6 @@ body:not(.session-game) .hud .conn-dot { display: none; }
     100% { outline-color: #d4af37; box-shadow: 0 0 18px 6px rgba(212,175,55,.65); }
 }
 
-/* Floating "CHKOBBA!" text */
-.chkobba-text {
-    position: fixed;
-    z-index: 9999;
-    font-family: 'Cinzel', serif;
-    font-size: clamp(2rem, 8vw, 3.8rem);
-    font-weight: 900;
-    color: #d4af37;
-    text-shadow:
-        0 0 30px rgba(212,175,55,.8),
-        0 0 60px rgba(212,175,55,.4),
-        0 3px 0 rgba(0,0,0,.6);
-    pointer-events: none;
-    white-space: nowrap;
-    letter-spacing: .1em;
-    transform: translate(-50%, -50%) scale(0);
-    opacity: 1;
-}
-
 /* Gold particle dot */
 .chk-particle {
     position: fixed;
@@ -2489,7 +2470,7 @@ body:not(.session-game) .hud .conn-dot { display: none; }
         animation-duration: .01ms !important;
         animation-iteration-count: 1 !important;
     }
-    .card, .modal, .notebook-card, .overlay, .chk-particle, .chkobba-text, .hint-bar, .felt {
+    .card, .modal, .notebook-card, .overlay, .chk-particle, .fx-banner, .hint-bar, .felt {
         transition-duration: .01ms !important;
     }
     .table-card { transform: none !important; }
@@ -3872,3 +3853,65 @@ body:has(.team-board):has(#side-panels.dock) .team-board { padding-bottom: 58px;
     .card.selectable:hover::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 16px; }
 }
 .card.card-in-flight { pointer-events: none; }
+
+/* ═══ CHKOBBA / 7AYA MOMENTS (chkobba-anim.js: _banner, _hayaFrames) ═══ */
+.fx-banner {
+    position: fixed;
+    z-index: 10000;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    white-space: nowrap;
+    font-family: 'Cinzel', serif;
+    font-weight: 900;
+    letter-spacing: .08em;
+    color: #ffe58a;
+    background: linear-gradient(180deg, #fff6c8 0%, #ffd54a 45%, #c9972a 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 18px rgba(255, 213, 74, .75)) drop-shadow(0 4px 0 rgba(0, 0, 0, .55));
+}
+.fx-banner.fx-chkobba { font-size: clamp(2.6rem, 11vw, 6rem); }
+.fx-banner.fx-chkobba::before {          /* soft gold halo behind the word */
+    content: '';
+    position: absolute;
+    inset: -30% -12%;
+    z-index: -1;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255, 213, 74, .35), rgba(255, 213, 74, 0));
+}
+.fx-banner.fx-haya { font-size: clamp(1.6rem, 5.5vw, 2.6rem); }
+
+.haya-back {                              /* the card's back, seen mid-turn */
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: url('/static/oc-card-back.svg') center / cover no-repeat, #7a1420;
+    transform: rotateY(180deg) translateZ(1px);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    pointer-events: none;
+}
+.haya-shine {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    pointer-events: none;
+    transform: translateZ(2px);
+}
+.haya-shine::before {
+    content: '';
+    position: absolute;
+    top: -20%;
+    bottom: -20%;
+    width: 45%;
+    left: -60%;
+    background: linear-gradient(100deg, rgba(255, 236, 150, 0) 0%, rgba(255, 236, 150, .85) 50%, rgba(255, 236, 150, 0) 100%);
+    transform: skewX(-18deg);
+    animation: hayaShine .5s ease-out var(--shine-delay, 0ms) both;
+}
+@keyframes hayaShine {
+    from { left: -60%; }
+    to   { left: 120%; }
+}

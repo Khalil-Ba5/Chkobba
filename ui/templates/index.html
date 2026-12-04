@@ -471,48 +471,10 @@
 })();
 </script>
 
-<!-- ════ Sound helpers ════ -->
+<!-- ════ Chkobba celebration ════ -->
 <script>
 (function(){
-    window.playCardPlaySound = function(){
-        try{var a=_chkAudio('play',0.4);if(a)a.play().catch(function(){});}catch(e){}
-    };
-    window.playCardCaptureSound = function(){
-        try{var a=_chkAudio('capture',0.35);if(a)a.play().catch(function(){});}catch(e){}
-    };
-    var _deferredAudios = [];
-    function _flushDeferred(){
-        document.removeEventListener('click', _flushDeferred);
-        document.removeEventListener('touchstart', _flushDeferred);
-        document.removeEventListener('keydown', _flushDeferred);
-        _deferredAudios.forEach(function(a){ a.play().catch(function(){}); });
-        _deferredAudios = [];
-    }
-    document.addEventListener('click', _flushDeferred);
-    document.addEventListener('touchstart', _flushDeferred);
-    document.addEventListener('keydown', _flushDeferred);
-
-    window.playCardDealStartSound = function(){
-        try{
-            var count = 0, max = 2;
-            var a = _chkAudio('dealing_middle', 0.25);
-            if(!a) return;
-            a.onerror = function(){};
-            a.onended = function(){
-                if(++count < max){ a.currentTime = 0; a.play().catch(function(){}); }
-            };
-            a.play().catch(function(){ _deferredAudios.push(a); });
-        }catch(e){}
-    };
-    window.playCardDealMiddleSound = function(){
-        try{var a=_chkAudio('dealing_middle',0.25);if(a)a.play().catch(function(){});}catch(e){}
-    };
-    window.playCardFlipSound = function(){
-        try{var a=_chkAudio('play',0.3);if(a)a.play().catch(function(){});}catch(e){}
-    };
-
-    // Full celebration (particles + banner + felt flash + sound) lives in the
-    // shared module so every mode celebrates identically.
+    // Card sounds: window.playCard*Sound come from static/js/audio.js.
     window.chkobbaAnimation = window.ChkAnim.chkobbaAnimation;
 })();
 </script>
@@ -2791,7 +2753,8 @@ document.addEventListener('DOMContentLoaded', function(){
     var audios     = [];   // loop Audio elements
     var fxAudios   = [];   // one-shot Audio elements
     var timers     = [];   // all active setTimeout ids
-    var enabled    = localStorage.getItem('chk_sound') !== 'off';
+    // Mute and volume are the player's saved audio settings (static/js/audio.js).
+    var enabled    = !window.ChkAudio.isMuted();
     var initialized = false;
 
     // ── Init ─────────────────────────────────────────────────────────
@@ -2871,7 +2834,7 @@ document.addEventListener('DOMContentLoaded', function(){
     // ── Toggle ───────────────────────────────────────────────────────
     function setEnabled(on){
         enabled = on;
-        localStorage.setItem('chk_sound', on ? 'on' : 'off');
+        window.ChkAudio.setMuted(!on);
         var btn = document.getElementById('sound-btn');
         if(btn) btn.title = on ? 'Mute background sounds' : 'Enable background sounds';
         var slider = document.getElementById('sound-slider');
@@ -2881,7 +2844,9 @@ document.addEventListener('DOMContentLoaded', function(){
     }
 
     // ── Volume ───────────────────────────────────────────────────────
+    // v is the player's volume (0..1, 0.8 by default); ambience sits well under it.
     function setVolume(v){
+        v = v * DEFAULT_VOL / 0.8;
         // Scale each sound relative to its desired default volume
         audios.forEach(function(a, i){
             a.volume = Math.min(v / DEFAULT_VOL * SOUNDS[i].vol, LOOP_MAX);
@@ -2911,7 +2876,12 @@ document.addEventListener('DOMContentLoaded', function(){
         }
         if(slider){
             slider.disabled = !enabled;
-            slider.addEventListener('input', function(){ setVolume(parseFloat(this.value)); });
+            slider.value = window.ChkAudio.settings().volume;
+            setVolume(parseFloat(slider.value));
+            slider.addEventListener('input', function(){
+                window.ChkAudio.setVolume(parseFloat(this.value));
+                setVolume(parseFloat(this.value));
+            });
         }
         if(toastBtn){
             var toastsOn = localStorage.getItem('chk_toasts') !== 'off';

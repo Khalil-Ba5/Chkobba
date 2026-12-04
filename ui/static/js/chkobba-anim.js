@@ -41,8 +41,12 @@
   var BOT_REVEAL_WATCHDOG_MS = animMs(160);
   var BOT_POST_REVEAL_CAPTURE_MS = animMs(220);
   var BOT_CHKOBBA_PRE_ANIM_MS = animMs(440);
-  /* Chkobba celebration before the swept cards fly to the pile. */
-  var CHKOBBA_MS = animMs(800);
+  /* Chkobba: the banner, shake and voice start, and after CHKOBBA_MS the
+     swept cards leave for the pile while the banner is still up. The whole
+     moment lasts about CHKOBBA_TOTAL_MS. */
+  var CHKOBBA_MS = animMs(380);
+  var CHKOBBA_TOTAL_MS = animMs(1200);
+  var HAYA_CARD = '7\u2666';                 // 7 of dinari (diamonds)
 
   /* Mirrors _place_card_in_slots() in app.py — column fill priority [3,1,2,1,3]. */
   var TABLE_COLUMN_PRIORITIES = [3, 1, 2, 1, 3];
@@ -474,12 +478,11 @@
     window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   /* Sound gate + haptics (shared micro-feedback). */
-  function _soundOn() {
-    try { return localStorage.getItem('chk_sound') !== 'off'; } catch (e) { return true; }
-  }
-  function _sfx(kind, vol) {
-    if (!_soundOn()) return;
-    try { var a = window._chkAudio && window._chkAudio(kind, vol); if (a) a.play().catch(function () {}); } catch (e) {}
+  /* Every sound goes through the audio manager (static/js/audio.js), which
+     owns mute, volume and de-duplication. Old names are mapped there. */
+  function _soundOn() { return !(window.ChkAudio && window.ChkAudio.isMuted()); }
+  function _sfx(kind) {
+    try { if (window.ChkAudio) window.ChkAudio.play(window.ChkAudio.legacy(kind)); } catch (e) {}
   }
   function haptic(pattern) {
     try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
@@ -598,7 +601,7 @@
     c.style.cssText += ';position:fixed;left:' + (cx - w / 2) + 'px;top:' + (cy - h / 2) + 'px;width:' +
       w + 'px;height:' + h + 'px;margin:0;pointer-events:none;visibility:visible;opacity:1;' +
       'animation:none;transition:none;transform-origin:50% 50%;transform:rotate(' + rot + 'deg)';
-    return { el: c, cx: cx, cy: cy, w: w, rot: rot };
+    return { el: c, cx: cx, cy: cy, w: w, rot: rot, card: cardStrOnEl(el) };
   }
 
   function _tf(dx, dy, rot, scale) {
@@ -609,6 +612,47 @@
   /* items: captured table cards followed by the played card (always last).
      Phase 1 the played card lands on the captured ones, phase 2 they all lift
      and glow so the player can read the move, phase 3 they gather and leave. */
+  function _tfY(dx, dy, rot, scale, ry) {
+    return 'perspective(800px) ' + _tf(dx, dy, rot, scale) + ' rotateY(' + ry.toFixed(1) + 'deg)';
+  }
+
+  /* 7aya: the 7 of dinari lifts, turns over once (back, then face up), a
+     gold shine crosses it and "7aya!" appears above it. It runs inside the
+     capture's own timing, so it adds no wait. */
+  function _hayaFrames(it, travelEnd, holdEnd, gather, exit, duration) {
+    var lift = -Math.max(26, it.w * 0.38);
+    var gold = '0 0 0 3px #ffd54a, 0 0 34px rgba(255,213,74,.9), 0 18px 30px rgba(0,0,0,.45)';
+    var back = document.createElement('div');
+    back.className = 'haya-back';
+    var shine = document.createElement('div');
+    shine.className = 'haya-shine';
+    shine.style.setProperty('--shine-delay', Math.round(duration * holdEnd * 0.8) + 'ms');
+    it.el.style.transformStyle = 'preserve-3d';
+    it.el.appendChild(back);
+    it.el.appendChild(shine);
+    it.el.style.zIndex = '1020';
+    var flipStart = travelEnd * 0.55, flipEnd = holdEnd * 0.82;
+    setTimeout(function () { _hayaCue(it.cx, it.cy + lift - it.w * 1.2); }, Math.round(duration * flipStart));
+    return [
+      { offset: 0, transform: _tfY(0, 0, it.rot, 1, 0), easing: 'cubic-bezier(.3,.1,.35,1)' },
+      { offset: flipStart, transform: _tfY(0, lift, 0, 1.25, 0), boxShadow: gold, easing: 'ease-in-out' },
+      { offset: flipEnd, transform: _tfY(0, lift, 0, 1.25, 360), boxShadow: gold, easing: 'ease-out' },
+      { offset: holdEnd, transform: _tfY(0, lift + 4, 0, 1.2, 360), boxShadow: gold,
+        easing: 'cubic-bezier(.5,0,.35,1)' },
+      { offset: holdEnd + (1 - holdEnd) * 0.38, transform: _tfY(gather.x, gather.y, gather.r, 0.98, 360),
+        opacity: 1, easing: 'cubic-bezier(.35,.15,.3,1)' },
+      { offset: 0.94, opacity: 1 },
+      { offset: 1, transform: _tfY(exit.x, exit.y, exit.r, exit.s, 360), opacity: 0.35 }
+    ];
+  }
+
+  function _hayaCue(cx, cy) {
+    _banner('7aya!', 'fx-haya', cx, Math.max(40, cy), animMs(950));
+    _sfx('haya');
+    setTimeout(function () { _sfx('haya_voice'); }, 90);
+    haptic([15, 30, 15]);
+  }
+
   function _captureFly(items, targetSelector, duration) {
     var played = items[items.length - 1], taken = items.slice(0, -1);
     var k = duration / CAPTURE_FLY_BASE_MS;
@@ -649,6 +693,13 @@
                     easing: 'cubic-bezier(.5,0,.35,1)' });
       // Gather into a loose stack on the way out.
       var gx = lx - it.cx + (i - items.length / 2) * 4, gy = ly - it.cy + (i - items.length / 2) * 3;
+      if (it.card === HAYA_CARD) {
+        it.el.animate(_hayaFrames(it, travelEnd, holdEnd,
+          { x: gx + (px - lx) * 0.12, y: gy + (py - ly) * 0.12 - 12, r: 4 + i * 3 },
+          { x: dx + (i - items.length / 2) * 1.5, y: dy, r: 12 + i * 2, s: endScale }, duration),
+          { duration: duration, fill: 'both' });
+        return;
+      }
       frames.push({ offset: holdEnd + (1 - holdEnd) * 0.38,
                     transform: _tf(gx + (px - lx) * 0.12, gy + (py - ly) * 0.12 - 12, 4 + i * 3, 0.98),
                     opacity: 1, boxShadow: calm, easing: 'cubic-bezier(.35,.15,.3,1)' });
@@ -668,6 +719,13 @@
     var n = elements && elements.length ? elements.length : 0;
     if (duration == null || duration === undefined) duration = pileFlyDurationMs(CAPTURE_FLY_BASE_MS, n);
     if (!elements || !elements.length) return;
+
+    // Under reduced motion the cards just go; 7aya still gets its label and sound.
+    if (REDUCED_MOTION) elements.forEach(function (el, i) {
+      if (cardStrOnEl(el) !== HAYA_CARD) return;
+      var r = (rects && rects[i]) || rectObj(el.getBoundingClientRect());
+      _hayaCue(r.left + r.width / 2, r.top - 10);
+    });
 
     // Two or more cards means a capture: played card last, taken cards before it.
     if (n >= 2 && !REDUCED_MOTION && document.body.animate) {
@@ -1017,32 +1075,49 @@
       requestAnimationFrame(step);
     })();
   }
-  function _showChkobbaText(cx, cy) {
+  /* Big label over the table: pops in, glows, fades. Never takes clicks. */
+  function _banner(text, cls, cx, cy, ms) {
     var el = document.createElement('div');
-    el.className = 'chkobba-text';
-    el.textContent = 'CHKOBBA!';
+    el.className = 'fx-banner ' + cls;
+    el.textContent = text;
+    el.setAttribute('role', 'status');
     el.style.left = cx + 'px'; el.style.top = cy + 'px';
     document.body.appendChild(el);
-    requestAnimationFrame(function () {
-      el.style.transition = 'transform 200ms cubic-bezier(.2,1.5,.4,1)';
-      el.style.transform = 'translate(-50%,-50%) scale(1)';
-      setTimeout(function () {
-        el.style.transition = 'opacity 300ms ease'; el.style.opacity = '0';
-        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 310);
-      }, 300);
-    });
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, ms + 40);
+    if (REDUCED_MOTION || !el.animate) return el;
+    var c = 'translate(-50%,-50%) ';
+    el.animate([
+      { transform: c + 'scale(.35)', opacity: 0 },
+      { offset: 0.16, transform: c + 'scale(1.16)', opacity: 1, filter: 'brightness(1.5)' },
+      { offset: 0.3, transform: c + 'scale(1)', filter: 'brightness(1)' },
+      { offset: 0.78, transform: c + 'scale(1.04)', opacity: 1 },
+      { transform: c + 'scale(1.1)', opacity: 0 }
+    ], { duration: ms, easing: 'ease-out', fill: 'both' });
+    return el;
   }
+
+  function _shake(el) {
+    if (!el || REDUCED_MOTION || !el.animate) return;
+    var k = [[0, 0], [-6, 2], [5, -2], [-4, 1], [3, -1], [-1, 0], [0, 0]];
+    try {
+      el.animate(k.map(function (p) { return { transform: 'translate(' + p[0] + 'px,' + p[1] + 'px)' }; }),
+                 { duration: animMs(340), easing: 'ease-out', composite: 'add' });
+    } catch (e) {}
+  }
+
   function chkobbaAnimation(centerEl, onComplete) {
     var r = (centerEl && typeof centerEl.getBoundingClientRect === 'function')
       ? centerEl.getBoundingClientRect() : (centerEl || { left: 0, top: 0, width: window.innerWidth, height: 300 });
     var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     var felt = document.querySelector('.felt');
-    if (felt) { felt.classList.add('chkobba-flash'); setTimeout(function () { felt.classList.remove('chkobba-flash'); }, 500); }
-    _spawnParticles(cx, cy);
-    _showChkobbaText(cx, cy);
-    _sfx('tak', 0.5);
+    if (felt) { felt.classList.add('chkobba-flash'); setTimeout(function () { felt.classList.remove('chkobba-flash'); }, CHKOBBA_TOTAL_MS - 200); }
+    _shake(felt);
+    if (!REDUCED_MOTION) _spawnParticles(cx, cy);
+    _banner('CHKOBBA!', 'fx-chkobba', cx, cy, CHKOBBA_TOTAL_MS);
+    _sfx('chkobba');
+    setTimeout(function () { _sfx('chkobba_voice'); }, 120);
     haptic([25, 40, 25]);
-    if (onComplete) setTimeout(onComplete, CHKOBBA_MS);
+    if (onComplete) setTimeout(onComplete, REDUCED_MOTION ? 120 : CHKOBBA_MS);
   }
 
   /* Match-win celebration: waves of gold bursts across the top of the screen.
@@ -1094,7 +1169,7 @@
     BOT_REVEAL_WATCHDOG_MS: BOT_REVEAL_WATCHDOG_MS,
     BOT_POST_REVEAL_CAPTURE_MS: BOT_POST_REVEAL_CAPTURE_MS,
     BOT_CHKOBBA_PRE_ANIM_MS: BOT_CHKOBBA_PRE_ANIM_MS,
-    CHKOBBA_MS: CHKOBBA_MS,
+    CHKOBBA_MS: CHKOBBA_MS, CHKOBBA_TOTAL_MS: CHKOBBA_TOTAL_MS, HAYA_CARD: HAYA_CARD,
     TABLE_COLUMN_PRIORITIES: TABLE_COLUMN_PRIORITIES,
     TABLE_INITIAL_COLUMNS: TABLE_INITIAL_COLUMNS,
     // helpers

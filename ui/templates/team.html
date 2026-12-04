@@ -30,7 +30,7 @@
         <span class="hud-score bot"><span class="hs-label">Them</span><span class="hs-val" id="score-them">{{ team_view.match_scores[1] }}</span></span>
         <span class="hud-score target"><span class="hs-label">to</span><span class="hs-val gold">{{ team_view.target }}</span></span>
     </div>
-    <button class="hud-icon-btn" id="team-sound-btn" title="Mute sounds">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
+    <button class="hud-icon-btn" id="team-sound-btn" data-audio-toggle aria-label="Sound" title="Mute sounds">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
     <form action="{{ url_for('team_restart') }}" method="post" class="inl">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <button class="hud-btn" title="Abandon match and return to setup">Quit</button>
@@ -210,25 +210,10 @@ var selIdx = null, selSet = [];   // capture disambiguation state
 var PILE = { us: '#team-cap-us', them: '#team-cap-them' };
 var NAMES = V.names || {0:'You',1:'Salah',2:'Sahbi',3:'Karim'};
 
-/* Sounds respect the same mute preference as solo/1v1 (localStorage chk_sound). */
-function soundOn(){ return localStorage.getItem('chk_sound') !== 'off'; }
-function sfx(kind, vol){
-    if(!soundOn()) return;
-    try{ var a=window._chkAudio(kind, vol); if(a) a.play().catch(function(){});}catch(e){}
-}
-(function(){
-    var btn = document.getElementById('team-sound-btn');
-    if(!btn) return;
-    function paint(){
-        btn.classList.toggle('is-muted', !soundOn());
-        btn.title = soundOn() ? 'Mute sounds' : 'Enable sounds';
-    }
-    paint();
-    btn.addEventListener('click', function(){
-        localStorage.setItem('chk_sound', soundOn() ? 'off' : 'on');
-        paint();
-    });
-})();
+/* All sounds go through the audio manager (static/js/audio.js): the
+   player's mute and volume apply, as in every mode. */
+function soundOn(){ return !window.ChkAudio.isMuted(); }
+function sfx(kind){ window.ChkAudio.play(window.ChkAudio.legacy(kind)); }
 
 /* ── Rendering (shared felt: stable column slots + FLIP, same as solo) ──── */
 // buildTable marks the just-played card as fly-from-bot; scatterAndFlip then

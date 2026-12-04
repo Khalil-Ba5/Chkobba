@@ -639,46 +639,10 @@
 })();
 </script>
 
-<!-- ════ Sound helpers ════ -->
+<!-- ════ Chkobba celebration ════ -->
 <script>
 (function(){
-    window.playCardPlaySound = function(){
-        try{var a=_chkAudio('play',0.4);if(a)a.play().catch(function(){});}catch(e){}
-    };
-    window.playCardCaptureSound = function(){
-        try{var a=_chkAudio('capture',0.35);if(a)a.play().catch(function(){});}catch(e){}
-    };
-    var _deferredAudios = [];
-    function _flushDeferred(){
-        document.removeEventListener('click', _flushDeferred);
-        document.removeEventListener('touchstart', _flushDeferred);
-        document.removeEventListener('keydown', _flushDeferred);
-        _deferredAudios.forEach(function(a){ a.play().catch(function(){}); });
-        _deferredAudios = [];
-    }
-    document.addEventListener('click', _flushDeferred);
-    document.addEventListener('touchstart', _flushDeferred);
-    document.addEventListener('keydown', _flushDeferred);
-
-    window.playCardDealStartSound = function(){
-        try{
-            var count = 0, max = 2;
-            var a = _chkAudio('dealing_middle', 0.25);
-            if(!a) return;
-            a.onerror = function(){};
-            a.onended = function(){
-                if(++count < max){ a.currentTime = 0; a.play().catch(function(){}); }
-            };
-            a.play().catch(function(){ _deferredAudios.push(a); });
-        }catch(e){}
-    };
-    window.playCardDealMiddleSound = function(){
-        try{var a=_chkAudio('dealing_middle',0.25);if(a)a.play().catch(function(){});}catch(e){}
-    };
-    window.playCardFlipSound = function(){
-        try{var a=_chkAudio('play',0.3);if(a)a.play().catch(function(){});}catch(e){}
-    };
-    // Full celebration lives in the shared module (identical in every mode).
+    // Card sounds: window.playCard*Sound come from static/js/audio.js.
     window.chkobbaAnimation=window.ChkAnim.chkobbaAnimation;
 })();
 </script>

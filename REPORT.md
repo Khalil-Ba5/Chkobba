@@ -113,3 +113,79 @@ page reload (the 2v2 state has no last-move field); unchanged from before.
 **How to test**: play a card in any mode at a small window size: it flies
 above everything and lands fully visible. Resize the window during a round:
 the table cards shrink/grow and never overflow the table.
+
+## Part 3 — Chkobba and 7aya moments ✅
+
+**What changed**
+- **Chkobba** (~1.2 s, shared `chkobbaAnimation` in `chkobba-anim.js`, used by
+  solo, bot rooms, online and 2v2): big gold "CHKOBBA!" banner that pops
+  (scale 0.35 → 1.16 → 1) with a glow halo, the table glows and shakes lightly
+  (340 ms, added on top of its 3D tilt), gold particles, the `chkobba` sting and
+  then the voice line. After 380 ms the swept cards fly to the pile while the
+  banner is still up; the banner fades out at 1.2 s. Before: 800 ms of text
+  *then* the cards, so the moment is now shorter and reads as one sequence.
+- **7aya** (7 of dinari captured, by anyone, in any mode): inside the normal
+  capture flight the 7♦ lifts and grows, turns over once (its back shows
+  mid-turn, then the face), a gold shine sweeps across it, "7aya!" appears
+  above it, with its own sting (`haya`) and voice line (`haya_voice`). It runs
+  within the capture's own time, so it adds no wait.
+- **Audio manager** `ui/static/js/audio.js` (`window.ChkAudio`), the only path
+  for game sounds: preloads every effect, reuses at most 3 players per sound,
+  drops a repeat of the same sound within its gap (60–800 ms) and cuts a voice
+  line when a new one starts. Volume and mute are saved per player in
+  `localStorage` under `chk_audio:<guest id>` (the old shared `chk_sound`
+  on/off is read once as the starting value and still written for old pages).
+  Mute buttons: home (existing button + slider, now the player's volume), 2v2
+  (existing), and a new one in the online/bot-room top bar. Any element with
+  `data-audio-toggle` works as a mute button.
+- **Sounds** in `ui/static/assets/sounds/`: `card_play.mp3`, `capture.mp3`,
+  `deal.mp3`, `deal_start.mp3`, `tap.mp3` (the existing recordings, renamed),
+  and new placeholders `chkobba.mp3`, `chkobba_voice.mp3`, `haya.mp3`,
+  `haya_voice.mp3`. The voice placeholders are Windows text-to-speech; the
+  stings are synthesised. `tools/make_placeholder_sounds.py` rebuilds them.
+  Swap in real recordings by keeping the file names.
+- Per-page copies of the sound helpers (solo, online) were removed; old
+  `_chkAudio(kind)` calls still work through a small shim.
+
+**Files**: `ui/static/js/audio.js` (new), `ui/static/js/chkobba-anim.js`,
+`ui/static/style.css`, `ui/templates/partials/sound_urls.html`,
+`ui/templates/partials/hud_play.html`, `ui/templates/partials/hud_index.html`,
+`ui/templates/index.html`, `ui/templates/play.html`, `ui/templates/team.html`,
+`ui/static/assets/sounds/*` (new), `tools/make_placeholder_sounds.py` (new);
+removed `ui/static/sounds/cards/*`, `ui/static/sounds/tak.wav`,
+`ui/static/sounds/generate.py` (moved/replaced). Background ambience files are
+unchanged.
+
+**Decisions**
+- `/assets/sounds` lives under Flask's static folder
+  (`ui/static/assets/sounds`, served at `/static/assets/sounds/…`) instead of a
+  new route: same caching and versioned URLs as every other asset.
+- "Per user" = per player identity the app already has (guest id), stored in
+  the browser. No DB column: it is a device preference and needs no migration.
+- 7aya plays for both sides' captures (it is a key point either way).
+- Input: the Chkobba wait before the sweep went from 800 ms to 380 ms; the
+  whole Chkobba capture (wait + flight) is ~1.4 s, under the 1.5 s limit. The
+  7aya effect adds 0 ms. Effects are client-only and never touch game state or
+  socket events, so online games cannot desync because of them.
+- `prefers-reduced-motion`: no scale/shake/particles/flip; the banner and
+  "7aya!" label show still, sounds play, and the sweep starts after 120 ms.
+
+**Verified** (headless Edge, `Audio.play` hooked to log what plays):
+- Order and timing: `chkobba` 0 ms, `chkobba_voice` 126 ms, sweep starts
+  381 ms, `haya` 565 ms, `haya_voice` 682 ms, `capture` ~1.3 s. All effect
+  elements are removed afterwards (0 left in the DOM).
+- Same sound requested twice at once → played once.
+- Volume 0.5 + mute saved under `chk_audio:<guest id>` and still set after a
+  reload; muted → nothing plays.
+- Reduced motion: sweep after 126 ms, sounds still play, no console errors.
+- Frame captures: `screenshots/part3/chkobba_*` and `haya_*` (effect frozen
+  mid-way) at 3 sizes; game screens (online, solo, 2v2, bot) at 3 sizes with no
+  scroll/cut-off and no console errors. 63 tests pass, lint clean.
+
+**Not verified**: actual audio output (headless runs muted; playback calls and
+volumes were checked instead); haptics (no device).
+
+**How to test**: in solo, capture all table cards → banner, shake, sting and
+voice, cards sweep to your pile. Capture the 7♦ → it lifts, turns, shines,
+"7aya!". Toggle the speaker button, reload: the setting stays. Turn on
+"reduce motion" in the OS: same moments without movement.
