@@ -9,9 +9,17 @@ services:
     envVars:
       - key: SECRET_KEY
         generateValue: true
+      # Without a persistent disk, history and friends are wiped on every deploy.
+      # Disks need a paid instance type; to enable, uncomment this and the block below.
+      # - key: CHKOBBA_DB_PATH
+      #   value: /var/data/chkobba_games.db
       # Add REDIS_URL here once you attach a Redis addon in the Render dashboard:
       # - key: REDIS_URL
       #   fromService:
       #     type: redis
       #     name: chkobba-redis
       #     property: connectionString
+    # disk:
+    #   name: chkobba-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

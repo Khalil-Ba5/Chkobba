@@ -1,22 +1,32 @@
-{# Keeps guest_id in localStorage and restores profile if the server session was lost. #}
+{# Backs up a signed restore token in localStorage and uses it if the server session was lost. #}
 <script>
 (function(){
     var current = {{ guest_id|default('', true)|tojson }};
-    var stored = localStorage.getItem('chk_guest_id');
-    if (current) {
+    var token = {{ restore_token()|tojson }};
+    var storedId = localStorage.getItem('chk_guest_id');
+    var storedToken = localStorage.getItem('chk_guest_token');
+
+    function remember(){
+        if (!current || !token) return;
         localStorage.setItem('chk_guest_id', current);
+        localStorage.setItem('chk_guest_token', token);
     }
-    if (!stored || stored === current) return;
+    if (!storedId || !storedToken || storedId === current) { remember(); return; }
 
     var csrf = document.querySelector('meta[name="csrf-token"]');
     fetch('/api/session/restore', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({guest_id: stored})
+        body: JSON.stringify({token: storedToken, _csrf_token: csrf ? csrf.getAttribute('content') : ''})
     })
     .then(function(r){ return r.json().then(function(d){ return {ok: r.ok, data: d}; }); })
     .then(function(res){
-        if (res.ok && res.data.ok) location.reload();
+        if (res.ok && res.data.ok) {
+            localStorage.setItem('chk_guest_id', res.data.guest_id);
+            location.reload();
+        } else {
+            remember();
+        }
     })
     .catch(function(){});
 })();

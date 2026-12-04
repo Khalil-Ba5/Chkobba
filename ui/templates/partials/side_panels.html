@@ -1,0 +1,66 @@
+{# Panels beside the table: "This match" on one side, and either Table talk
+   (online 1v1) or the scoring guide (games against bots) on the other.
+   Wide screens show both; narrower ones get a bar under the hand.
+   Set sp_chat / sp_them before including. #}
+{% from 'partials/icons.html' import icon %}
+<div id="side-panels" class="qc dock{% if not sp_chat %} no-chat{% endif %}">
+    <section class="qc-card qc-match" aria-labelledby="qc-match-title">
+        <h2 class="qc-title" id="qc-match-title">This match</h2>
+        <div class="qc-score you"><span class="qc-who">{{ sp_you|default('You') }}</span><span class="qc-bar"><span id="qc-bar-you"></span></span><b id="qc-score-you">0</b></div>
+        <div class="qc-score opp"><span class="qc-who" id="qc-name-opp">{{ sp_them|default('Opponent') }}</span><span class="qc-bar"><span id="qc-bar-opp"></span></span><b id="qc-score-opp">0</b></div>
+        <p class="qc-target" id="qc-target"></p>
+        <table class="qc-stats">
+            <thead><tr><th scope="col"><span class="sr-only">This round</span></th><th scope="col">{{ sp_you|default('You') }}</th><th scope="col">Them</th></tr></thead>
+            <tbody>
+                <tr><th scope="row">Cards taken</th><td id="qc-cards-you">0</td><td id="qc-cards-opp">0</td></tr>
+                <tr><th scope="row">Chkobbas</th><td id="qc-chk-you">0</td><td id="qc-chk-opp">0</td></tr>
+            </tbody>
+        </table>
+        <h3 class="qc-sub">Last moves</h3>
+        <ol class="qc-moves" id="qc-moves"><li class="qc-empty">Moves will appear here.</li></ol>
+    </section>
+{% if sp_chat %}
+    <section class="qc-card qc-talk" aria-label="Table talk">
+        <h2 class="qc-title">Table talk</h2>
+        <p class="qc-latest" id="qc-latest" aria-live="polite">Say hello to your opponent.</p>
+        <ol class="qc-log" id="qc-log" aria-live="polite"><li class="qc-empty">Say hello to your opponent.</li></ol>
+        <div class="qc-row">
+            <div class="qc-emojis">
+                {% for id, face in QUICK_CHAT_EMOJIS.items() %}
+                <button type="button" class="qc-item qc-emoji" data-qc="{{ id }}" aria-label="{{ id }}">{{ face }}</button>
+                {% endfor %}
+            </div>
+            <button type="button" id="qc-toggle" class="qc-toggle" aria-expanded="false" aria-controls="qc-more" aria-label="Phrases">{{ icon('chat', 22) }}</button>
+        </div>
+        <div id="qc-more" class="qc-more">
+            <div class="qc-phrases">
+                {% for id, text in QUICK_CHAT_PHRASES.items() %}
+                <button type="button" class="qc-item" data-qc="{{ id }}">{{ text }}</button>
+                {% endfor %}
+            </div>
+            <button type="button" id="qc-mute" class="qc-mute" aria-pressed="false">Mute opponent</button>
+        </div>
+    </section>
+{% else %}
+    <section class="qc-card qc-talk qc-guide" aria-label="How to play">
+        <h2 class="qc-title">How to score</h2>
+        <div class="qc-row">
+            <p class="qc-latest" id="qc-latest" aria-live="polite">Moves will appear here.</p>
+            <button type="button" id="qc-toggle" class="qc-toggle" aria-expanded="false" aria-controls="qc-more">Rules</button>
+        </div>
+        <div id="qc-more" class="qc-more">
+            <p class="qc-note">One point each, every round:</p>
+            <ul class="qc-points">
+                <li><b>Most cards</b> taken</li>
+                <li><b>Most diamonds</b> ♦ (Denari)</li>
+                <li><b>The 7♦</b> (Seba' Denari)</li>
+                <li><b>Barmila:</b> three or more 7s. If 7s are 2–2, three or more 6s</li>
+                <li><b>Each Chkobba:</b> clearing the table (not on the last card of the round)</li>
+            </ul>
+            <h3 class="qc-sub">Taking cards</h3>
+            <p class="qc-note">Take a card of the same value. If there is none, take cards that add up to it. If you can take, you must.</p>
+            <p class="qc-note">A = 1 · 2–7 as shown<br>Q = 8 · J = 9 · K = 10</p>
+        </div>
+    </section>
+{% endif %}
+</div>

@@ -6,7 +6,7 @@
     </div>
     <div class="table-score table-score-target">
         <span class="table-score-lbl">Target</span>
-        <span class="table-score-val table-score-val-gold" id="table-score-target">{{ target_score|default(blob.target_score_mp|default(11) if blob is defined else 11) }}</span>
+        <span class="table-score-val table-score-val-gold" id="table-score-target">{{ (target_score if target_score is defined else none) or (blob.target_score_mp if blob is defined and blob else none) or 11 }}</span>
     </div>
     <div class="table-score table-score-opp">
         <span class="table-score-lbl">

@@ -39,6 +39,7 @@ from __future__ import annotations
 import logging
 import os
 import random
+import time
 
 from flask import session, request
 from flask_socketio import emit, join_room, leave_room
@@ -50,7 +51,13 @@ from ui.app import (
     RoomNotFoundError,
     GamePhase,
     card_from_data,
+    IN_GAME_STATUSES,
     _ensure_blob_player_avatars,
+    _room_seat,
+    _was_replaced,
+    _choose_bot_move,
+    QUICK_CHAT_EMOJIS,
+    QUICK_CHAT_PHRASES,
 )
 from engine.utils import card_to_str
 from services.names import avatar_color
@@ -74,6 +81,11 @@ _disconnect_tasks: dict[str, str]                = {}
 _guest_to_sid:     dict[str, str]                = {}
 # Prevent duplicate bot pipelines for the same room (HTTP + socket, or double join).
 _active_bot_pipelines: set[str] = set()
+# Rooms that already have a turn-clock watcher running.
+_turn_watchers: set[str] = set()
+# (room_id, seat) → when that seat last sent a quick reaction.
+_quick_chat_sent: dict[tuple[str, int], float] = {}
+QUICK_CHAT_COOLDOWN_S = 2.5
 
 BOT_THINKING_DELAY: float = (
     float(os.environ.get("BOT_THINKING_DELAY_MS", "400")) / 1000.0
@@ -98,6 +110,20 @@ def _solo_room_has_live_socket(room_id: str, store) -> bool:
     if not blob:
         return False
     return any(p.get("sid") for p in blob.get("players", []) if not p.get("is_bot"))
+
+
+def _authorize(room_id: str | None) -> tuple[dict | None, int | None]:
+    """(blob, seat) if the caller holds a seat in *room_id*; else emit an error.
+
+    The seat comes from the room itself, never from what the client sent or from
+    a different room this socket joined earlier.
+    """
+    blob = app.game_store.get(room_id) if room_id else None
+    seat = _room_seat(blob, room_id) if blob else None
+    if seat is None:
+        emit("error", {"message": "You are not a player in this room"})
+        return None, None
+    return blob, seat
 
 
 def emit_to_guest(guest_id: str, event: str, payload: dict) -> bool:
@@ -161,55 +187,56 @@ def on_disconnect():
     room_id = _sid_to_room.pop(sid, None)
     seat    = _sid_to_seat.pop(sid, 0)
 
-    # Remove from room-to-sids mapping.
-    if room_id and room_id in _room_to_sids:
+    # Remove from room-to-sids mapping, unless a newer socket already took the seat.
+    if room_id and _room_to_sids.get(room_id, {}).get(seat) == sid:
         _room_to_sids[room_id].pop(seat, None)
         if not _room_to_sids[room_id]:
             del _room_to_sids[room_id]
 
     if room_id:
-        blob = app.game_store.get(room_id)
-        if blob and blob.get("mode") == "1v1":
-            disc_player: dict | None = None
-            for p in blob.get("players", []):
-                if p.get("sid") == sid:
-                    p["connected"] = False
-                    p["sid"]       = None
-                    disc_player    = p
-                    break
-
-            if blob.get("status") == "active" and disc_player:
-                # Active 1v1 game — start the 30-second reconnect window.
-                from datetime import datetime, timezone, timedelta
-                deadline = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
-                blob["disconnect"] = {
-                    "seat":     seat,
-                    "guest_id": disc_player.get("guest_id", ""),
-                    "deadline": deadline,
-                }
-                app.game_store.set(room_id, blob)
-
-                display_name = disc_player.get("display_name", "Opponent")
-                _disconnect_tasks[room_id] = disc_player.get("guest_id", "")
-
-                socketio.emit(
-                    "player_disconnected",
-                    {
-                        "seat":         seat,
-                        "display_name": display_name,
-                        "deadline_secs": 30,
-                        "seq":          _next_seq(room_id),
-                    },
-                    to=room_id,
-                )
-                socketio.start_background_task(
-                    _reconnect_timeout, room_id, seat,
-                    disc_player.get("guest_id", ""), app.game_store,
-                )
-            else:
-                app.game_store.set(room_id, blob)
+        _mark_disconnected(room_id, sid, seat)
 
     logger.info("[socket] disconnect  sid=%.8s  room=%s  seat=%s", sid, room_id, seat)
+
+
+def _mark_disconnected(room_id: str, sid: str, seat: int) -> None:
+    """Clear this socket's presence; in a live 1v1, start the reconnect window."""
+    with app.game_store.room_lock(room_id):
+        blob = app.game_store.get(room_id)
+        if not blob:
+            return
+        player = next((p for p in blob.get("players", []) if p.get("sid") == sid), None)
+        if player is None:
+            return
+        player["connected"] = False
+        player["sid"] = None
+        in_match = blob.get("mode") == "1v1" and blob.get("status") in ("active", "round_over")
+        if in_match:
+            from datetime import datetime, timezone, timedelta
+            deadline = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
+            blob["disconnect"] = {
+                "seat":     seat,
+                "guest_id": player.get("guest_id", ""),
+                "deadline": deadline,
+            }
+            blob.pop("turn", None)  # the clock waits for them
+        app.game_store.set(room_id, blob)
+
+    if not in_match:
+        return
+    guest_id = player.get("guest_id", "")
+    _disconnect_tasks[room_id] = guest_id
+    socketio.emit(
+        "player_disconnected",
+        {
+            "seat":         seat,
+            "display_name": player.get("display_name", "Opponent"),
+            "deadline_secs": 30,
+            "seq":          _next_seq(room_id),
+        },
+        to=room_id,
+    )
+    socketio.start_background_task(_reconnect_timeout, room_id, seat, guest_id, app.game_store)
 
 
 # ---------------------------------------------------------------------------
@@ -260,21 +287,19 @@ def on_room_chat(data: dict):
 
     display_name = session.get("display_name", "Guest")
 
-    blob = app.game_store.get(room_id)
-    if blob is None:
-        return
-
     from datetime import datetime, timezone
-    entry = {
-        "display_name": display_name,
-        "message": raw_msg,
-        "ts": datetime.now(timezone.utc).isoformat(),
-    }
-    chat = blob.setdefault("chat", [])
-    chat.append(entry)
-    if len(chat) > 50:
+    with app.game_store.room_lock(room_id):
+        blob, _seat = _authorize(room_id)
+        if blob is None:
+            return
+        chat = blob.setdefault("chat", [])
+        chat.append({
+            "display_name": display_name,
+            "message": raw_msg,
+            "ts": datetime.now(timezone.utc).isoformat(),
+        })
         blob["chat"] = chat[-50:]
-    app.game_store.set(room_id, blob)
+        app.game_store.set(room_id, blob)
 
     socketio.emit(
         "chat_message",
@@ -297,62 +322,70 @@ def on_rematch_offer(data: dict):
     if not old_room_id:
         return
 
-    old_blob = app.game_store.get(old_room_id)
-    if old_blob is None:
-        emit("error", {"message": "Original room not found"}); return
-    if old_blob.get("status") not in ("match_over", "active"):
-        emit("error", {"message": "Match is not over yet"}); return
-
     guest_id     = session.get("guest_id", "")
     display_name = session.get("display_name", "Guest")
 
-    # Create a fresh room with the same two players (swapped seats for fairness).
-    old_players = old_blob.get("players", [])
-    target_score = old_blob.get("target_score_mp", 11)
-    mode         = old_blob.get("mode", "1v1")
+    with app.game_store.room_lock(old_room_id):
+        old_blob, _seat = _authorize(old_room_id)
+        if old_blob is None:
+            return
+        if old_blob.get("mode") != "1v1" or old_blob.get("status") != "match_over":
+            emit("error", {"message": "Match is not over yet"})
+            return
 
-    new_room_id = _new_room_id()
-    new_players = []
-    for p in old_players:
-        new_players.append({
-            "guest_id":    p.get("guest_id", ""),
-            "display_name": p.get("display_name", "?"),
-            "seat":        1 - p.get("seat", 0),   # swap seats
-            "is_bot":      p.get("is_bot", False),
-            "connected":   False,
-            "sid":         None,
-            "avatar_key":  p.get("avatar_key"),
-            "avatar_url":  p.get("avatar_url"),
+        pending_id = old_blob.get("rematch_room")
+        pending = app.game_store.get(pending_id) if pending_id else None
+        if pending and pending.get("status") == "waiting":
+            if pending.get("created_by") == guest_id:
+                emit("rematch_offered_sent", {"new_room_id": pending_id})
+            else:  # both players asked: that is an acceptance
+                socketio.emit("rematch_accepted", {"room_id": pending_id}, to=old_room_id)
+            return
+
+        # A fresh room with the same two players, seats swapped for fairness.
+        new_room_id = _new_room_id()
+        new_players = sorted(
+            (
+                {
+                    "guest_id":     p.get("guest_id", ""),
+                    "display_name": p.get("display_name", "?"),
+                    "seat":         1 - p.get("seat", 0),
+                    "is_bot":       p.get("is_bot", False),
+                    "connected":    False,
+                    "sid":          None,
+                    "avatar_key":   p.get("avatar_key"),
+                    "avatar_url":   p.get("avatar_url"),
+                }
+                for p in old_blob.get("players", [])
+            ),
+            key=lambda p: p["seat"],
+        )
+
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).isoformat()
+        app.game_store.set(new_room_id, {
+            "room_id":         new_room_id,
+            "rematch_of":      old_room_id,
+            "mode":            "1v1",
+            "status":          "waiting",
+            "visibility":      "private",
+            "created_by":      guest_id,
+            "target_score_mp": old_blob.get("target_score_mp", 11),
+            "created_at":      now,
+            "last_action_at":  now,
+            "players":         new_players,
+            "chat":            [],
         })
-    new_players.sort(key=lambda p: p["seat"])
+        old_blob["rematch_room"] = new_room_id
+        app.game_store.set(old_room_id, old_blob)
 
-    from datetime import datetime, timezone
-    new_blob = {
-        "room_id":       new_room_id,
-        "mode":          mode,
-        "status":        "waiting",
-        "visibility":    "private",
-        "created_by":    guest_id,
-        "target_score_mp": target_score,
-        "created_at":    datetime.now(timezone.utc).isoformat(),
-        "last_action_at": datetime.now(timezone.utc).isoformat(),
-        "players":       new_players,
-        "chat":          [],
-    }
-    app.game_store.set(new_room_id, new_blob)
-
-    # Notify the opponent.
+    # Both players are still in the *old* socket room, so rematch events go there.
     socketio.emit(
         "rematch_offered",
-        {
-            "from_player":  display_name,
-            "new_room_id":  new_room_id,
-            "old_room_id":  old_room_id,
-        },
+        {"from_player": display_name, "new_room_id": new_room_id, "old_room_id": old_room_id},
         to=old_room_id,
-        skip_sid=request.sid,   # don't send back to the offerer
+        skip_sid=request.sid,
     )
-    # Confirm to the offerer.
     emit("rematch_offered_sent", {"new_room_id": new_room_id})
     logger.info("[rematch] room=%.8s → new=%.8s  by=%s", old_room_id, new_room_id, display_name)
 
@@ -365,16 +398,19 @@ def on_rematch_response(data: dict):
     accepted = bool(data.get("accepted"))
     guest_id = session.get("guest_id", "")
 
-    if not room_id:
+    blob, _seat = _authorize(room_id)
+    if blob is None:
+        return
+    old_room_id = blob.get("rematch_of")
+    if not old_room_id or blob.get("status") != "waiting" or blob.get("created_by") == guest_id:
+        emit("error", {"message": "No rematch offer to answer"})
         return
 
     if accepted:
-        # Redirect both players to the new room.
-        socketio.emit("rematch_accepted", {"room_id": room_id}, to=room_id)
+        socketio.emit("rematch_accepted", {"room_id": room_id}, to=old_room_id)
     else:
-        socketio.emit("rematch_declined", {}, to=room_id)
-        # Clean up the rematch room since it won't be used.
         app.game_store.delete(room_id)
+        socketio.emit("rematch_declined", {}, to=old_room_id)
 
     logger.info("[rematch] response  room=%.8s  accepted=%s  guest=%.8s",
                 room_id, accepted, guest_id)
@@ -407,23 +443,21 @@ def on_game_join(data: dict):
     is_mp = (blob.get("mode") == "1v1")
     guest_id = session.get("guest_id", "")
 
-    # Determine this client's seat.
-    my_seat = 0
-    if is_mp:
-        seat_found = False
-        for p in blob.get("players", []):
-            if p.get("guest_id") == guest_id:
-                my_seat = p["seat"]
-                seat_found = True
-                break
-        if not seat_found:
-            emit("error", {"message": "You are not a player in this room"})
-            logger.warning(
-                "[socket] game_join rejected  room=%.8s  guest=%.8s  reason=guest-not-in-room",
-                room_id,
-                guest_id,
-            )
-            return
+    if _was_replaced(blob, guest_id):
+        emit("you_were_replaced", {
+            "message": "You were replaced by a bot — the match continued without you.",
+        })
+        return
+
+    my_seat = _room_seat(blob, room_id)
+    if my_seat is None:
+        emit("error", {"message": "You are not a player in this room"})
+        logger.warning(
+            "[socket] game_join rejected  room=%.8s  guest=%.8s  reason=guest-not-in-room",
+            room_id,
+            guest_id,
+        )
+        return
 
     # Update connection bookkeeping.
     _sid_to_room[request.sid]  = room_id
@@ -455,14 +489,7 @@ def on_game_join(data: dict):
         all_present   = len(blob.get("players", [])) == 2
         all_connected = all(p.get("connected", False) for p in blob.get("players", []))
 
-        if blob.get("status") == "active":
-            # ── Late reconnect: player was already replaced by the bot ────
-            if blob.get("bot_replacement_seat") == my_seat:
-                emit("you_were_replaced", {
-                    "message": "You were replaced by a bot — the match continued without you.",
-                })
-                return
-
+        if blob.get("status") in IN_GAME_STATUSES:
             # ── In-time reconnect: player returns within the 30-second window ─
             disc = blob.get("disconnect") or {}
             if disc.get("guest_id") == guest_id and disc.get("seat") == my_seat:
@@ -475,6 +502,8 @@ def on_game_join(data: dict):
                         break
                 app.game_store.set(room_id, blob)
                 _disconnect_tasks.pop(room_id, None)   # signal task to bail
+                _restart_turn_clock(room_id)
+                blob = app.game_store.get(room_id) or blob
 
                 reconnect_name = ""
                 for p in blob.get("players", []):
@@ -490,6 +519,14 @@ def on_game_join(data: dict):
                     },
                     to=room_id,
                 )
+
+            # A finished match is already rendered by the page, and a snapshot of
+            # it makes the client reload (and rejoin) forever.
+            if blob.get("status") == "match_over":
+                return
+
+            if blob.get("turn"):
+                ensure_turn_watch(room_id)
 
             # Send the game state (both normal reconnect and mid-timeout rejoin).
             try:
@@ -545,16 +582,20 @@ def on_game_join(data: dict):
     # Also handles Phase-8 bot rooms created via /api/rooms/create-bot and
     # served via /play/{room_id}.  When the room is still "waiting" we start
     # the game immediately (no countdown needed for vs-bot).
-    if blob.get("status") == "waiting" and blob.get("mode") == "solo":
-        # Mark the human as connected in the blob.
+    with app.game_store.room_lock(room_id):
+        blob = app.game_store.get(room_id) or blob
         for p in blob.get("players", []):
-            if not p.get("is_bot") and p.get("guest_id") == session.get("guest_id", ""):
+            if p.get("seat") == my_seat and not p.get("is_bot"):
                 p["connected"] = True
                 p["sid"] = request.sid
                 break
         app.game_store.set(room_id, blob)
+
+    if blob.get("status") == "waiting" and blob.get("mode") == "solo":
         # Auto-start the bot game now.
         socketio.start_background_task(_start_bot_game, room_id, app.game_store)
+        return
+    if blob.get("status") == "match_over":  # rendered by the page (see the 1v1 note)
         return
 
     try:
@@ -587,6 +628,14 @@ def on_play_card(data: dict):
     played_raw   = data.get("card")
     captures_raw = data.get("captures") or []
 
+    with app.game_store.room_lock(room_id):
+        _blob, acting_seat = _authorize(room_id)
+        if acting_seat is None:
+            return
+        _play_card_locked(room_id, acting_seat, played_raw, captures_raw)
+
+
+def _play_card_locked(room_id: str, acting_seat: int, played_raw, captures_raw) -> None:
     try:
         manager = GameManager.load(room_id, app.game_store)
     except RoomNotFoundError:
@@ -597,8 +646,6 @@ def on_play_card(data: dict):
         emit("error", {"message": "No active game state"})
         return
 
-    # Determine acting seat from per-process mapping.
-    acting_seat = _sid_to_seat.get(request.sid, 0)
     is_mp = (manager.mode == "1v1")
 
     # ------------------------------------------------------------------
@@ -620,6 +667,25 @@ def on_play_card(data: dict):
         emit("error", {"message": f"Invalid card data: {exc}"})
         return
 
+    if not _perform_play(manager, room_id, acting_seat, hand_index, table_indices):
+        vd = manager.view_data(viewer_seat=acting_seat)
+        vd["seq"] = _room_seqs.get(room_id, 0)
+        emit("state_snapshot", vd)
+
+
+def _perform_play(
+    manager: GameManager,
+    room_id: str,
+    acting_seat: int,
+    hand_index: int,
+    table_indices: list[int],
+    *,
+    timed_out: bool = False,
+) -> bool:
+    """Apply one move and send its events.  False if the move was rejected."""
+    is_mp = (manager.mode == "1v1")
+    played_card = manager.state.players[acting_seat].hand[hand_index]
+
     # ------------------------------------------------------------------
     # Capture pre-move state for delta events
     # ------------------------------------------------------------------
@@ -629,18 +695,32 @@ def on_play_card(data: dict):
         card_to_str(manager.state.table_cards[i]) for i in table_indices
     ]
     is_raw_capture = len(table_indices) > 0
+    sweeps_table = is_raw_capture and len(table_indices) == len(manager.state.table_cards)
 
     # ------------------------------------------------------------------
     # Execute the move (saves to store internally)
     # ------------------------------------------------------------------
     success = manager._apply_selected_move(hand_index, table_indices, seat=acting_seat)
     if not success:
-        vd = manager.view_data(viewer_seat=acting_seat)
-        vd["seq"] = _room_seqs.get(room_id, 0)
-        emit("state_snapshot", vd)
-        return
+        return False
 
     is_chkobba = manager.state.players[acting_seat].chkobbas > pre_chk
+
+    if timed_out:
+        # Sent first, so the idle player's page can set up the same animation
+        # it runs for a tapped card.
+        socketio.emit(
+            "turn_timeout",
+            {
+                "kind":       "play",
+                "seat":       acting_seat,
+                "card":       played_card_str,
+                "captured":   captured_strs,
+                "is_chkobba": sweeps_table,
+                "seq":        _next_seq(room_id),
+            },
+            to=room_id,
+        )
 
     seq = _next_seq(room_id)
 
@@ -684,6 +764,122 @@ def on_play_card(data: dict):
             None,
             skip_final_snapshot=True,
         )
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Turn clock (1v1)
+# ---------------------------------------------------------------------------
+
+
+def ensure_turn_watch(room_id: str) -> None:
+    """Make sure one background task is watching this room's turn deadline."""
+    if room_id in _turn_watchers:
+        return
+    _turn_watchers.add(room_id)
+    socketio.start_background_task(_watch_turns, room_id, app.game_store)
+
+
+def _watch_turns(room_id: str, store) -> None:
+    try:
+        while True:
+            turn = (store.get(room_id) or {}).get("turn")
+            if not turn:
+                break
+            wait = turn["deadline"] - time.time()
+            if wait > 0:
+                socketio.sleep(min(wait, 0.5))
+                continue
+            try:
+                _expire_turn(room_id, store, turn["key"])
+            except Exception:
+                logger.exception("[turn] could not act for idle player  room=%.8s", room_id)
+                _drop_turn(room_id, store)
+            socketio.sleep(0.5)
+    finally:
+        _turn_watchers.discard(room_id)
+    # A save may have started a new turn while this task was winding down.
+    if (store.get(room_id) or {}).get("turn"):
+        ensure_turn_watch(room_id)
+
+
+def _drop_turn(room_id: str, store) -> None:
+    with store.room_lock(room_id):
+        blob = store.get(room_id)
+        if blob and blob.pop("turn", None):
+            store.set(room_id, blob)
+
+
+def _expire_turn(room_id: str, store, key: str) -> None:
+    """Time is up: make the cut choice or play a card for the idle player."""
+    with store.room_lock(room_id):
+        turn = (store.get(room_id) or {}).get("turn")
+        if not turn or turn["key"] != key or turn["deadline"] > time.time():
+            return  # they moved just in time
+        manager = GameManager.load(room_id, store)
+        if manager.mode != "1v1" or manager.state is None:
+            blob = store.get(room_id)
+            blob.pop("turn", None)
+            store.set(room_id, blob)
+            return
+        seat = turn["seat"]
+        logger.info("[turn] time up  room=%.8s  seat=%s", room_id, seat)
+
+        if manager.phase == GamePhase.CUT_DECISION:
+            cut = manager.state.deck[manager.opening_cut_index]
+            if not manager.commit_opening_cut_choice(cut.value >= 6, acting_seat=seat):
+                raise RuntimeError("automatic cut choice rejected")
+            socketio.emit(
+                "turn_timeout",
+                {"kind": "cut", "seat": seat, "seq": _next_seq(room_id)},
+                to=room_id,
+            )
+            _emit_private_snapshots(
+                room_id, {s: manager.view_data(viewer_seat=s) for s in (0, 1)}
+            )
+            return
+
+        move = _choose_bot_move(manager.state, "medium")
+        hand_index = manager.state.players[seat].hand.index(move.played_card)
+        table_indices = [manager.state.table_cards.index(c) for c in move.captured_cards]
+        if not _perform_play(manager, room_id, seat, hand_index, table_indices, timed_out=True):
+            raise RuntimeError("automatic move rejected")
+
+
+def _restart_turn_clock(room_id: str) -> None:
+    """After a reconnect: give the current turn a fresh clock and show both players."""
+    with app.game_store.room_lock(room_id):
+        try:
+            manager = GameManager.load(room_id, app.game_store)
+        except RoomNotFoundError:
+            return
+        if manager.mode != "1v1" or manager.state is None:
+            return
+        manager.save()
+    blob = app.game_store.get(room_id)
+    for seat in (0, 1):
+        sid = _seat_to_sid(room_id, seat, blob)
+        if sid:
+            socketio.emit("turn_timer", {"turn": manager.turn_view(seat, blob)}, to=sid)
+
+
+@socketio.on("quick_chat")
+def on_quick_chat(data: dict):
+    """A preset phrase or emoji from one 1v1 player to the table."""
+    data = data or {}
+    room_id = data.get("room_id")
+    item = str(data.get("id", ""))
+    if item not in QUICK_CHAT_EMOJIS and item not in QUICK_CHAT_PHRASES:
+        return
+    blob, seat = _authorize(room_id)
+    if seat is None or blob.get("mode") != "1v1" or blob.get("status") not in IN_GAME_STATUSES:
+        return
+    now = time.monotonic()
+    if now - _quick_chat_sent.get((room_id, seat), float("-inf")) < QUICK_CHAT_COOLDOWN_S:
+        return
+    _quick_chat_sent[(room_id, seat)] = now
+    # No "seq": a reaction must never make the client drop a game event.
+    socketio.emit("quick_chat", {"seat": seat, "id": item}, to=room_id)
 
 
 @socketio.on("cut_choice")
@@ -704,22 +900,24 @@ def on_cut_choice(data: dict):
         emit("error", {"message": "Invalid keep"})
         return
 
-    try:
-        manager = GameManager.load(room_id, app.game_store)
-    except RoomNotFoundError:
-        emit("error", {"message": "Room not found"})
-        return
+    with app.game_store.room_lock(room_id):
+        _blob, acting_seat = _authorize(room_id)
+        if acting_seat is None:
+            return
+        try:
+            manager = GameManager.load(room_id, app.game_store)
+        except RoomNotFoundError:
+            emit("error", {"message": "Room not found"})
+            return
 
-    acting_seat = _sid_to_seat.get(request.sid, 0)
-    if not manager.commit_opening_cut_choice(keep_cut, acting_seat=acting_seat):
-        vd = manager.view_data(viewer_seat=acting_seat)
-        vd["seq"] = _room_seqs.get(room_id, 0)
-        emit("state_snapshot", vd)
-        emit("error", {"message": "Cut choice rejected"})
-        return
+        if not manager.commit_opening_cut_choice(keep_cut, acting_seat=acting_seat):
+            vd = manager.view_data(viewer_seat=acting_seat)
+            vd["seq"] = _room_seqs.get(room_id, 0)
+            emit("state_snapshot", vd)
+            emit("error", {"message": "Cut choice rejected"})
+            return
 
-    is_mp = manager.mode == "1v1"
-    if is_mp:
+    if manager.mode == "1v1":
         vd0 = manager.view_data(viewer_seat=0)
         vd1 = manager.view_data(viewer_seat=1)
         _emit_private_snapshots(room_id, {0: vd0, 1: vd1})
@@ -736,12 +934,14 @@ def on_request_resync(data: dict):
     if not room_id:
         return
 
+    _blob, my_seat = _authorize(room_id)
+    if my_seat is None:
+        return
     try:
         manager = GameManager.load(room_id, app.game_store)
     except RoomNotFoundError:
         return
 
-    my_seat = _sid_to_seat.get(request.sid, 0)
     vd = manager.view_data(viewer_seat=my_seat)
     vd["seq"] = _room_seqs.get(room_id, 0)
     emit("state_snapshot", vd)
@@ -751,27 +951,36 @@ def on_request_resync(data: dict):
 @socketio.on("request_next_round")
 def on_request_next_round(data: dict):
     """Client requests the next round after round_over (multiplayer or solo bot)."""
+    data = data or {}
     room_id = data.get("room_id") or _sid_to_room.get(request.sid)
     if not room_id:
         return
 
-    try:
-        manager = GameManager.load(room_id, app.game_store)
-    except RoomNotFoundError:
-        emit("error", {"message": "Room not found"})
-        return
+    with app.game_store.room_lock(room_id):
+        _blob, seat = _authorize(room_id)
+        if seat is None:
+            return
+        try:
+            manager = GameManager.load(room_id, app.game_store)
+        except RoomNotFoundError:
+            emit("error", {"message": "Room not found"})
+            return
+        if manager.phase != GamePhase.ROUND_OVER:
+            emit("error", {"message": "Round is not over"})
+            return
+        manager.next_round()
 
-    if manager.phase != GamePhase.ROUND_OVER:
-        emit("error", {"message": "Round is not over"})
-        return
+    broadcast_round_start(manager)
+    logger.info("[socket] next_round  room=%.8s  mode=%s", room_id, manager.mode)
 
-    manager.next_round()
 
-    is_mp = manager.mode == "1v1"
-    if is_mp:
-        vd0 = manager.view_data(viewer_seat=0)
-        vd1 = manager.view_data(viewer_seat=1)
-        _emit_private_snapshots(room_id, {0: vd0, 1: vd1})
+def broadcast_round_start(manager: GameManager) -> None:
+    """Push a freshly started round to everyone connected to the room."""
+    room_id = manager.room_id
+    if manager.mode == "1v1":
+        _emit_private_snapshots(
+            room_id, {seat: manager.view_data(viewer_seat=seat) for seat in (0, 1)}
+        )
     else:
         vd = manager.view_data()
         vd["seq"] = _next_seq(room_id)
@@ -781,8 +990,6 @@ def on_request_next_round(data: dict):
         from ui.app import schedule_solo_bot_pipeline
 
         schedule_solo_bot_pipeline(room_id)
-
-    logger.info("[socket] next_round  room=%.8s  mode=%s", room_id, manager.mode)
 
 
 # ---------------------------------------------------------------------------
@@ -794,7 +1001,7 @@ def _record_match_result(room_id: str, view_data: dict, *, was_forfeit: bool) ->
     """Persist the completed match to mp_matches.  Best-effort — never raises."""
     try:
         blob = app.game_store.get(room_id)
-        if blob is None:
+        if blob is None or blob.get("mode") != "1v1":
             return
         players_raw = blob.get("players", [])
         mode        = blob.get("mode", "1v1")
@@ -1052,22 +1259,20 @@ def _solo_bot_pipeline_impl(room_id: str, store) -> None:
         else:
             socketio.sleep(BOT_THINKING_DELAY)
 
-        store.acquire_room(room_id)
         try:
-            manager = GameManager.load(room_id, store)
-            if manager.mode != "solo" or manager.phase != GamePhase.BOT_MOVING:
-                return
-            if manager.pending_bot_move is not None:
-                had_pending = True
-            elif not manager.compute_bot_move():
-                return
-            else:
-                manager.save()
+            with store.room_lock(room_id):
+                manager = GameManager.load(room_id, store)
+                if manager.mode != "solo" or manager.phase != GamePhase.BOT_MOVING:
+                    return
+                if manager.pending_bot_move is not None:
+                    had_pending = True
+                elif not manager.compute_bot_move():
+                    return
+                else:
+                    manager.save()
         except RoomNotFoundError:
             logger.warning("[bot_turn] room %.8s gone during compute", room_id)
             return
-        finally:
-            store.release_room(room_id)
 
     try:
         manager = GameManager.load(room_id, store)
@@ -1099,35 +1304,33 @@ def _solo_bot_pipeline_impl(room_id: str, store) -> None:
     if not _solo_room_has_live_socket(room_id, store):
         return
 
-    store.acquire_room(room_id)
     try:
-        manager = GameManager.load(room_id, store)
-        if not manager.pending_bot_move:
-            return
+        with store.room_lock(room_id):
+            manager = GameManager.load(room_id, store)
+            if not manager.pending_bot_move:
+                return
 
-        bot_move = manager.pending_bot_move
-        pre_chk = manager.state.players[manager.bot_id].chkobbas
-        played_card_str = card_to_str(bot_move.played_card)
-        captured_strs = [card_to_str(c) for c in bot_move.captured_cards]
+            bot_move = manager.pending_bot_move
+            pre_chk = manager.state.players[manager.bot_id].chkobbas
+            played_card_str = card_to_str(bot_move.played_card)
+            captured_strs = [card_to_str(c) for c in bot_move.captured_cards]
 
-        manager.commit_bot_move()
+            manager.commit_bot_move()
 
-        is_chkobba = manager.state.players[manager.bot_id].chkobbas > pre_chk
-        vd = manager.view_data()
-        move_info = _make_move_info(
-            played_card_str=played_card_str,
-            captured_strs=captured_strs,
-            is_capture=bot_move.is_capture,
-            is_chkobba=is_chkobba,
-            captured_count=len(manager.state.players[manager.bot_id].captured_cards),
-            chkobbas=manager.state.players[manager.bot_id].chkobbas,
-            next_seat=manager.state.current_player if manager.state else 0,
-        )
+            is_chkobba = manager.state.players[manager.bot_id].chkobbas > pre_chk
+            vd = manager.view_data()
+            move_info = _make_move_info(
+                played_card_str=played_card_str,
+                captured_strs=captured_strs,
+                is_capture=bot_move.is_capture,
+                is_chkobba=is_chkobba,
+                captured_count=len(manager.state.players[manager.bot_id].captured_cards),
+                chkobbas=manager.state.players[manager.bot_id].chkobbas,
+                next_seat=manager.state.current_player if manager.state else 0,
+            )
     except RoomNotFoundError:
         logger.warning("[bot_turn] room %.8s gone before commit", room_id)
         return
-    finally:
-        store.release_room(room_id)
 
     socketio.sleep(0.3)
     _emit_play_events(room_id, manager.bot_id, move_info, vd)
@@ -1152,36 +1355,37 @@ def _reconnect_timeout(room_id: str, seat: int, guest_id: str, store) -> None:
     if _disconnect_tasks.get(room_id) != guest_id:
         return
 
-    blob = store.get(room_id)
-    if blob is None or blob.get("status") != "active":
+    with store.room_lock(room_id):
+        blob = store.get(room_id)
+        if blob is None or blob.get("status") not in ("active", "round_over"):
+            _disconnect_tasks.pop(room_id, None)
+            return
+
+        disc = blob.get("disconnect") or {}
+        if disc.get("guest_id") != guest_id or disc.get("seat") != seat:
+            # Disconnect record was already cleared (reconnect happened between checks).
+            _disconnect_tasks.pop(room_id, None)
+            return
+
+        # ── Replace the disconnected seat with the bot engine ──────────────
+        disc_name = ""
+        for p in blob.get("players", []):
+            if p.get("seat") == seat:
+                disc_name = p.get("display_name", "Opponent")
+                break
+
+        # Clear the disconnect record BEFORE loading the manager so save()
+        # doesn't re-copy it via the "preserve extra keys" logic.
+        blob.pop("disconnect", None)
+        store.set(room_id, blob)
         _disconnect_tasks.pop(room_id, None)
-        return
 
-    disc = blob.get("disconnect") or {}
-    if disc.get("guest_id") != guest_id or disc.get("seat") != seat:
-        # Disconnect record was already cleared (reconnect happened between checks).
-        _disconnect_tasks.pop(room_id, None)
-        return
-
-    # ── Replace the disconnected seat with the bot engine ──────────────────
-    disc_name = ""
-    for p in blob.get("players", []):
-        if p.get("seat") == seat:
-            disc_name = p.get("display_name", "Opponent")
-            break
-
-    # Clear the disconnect record from the blob BEFORE loading the manager so
-    # save() doesn't re-copy it via the "preserve extra keys" logic.
-    blob.pop("disconnect", None)
-    store.set(room_id, blob)
-    _disconnect_tasks.pop(room_id, None)
-
-    try:
-        manager = GameManager.load(room_id, store)
-        manager.replace_with_bot(seat)   # sets mode=solo, queues bot move if needed
-    except Exception as exc:
-        logger.exception("[disc] replace_with_bot failed  room=%.8s: %s", room_id, exc)
-        return
+        try:
+            manager = GameManager.load(room_id, store)
+            manager.replace_with_bot(seat)   # sets mode=solo, queues bot move if needed
+        except Exception as exc:
+            logger.exception("[disc] replace_with_bot failed  room=%.8s: %s", room_id, exc)
+            return
 
     socketio.emit(
         "player_replaced_with_bot",

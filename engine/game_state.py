@@ -158,11 +158,14 @@ class GameState:
 
         return moves
 
-    def apply_move(self, move: Move) -> None:
+    def apply_move(self, move: Move, *, validate: bool = True) -> None:
         """
         Apply one move to the state.
+
+        Pass ``validate=False`` only for moves taken straight from
+        ``legal_moves()`` (bot search), to avoid generating them twice.
         """
-        if move not in self.legal_moves():
+        if validate and move not in self.legal_moves():
             raise ValueError(f"Illegal move: {move}")
         
         player = self.players[self.current_player]
@@ -188,8 +191,8 @@ class GameState:
 
         self.move_history.append(move)
 
-        # Switch turn
-        self.current_player = 1 - self.current_player
+        # Switch turn (clockwise; supports 2-player and 2v2 four-player games)
+        self.current_player = (self.current_player + 1) % len(self.players)
 
         # If both hands empty, deal next batch
         self.deal_if_needed()
@@ -279,6 +282,46 @@ class GameState:
 
         return points
 
+    def team_round_points(self) -> List[int]:
+        """Round scoring for 2v2: pool captures by team (seat % 2) and apply the
+        exact same categories as ``round_points``. Returns [team0, team1] where
+        team0 = seats 0 & 2 and team1 = seats 1 & 3."""
+        team_cards: List[List[Card]] = [[], []]
+        team_chk = [0, 0]
+        for p in self.players:
+            team_cards[p.player_id % 2].extend(p.captured_cards)
+            team_chk[p.player_id % 2] += p.chkobbas
+
+        points = [team_chk[0], team_chk[1]]
+
+        # most cards
+        if len(team_cards[0]) > len(team_cards[1]):
+            points[0] += 1
+        elif len(team_cards[1]) > len(team_cards[0]):
+            points[1] += 1
+
+        # most denari
+        den0 = sum(1 for c in team_cards[0] if c.suit == Suit.DENARI)
+        den1 = sum(1 for c in team_cards[1] if c.suit == Suit.DENARI)
+        if den0 > den1:
+            points[0] += 1
+        elif den1 > den0:
+            points[1] += 1
+
+        # 7 of denari
+        seven_denari = Card(Suit.DENARI, Rank.SEVEN)
+        if seven_denari in team_cards[0]:
+            points[0] += 1
+        elif seven_denari in team_cards[1]:
+            points[1] += 1
+
+        # Tunisian barmila (7s first, then 6s)
+        b0, b1 = tunisian_barmila_points(team_cards[0], team_cards[1])
+        points[0] += b0
+        points[1] += b1
+
+        return points
+
     
 
     def _find_capture_sets(self, played_card: Card) -> List[List[Card]]:
@@ -309,13 +352,11 @@ class GameState:
         """
         True if after this move there will be no cards left in any hand and no deck left.
         Used to avoid counting final sweep as chkobba.
+
+        Note: called from apply_move *after* the played card left the current
+        player's hand, so summing all hands as-is gives the post-play total.
         """
-        current = self.players[self.current_player]
-        remaining_in_current_hand_after_play = len(current.hand)
-
-        other_player = self.players[1 - self.current_player]
-        total_hands_after_play = remaining_in_current_hand_after_play + len(other_player.hand)
-
+        total_hands_after_play = sum(len(p.hand) for p in self.players)
         return total_hands_after_play == 0 and len(self.deck) == 0
 
     def _collect_remaining_table_cards(self) -> None:
@@ -436,6 +477,29 @@ def create_initial_state(seed: Optional[int] = None) -> GameState:
     cut_index = choose_opening_cut_index(rng, len(deck))
     keep_cut = bool(rng.getrandbits(1))
     return apply_opening_deal_from_cut(deck, cut_index, keep_cut, cutter_seat=0)
+
+def create_team_initial_state(seed: Optional[int] = None, opener: int = 0) -> GameState:
+    """Build a fully dealt 2v2 round: 4 players (teams = seat % 2), 3 cards each,
+    4 on the table. 40 = 4 + 3×4 + two later re-deals of 12. No cut ceremony —
+    the deal is straight from a shuffled deck, *opener* plays first."""
+    rng = random.Random(seed)
+    deck = full_deck()
+    rng.shuffle(deck)
+
+    players = [PlayerState(player_id=i) for i in range(4)]
+    table_cards = [deck.pop(0) for _ in range(4)]
+    for _ in range(3):
+        for p in players:
+            p.hand.append(deck.pop(0))
+
+    return GameState(
+        players=players,
+        table_cards=table_cards,
+        deck=deck,
+        current_player=opener % 4,
+        last_capturer=None,
+    )
+
 
 def count_rank(cards: List[Card], rank: Rank) -> int:
         return sum(1 for c in cards if c.rank == rank)

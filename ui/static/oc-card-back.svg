@@ -1,39 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 290" preserveAspectRatio="xMidYMid slice">
-  <!-- Orchom Chkobba — original card back design -->
-  <!-- Authentic Tunisian playing-card style with OC monogram -->
-  
+  <!-- Orchom Chkobba card back: crimson field, gold zellige lattice, OC medallion -->
   <defs>
-    <pattern id="ocPattern" x="0" y="0" width="50" height="58" patternUnits="userSpaceOnUse">
-      <!-- Cream cell background -->
-      <rect width="50" height="58" fill="#faf6ed"/>
-      
-      <g fill="#c1272d">
-        <!-- Top/bottom diamonds (vertical star points) -->
-        <polygon points="25,0 30,6 25,12 20,6"/>
-        <polygon points="25,46 30,52 25,58 20,52"/>
-        
-        <!-- Left/right diamonds (horizontal star points) -->
-        <polygon points="0,29 6,24 12,29 6,34"/>
-        <polygon points="38,29 44,24 50,29 44,34"/>
-        
-        <!-- Corner triangles (form bowtie X shapes when tiled) -->
-        <polygon points="0,0 8,6 0,12"/>
-        <polygon points="50,0 42,6 50,12"/>
-        <polygon points="0,46 8,52 0,58"/>
-        <polygon points="50,46 42,52 50,58"/>
-        
-        <!-- Central OC monogram -->
-        <text x="25" y="34" text-anchor="middle"
-              font-family="Georgia, 'Times New Roman', serif"
-              font-size="14" font-weight="700"
-              letter-spacing="0">OC</text>
+    <linearGradient id="field" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a3222b"/>
+      <stop offset="1" stop-color="#6d1119"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f4dc8c"/>
+      <stop offset="1" stop-color="#c79a35"/>
+    </linearGradient>
+    <pattern id="zellige" x="28" y="29" width="36" height="36" patternUnits="userSpaceOnUse">
+      <g fill="none" stroke="#e7c564" stroke-width="1.3" opacity=".5">
+        <rect x="9" y="9" width="18" height="18"/>
+        <rect x="9" y="9" width="18" height="18" transform="rotate(45 18 18)"/>
+        <path d="M0 18H5.3 M30.7 18H36 M18 0V5.3 M18 30.7V36"/>
       </g>
+      <circle cx="0" cy="0" r="2.4" fill="#e7c564" opacity=".45"/>
+      <circle cx="36" cy="0" r="2.4" fill="#e7c564" opacity=".45"/>
+      <circle cx="0" cy="36" r="2.4" fill="#e7c564" opacity=".45"/>
+      <circle cx="36" cy="36" r="2.4" fill="#e7c564" opacity=".45"/>
     </pattern>
   </defs>
-  
-  <!-- Dark border frame -->
-  <rect x="0" y="0" width="200" height="290" rx="10" fill="#0a0a0a"/>
-  
-  <!-- Pattern fill inside the border -->
-  <rect x="4" y="4" width="192" height="282" rx="7" fill="url(#ocPattern)"/>
+
+  <rect width="200" height="290" rx="13" fill="#f7efdc"/>
+  <rect x="9" y="9" width="182" height="272" rx="8" fill="url(#field)"/>
+  <rect x="9" y="9" width="182" height="272" rx="8" fill="url(#zellige)"/>
+  <rect x="17" y="17" width="166" height="256" rx="5" fill="none" stroke="url(#gold)" stroke-width="2.5"/>
+
+  <g transform="translate(100 145)">
+    <g fill="#7c141d" stroke="url(#gold)" stroke-width="3">
+      <rect x="-34" y="-34" width="68" height="68"/>
+      <rect x="-34" y="-34" width="68" height="68" transform="rotate(45)"/>
+    </g>
+    <circle r="31" fill="#7c141d" stroke="url(#gold)" stroke-width="2"/>
+    <text y="11" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif"
+          font-size="31" font-weight="700" fill="url(#gold)">OC</text>
+  </g>
 </svg>

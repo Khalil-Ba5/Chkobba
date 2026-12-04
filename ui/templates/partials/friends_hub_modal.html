@@ -53,13 +53,18 @@
         }).then(function(r){ return r.json().then(function(d){ return {ok: r.ok, data: d}; }); });
     }
 
+    function esc(s){
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
     function renderPlayerAvatar(f){
         if (f.avatar_url) {
-            return '<img class="avatar-img avatar-lg" src="'+f.avatar_url+'" alt="">';
+            return '<img class="avatar-img avatar-lg" src="'+esc(f.avatar_url)+'" alt="">';
         }
         var initial = f.avatar_initial || '?';
         var color = f.avatar_color || '#888';
-        return '<span class="avatar-dot avatar-lg" style="background:'+color+'">'+initial+'</span>';
+        return '<span class="avatar-dot avatar-lg" style="background:'+esc(color)+'">'+esc(initial)+'</span>';
     }
 
     function renderIncomingRow(req){
@@ -69,7 +74,7 @@
         row.className = 'friends-hub-row';
         row.innerHTML =
             '<div class="friends-hub-player">'+renderPlayerAvatar(from)+
-            '<span class="friends-hub-name">'+name+'</span></div>'+
+            '<span class="friends-hub-name">'+esc(name)+'</span></div>'+
             '<div class="friends-hub-actions">'+
             '<button type="button" class="btn-deal friends-hub-accept" data-request-id="'+req.request_id+'">Accept</button>'+
             '<button type="button" class="btn-deal btn-secondary friends-hub-decline" data-request-id="'+req.request_id+'">Decline</button>'+
@@ -100,7 +105,7 @@
         row.className = 'friends-hub-row';
         row.innerHTML =
             '<div class="friends-hub-player">'+renderPlayerAvatar(to)+
-            '<span class="friends-hub-name">'+name+'</span></div>'+
+            '<span class="friends-hub-name">'+esc(name)+'</span></div>'+
             '<span class="friends-hub-pending">Pending</span>';
         return row;
     }
@@ -110,7 +115,7 @@
         row.className = 'friends-hub-row';
         row.innerHTML =
             '<div class="friends-hub-player">'+renderPlayerAvatar(f)+
-            '<span class="friends-hub-name">'+(f.display_name || 'Friend')+'</span></div>';
+            '<span class="friends-hub-name">'+esc(f.display_name || 'Friend')+'</span></div>';
         return row;
     }
 

@@ -18,6 +18,7 @@ Public surface
 from __future__ import annotations
 
 import hashlib
+import re
 
 
 def format_player_number(player_number: int) -> str:
@@ -75,6 +76,11 @@ _BLOCKED: frozenset[str] = frozenset({
 
 
 def is_clean(name: str) -> bool:
-    """Return True when *name* contains no blocked words (case-insensitive)."""
-    lower = name.lower()
-    return not any(w in lower for w in _BLOCKED)
+    """Return True when *name* is free of blocked words and HTML brackets.
+
+    Words are matched whole, so names like "Hassan" are allowed.
+    """
+    if "<" in name or ">" in name:
+        return False
+    words = re.findall(r"[a-z]+", name.lower())
+    return not any(w in _BLOCKED for w in words)

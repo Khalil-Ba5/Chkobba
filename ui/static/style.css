@@ -30,10 +30,24 @@ html { height: 100%; }
     --trans:      .15s ease;
     /* Card dimensions — single source of truth so face-up, face-down, piles
        and the bot's flipping/played cards all stay in sync (no size "pop"). */
-    --card-w:      76px; --card-h:      108px;
-    --card-back-w: 52px; --card-back-h: 74px;
-    /* Wood table photo — Unsplash (Zoshua Colah), Unsplash License */
-    --wood-texture: url('https://images.unsplash.com/photo-1763392199096-6efd9d28d8cc?auto=format&fit=crop&w=1920&q=75');
+    --card-w:      116px; --card-h:      164px;
+    --card-back-w: 78px; --card-back-h: 110px;
+    /* Wood table photo — Unsplash (Zoshua Colah), Unsplash License.
+       Self-hosted so the table never depends on a third-party CDN. */
+    --wood-texture: url('/static/img/wood-table.jpg');
+}
+
+/* Shorter windows scale the whole card system down so the fixed near-square
+   table always fits its two rows — nothing ever clips. Every card-derived
+   size (zones, felt minimum, pips, piles) follows these vars automatically. */
+@media (max-height: 980px) {
+    :root { --card-w: 100px; --card-h: 141px; --card-back-w: 68px; --card-back-h: 96px; }
+}
+@media (max-height: 840px) {
+    :root { --card-w: 88px; --card-h: 124px; --card-back-w: 60px; --card-back-h: 84px; }
+}
+@media (max-height: 730px) {
+    :root { --card-w: 76px; --card-h: 108px; --card-back-w: 52px; --card-back-h: 74px; }
 }
 
 /* ─── Base ─── */
@@ -52,11 +66,12 @@ body {
 body.session-game {
     background-color: #161008;
     background-image:
+        radial-gradient(ellipse 95% 90% at 50% 38%, transparent 50%, rgba(0,0,0,.5) 100%),
         linear-gradient(165deg, rgba(32, 18, 12, 0.88) 0%, rgba(24, 14, 9, 0.55) 42%, rgba(18, 10, 6, 0.78) 100%),
         var(--wood-texture);
-    background-size: cover, cover;
-    background-position: center, center;
-    background-attachment: fixed, fixed;
+    background-size: cover, cover, cover;
+    background-position: center, center, center;
+    background-attachment: fixed, fixed, fixed;
 }
 body.session-game .hud {
     background: rgba(18, 10, 6, 0.93);
@@ -64,6 +79,14 @@ body.session-game .hud {
 }
 button, a { font: inherit; cursor: pointer; text-decoration: none; }
 button { border: none; outline: none; }
+/* Keyboard focus: restore a visible ring (outline:none above kills the default). */
+button:focus-visible,
+a:focus-visible,
+.card:focus-visible,
+[tabindex]:focus-visible {
+    outline: 2px solid var(--gold) !important;
+    outline-offset: 2px;
+}
 .inl { display: inline; }
 
 /* ════════════════════════════════════════
@@ -255,6 +278,49 @@ a.hud-user-menu-item { text-decoration: none; }
 .bot-mood { font-style: normal; margin-right: .2rem; }
 
 /* ════════════════════════════════════════
+   INLINE SVG ICONS (replace emoji chrome)
+════════════════════════════════════════ */
+.ic { vertical-align: -3px; flex-shrink: 0; }
+.ic-inline { margin-right: .35rem; vertical-align: -2px; }
+.modal-icon .ic { display: inline-block; }
+.modal-icon.ic-gold, .ic-gold { color: var(--gold); }
+.modal-icon.ic-muted, .ic-muted { color: var(--muted); }
+.room-full-icon .ic, .disc-icon .ic { color: currentColor; }
+
+/* Difficulty dots — crisp CSS circles instead of platform emoji */
+.diff-dot {
+    display: inline-block;
+    width: 20px; height: 20px; border-radius: 50%;
+    box-shadow: inset 0 -3px 6px rgba(0,0,0,.35), 0 1px 3px rgba(0,0,0,.4);
+}
+.diff-dot.easy   { background: #3fbf6f; }
+.diff-dot.medium { background: #e8983a; }
+.diff-dot.hard   { background: #d84545; }
+
+/* Sound buttons: one button, two icons, .is-muted flips them */
+#sound-btn .ic-volume-off, #team-sound-btn .ic-volume-off { display: none; }
+#sound-btn.is-muted .ic-volume-on, #team-sound-btn.is-muted .ic-volume-on { display: none; }
+#sound-btn.is-muted .ic-volume-off, #team-sound-btn.is-muted .ic-volume-off { display: block; }
+#sound-btn.is-muted, #team-sound-btn.is-muted { color: var(--muted); }
+
+/* 2v2 match-over icon: .lose on the overlay flips trophy -> frown */
+#team-match-over .tmo-lose { display: none; }
+#team-match-over.lose .tmo-win { display: none; }
+#team-match-over.lose .tmo-lose { display: inline; }
+
+/* Empty capture piles show a subtle ghost slot (the space reads intentional,
+   and the first capture visibly "fills" it) */
+.cap-pile::after {
+    content: '';
+    position: absolute; top: 0; left: 0;
+    width: var(--card-back-w); height: var(--card-back-h);
+    border: 1.5px dashed rgba(255,255,255,.14);
+    border-radius: 8px;
+    pointer-events: none;
+}
+.cap-pile:has(.pile-card)::after { display: none; }
+
+/* ════════════════════════════════════════
    FLASH MESSAGES
 ════════════════════════════════════════ */
 .flashes {
@@ -283,7 +349,7 @@ a.hud-user-menu-item { text-decoration: none; }
     flex: 1;
     display: flex; align-items: center; justify-content: center;
     position: relative; overflow: hidden;
-    padding: 2rem 1rem;
+    padding: 1.25rem 1rem;
 }
 
 .landing-glow {
@@ -294,7 +360,7 @@ a.hud-user-menu-item { text-decoration: none; }
 
 .landing-content {
     position: relative; z-index: 1;
-    display: flex; flex-direction: column; align-items: center; gap: 2rem;
+    display: flex; flex-direction: column; align-items: center; gap: 1.3rem;
     width: 100%; max-width: 480px;
 }
 
@@ -343,7 +409,9 @@ a.hud-user-menu-item { text-decoration: none; }
     cursor: default;
     margin: 0 -8px;
 }
-.prev-card:hover { transform: rotate(var(--r,0deg)) translateY(calc(var(--y,0) - 14px)); }
+@media (hover: hover) {
+    .prev-card:hover { transform: rotate(var(--r,0deg)) translateY(calc(var(--y,0) - 14px)); }
+}
 .prev-card.red-suit { color: var(--card-red); }
 
 /* Landing form box */
@@ -355,9 +423,9 @@ a.hud-user-menu-item { text-decoration: none; }
     background: rgba(0,0,0,.25);
     border: 1px solid rgba(255,215,0,.2);
     border-radius: 20px;
-    padding: 2rem;
+    padding: 1.4rem 1.6rem 1.5rem;
     backdrop-filter: blur(10px);
-    display: flex; flex-direction: column; align-items: center; gap: 1.2rem;
+    display: flex; flex-direction: column; align-items: center; gap: .9rem;
 }
 
 .landing-box form {
@@ -402,7 +470,7 @@ a.hud-user-menu-item { text-decoration: none; }
 .target-opt input { display: none; }
 .target-opt .opt-val {
     display: flex; flex-direction: column; align-items: center;
-    width: 80px; padding: .9rem .5rem .5rem;
+    width: 70px; padding: .7rem .45rem .45rem;
     border-radius: 14px;
     background: var(--surface);
     border: 2px solid var(--border);
@@ -442,7 +510,7 @@ a.hud-user-menu-item { text-decoration: none; }
     min-height: 0;
     padding: .5rem .75rem;
     gap: .5rem;
-    max-width: 800px;
+    max-width: 1400px;
     width: 100%;
     margin: 0 auto;
     contain: layout style;
@@ -455,7 +523,7 @@ a.hud-user-menu-item { text-decoration: none; }
     flex-direction: column;
     min-height: 0;
     width: 100%;
-    max-width: 800px;
+    max-width: 1400px;
     margin: 0 auto;
     position: relative;
 }
@@ -469,27 +537,63 @@ body.session-game .felt.chkobba-flash {
     border-color: rgba(255, 214, 140, 0.55);
 }
 .zone {
+    /* Scene-first: no panel chrome — the hand and the opponent's backs sit
+       directly on the wood, part of the table scene rather than boxed widgets. */
     display: flex; flex-direction: column; gap: .35rem;
     border-radius: 16px;
     padding: .6rem .85rem;
     background: transparent;
-    border: 1px solid rgba(255,255,255,.08);
+    border: none;
     flex-shrink: 0;
     contain: layout style;
-    height: 150px;
+    height: calc(var(--card-h) + 64px);
     overflow: hidden;
+    position: relative;
 }
-.opp-zone    { border-color: rgba(232,136,58,.15); }
-.player-zone { border-color: rgba(255,255,255,.09); }
+/* The opponent strip hugs its content (backs + identity) instead of matching
+   the tall hand zone — the freed vertical space goes to the felt, giving
+   solo/1v1 the same tall near-square table as 2v2. */
+.opp-zone {
+    height: calc(var(--card-back-h) + 30px);
+    min-height: 0;
+    padding-top: .45rem;
+    padding-bottom: .45rem;
+    /* the revealed pending card (full card height) pokes over the felt gap */
+    overflow: visible;
+}
 
-/* Active-turn highlight — instant, no transition */
-.board.player-active .player-zone {
-    border-color: rgba(212,175,55,.35);
-    box-shadow: 0 0 26px rgba(212,175,55,.20);
+/* Turn signal: a warm pool of lamplight under whoever is playing, instead of
+   a border around a box. */
+.player-zone::before,
+.opp-zone::before {
+    content: '';
+    position: absolute;
+    left: 50%; top: 55%;
+    transform: translate(-50%, -50%);
+    width: min(620px, 82%);
+    height: 130%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center,
+        rgba(212,175,55,.32) 0%, rgba(212,175,55,.12) 48%, transparent 72%);
+    opacity: 0;
+    transition: opacity .45s ease;
+    pointer-events: none;
+    z-index: -1;
 }
-.board.bot-active .opp-zone {
-    border-color: rgba(212,175,55,.30);
-    box-shadow: 0 0 26px rgba(212,175,55,.18);
+.board.player-active .player-zone::before,
+.player-zone.your-turn::before,
+.player-zone.seat-active::before { opacity: 1; }
+.board.bot-active .opp-zone::before { opacity: .8; }
+
+/* Hand zone: let the glow breathe and lifted cards poke toward the felt */
+.player-zone { overflow: visible; }
+
+/* Identity clusters read as compact floating chips beside the cards */
+.zone-side .zone-identity {
+    background: rgba(0,0,0,.32);
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 18px;
+    padding: .5rem .85rem .55rem;
 }
 
 .zone-meta {
@@ -587,7 +691,7 @@ body.session-game .felt.chkobba-flash {
     justify-content: center;
     align-items: flex-start;
     align-content: flex-start;
-    min-height: 80px; padding: .15rem 0;
+    min-height: 118px; padding: .15rem 0;
     contain: layout style;
 }
 /* Hide hand cards until JS initializes them (prevents server-render flash) */
@@ -602,6 +706,7 @@ html.chk-opp-first-boot #bot-cards {
 
 /* ── Badges ── */
 .badge {
+    white-space: nowrap;
     padding: .22rem .6rem;
     border-radius: 999px;
     font-size: .7rem; font-weight: 700;
@@ -623,16 +728,38 @@ html.chk-opp-first-boot #bot-cards {
    FELT — green playing surface (table cards only)
 ════════════════════════════════════════ */
 .felt {
-    flex: 1;
+    /* ONE table for every mode: height comes from the viewport only, so it
+       is identical in solo/1v1/2v2 and NEVER changes during play (zone content
+       can no longer reflow it). Width follows at a near-square ratio. */
+    flex: none;
+    height: clamp(calc(2 * var(--card-h) + 104px),
+                  calc(100vh - var(--card-h) - var(--card-back-h) - 262px), 780px);
+    height: clamp(calc(2 * var(--card-h) + 104px),
+                  calc(100dvh - var(--card-h) - var(--card-back-h) - 262px), 780px);
+    aspect-ratio: 1.7 / 1;
+    width: auto;
+    /* Never narrower than the five table columns need - otherwise columns
+       wrap and clip. The 100% cap keeps narrow screens (phones) safe. */
+    min-width: min(calc(5 * var(--card-w) + 184px), 100%);
+    max-width: min(1400px, 100%);
+    align-self: center;
     position: relative;
     display: flex; align-items: center; justify-content: center;
     border-radius: 28px;
-    background: radial-gradient(ellipse 80% 70% at 50% 50%, #1a4d33 0%, #123d28 55%, var(--felt-deep) 100%);
-    border: 2px solid rgba(255,255,255,.07);
+    /* Layered surface: warm light pool + felt gradient on the playing area
+       (padding-box), and a WOODEN RAIL on the border ring (border-box) — the
+       felt sits inside a real table rim. */
+    background:
+        radial-gradient(ellipse 62% 48% at 50% 22%, rgba(255,250,225,.075) 0%, rgba(255,250,225,.028) 45%, transparent 68%) padding-box,
+        radial-gradient(ellipse 80% 70% at 50% 50%, #1a4d33 0%, #123d28 55%, var(--felt-deep) 100%) padding-box,
+        linear-gradient(rgba(46,26,14,.38), rgba(24,13,7,.62)) border-box,
+        var(--wood-texture) center / cover border-box;
+    border: 11px solid transparent;
     box-shadow:
-        inset 0 0 70px rgba(0,0,0,.5),
-        0 8px 32px rgba(0,0,0,.5);
-    min-height: 220px;
+        inset 0 0 0 1px rgba(212,175,55,.22),
+        inset 0 -18px 50px rgba(0,0,0,.35),
+        inset 0 0 80px rgba(0,0,0,.5),
+        0 10px 34px rgba(0,0,0,.55);
     overflow: hidden;
     contain: layout style;
     flex-shrink: 0;
@@ -649,6 +776,23 @@ html.chk-opp-first-boot #bot-cards {
     border-radius: 23px;
     border: 1px solid rgba(201,168,76,.15);
     pointer-events: none;
+}
+
+/* ── 2.5D table ──
+   The felt tilts back like a real table surface (hinged at its bottom edge);
+   cards on it lie in that plane. Perspective lives ON the felt's transform —
+   a parent `perspective` would become the containing block for fixed overlays
+   (cut-choice, modals) and break them. Remove `table-3d` from <body> to
+   disable, or tune the two numbers below. */
+body.table-3d .felt {
+    transform: perspective(1300px) rotateX(7.5deg);
+    transform-origin: 50% 100%;
+}
+
+@media (max-width: 600px) {
+    /* Slightly gentler on small screens: less height to spare, and steep
+       tilt hurts readability of the top row of cards. */
+    body.table-3d .felt { transform: perspective(1100px) rotateX(5.5deg); }
 }
 
 .felt-label {
@@ -697,6 +841,7 @@ html.chk-opp-first-boot #bot-cards {
 }
 
 /* ── SocketIO connection status dot (Phase 3) ── */
+body:not(.session-game) .hud .conn-dot { display: none; }
 .conn-dot {
     display: inline-block;
     width: 8px; height: 8px; border-radius: 50%;
@@ -725,8 +870,8 @@ html.chk-opp-first-boot #bot-cards {
 /* ── Shared small card-back override (deck pile + captured piles) ── */
 /* Applies on top of .card-back — keeps the same design at a smaller scale */
 .pile-card {
-    width: 28px !important;
-    height: 40px !important;
+    width: 34px !important;
+    height: 48px !important;
     border-radius: 5px !important;
     position: absolute;
     box-shadow: 0 2px 5px rgba(0,0,0,.55) !important;
@@ -742,7 +887,7 @@ html.chk-opp-first-boot #bot-cards {
 /* Extra room so the fanned cards (which spread up-left) aren't clipped */
 .deck-stack {
     position: relative;
-    width: 52px; height: 56px;
+    width: 62px; height: 66px;
 }
 /* Cards are stacked bottom-right → top-left so they fan inward toward the table,
    away from the right/bottom edge where overflow:hidden would clip them. */
@@ -811,7 +956,8 @@ html.chk-opp-first-boot #bot-cards {
 /* ── Captured pile in bot / player zones ── */
 .cap-pile {
     position: relative;
-    width: 68px; height: 82px;
+    width: calc(var(--card-back-w) + 20px);
+    height: calc(var(--card-back-h) + 14px);
     flex-shrink: 0;
 }
 /* pile-cards inside .cap-pile are card-back size — override the tiny pile-card rule */
@@ -861,7 +1007,7 @@ html.chk-opp-first-boot #bot-cards {
     align-items: center;
     gap: 14px;
     flex-shrink: 0;
-    min-width: 76px;
+    min-width: var(--card-w);
 }
 /* Invisible placeholder that keeps column width when a card is captured */
 .card-spacer {
@@ -883,7 +1029,7 @@ html.chk-opp-first-boot #bot-cards {
 .card {
     width: var(--card-w); height: var(--card-h);
     border-radius: 10px;
-    background: var(--card-bg);
+    background: linear-gradient(158deg, #fffdf8 0%, var(--card-bg) 55%, #f1e8d3 100%);
     border: 1px solid #cfc4b0;
     outline: 1.5px solid rgba(0,0,0,.06);
     outline-offset: -4px;
@@ -903,8 +1049,8 @@ html.chk-opp-first-boot #bot-cards {
 
 /* Corner layout (set by JS enhancer) */
 .c-tl {
-    position: absolute; top: 5px; left: 6px;
-    font-size: .82rem; font-weight: 900; line-height: 1.15;
+    position: absolute; top: 6px; left: 9px;
+    font-size: calc(var(--card-h) * 0.125); font-weight: 900; line-height: 1;
     text-align: center;
 }
 .c-tl br + * { font-size: .72rem; }
@@ -916,9 +1062,58 @@ html.chk-opp-first-boot #bot-cards {
     opacity: .9;
     pointer-events: none;
 }
+
+/* ── Real card faces ─────────────────────────────────────────────────────
+   Number cards (A,2–7) carry proper pip arrangements — bottom pips inverted,
+   exactly like a physical deck. Courts (J/Q/K) get an ornamental double frame.
+   Positions are percentages of the pip area, so every card size just works. */
+.c-pips {
+    position: absolute; inset: 15% 20%;
+    pointer-events: none;
+}
+.c-pips .pip {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-style: normal; font-size: calc(var(--card-h) * 0.185); line-height: 1;
+    opacity: .92;
+}
+.pips-1 .pip:nth-child(1) { left: 50%; top: 50%; font-size: calc(var(--card-h) * 0.39); }
+.pips-2 .pip:nth-child(1) { left: 50%; top: 16%; }
+.pips-2 .pip:nth-child(2) { left: 50%; top: 84%; transform: translate(-50%,-50%) rotate(180deg); }
+.pips-3 .pip:nth-child(1) { left: 50%; top: 14%; }
+.pips-3 .pip:nth-child(2) { left: 50%; top: 50%; }
+.pips-3 .pip:nth-child(3) { left: 50%; top: 86%; transform: translate(-50%,-50%) rotate(180deg); }
+.pips-4 .pip:nth-child(1) { left: 26%; top: 17%; }
+.pips-4 .pip:nth-child(2) { left: 74%; top: 17%; }
+.pips-4 .pip:nth-child(3) { left: 26%; top: 83%; transform: translate(-50%,-50%) rotate(180deg); }
+.pips-4 .pip:nth-child(4) { left: 74%; top: 83%; transform: translate(-50%,-50%) rotate(180deg); }
+.pips-5 .pip:nth-child(1) { left: 26%; top: 17%; }
+.pips-5 .pip:nth-child(2) { left: 74%; top: 17%; }
+.pips-5 .pip:nth-child(3) { left: 50%; top: 50%; }
+.pips-5 .pip:nth-child(4) { left: 26%; top: 83%; transform: translate(-50%,-50%) rotate(180deg); }
+.pips-5 .pip:nth-child(5) { left: 74%; top: 83%; transform: translate(-50%,-50%) rotate(180deg); }
+.pips-6 .pip:nth-child(1) { left: 26%; top: 16%; }
+.pips-6 .pip:nth-child(2) { left: 74%; top: 16%; }
+.pips-6 .pip:nth-child(3) { left: 26%; top: 50%; }
+.pips-6 .pip:nth-child(4) { left: 74%; top: 50%; }
+.pips-6 .pip:nth-child(5) { left: 26%; top: 84%; transform: translate(-50%,-50%) rotate(180deg); }
+.pips-6 .pip:nth-child(6) { left: 74%; top: 84%; transform: translate(-50%,-50%) rotate(180deg); }
+.pips-7 .pip:nth-child(1) { left: 26%; top: 16%; }
+.pips-7 .pip:nth-child(2) { left: 74%; top: 16%; }
+.pips-7 .pip:nth-child(3) { left: 50%; top: 33%; }
+.pips-7 .pip:nth-child(4) { left: 26%; top: 50%; }
+.pips-7 .pip:nth-child(5) { left: 74%; top: 50%; }
+.pips-7 .pip:nth-child(6) { left: 26%; top: 84%; transform: translate(-50%,-50%) rotate(180deg); }
+.pips-7 .pip:nth-child(7) { left: 74%; top: 84%; transform: translate(-50%,-50%) rotate(180deg); }
+
+
+@media (max-width: 600px) {
+}
+@media (max-width: 380px) {
+}
 .c-br {
-    position: absolute; bottom: 5px; right: 6px;
-    font-size: .82rem; font-weight: 900; line-height: 1.15;
+    position: absolute; bottom: 6px; right: 9px;
+    font-size: calc(var(--card-h) * 0.125); font-weight: 900; line-height: 1;
     text-align: center;
     transform: rotate(180deg);
     transform-origin: center center;
@@ -928,17 +1123,45 @@ html.chk-opp-first-boot #bot-cards {
 
 /* Selectable */
 .card.selectable { cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
-.card.selectable:hover {
-    transform: translateY(-10px) scale(1.04);
-    box-shadow: 0 16px 32px rgba(0,0,0,.4);
-    z-index: 10;
+
+/* Hand fan: each card gets --fr (rotation) and --fy (sag) from the builder so
+   the hand arcs like physically held cards. All interaction states compose
+   with the fan so cards lift/press along their own angle. */
+.hand-card {
+    transform: rotate(var(--fr, 0deg)) translateY(var(--fy, 0px));
+    transform-origin: 50% 120%;
+}
+
+/* Hover lift only on devices with a real pointer — on touch, :hover sticks
+   after the first tap and cards stay floating. */
+@media (hover: hover) {
+    .card.selectable:hover {
+        transform: translateY(-10px) scale(1.04);
+        box-shadow: 0 16px 32px rgba(0,0,0,.4);
+        z-index: 10;
+    }
+    .hand-card.selectable:hover {
+        transform: rotate(var(--fr, 0deg)) translateY(calc(var(--fy, 0px) - 12px)) scale(1.05);
+        box-shadow: 0 16px 32px rgba(0,0,0,.4);
+        z-index: 10;
+    }
+}
+/* Press-down: the card physically "gives" under the finger/cursor (all devices). */
+.hand-card.selectable:active {
+    transform: rotate(var(--fr, 0deg)) translateY(calc(var(--fy, 0px) + 1px)) scale(.965);
+    box-shadow: 0 1px 0 #d0d0d0, 0 3px 8px rgba(0,0,0,.35);
+    transition-duration: .06s;
+}
+.felt-cards .table-card.selectable:active {
+    transform: rotate(var(--rx, 0deg)) translate(var(--tx, 0px), var(--ty, 0px)) scale(.955);
+    transition-duration: .06s;
 }
 
 /* Hand card selected */
 .hand-card.selected {
     outline: 3px solid var(--blue);
     background: linear-gradient(145deg, #e6f2fc, #eef7fa);
-    transform: translateY(-12px);
+    transform: rotate(var(--fr, 0deg)) translateY(calc(var(--fy, 0px) - 12px));
     box-shadow: 0 16px 32px rgba(77,171,247,.35);
     z-index: 10;
 }
@@ -952,10 +1175,12 @@ html.chk-opp-first-boot #bot-cards {
     transform: rotate(var(--rx, 0deg)) translate(var(--tx, 0px), var(--ty, 0px));
     transition: box-shadow .18s ease, outline .1s ease;
 }
-.felt-cards .table-card.selectable:hover {
-    transform: rotate(var(--rx, 0deg)) translate(var(--tx, 0px), calc(var(--ty, 0px) - 11px)) scale(1.06);
-    box-shadow: 0 16px 28px rgba(0,0,0,.55);
-    z-index: 10;
+@media (hover: hover) {
+    .felt-cards .table-card.selectable:hover {
+        transform: rotate(var(--rx, 0deg)) translate(var(--tx, 0px), calc(var(--ty, 0px) - 11px)) scale(1.06);
+        box-shadow: 0 16px 28px rgba(0,0,0,.55);
+        z-index: 10;
+    }
 }
 
 /* Valid capture glow */
@@ -1154,7 +1379,7 @@ html.chk-opp-first-boot #bot-cards {
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 12px;
     margin: 0 .75rem;
-    max-width: 800px;
+    max-width: 1400px;
     width: calc(100% - 1.5rem);
     align-self: center;
 }
@@ -1208,7 +1433,9 @@ html.chk-opp-first-boot #bot-cards {
 
 /* ── Last-move window: most recent play with real card faces ── */
 .last-move-window {
-    position: fixed; right: 12px; top: 60px; z-index: 320;
+    /* Below the HUD (100) so the user dropdown — which opens in this exact
+       corner — always renders above the window. */
+    position: fixed; right: 12px; top: 60px; z-index: 90;
     background: rgba(20, 12, 6, .82);
     backdrop-filter: blur(8px);
     border: 1px solid rgba(255,255,255,.12);
@@ -1263,6 +1490,188 @@ html.chk-opp-first-boot #bot-cards {
     .lmw-card .lmw-r { font-size: .72rem; }
     .lmw-cap .lmw-card { width: 23px; height: 33px; }
     .lmw-sep { margin: .25rem 0 .15rem; }
+}
+
+/* ════════════════════════════════════════
+   2 vs 2 TEAM MODE
+════════════════════════════════════════ */
+.team-mode-tag {
+    font-size: .68rem; font-weight: 800;
+    letter-spacing: .1em; text-transform: uppercase;
+    color: var(--gold-light);
+    border: 1px solid var(--gold-dim);
+    border-radius: 999px;
+    padding: .18rem .6rem;
+    flex-shrink: 0;
+}
+/* The solo HUD lets the "you" pill stretch (it holds a long name there);
+   in team mode it's just "Us 0" — keep it compact. */
+.team-scores .hud-score.you { flex: 0 0 auto; }
+.team-board { max-width: 1460px; gap: .45rem; }
+
+/* Top: partner across the table, opponents' pile in the corner */
+.team-row-top {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    flex-shrink: 0;
+    position: relative;
+    min-height: 96px;
+}
+.team-row-top .team-cap-them {
+    position: absolute;
+    right: .5rem; top: 50%;
+    transform: translateY(-50%);
+}
+
+/* Middle band: left seat | felt | right seat — a real 4-seat table */
+.team-row-mid {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: .45rem;
+    flex: 1;
+    min-height: 0;
+}
+.team-felt { min-width: 0; }
+
+/* ── Seats ── */
+.team-seat {
+    position: relative;
+    display: flex; flex-direction: column; align-items: center;
+    gap: .3rem;
+    padding: .5rem .55rem .6rem;
+    border-radius: 16px;
+    background: rgba(255,255,255,.035);
+    border: 1px solid rgba(255,255,255,.09);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+    overflow: visible;
+    transition: border-color .25s ease, box-shadow .25s ease;
+}
+.team-seat.team-partner {
+    border-color: rgba(93,235,138,.22);
+    min-width: 270px;
+    flex-direction: row;
+    align-items: center;
+    gap: .8rem;
+    padding: .5rem .9rem;
+}
+.team-partner .seat-head {
+    display: flex; align-items: center; gap: .55rem;
+}
+.team-partner .seat-titles {
+    display: flex; flex-direction: column; align-items: flex-start; gap: .1rem;
+}
+.team-seat.seat-active {
+    border-color: rgba(212,175,55,.55);
+    box-shadow: 0 0 22px rgba(212,175,55,.22), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.team-seat.seat-active .team-avatar {
+    box-shadow: 0 0 0 2px var(--gold), 0 2px 10px rgba(0,0,0,.5);
+}
+
+.team-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: .95rem; color: #fff;
+    box-shadow: 0 0 0 2px rgba(255,255,255,.14), 0 2px 8px rgba(0,0,0,.45);
+    flex-shrink: 0;
+    transition: box-shadow .25s ease;
+}
+.team-name {
+    font-size: .68rem; font-weight: 700;
+    letter-spacing: .05em; text-transform: uppercase;
+    white-space: nowrap;
+}
+.team-name.team-opp  { color: var(--orange); }
+.team-name.team-ally { color: var(--green); }
+.team-tag {
+    font-size: .58rem; color: var(--muted);
+    text-transform: none; letter-spacing: .02em;
+}
+.seat-status { min-height: 1rem; display: flex; align-items: center; }
+.seat-status .badge { font-size: .56rem; padding: .1rem .4rem; }
+
+/* Partner's backs: horizontal overlap */
+.seat-cards {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 72px;
+}
+.seat-cards .card-back {
+    width: 48px; height: 68px; border-radius: 7px;
+    margin-left: -24px;
+    box-shadow: 0 2px 6px rgba(0,0,0,.5);
+}
+.seat-cards .card-back:first-child { margin-left: 0; }
+
+/* Side seats: narrow columns flanking the felt, backs rotated as if the
+   player is sitting at that side of the table. */
+.team-seat.team-side {
+    width: 104px;
+    flex-shrink: 0;
+    align-self: center;          /* hug content beside the felt, not a full-height column */
+    justify-content: center;
+    padding: .6rem .15rem .7rem;
+    gap: .35rem;
+}
+.team-side .seat-cards {
+    flex-direction: column;
+    min-height: 0;
+}
+.team-side .seat-cards .card-back {
+    margin-left: 0;
+    margin-top: -34px;
+}
+.team-side .seat-cards .card-back:first-child { margin-top: 0; }
+.team-side-left  .seat-cards .card-back { transform: rotate(90deg); }
+.team-side-right .seat-cards .card-back { transform: rotate(-90deg); }
+
+/* ── Team capture piles: labelled, with chkobba star counter ── */
+.team-cap { position: relative; }
+.team-cap::before {
+    content: attr(data-label);
+    position: absolute; top: -15px; left: 0;
+    font-size: .55rem; font-weight: 800;
+    letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted);
+    opacity: 0;                   /* orphaned label hidden until the pile has cards */
+    transition: opacity .3s ease;
+}
+.team-cap.has-cards::before { opacity: 1; }
+#team-cap-us::before   { color: var(--green); }
+#team-cap-them::before { color: var(--orange); }
+.cap-chk {
+    position: absolute; top: -6px; right: -8px;
+    font-size: .6rem; font-weight: 800;
+    color: var(--gold);
+    background: rgba(0,0,0,.75);
+    border: 1px solid rgba(212,175,55,.45);
+    border-radius: 999px;
+    padding: .05rem .3rem;
+    z-index: 10;
+    line-height: 1.4;
+}
+
+.team-you .zone-hand-row { grid-template-columns: 68px 1fr 88px; }
+.team-you .zone-identity-player { align-items: center; gap: .3rem; }
+.team-hint { margin-top: .3rem; flex-shrink: 0; }
+
+@media (max-width: 600px) {
+    .team-row-mid { gap: .25rem; }
+    .team-row-top { min-height: 84px; }
+    .team-seat { padding: .35rem .25rem .45rem; }
+    .team-seat.team-partner { min-width: 0; padding: .4rem .6rem; gap: .5rem; }
+    .team-seat.team-side { width: 58px; }
+    .team-avatar { width: 30px; height: 30px; font-size: .8rem; }
+    .seat-cards .card-back { width: 27px; height: 39px; margin-left: -14px; }
+    .team-side .seat-cards .card-back { margin-left: 0; margin-top: -20px; }
+    .team-side .seat-cards .card-back:first-child { margin-top: 0; }
+    .seat-cards { min-height: 42px; }
+    .team-name { font-size: .58rem; }
+    .team-you .zone-hand-row { grid-template-columns: 56px 1fr 64px; }
+    /* Narrower felt between the side seats → tighter card spacing */
+    .team-felt .felt-cards { gap: 8px; padding: 1rem .5rem; }
 }
 
 /* ════════════════════════════════════════
@@ -1392,7 +1801,7 @@ html.chk-opp-first-boot #bot-cards {
 }
 .table-status-bar {
     width: 100%;
-    max-width: 800px;
+    max-width: 1400px;
     margin: 0 auto .35rem;
     padding: 0 .5rem;
     display: flex;
@@ -1462,8 +1871,9 @@ html.chk-opp-first-boot #bot-cards {
     position: fixed; inset: 0; z-index: 200;
     background: rgba(0,0,0,.68);
     backdrop-filter: blur(8px);
-    display: flex; align-items: flex-end; justify-content: center;
-    padding: 0 1rem 2rem;
+    display: flex; justify-content: center;
+    padding: 1rem;
+    overflow-y: auto;
     animation: fadeIn .25s ease;
 }
 
@@ -1476,6 +1886,9 @@ html.chk-opp-first-boot #bot-cards {
         ),
         #f4ecd4;
     width: 100%; max-width: 400px;
+    /* Centred both ways; auto margins still let a tall page scroll on short screens. */
+    margin: auto;
+    flex-shrink: 0;
     border-radius: 0 0 8px 8px;
     padding: 2.2rem 1.8rem 1.8rem;
     position: relative;
@@ -1675,7 +2088,10 @@ html.chk-opp-first-boot #bot-cards {
 /* ── Landing identity row ───────────────────────────────────────────────── */
 .landing-identity {
     display: flex; align-items: center; gap: .55rem;
-    margin-bottom: .5rem;
+    background: rgba(0,0,0,.3);
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 999px;
+    padding: .3rem 1rem .3rem .45rem;
 }
 .landing-player-name {
     font-size: .9rem; font-weight: 600; color: var(--gold-light);
@@ -2067,7 +2483,12 @@ html.chk-opp-first-boot #bot-cards {
 
 /* ── Reduce motion ── */
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: .01ms !important; }
+    /* iteration-count clamp is essential: a .01ms INFINITE animation would
+       otherwise restart ~100k times/sec and peg the compositor. */
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+    }
     .card, .modal, .notebook-card, .overlay, .chk-particle, .chkobba-text, .hint-bar, .felt {
         transition-duration: .01ms !important;
     }
@@ -2124,11 +2545,12 @@ html.chk-opp-first-boot #bot-cards {
 .btn-mp:active { transform: translateY(0); }
 
 .btn-mp-primary {
-    background: linear-gradient(135deg, #c1272d, #8b0000);
-    color: #faf6ed;
-    box-shadow: 0 4px 18px rgba(139,0,0,.4);
+    background: linear-gradient(135deg, var(--gold), #a8791e);
+    color: #1a0e00;
+    font-weight: 800;
+    box-shadow: 0 6px 20px rgba(201,168,76,.35);
 }
-.btn-mp-primary:hover { box-shadow: 0 6px 24px rgba(139,0,0,.55); }
+.btn-mp-primary:hover { box-shadow: 0 8px 26px rgba(201,168,76,.5); }
 
 .btn-mp-secondary {
     background: rgba(212,175,55,.12);
@@ -3087,3 +3509,351 @@ html.chk-opp-first-boot #bot-cards {
 .leave-game-actions .btn-deal { min-width: 7rem; }
 .leave-game-stay { order: 1; }
 .leave-game-go { order: 2; }
+
+/* ── Card & table polish ─────────────────────────────────────────────── */
+/* Sabaa el haya (7 of Denari) is worth a point on its own: gild it. */
+.card[data-card-str="7♦"]:not(.card-back) {
+    border-color: #c79a35;
+    outline: 2px solid rgba(212,175,55,.75);
+    outline-offset: -5px;
+}
+/* The card just played, waiting in hand for the server to confirm a capture. */
+.hand-card.is-played,
+.hand-card.is-played:hover {
+    transform: rotate(var(--fr, 0deg)) translateY(calc(var(--fy, 0px) - 16px)) scale(1.05);
+    box-shadow: 0 0 0 3px #f0d060, 0 18px 30px rgba(0,0,0,.42);
+    pointer-events: none;
+}
+/* Quieter watermark so it never competes with the cards lying on it. */
+.felt-logo { opacity: .13; }
+/* Empty capture piles: a soft recess instead of a dashed placeholder. */
+.cap-pile::after {
+    border: 1px solid rgba(255,255,255,.06);
+    background: rgba(0,0,0,.14);
+    box-shadow: inset 0 2px 8px rgba(0,0,0,.25);
+}
+/* Side seats: splay the backs so three cards read as three, not one block. */
+.team-side .seat-cards .card-back { margin-top: -28px; }
+.team-side .seat-cards .card-back:first-child { margin-top: 0; }
+.team-side-left  .seat-cards .card-back:nth-child(1) { transform: rotate(81deg); }
+.team-side-left  .seat-cards .card-back:nth-child(3) { transform: rotate(99deg); }
+.team-side-right .seat-cards .card-back:nth-child(1) { transform: rotate(-81deg); }
+.team-side-right .seat-cards .card-back:nth-child(3) { transform: rotate(-99deg); }
+
+/* 2v2 on phones: smaller cards and a felt that shrinks, so both side seats
+   stay on screen (the shared felt is otherwise flex:none). */
+@media (max-width: 600px) {
+    body:has(.team-board) { --card-w: 58px; --card-h: 82px; --card-back-w: 40px; --card-back-h: 56px; }
+    .team-row-mid .team-felt { flex: 1 1 0; width: auto; min-width: 0; aspect-ratio: auto; }
+    .team-felt .felt-cards { gap: 4px; padding: .75rem .25rem; }
+}
+
+@media (max-width: 520px) {
+    body:has(.team-board) .team-mode-tag { display: none; }
+    body:has(.team-board) .team-scores { gap: .25rem; }
+    body:has(.team-board) .team-scores .hud-score { padding-left: .5rem; padding-right: .5rem; }
+    body:has(.team-board) .hud-btn { padding-left: .55rem; padding-right: .55rem; }
+}
+/* Laptop screens around 768px tall: one notch smaller so nothing scrolls. */
+@media (min-width: 601px) and (min-height: 731px) and (max-height: 800px) {
+    :root { --card-w: 82px; --card-h: 116px; --card-back-w: 56px; --card-back-h: 78px; }
+}
+@media (max-width: 600px) {
+    /* Use the whole felt: columns wrap three to a row instead of stacking. */
+    .team-felt .felt-cards { width: 100%; flex-wrap: wrap; justify-content: center; align-content: center; row-gap: 8px; }
+    .team-felt .table-col { gap: 8px; }
+    .team-felt .card-spacer { height: var(--card-h); }
+    .team-felt .table-col:not(:has(.table-card)) { display: none; }
+}
+
+/* ════════════════════════════════════════
+   PHONE TABLE FIT
+   Five columns must sit on one row: a wrapped column made the card layer
+   taller than the felt and cut off the top row.
+════════════════════════════════════════ */
+@media (max-width: 600px) {
+    body:not(:has(.team-board)) .felt-cards {
+        --card-w: min(64px, calc((100vw - 76px) / 5));
+        --card-h: calc(var(--card-w) * 1.44);
+        gap: 6px; padding: .75rem .25rem; align-content: center;
+    }
+}
+
+/* ════════════════════════════════════════
+   CAPTURE PICKER
+════════════════════════════════════════ */
+.capture-picker {
+    position: fixed; left: 50%; transform: translateX(-50%); z-index: 60;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem;
+    width: max-content; max-width: calc(100vw - 16px);
+}
+.capture-option {
+    display: flex; align-items: center; gap: .35rem;
+    min-height: 48px; padding: .4rem .9rem; cursor: pointer;
+    border-radius: 12px; border: 2px solid var(--gold, #d4af37);
+    background: #1f130a; color: #fdf3dd;
+    font: 700 .95rem/1 inherit; font-family: inherit;
+    box-shadow: 0 10px 24px rgba(0,0,0,.55);
+}
+.capture-option[hidden] { display: none; }
+.capture-option:hover, .capture-option:focus-visible { background: #4a3214; }
+.capture-option .cap-verb { font-weight: 600; color: #e6cf9c; margin-right: .1rem; }
+.capture-option .cap-card {
+    padding: .3rem .4rem; border-radius: 6px; background: #fffdf8; color: #16110d; font-size: 1rem;
+}
+.capture-option .cap-card.red { color: #b3261e; }
+.table-card.group-preview { outline: 3px solid #ffd76a; outline-offset: 2px; }
+.table-card.group-dim { opacity: .4; }
+
+/* ════════════════════════════════════════
+   TURN CLOCK (1v1)
+════════════════════════════════════════ */
+.turn-timer {
+    position: relative; z-index: 1200;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    margin: 4px auto 0; padding: 5px 14px 7px; width: max-content; min-width: 170px;
+    border-radius: 10px; background: rgba(20,12,6,.88);
+    color: #f3e3bf; font-size: .82rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.turn-timer.hidden { display: none; }
+.turn-timer-track { display: block; width: 100%; height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); overflow: hidden; }
+#turn-timer-fill { display: block; width: 100%; height: 100%; background: #ffb27a; transform-origin: left center; transition: transform .25s linear; }
+.turn-timer.mine #turn-timer-fill { background: #7fe0a8; }
+.turn-timer.urgent { background: #5c150f; color: #fff; }
+.turn-timer.urgent #turn-timer-fill { background: #ffd0c8; }
+.turn-timer.idle { visibility: hidden; }
+@media (max-width: 759px) {
+    /* The 1v1 table gives up the clock's line, so the page never needs to scroll. */
+    body.session-game:has(#turn-timer) .felt {
+        height: clamp(calc(2 * var(--card-h) + 104px),
+                      calc(100dvh - var(--card-h) - var(--card-back-h) - 306px), 780px);
+    }
+}
+@media (min-width: 760px) {
+    /* Room to spare beside the scores: the clock takes no height at all. */
+    .table-status-bar { position: relative; }
+    .turn-timer { position: absolute; top: 4px; left: calc(50% + 190px); margin: 0; }
+}
+
+/* ════════════════════════════════════════
+   TOUCH TARGETS  (44px floor)
+════════════════════════════════════════ */
+.hud .hud-brand { display: inline-flex; align-items: center; min-height: 44px; }
+.hud .hud-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+.hud .hud-icon-btn { width: 44px; height: 44px; min-width: 44px; }
+.hud .hud-user-trigger, .hud-user-menu-item, .btn-deal { min-height: 44px; }
+.hud-user-menu-item { display: flex; align-items: center; }
+.lobby-target-opt { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 44px; min-width: 52px; cursor: pointer; }
+.btn-lobby-join { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+.waiting-invite-url, .btn-copy-invite, .chat-input, .chat-send,
+.name-modal-input, .name-modal-save, .name-modal-cancel { min-height: 44px; }
+.btn-waiting-cancel { min-height: 44px; min-width: 120px; padding: 0 1rem; }
+.player-profile-close { min-width: 44px; min-height: 44px; }
+.landing-name-edit { min-width: 44px; min-height: 44px; margin: -10px -12px -10px -6px; }
+.notebook-card button { min-height: 44px; }
+
+/* ════════════════════════════════════════
+   READABILITY
+════════════════════════════════════════ */
+/* Text sits on solid surfaces, not straight on the wood grain. */
+.waiting-box, .room-full-box { background: rgba(26,15,8,.95); }
+.waiting-box :is(.waiting-invite-label, .waiting-timer-line, .waiting-timer), .room-full-sub { color: #e6d6b4; opacity: 1; }
+.waiting-box :is(.waiting-vs, .waiting-status-msg, .btn-copy-invite, .chat-send) { color: #f2d37a; opacity: 1; }
+.waiting-box .btn-waiting-cancel { color: #ecdcbc; opacity: 1; }
+.waiting-box .waiting-badge.joined { color: #9af2bd; }
+.waiting-box .chat-input::placeholder { color: #bfae8e; opacity: 1; }
+.waiting-box .waiting-player-name { max-width: 100%; white-space: normal; }
+.room-full-sub strong { color: #fff3d6; }
+.landing-divider { color: rgba(250,246,237,.66); }
+.btn-mp-secondary { color: #f4d778; }
+.team-name.team-opp { color: #ffb48a; }
+/* Nothing at the table below 12px. */
+.opt-pts, .table-score-lbl, .deck-badge .deck-count, .name-modal-id-label, .name-modal-field-label,
+.player-profile-stat-lbl, .hud-score .hs-label, .team-name, .team-tag, .seat-status .badge,
+.zone-name, .zone-name .bot-mood, .zone-name .zone-display-name, .zone-stats .chk-star { font-size: .75rem; }
+.zone-status .badge { font-size: .75rem; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+body .zone-identity .zone-name, body .zone-identity .zone-name span,
+body .zone-identity .zone-status .badge { font-size: .75rem !important; }
+/* Four opener choices stay on one row at the larger label size. */
+.target-opts.opener-opts { flex-wrap: nowrap; gap: .4rem; }
+.opener-opts .opt-pts { letter-spacing: 0; text-transform: none; }
+.hud .hud-user-trigger { padding-top: 0; padding-bottom: 0; }
+.hud { padding-top: .35rem; padding-bottom: .35rem; }
+@media (max-width: 600px) {
+    /* The seat card must stay shorter than its row, or the felt covers it. */
+    body .opp-zone .zone-identity { gap: 1px; padding-top: 3px; padding-bottom: 3px; }
+    body .opp-zone .bot-mood { display: none; }
+    body .opp-zone .zone-avatar-sm { width: 30px; height: 30px; }
+    body .zone-side .zone-display-name { max-width: 84px; line-height: 1.15; }
+}
+@media (max-width: 520px) {
+    /* 2v2 bar: brand, three scores and two 44px buttons on one line. */
+    body:has(.team-board) .hud.team-bar { gap: .25rem; padding-left: .4rem; padding-right: .4rem; }
+    body:has(.team-board) .hud.team-bar .hud-brand { font-size: .8rem; letter-spacing: 0; }
+    body:has(.team-board) .team-scores { gap: .15rem; }
+    body:has(.team-board) .team-scores .hud-score { padding-left: .3rem; padding-right: .3rem; gap: .2rem; }
+    body:has(.team-board) .hud.team-bar .hud-btn { padding-left: .3rem; padding-right: .3rem; }
+}
+@media (max-width: 600px) {
+    /* The clock and hint already say who is playing; this badge hid under the felt. */
+    body .opp-zone .badge.thinking { display: none; }
+}
+
+/* ════════════════════════════════════════
+   SIDE PANELS: THIS MATCH + TABLE TALK / SCORING GUIDE
+════════════════════════════════════════ */
+.qc-card { position: fixed; z-index: 55; color: #fdf3dd; background: rgba(26,15,8,.93); border: 1px solid rgba(212,175,55,.3); }
+.qc-title { margin: 0; font-size: .95rem; color: #f2d37a; }
+.qc-sub { margin: .2rem 0 0; font-size: .8rem; color: #e6d6b4; }
+.qc-item, .qc-mute, .qc-toggle {
+    min-height: 44px; border-radius: 10px; cursor: pointer; font-family: inherit;
+    border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.07);
+    color: #fdf3dd; font-size: .88rem; font-weight: 600;
+}
+.qc-item:disabled { opacity: .45; cursor: default; }
+.qc-item:not(:disabled):hover, .qc-mute:hover, .qc-toggle:hover { background: rgba(212,175,55,.25); }
+.qc-emoji { font-size: 1.35rem; padding: 0; min-width: 0; }
+.qc-mute { border-style: dashed; color: #e6d6b4; font-size: .8rem; }
+.qc-phrases { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
+.qc-more { flex-direction: column; gap: .45rem; }
+.qc-log, .qc-moves { list-style: none; margin: 0; padding: 0; overflow-y: auto; font-size: .82rem; line-height: 1.4; }
+.qc-log b, .qc-moves b, .qc-latest b { color: #ffb48a; }
+.qc-log .mine b, .qc-moves .mine b, .qc-latest.mine b { color: #9af2bd; }
+.qc-empty { color: #bfae8e; }
+
+/* Wide: two panels on the wood beside the table. */
+.qc.wide .qc-card { display: flex; flex-direction: column; gap: .6rem; padding: .85rem; border-radius: 16px; overflow: hidden; }
+.qc.wide .qc-latest, .qc.wide .qc-toggle { display: none; }
+.qc.wide .qc-log { height: 120px; flex: 1 1 auto; min-height: 44px; display: flex; flex-direction: column; gap: .35rem; }
+.qc.wide .qc-log li { background: rgba(255,255,255,.07); border-radius: 10px; padding: .35rem .55rem; }
+.qc.wide .qc-log li.big { font-size: 1.2rem; }
+.qc.wide .qc-emojis { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; }
+.qc.wide .qc-more { display: flex; }
+.qc-score { display: grid; grid-template-columns: minmax(0, 76px) 1fr 24px; align-items: center; gap: .5rem; font-size: .82rem; }
+.qc-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qc-score b { text-align: right; font-size: 1rem; }
+.qc-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.14); overflow: hidden; }
+.qc-bar span { display: block; height: 100%; width: 0; background: #7fe0a8; transition: width .6s ease; }
+.qc-score.opp .qc-bar span { background: #ffb27a; }
+.qc-target { margin: 0; font-size: .75rem; color: #bfae8e; }
+.qc-stats { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.qc-stats th, .qc-stats td { padding: .25rem 0; border-top: 1px solid rgba(255,255,255,.1); text-align: right; font-variant-numeric: tabular-nums; }
+.qc-stats th[scope="row"] { text-align: left; font-weight: 500; }
+.qc-stats thead th { border-top: 0; color: #e6d6b4; font-weight: 600; }
+.qc-moves { display: flex; flex-direction: column; gap: .25rem; }
+.qc.wide .qc-moves { flex: 1 1 0; min-height: 0; }
+.qc.wide .qc-match > :not(.qc-moves) { flex-shrink: 0; }
+
+@media (min-width: 1200px) {
+    /* On very large screens the table stops growing and leaves room for both panels. */
+    body.session-game:not(:has(.team-board)):has(#side-panels.wide) .felt { max-width: min(1400px, calc(100vw - 800px)); }
+}
+
+/* Narrow: one bar under the hand, showing the latest message or move. */
+.qc.dock .qc-match, .qc.dock .qc-title, .qc.dock .qc-log { display: none; }
+.qc.dock .qc-talk {
+    left: 50%; transform: translateX(-50%); bottom: env(safe-area-inset-bottom, 0px);
+    width: min(480px, 100vw); padding: 3px 8px 6px; border-radius: 14px 14px 0 0; border-bottom: 0;
+}
+.qc.dock .qc-latest { margin: 0 0 3px; height: 18px; font-size: .8rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qc.dock .qc-row { display: flex; gap: .3rem; }
+.qc.dock .qc-emojis { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); gap: .3rem; }
+.qc.dock .qc-toggle { width: 48px; flex: none; display: flex; align-items: center; justify-content: center; color: #f2d37a; border-color: var(--gold, #d4af37); }
+.qc.dock .qc-more {
+    display: none; position: absolute; left: 0; right: 0; bottom: calc(100% + 6px);
+    padding: .6rem; border-radius: 14px; background: #1f130a; border: 1px solid rgba(212,175,55,.45);
+    box-shadow: 0 16px 40px rgba(0,0,0,.65);
+}
+.qc.dock.open .qc-more { display: flex; }
+/* The hand and table make room for the bar. */
+body.session-game:not(:has(.team-board)):has(#side-panels.dock) .felt {
+    height: clamp(calc(2 * var(--card-h) + 80px),
+                  calc(100dvh - var(--card-h) - var(--card-back-h) - 340px), 780px);
+}
+@media (min-width: 601px) and (max-height: 820px) {
+    /* Short laptop windows: smaller cards, so the whole table fits without scrolling. */
+    body.session-game:not(:has(.team-board)):has(#side-panels) { --card-w: 76px; --card-h: 108px; --card-back-w: 46px; --card-back-h: 66px; }
+    body.session-game:not(:has(.team-board)):has(#side-panels.dock) { --card-w: 64px; --card-h: 92px; }
+}
+@media (min-width: 601px) and (max-height: 690px) {
+    body.session-game:not(:has(.team-board)):has(#side-panels) { --card-w: 64px; --card-h: 92px; }
+    body.session-game:not(:has(.team-board)):has(#side-panels.wide) .felt {
+        height: clamp(calc(2 * var(--card-h) + 80px),
+                      calc(100dvh - var(--card-h) - var(--card-back-h) - 262px), 780px);
+    }
+}
+/* The match panel and the bar report moves; the old text line sat behind them. */
+body:has(#side-panels) .move-log,
+body:has(#side-panels) .last-move-window { display: none !important; }
+
+/* Against bots: the scoring guide takes the talk panel's place. */
+.qc-guide .qc-latest { color: #e6d6b4; }
+.qc-note { margin: 0; font-size: .8rem; line-height: 1.45; color: #e6d6b4; }
+.qc-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; font-size: .8rem; line-height: 1.35; }
+.qc-points li { background: rgba(255,255,255,.07); border-radius: 10px; padding: .35rem .55rem; }
+.qc-points b { color: #f2d37a; }
+.qc.wide.no-chat .qc-row { display: none; }
+.qc.wide.no-chat .qc-more { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.qc.wide.no-chat .qc-more > * { flex-shrink: 0; }
+.qc.dock.no-chat .qc-row { align-items: center; gap: .5rem; }
+.qc.dock.no-chat .qc-latest { flex: 1; min-width: 0; margin: 0; height: auto; text-align: left; }
+.qc.dock.no-chat .qc-toggle { width: auto; padding: 0 .9rem; }
+.qc.dock.no-chat .qc-more { max-height: 60dvh; overflow-y: auto; }
+
+/* 2v2: the side players already sit beside the table. With panels outside
+   them, the table narrows and the piles and name chip move in under it. */
+@media (min-width: 1200px) {
+    body:has(.team-board):has(#side-panels.wide) .team-felt { max-width: calc(100vw - 744px); }
+    body:has(.team-board):has(#side-panels.wide) .team-row-top,
+    body:has(.team-board):has(#side-panels.wide) .team-you .zone-hand-row { width: min(620px, 100%); margin-inline: auto; }
+}
+body:has(.team-board):has(#side-panels.dock) .team-board { padding-bottom: 58px; }
+@media (max-width: 600px) {
+    /* With the bar below, the narrow felt is shorter: cards flow one by one
+       instead of in stacked pairs, so a full table still fits. */
+    .team-felt .table-col:has(.table-card) { display: contents; }
+    .team-felt .card-spacer, .team-felt .table-slot-empty { display: none; }
+}
+@media (max-width: 380px) {
+    body:has(.team-board) { --card-w: 52px; --card-h: 74px; }
+}
+@media (min-width: 601px) and (max-height: 820px) {
+    body:has(.team-board):has(#side-panels) { --card-w: 70px; --card-h: 100px; --card-back-w: 42px; --card-back-h: 60px; }
+    body:has(.team-board):has(#side-panels.dock) { --card-w: 58px; --card-h: 82px; --card-back-w: 36px; --card-back-h: 52px; }
+    body:has(.team-board):has(#side-panels.dock) .team-row-top { min-height: 76px; }
+    body:has(.team-board):has(#side-panels.dock) .team-partner .seat-cards { min-height: 52px; }
+}
+@media (min-width: 601px) and (max-height: 690px) {
+    body:has(.team-board):has(#side-panels.wide) { --card-w: 62px; --card-h: 88px; --card-back-w: 38px; --card-back-h: 54px; }
+    body:has(.team-board) .team-hint { margin-top: 0; }
+}
+
+/* ════════════════════════════════════════
+   PICTURE CARDS (J / Q / K)
+   The artwork has the big suit signs top-left and bottom-right, so the rank
+   letter sits in the two empty corners.
+════════════════════════════════════════ */
+.c-art {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    border-radius: inherit; pointer-events: none; user-select: none;
+}
+.court-art .c-tl, .court-art .c-br { z-index: 1; }
+.court-art .c-tl { left: auto; right: 11%; top: 8%; }
+.court-art .c-br { right: auto; left: 11%; bottom: 8%; }
+
+/* Match over: the round's notebook page with a winner on top. */
+.nb-badge { display: flex; justify-content: center; color: #8a6040; margin-bottom: .2rem; }
+.nb-badge.win, #team-match-over:not(.lose) .nb-badge { color: #a97c12; }
+.nb-final { text-align: center; font-size: 1.1rem; color: #5a3010; margin-top: .6rem; }
+.nb-final b { display: block; font-size: 2.2rem; line-height: 1.15; color: #2a1a10; }
+.nb-continue { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .8rem; }
+.notebook-card .btn-stamp { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
+.notebook-card .btn-rematch { color: #7b1a1a; background: rgba(212,175,55,.3); border-color: #b58a26; }
+.notebook-card .rematch-status { text-align: center; color: #5a3010; font-size: 1.05rem; }
+@media (max-height: 700px) {
+    .notebook-card { padding-top: 1.4rem; padding-bottom: 1.1rem; }
+    .nb-subtitle { margin-bottom: .5rem; }
+    .nb-badge svg { width: 30px; height: 30px; }
+    .nb-row { padding: 0; line-height: 1.4; }
+    .nb-continue { margin-top: .7rem; }
+}

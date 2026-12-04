@@ -1,0 +1,422 @@
+"""Web, socket and 2v2 tests.
+
+Run with the project venv:  venv/Scripts/python -m unittest tests.test_web -v
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+_TMP = tempfile.mkdtemp(prefix="chkobba-test-")
+os.environ["CHKOBBA_DB_PATH"] = str(Path(_TMP) / "test.db")
+os.environ["SECRET_KEY"] = "test-secret"
+os.environ.pop("REDIS_URL", None)
+
+try:
+    import ui.app as web
+    import ui.sockets as sockets
+except ImportError as exc:  # Flask is only installed in the venv
+    raise unittest.SkipTest(f"web dependencies missing: {exc}")
+
+from engine.game_state import create_initial_state, create_team_initial_state
+from engine.pimc_bot import get_pimc_move
+
+app = web.app
+app.config["TESTING"] = True
+
+
+class Player:
+    """One browser: HTTP client, guest id and CSRF token."""
+
+    def __init__(self):
+        self.http = app.test_client()
+        self.http.get("/lobby")
+        with self.http.session_transaction() as s:
+            s.setdefault("_csrf_token", "tok")
+            self.csrf, self.guest_id = s["_csrf_token"], s["guest_id"]
+
+    def post(self, url, **body):
+        return self.http.post(url, json={"_csrf_token": self.csrf, **body})
+
+    def socket(self):
+        return web.socketio.test_client(app, flask_test_client=self.http)
+
+    def current_guest(self):
+        with self.http.session_transaction() as s:
+            return s["guest_id"]
+
+
+def events(sock):
+    return [e["name"] for e in sock.get_received()]
+
+
+class WebTestCase(unittest.TestCase):
+    def setUp(self):
+        # Background tasks (bot turns, animations, timers) are driven by hand.
+        patcher = mock.patch.object(web.socketio, "start_background_task")
+        self.tasks = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def room_1v1(self, starting_seat=0, cut=True):
+        a, b = Player(), Player()
+        room_id = a.post("/api/rooms/invite").get_json()["room_id"]
+        self.assertEqual(b.post(f"/api/rooms/{room_id}/join").status_code, 200)
+        manager = web.GameManager.create_mp(room_id, 11, app.game_store, starting_seat)
+        if cut:
+            manager.commit_opening_cut_choice(True, starting_seat)
+        return a, b, room_id, manager
+
+    def load(self, room_id):
+        return web.GameManager.load(room_id, app.game_store)
+
+    def play_out_round(self, manager):
+        while not manager.state.is_round_over:
+            manager._execute_human_move(
+                manager.state.legal_moves()[0], seat=manager.state.current_player
+            )
+
+
+class SecurityTests(WebTestCase):
+    def test_public_guest_id_cannot_restore_a_profile(self):
+        victim, attacker = Player(), Player()
+        self.assertEqual(attacker.post("/api/session/restore", guest_id=victim.guest_id).status_code, 403)
+        self.assertEqual(attacker.post("/api/session/restore", token=victim.guest_id).status_code, 403)
+        self.assertEqual(attacker.current_guest(), attacker.guest_id)
+
+    def test_signed_token_restores_and_needs_csrf(self):
+        old, new = Player(), Player()
+        token = web._make_restore_token(old.guest_id)
+        self.assertEqual(new.http.post("/api/session/restore", json={"token": token}).status_code, 403)
+        self.assertEqual(new.post("/api/session/restore", token=token).status_code, 200)
+        self.assertEqual(new.current_guest(), old.guest_id)
+
+    def test_unsigned_cookie_is_ignored(self):
+        victim = Player()
+        client = app.test_client()
+        client.set_cookie("chk_guest_id", victim.guest_id)
+        client.set_cookie("chk_guest_token", victim.guest_id)
+        client.get("/lobby")
+        with client.session_transaction() as s:
+            self.assertNotEqual(s["guest_id"], victim.guest_id)
+
+    def test_outsider_cannot_touch_a_room(self):
+        a, _b, room_id, manager = self.room_1v1()
+        outsider = Player()
+        sock = outsider.socket()
+        before = manager._build_game_data()["state"]
+        card = web.card_to_data(manager.state.players[0].hand[0])
+        for name, payload in (
+            ("game_join", {}),
+            ("room_chat", {"message": "hi"}),
+            ("play_card", {"card": card}),
+            ("request_resync", {}),
+            ("request_next_round", {}),
+            ("rematch_offer", {}),
+            ("rematch_response", {"accepted": False}),
+        ):
+            sock.emit(name, {"room_id": room_id, **payload})
+            self.assertNotIn("state_snapshot", events(sock), name)
+        self.assertTrue(app.game_store.exists(room_id))
+        self.assertEqual(self.load(room_id)._build_game_data()["state"], before)
+        self.assertFalse(app.game_store.get(room_id).get("chat"))
+        self.assertEqual(outsider.post(f"/api/rooms/{room_id}/cancel").status_code, 403)
+
+    def test_cancel_requires_csrf(self):
+        a = Player()
+        room_id = a.post("/api/rooms/invite").get_json()["room_id"]
+        self.assertEqual(a.http.post(f"/api/rooms/{room_id}/cancel", json={}).status_code, 403)
+        self.assertEqual(a.post(f"/api/rooms/{room_id}/cancel").status_code, 200)
+
+    def test_names(self):
+        p = Player()
+        self.assertEqual(p.post("/api/profile/name", name="<img src=x>").status_code, 400)
+        self.assertEqual(p.post("/api/profile/name", name="shit").status_code, 400)
+        for name in ("Hassan", "Yassine"):
+            self.assertEqual(p.post("/api/profile/name", name=name).status_code, 200, name)
+
+    def test_bad_numbers_do_not_crash(self):
+        self.assertEqual(Player().post("/api/rooms/invite", target_score="x").status_code, 200)
+
+
+class MultiplayerTests(WebTestCase):
+    def finish_match(self, seat0=12, seat1=3):
+        a, b, room_id, manager = self.room_1v1()
+        manager.match_scores = [seat0, seat1]
+        self.play_out_round(manager)
+        self.assertEqual(manager.phase, web.GamePhase.MATCH_OVER)
+        return a, b, room_id, manager
+
+    def test_each_seat_sees_its_own_result(self):
+        a, b, room_id, manager = self.finish_match(30, 0)
+        v0, v1 = manager.view_data(0), manager.view_data(1)
+        self.assertEqual(v0["match_scores"], v1["match_scores"][::-1])
+        self.assertEqual(v0["final_points"], v1["final_points"][::-1])
+        self.assertEqual((v0["match_winner"], v1["match_winner"]), (0, 1))
+        self.assertEqual([r["you"] for r in v0["round_breakdown"]], [r["bot"] for r in v1["round_breakdown"]])
+        self.assertEqual(v0["last_human_move"], v1["last_bot_move"])
+        self.assertIn("You Win!", a.http.get(f"/play/{room_id}").get_data(as_text=True))
+        self.assertNotIn("You Win!", b.http.get(f"/play/{room_id}").get_data(as_text=True))
+
+    def test_both_seats_get_the_final_sweep(self):
+        for _ in range(10):
+            *_rest, manager = self.room_1v1()
+            self.play_out_round(manager)
+            if manager.state.round_end_sweep:
+                break
+        v0, v1 = manager.view_data(0), manager.view_data(1)
+        self.assertIsNotNone(v0["round_end_sweep"])
+        self.assertNotEqual(v0["round_end_sweep"]["to_human_side"], v1["round_end_sweep"]["to_human_side"])
+
+    def test_page_reload_after_round_keeps_board_and_next_round_works(self):
+        a, _b, room_id, manager = self.room_1v1()
+        self.play_out_round(manager)
+        html = a.http.get(f"/play/{room_id}").get_data(as_text=True)
+        self.assertIn("notebook-overlay", html)
+        self.assertEqual(a.http.get(f"/play/{room_id}?next_round=1").status_code, 200)
+        self.assertEqual(self.load(room_id).phase, web.GamePhase.CUT_DECISION)
+
+    def test_openers_alternate_from_round_one(self):
+        for first in (0, 1):
+            *_rest, manager = self.room_1v1(starting_seat=first)
+            openers = [first]
+            for n in (1, 2):
+                manager.round_history = [(1, 0)] * n
+                manager.next_round()
+                openers.append(manager.state.current_player)
+            self.assertEqual(openers, [first, 1 - first, first])
+
+    def test_tie_at_target_plays_another_round(self):
+        *_rest, manager = self.room_1v1()
+        manager.match_scores = [20, 20]
+        with mock.patch.object(type(manager.state), "round_points", return_value=[1, 1]):
+            manager._finish_round()
+        self.assertEqual(manager.phase, web.GamePhase.ROUND_OVER)
+
+    def test_rematch_reaches_both_players(self):
+        a, b, room_id, _manager = self.finish_match(30, 0)
+        sa, sb = a.socket(), b.socket()
+        for sock in (sa, sb):
+            sock.emit("game_join", {"room_id": room_id})
+            self.assertNotIn("state_snapshot", events(sock))
+        sa.emit("rematch_offer", {"room_id": room_id})
+        offer = [e for e in sb.get_received() if e["name"] == "rematch_offered"]
+        new_id = offer[0]["args"][0]["new_room_id"]
+        sa.get_received()
+        sa.emit("rematch_response", {"room_id": new_id, "accepted": True})
+        self.assertNotIn("rematch_accepted", events(sb), "offerer cannot accept for the opponent")
+        sa.get_received()
+        sb.emit("rematch_response", {"room_id": new_id, "accepted": True})
+        self.assertIn("rematch_accepted", events(sa))
+        self.assertIn("rematch_accepted", events(sb))
+        seats = {p["guest_id"]: p["seat"] for p in app.game_store.get(new_id)["players"]}
+        self.assertEqual(seats, {a.guest_id: 1, b.guest_id: 0})
+
+    def test_two_rematch_offers_accept_each_other(self):
+        a, b, room_id, _manager = self.finish_match(30, 0)
+        sa, sb = a.socket(), b.socket()
+        for sock in (sa, sb):
+            sock.emit("game_join", {"room_id": room_id})
+        sa.emit("rematch_offer", {"room_id": room_id})
+        sb.emit("rematch_offer", {"room_id": room_id})
+        self.assertIn("rematch_accepted", events(sa))
+
+
+class ReplacementTests(WebTestCase):
+    def replaced_game(self, seat=0):
+        a, b, room_id, manager = self.room_1v1()
+        manager.replace_with_bot(seat)
+        gone, stays = (a, b) if seat == 0 else (b, a)
+        return gone, stays, room_id, self.load(room_id)
+
+    def test_remaining_player_keeps_their_own_seat(self):
+        for seat in (0, 1):
+            _gone, stays, room_id, manager = self.replaced_game(seat)
+            mine = [web.card_to_str(c) for c in manager.state.players[1 - seat].hand]
+            self.assertEqual(manager.view_data()["human_hand"], mine)
+            sock = stays.socket()
+            sock.emit("game_join", {"room_id": room_id})
+            snapshot = [e for e in sock.get_received() if e["name"] == "state_snapshot"][0]["args"][0]
+            self.assertEqual((snapshot["my_seat"], snapshot["human_hand"]), (1 - seat, mine))
+            self.assertEqual(stays.http.get(f"/play/{room_id}").status_code, 200)
+
+    def test_replaced_player_and_strangers_are_shut_out(self):
+        gone, _stays, room_id, _manager = self.replaced_game()
+        sock = gone.socket()
+        sock.emit("game_join", {"room_id": room_id})
+        self.assertEqual(events(sock), ["you_were_replaced"])
+        self.assertIn("You were replaced", gone.http.get(f"/play/{room_id}").get_data(as_text=True))
+        stranger = Player().socket()
+        stranger.emit("game_join", {"room_id": room_id})
+        self.assertNotIn("state_snapshot", events(stranger))
+
+    def test_whole_match_finishes_and_is_recorded_for_the_remaining_player(self):
+        _gone, stays, room_id, manager = self.replaced_game()
+        for _ in range(2000):
+            if manager.phase == web.GamePhase.MATCH_OVER:
+                break
+            if manager.phase == web.GamePhase.ROUND_OVER:
+                manager.next_round()
+            elif manager.phase == web.GamePhase.CUT_DECISION:
+                manager.commit_opening_cut_choice(True, manager.state.current_player)
+            elif manager.state.current_player == manager.bot_id:
+                manager.phase = web.GamePhase.BOT_MOVING
+                with mock.patch.object(web, "_choose_bot_move", lambda s, d: s.legal_moves()[0]):
+                    self.assertTrue(manager.compute_bot_move())
+                manager.commit_bot_move()
+            else:
+                manager._execute_human_move(manager.state.legal_moves()[0], seat=manager.human_id)
+        self.assertEqual(manager.phase, web.GamePhase.MATCH_OVER)
+        from models.db import get_user_matches
+        record = get_user_matches(stays.guest_id)[0]
+        self.assertEqual({p["seat"]: p["guest_id"] for p in record["players"]}, {0: "bot", 1: stays.guest_id})
+        self.assertEqual(record["scores"], manager.match_scores)
+
+
+class TurnClockTests(WebTestCase):
+    def setUp(self):
+        super().setUp()
+        sockets._turn_watchers.clear()
+
+    def expire(self, room_id):
+        """Let the running turn's time run out, as the watcher task would see it."""
+        blob = app.game_store.get(room_id)
+        blob["turn"]["deadline"] = 0
+        app.game_store.set(room_id, blob)
+        with app.app_context():
+            sockets._expire_turn(room_id, app.game_store, blob["turn"]["key"])
+
+    def turn(self, room_id):
+        return app.game_store.get(room_id).get("turn")
+
+    def test_saving_again_gives_no_extra_time(self):
+        _a, _b, room_id, manager = self.room_1v1()
+        first = self.turn(room_id)
+        manager.save()
+        self.assertEqual(self.turn(room_id), first)
+        self.assertTrue(manager.view_data(viewer_seat=0)["turn"]["mine"])
+        self.assertFalse(manager.view_data(viewer_seat=1)["turn"]["mine"])
+
+    def test_idle_player_gets_cut_and_card_played_for_them(self):
+        _a, _b, room_id, _manager = self.room_1v1(cut=False)
+        self.expire(room_id)
+        manager = self.load(room_id)
+        self.assertEqual(manager.phase, web.GamePhase.PLAYING_HUMAN)
+        held = len(manager.state.players[0].hand)
+        self.expire(room_id)
+        manager = self.load(room_id)
+        self.assertEqual(len(manager.state.players[0].hand), held - 1)
+        self.assertEqual(self.turn(room_id)["seat"], 1)
+
+    def test_move_made_in_time_is_left_alone(self):
+        _a, _b, room_id, _manager = self.room_1v1()
+        with app.app_context():
+            sockets._expire_turn(room_id, app.game_store, self.turn(room_id)["key"])
+        self.assertEqual(len(self.load(room_id).state.move_history), 0)
+
+    def test_clock_stops_while_a_player_is_away(self):
+        _a, _b, room_id, manager = self.room_1v1()
+        blob = app.game_store.get(room_id)
+        blob["disconnect"] = {"seat": 1, "guest_id": "x", "deadline": ""}
+        app.game_store.set(room_id, blob)
+        manager.save()
+        self.assertIsNone(self.turn(room_id))
+
+    def test_solo_has_no_clock(self):
+        player = Player()
+        room_id = player.post("/api/rooms/create-bot").get_json()["room_id"]
+        manager = web.GameManager.create(room_id, 11, app.game_store)
+        self.assertNotIn("turn", app.game_store.get(room_id))
+        self.assertIsNone(manager.view_data()["turn"])
+
+
+class QuickChatTests(WebTestCase):
+    def setUp(self):
+        super().setUp()
+        sockets._quick_chat_sent.clear()
+
+    def table(self):
+        a, b, room_id, _manager = self.room_1v1()
+        socks = [a.socket(), b.socket()]
+        for sock in socks:
+            sock.emit("game_join", {"room_id": room_id})
+            sock.get_received()
+        return room_id, socks
+
+    def reactions(self, sock):
+        return [e["args"][0] for e in sock.get_received() if e["name"] == "quick_chat"]
+
+    def test_preset_reaches_both_players(self):
+        room_id, (first, second) = self.table()
+        first.emit("quick_chat", {"room_id": room_id, "id": "mabrouk"})
+        expected = [{"seat": 0, "id": "mabrouk"}]
+        self.assertEqual(self.reactions(first), expected)
+        self.assertEqual(self.reactions(second), expected)
+
+    def test_free_text_and_spam_are_dropped(self):
+        room_id, (first, second) = self.table()
+        first.emit("quick_chat", {"room_id": room_id, "id": "<b>anything</b>"})
+        self.assertEqual(self.reactions(second), [])
+        first.emit("quick_chat", {"room_id": room_id, "id": "clap"})
+        first.emit("quick_chat", {"room_id": room_id, "id": "clap"})
+        self.assertEqual(len(self.reactions(second)), 1)
+
+    def test_outsider_cannot_send(self):
+        room_id, (_first, second) = self.table()
+        Player().socket().emit("quick_chat", {"room_id": room_id, "id": "clap"})
+        self.assertEqual(self.reactions(second), [])
+
+
+class SoloAndTeamTests(WebTestCase):
+    def test_solo_http_round(self):
+        p = Player()
+        form = {"_csrf_token": p.csrf, "target_score": 11}
+        self.assertEqual(p.http.post("/start", data=form).status_code, 302)
+        with p.http.session_transaction() as s:
+            room_id = s["solo_room_id"]
+        p.http.post("/api/cut_choice", data={"_csrf_token": p.csrf, "keep": "true"})
+        manager = self.load(room_id)
+        hand, table = web._move_to_indices(manager.state, manager.state.legal_moves()[0], 0)
+        r = p.http.post("/api/play", data={
+            "_csrf_token": p.csrf, "hand_index": hand, "table_indices": ",".join(map(str, table)),
+        })
+        self.assertTrue(r.get_json()["bot_computing"])
+        manager = self.load(room_id)
+        manager.compute_bot_move()
+        manager.save()
+        r = p.http.post("/api/bot_move", data={"_csrf_token": p.csrf})
+        self.assertTrue(r.get_json()["human_is_current"])
+        self.assertEqual(p.http.get("/").status_code, 200)
+
+    def test_team_round(self):
+        p = Player()
+        p.http.post("/team/start", data={"_csrf_token": p.csrf, "target_score": 11, "bot_difficulty": "easy"})
+        with p.http.session_transaction() as s:
+            room_id = s["team_room_id"]
+        for _ in range(20):
+            game = web.TeamGame.load(room_id)
+            if game.round_over:
+                break
+            hand, table = web._move_to_indices(game.state, game.state.legal_moves()[0], 0)
+            r = p.http.post("/api/team/play", data={
+                "_csrf_token": p.csrf, "hand_index": hand, "table_indices": str(table),
+            })
+            self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertTrue(web.TeamGame.load(room_id).round_over)
+
+    def test_search_bot_plays_legal_rounds(self):
+        for state in (create_initial_state(3), create_team_initial_state(3)):
+            while not state.is_round_over:
+                state.apply_move(get_pimc_move(state, difficulty="easy", seed=1))
+            captured = sum(len(pl.captured_cards) for pl in state.players)
+            self.assertEqual(captured + len(state.table_cards), 40)
+
+
+if __name__ == "__main__":
+    unittest.main()

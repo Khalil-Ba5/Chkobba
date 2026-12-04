@@ -135,7 +135,7 @@
       var deltaEvents = [
         'card_played', 'cards_captured', 'score_updated', 'turn_changed',
         'hand_dealt', 'hand_dealt_private', 'round_over', 'match_over',
-        'bot_thinking',
+        'bot_thinking', 'turn_timeout', 'turn_timer', 'quick_chat',
         // Multiplayer room events
         'game_start', 'room_player_joined', 'match_starting',
         'waiting_state', 'room_closed', 'chat_message',
