@@ -4459,6 +4459,12 @@ def _team_next_round():
 if __name__ == "__main__":
     sys.modules.setdefault("ui.app", sys.modules[__name__])
 
+# Test-only routes (CHKOBBA_TEST_HOOKS=1, never in production): see ui/test_hooks.py.
+from ui import test_hooks  # noqa: E402
+
+if test_hooks.enabled(IS_PRODUCTION):
+    test_hooks.register(app, GameManager, lambda: app.game_store)
+
 import ui.sockets  # noqa: F401, E402
 
 # ---------------------------------------------------------------------------

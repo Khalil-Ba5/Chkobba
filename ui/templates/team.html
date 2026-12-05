@@ -345,26 +345,13 @@ function revealAt(seatNo, cardStr){
         var anchor = zone.querySelector('.card-back') || zone;
         var ar = anchor.getBoundingClientRect(), zr = zone.getBoundingClientRect();
         zone.style.position = 'relative';
-        var reveal = document.createElement('div');
-        reveal.className = 'opp-reveal-card';
         // Side seats: spill the flip toward the felt (never off-screen).
-        var cx, cy;
-        if(seatNo === 1){ cx = zr.width + 34; cy = ar.top - zr.top + ar.height/2; }
-        else if(seatNo === 3){ cx = -34; cy = ar.top - zr.top + ar.height/2; }
-        else { cx = ar.left - zr.left + ar.width/2; cy = ar.top - zr.top + ar.height/2 + 14; }
-        reveal.style.left = cx + 'px';
-        reveal.style.top  = cy + 'px';
-        reveal.style.setProperty('--flip-ms', A.BOT_REVEAL_FLIP_MS + 'ms');
-        var inner = document.createElement('div'); inner.className = 'opp-reveal-inner';
-        var front = document.createElement('div'); front.className = 'card-back opp-reveal-face opp-reveal-front';
-        var back  = document.createElement('div');
-        back.className = 'card opp-reveal-face opp-reveal-back' + (A.isRed(cardStr) ? ' red-suit' : '');
-        back.textContent = cardStr; A.enhance(back);
-        inner.appendChild(front); inner.appendChild(back); reveal.appendChild(inner); zone.appendChild(reveal);
-        var fullW = reveal.offsetWidth || ar.width;
-        inner.style.setProperty('--start-scale', Math.min(1, ar.width / fullW).toFixed(3));
-        requestAnimationFrame(function(){ sfx('play', .4); reveal.classList.add('flipping'); });
-        setTimeout(function(){ resolve(reveal); }, A.BOT_REVEAL_FLIP_MS + A.BOT_REVEAL_SETTLE_MS);
+        var pos = null;
+        if(seatNo === 1) pos = { x: zr.width + 34, y: ar.top - zr.top + ar.height/2 };
+        else if(seatNo === 3) pos = { x: -34, y: ar.top - zr.top + ar.height/2 };
+        else pos = { x: ar.left - zr.left + ar.width/2, y: ar.top - zr.top + ar.height/2 + 14 };
+        var reveal = A.revealCard(zone, ar, cardStr, pos, function(){ sfx('play', .4); });
+        setTimeout(function(){ resolve(reveal); }, A.BOT_REVEAL_FLIP_MS);
     });
 }
 
@@ -398,12 +385,7 @@ function animateEvent(ev){
                     if(A.cardStrOnEl(el) === cs && capEls.indexOf(el) < 0) capEls.push(el);
                 });
             });
-            var temp = document.createElement('div');
-            temp.className = 'card' + (A.isRed(ev.played) ? ' red-suit' : '');
-            temp.textContent = ev.played; A.enhance(temp);
-            temp.style.cssText = 'position:fixed;left:'+sourceRect.left+'px;top:'+sourceRect.top+
-                'px;width:'+sourceRect.width+'px;height:'+sourceRect.height+'px;margin:0;z-index:998;';
-            document.body.appendChild(temp);
+            var temp = A.floatingCard(ev.played, sourceRect);
             if(sourceEl && sourceEl.parentNode) sourceEl.parentNode.removeChild(sourceEl);
 
             function fly(){
@@ -426,10 +408,11 @@ function animateEvent(ev){
                 // full celebration (particles + banner + flash), then the fly.
                 capEls.forEach(function(el){ el.classList.add('chkobba-glow'); });
                 var felt = document.querySelector('.felt-cards') || document.querySelector('.felt');
-                setTimeout(function(){ A.chkobbaAnimation(felt || document.body, fly); }, 250);
+                setTimeout(function(){ A.chkobbaAnimation(felt || document.body, fly); },
+                           A.BOT_CHKOBBA_PRE_ANIM_MS - A.BOT_POST_REVEAL_CAPTURE_MS);
             } else {
                 capEls.forEach(function(el){ el.classList.add('capture-flash'); });
-                setTimeout(fly, A.OPP_CAPTURE_REVEAL_MS);
+                fly();
             }
         }
 
@@ -461,11 +444,12 @@ function animateEvent(ev){
             revealAt(seat, ev.played).then(function(revealEl){
                 V.counts[String(seat)] = Math.max(0, (V.counts[String(seat)]||0) - 1);
                 renderSeat(seat, V.counts[String(seat)]);
-                var r = revealEl.getBoundingClientRect();
+                // Same hold as the bot and online opponent before the card moves.
                 setTimeout(function(){
+                    var r = revealEl.getBoundingClientRect();
                     if(isCapture) doCapture(revealEl, r);
                     else doTrail(revealEl);
-                }, 220);
+                }, A.BOT_POST_REVEAL_CAPTURE_MS);
             });
         }
     });

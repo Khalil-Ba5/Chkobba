@@ -1,0 +1,91 @@
+"""Test-only routes, for browser tests that need a given deal (a Chkobba, the 7aya).
+
+Registered only when CHKOBBA_TEST_HOOKS=1 and the app is not running in
+production (RENDER=true); otherwise this module adds nothing.
+
+POST /__test/rig  {"room_id": "...", "hands": {"0": ["7♦", "3♣"], "1": [...]},
+                   "table": ["7♣"]}
+    Moves the named cards into those hands and onto the table by swapping
+    them with the cards there now, so the 40 cards stay the same set and every
+    rule keeps working. Cards already captured cannot be moved. The table
+    becomes exactly the listed cards (the others go back to the deck). The
+    page then reloads (or emits request_resync) to see the new deal.
+"""
+from __future__ import annotations
+
+import os
+
+from flask import jsonify, request
+
+from engine.game_state import Card, Rank, Suit
+
+_SUITS = {"♦": Suit.DENARI, "♥": Suit.CUPS, "♠": Suit.SWORDS, "♣": Suit.CLUBS}
+_RANKS = {"A": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "Q": 8, "J": 9, "K": 10}
+
+
+def enabled(is_production: bool) -> bool:
+    return os.environ.get("CHKOBBA_TEST_HOOKS") == "1" and not is_production
+
+
+def parse(s: str) -> Card:
+    return Card(_SUITS[s[-1]], Rank(_RANKS[s[:-1]]))
+
+
+def rig_state(state, hands: dict[int, list[Card]], table: list[Card] | None) -> None:
+    """Swap cards between hands, table and deck (see the module docstring)."""
+    def zones():
+        out = [("deck", state.deck)]
+        out += [(f"hand{p}", pl.hand) for p, pl in enumerate(state.players)]
+        out.append(("table", state.table_cards))
+        return out
+
+    def locate(card):
+        for name, z in zones():
+            if card in z:
+                return z
+        raise ValueError(f"{card} is not in a hand, the table or the deck")
+
+    for seat, cards in hands.items():
+        hand = state.players[seat].hand
+        for i, card in enumerate(cards):
+            if i < len(hand) and hand[i] == card:
+                continue
+            src = locate(card)
+            j = src.index(card)
+            if i < len(hand):
+                src[j], hand[i] = hand[i], src[j]
+            else:
+                src.pop(j); hand.append(card)
+    if table is not None:
+        for card in table:
+            if card not in state.table_cards:
+                src = locate(card)
+                if src is state.table_cards:
+                    continue
+                src.remove(card); state.table_cards.append(card)
+        for card in [c for c in state.table_cards if c not in table]:
+            state.table_cards.remove(card); state.deck.append(card)
+
+
+def register(app, game_manager_cls, store_getter) -> None:
+    @app.post("/__test/rig")
+    def _test_rig():
+        data = request.get_json(silent=True) or {}
+        room_id = str(data.get("room_id") or "")
+        store = store_getter()
+        with store.room_lock(room_id):
+            manager = game_manager_cls.load(room_id, store)
+            if manager.state is None:
+                return jsonify({"ok": False, "error": "no state"}), 400
+            hands = {int(k): [parse(c) for c in v] for k, v in (data.get("hands") or {}).items()}
+            table = [parse(c) for c in data["table"]] if "table" in data else None
+            try:
+                rig_state(manager.state, hands, table)
+            except (ValueError, KeyError) as exc:
+                return jsonify({"ok": False, "error": str(exc)}), 400
+            if "current_player" in data:
+                manager.state.current_player = int(data["current_player"])
+            manager.table_slots = []
+            manager._populate_table_slots_from_cards(list(manager.state.table_cards))
+            manager.save()
+        return jsonify({"ok": True})

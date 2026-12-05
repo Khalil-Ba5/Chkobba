@@ -592,6 +592,57 @@
     }, ms + 30);
   }
 
+  /* An opponent's card turns face up where it was held — the same flip in
+     every mode (bot, online, 2v2). zone: the positioned element the flip sits
+     in; ar: the held card's rect (the flip starts at that size and grows);
+     pos: optional {x, y} centre inside the zone (default: the held card's
+     centre). onFlip runs as the turn starts; returning false cancels it (the
+     caller moved on). Returns the flip element; the caller removes it. */
+  function revealCard(zone, ar, cardStr, pos, onFlip) {
+    var zr = zone.getBoundingClientRect();
+    var reveal = document.createElement('div');
+    reveal.className = 'opp-reveal-card';
+    reveal.style.left = (pos ? pos.x : ar.left - zr.left + ar.width / 2) + 'px';
+    reveal.style.top = (pos ? pos.y : ar.top - zr.top + ar.height / 2) + 'px';
+    reveal.style.setProperty('--flip-ms', BOT_REVEAL_FLIP_MS + 'ms');
+    var inner = document.createElement('div');
+    inner.className = 'opp-reveal-inner';
+    var front = document.createElement('div');
+    front.className = 'card-back opp-reveal-face opp-reveal-front';
+    var face = document.createElement('div');
+    face.className = 'card opp-reveal-face opp-reveal-back' + (isRed(cardStr) ? ' red-suit' : '');
+    face.textContent = cardStr;
+    enhance(face);
+    inner.appendChild(front);
+    inner.appendChild(face);
+    reveal.appendChild(inner);
+    zone.appendChild(reveal);
+    var fullW = reveal.offsetWidth || ar.width;
+    var startScale = (fullW > 0 && ar.width > 0) ? Math.min(1, ar.width / fullW) : 1;
+    inner.style.setProperty('--start-scale', startScale.toFixed(3));
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        if (!reveal.parentNode) return;
+        if (onFlip && onFlip() === false) return;
+        reveal.classList.add('flipping');
+      });
+    });
+    return reveal;
+  }
+
+  /* A face-up copy of a card at a screen rect, in the top layer (the played
+     card on its way from a reveal to the table or a pile). */
+  function floatingCard(cardStr, r) {
+    var temp = document.createElement('div');
+    temp.className = 'card' + (isRed(cardStr) ? ' red-suit' : '');
+    temp.textContent = cardStr;
+    enhance(temp);
+    temp.style.cssText = 'position:fixed;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width +
+      'px;height:' + r.height + 'px;margin:0;z-index:998;pointer-events:none;';
+    document.body.appendChild(temp);
+    return temp;
+  }
+
   function _cssPx(name, fallback) {
     var v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
     return v > 0 ? v : fallback;
@@ -1197,6 +1248,8 @@
     buildRoundEndTableFromSweepCards: buildRoundEndTableFromSweepCards,
     // snapshots + FLIP
     takeSnap: takeSnap, scatterAndFlip: scatterAndFlip, fitTable: fitTable,
+    // opponent card reveal (every mode)
+    revealCard: revealCard, floatingCard: floatingCard,
     // celebration + feedback
     chkobbaAnimation: chkobbaAnimation,
     matchWinCelebration: matchWinCelebration,

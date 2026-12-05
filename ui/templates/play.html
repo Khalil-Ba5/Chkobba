@@ -1113,43 +1113,10 @@ function revealBotPendingCard(cardStr, onDone){
         ar=bc.getBoundingClientRect();
     }
     bc.style.visibility='hidden';
-    var zr=zone.getBoundingClientRect();
-
-    // Two-faced 3D flip: an inner element rotates rotateY 0deg→180deg.
-    // The front face is the card back; the back face (pre-rotated) is the
-    // card front, so you actually see the card turn over.
-    var reveal=document.createElement('div');
-    reveal.className='opp-reveal-card';
-    reveal.style.left=(ar.left-zr.left+ar.width/2)+'px';
-    reveal.style.top=(ar.top-zr.top+ar.height/2)+'px';
-    reveal.style.setProperty('--flip-ms', BOT_REVEAL_FLIP_MS+'ms');
-
-    var inner=document.createElement('div');
-    inner.className='opp-reveal-inner';
-
-    var front=document.createElement('div');
-    front.className='card-back opp-reveal-face opp-reveal-front';
-
-    var back=document.createElement('div');
-    back.className='card opp-reveal-face opp-reveal-back'+(isRed(pending)?' red-suit':'');
-    back.textContent=pending;
-    enhance(back);
-
-    inner.appendChild(front);
-    inner.appendChild(back);
-    reveal.appendChild(inner);
-    zone.appendChild(reveal);
-
-    // Begin the flip at the small hand-card size (ar) and grow to full table
-    // size (reveal.offsetWidth) as it turns over — a smooth "card is played" grow.
-    var fullW=reveal.offsetWidth||ar.width;
-    var startScale=(fullW>0&&ar.width>0)?Math.min(1, ar.width/fullW):1;
-    inner.style.setProperty('--start-scale', startScale.toFixed(3));
-
-    requestAnimationFrame(function(){
-        if(myToken!==_botRevealToken) return;
+    // The card turns over where it was held (shared with every mode).
+    window.ChkAnim.revealCard(zone, ar, pending, null, function(){
+        if(myToken!==_botRevealToken) return false;
         if(window.playCardPlaySound) window.playCardPlaySound();
-        reveal.classList.add('flipping');
     });
     setTimeout(finishReveal,BOT_REVEAL_FLIP_MS+BOT_REVEAL_SETTLE_MS);
     setTimeout(function(){
@@ -2392,40 +2359,18 @@ function animateOpponentMove(data){
         }
         var backs=host.querySelectorAll('.card-back');
         var anchor=backs.length ? backs[backs.length-1] : host;
-        var ar=anchor.getBoundingClientRect(), zr=zone.getBoundingClientRect();
-
-        var reveal=document.createElement('div');
-        reveal.className='opp-reveal-card';
-        reveal.style.left=(ar.left-zr.left+ar.width/2)+'px';
-        reveal.style.top=(ar.top-zr.top+ar.height/2)+'px';
-        reveal.style.setProperty('--flip-ms', BOT_REVEAL_FLIP_MS+'ms');
-        var inner=document.createElement('div'); inner.className='opp-reveal-inner';
-        var front=document.createElement('div'); front.className='card-back opp-reveal-face opp-reveal-front';
-        var face=document.createElement('div');
-        face.className='card opp-reveal-face opp-reveal-back'+(isRed(played)?' red-suit':'');
-        face.textContent=played; enhance(face);
-        inner.appendChild(front); inner.appendChild(face); reveal.appendChild(inner);
-        zone.appendChild(reveal);
-        var fullW=reveal.offsetWidth || ar.width;
-        inner.style.setProperty('--start-scale', Math.min(1, ar.width/fullW || 1).toFixed(3));
-        if(backs.length) anchor.style.visibility='hidden';
-        requestAnimationFrame(function(){
-            requestAnimationFrame(function(){
-                window.playCardPlaySound();
-                reveal.classList.add('flipping');
-            });
+        var ar=anchor.getBoundingClientRect();
+        // Same flip and hold as the bot and 2v2 (chkobba-anim.js).
+        var reveal=window.ChkAnim.revealCard(zone, ar, played, null, function(){
+            if(done) return false;
+            window.playCardPlaySound();
         });
-        setTimeout(function(){ move(reveal); }, BOT_REVEAL_FLIP_MS+OPP_CAPTURE_REVEAL_MS);
+        if(backs.length) anchor.style.visibility='hidden';
+        setTimeout(function(){ move(reveal); }, BOT_REVEAL_FLIP_MS+BOT_POST_REVEAL_CAPTURE_MS);
     }
     function move(reveal){
         if(done) return;
-        var r=reveal.getBoundingClientRect();
-        temp=document.createElement('div');
-        temp.className='card'+(isRed(played)?' red-suit':'');
-        temp.textContent=played; enhance(temp);
-        temp.style.cssText='position:fixed;left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+
-            'px;height:'+r.height+'px;margin:0;z-index:998;';
-        document.body.appendChild(temp);
+        temp=window.ChkAnim.floatingCard(played, reveal.getBoundingClientRect());
         if(reveal.parentNode) reveal.parentNode.removeChild(reveal);
         var tc=document.getElementById('table-cards');
         if(isCapture){
@@ -2441,7 +2386,10 @@ function animateOpponentMove(data){
             };
             if(data.is_chkobba && window.chkobbaAnimation){
                 taken.forEach(function(e){ e.classList.add('chkobba-glow'); });
-                window.chkobbaAnimation(document.querySelector('.felt')||document.body, fly);
+                setTimeout(function(){
+                    if(done) return;
+                    window.chkobbaAnimation(document.querySelector('.felt')||document.body, fly);
+                }, BOT_CHKOBBA_PRE_ANIM_MS-BOT_POST_REVEAL_CAPTURE_MS);
             } else fly();
         } else {
             var snap=takeSnap(temp,true);
