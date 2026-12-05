@@ -1310,6 +1310,10 @@ function applyRoundOverPanel(st){
     var rop=document.getElementById('round-over-prompt');
     var ropScores=document.getElementById('rop-scores');
     if(rop) rop.style.display='flex';
+    // The button disables itself ("Starting\u2026") when pressed; without this reset
+    // a 1v1 match stuck after its second round (no page reload between rounds).
+    var ropNext=document.getElementById('rop-next-btn');
+    if(ropNext){ ropNext.disabled=false; ropNext.textContent='Next Round \u2192'; }
     if(ropScores) ropScores.textContent=(st.match_scores||['?','?']).join(' \u2013 ');
     var ropRows=document.getElementById('rop-rows');
     if(ropRows){

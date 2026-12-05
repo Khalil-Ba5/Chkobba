@@ -81,6 +81,7 @@ _disconnect_tasks: dict[str, str]                = {}
 _guest_to_sid:     dict[str, str]                = {}
 # Prevent duplicate bot pipelines for the same room (HTTP + socket, or double join).
 _active_bot_pipelines: set[str] = set()
+_bot_pipeline_rerun: set[str] = set()     # rooms whose bot turn was requested mid-run
 # Rooms that already have a turn-clock watcher running.
 _turn_watchers: set[str] = set()
 # (room_id, seat) → when that seat last sent a quick reaction.
@@ -1289,12 +1290,21 @@ def solo_bot_pipeline(room_id: str, store) -> None:
     ``get_heuristic_move()`` never blocks ``/api/play`` or ``play_card``.
     """
     if room_id in _active_bot_pipelines:
+        # The running pipeline may already be past its checks (sending the
+        # last move's animation events) while the human has played again.
+        # Dropping this request froze the game, so ask it to run once more.
+        _bot_pipeline_rerun.add(room_id)
         return
     _active_bot_pipelines.add(room_id)
     try:
-        _solo_bot_pipeline_impl(room_id, store)
+        while True:
+            _bot_pipeline_rerun.discard(room_id)
+            _solo_bot_pipeline_impl(room_id, store)
+            if room_id not in _bot_pipeline_rerun:
+                break
     finally:
         _active_bot_pipelines.discard(room_id)
+        _bot_pipeline_rerun.discard(room_id)
 
 
 def _solo_bot_pipeline_impl(room_id: str, store) -> None:

@@ -615,6 +615,28 @@ class OnlineRobustnessTests(WebTestCase):
         self.assertIsNone(app.game_store.get(room_id).get("turn"))
 
 
+class BotPipelineTests(WebTestCase):
+    def test_bot_turn_requested_while_the_last_one_finishes_is_not_lost(self):
+        """A quick player can move while the bot's previous move is still being
+        animated; that request used to be dropped and the game froze."""
+        calls = []
+
+        def impl(room_id, store):
+            calls.append(room_id)
+            if len(calls) == 1:                      # the human plays mid-run
+                sockets.solo_bot_pipeline(room_id, store)
+
+        with mock.patch.object(sockets, "_solo_bot_pipeline_impl", side_effect=impl):
+            sockets.solo_bot_pipeline("room-x", app.game_store)
+        self.assertEqual(calls, ["room-x", "room-x"])
+        self.assertNotIn("room-x", sockets._active_bot_pipelines)
+
+    def test_one_run_when_nothing_else_asks(self):
+        with mock.patch.object(sockets, "_solo_bot_pipeline_impl") as impl:
+            sockets.solo_bot_pipeline("room-y", app.game_store)
+        self.assertEqual(impl.call_count, 1)
+
+
 class SoloAndTeamTests(WebTestCase):
     def test_solo_http_round(self):
         p = Player()

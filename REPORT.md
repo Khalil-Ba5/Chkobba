@@ -2,8 +2,88 @@
 
 Branch: `pro-upgrade` (from `main`). One commit per part.
 
-> Summary is written at the end (Final step). Until then, each part below is
-> complete on its own, so work can resume from here.
+## Summary
+
+**Done.** All six parts and the final check, one commit each on
+`pro-upgrade`. Game rules and scoring are unchanged. No user data was
+deleted. The only database change is the additive migration `0001`.
+
+1. **Turn timer:** online turns last 12 s, enforced by the server. On
+   timeout the lowest card is played. The timer turns red in the last 3 s.
+   The panel shows the last 2 moves.
+2. **One animation module for every mode:**
+   - played cards are no longer clipped by the table;
+   - the table always fits the screen;
+   - all cards use one ratio and are sharp.
+3. **Chkobba and 7aya moments, and sound:**
+   - Chkobba: about 1.2 s with banner, shake, particles and voice.
+   - 7aya: lift, flip and shine.
+   - One audio manager with volume and mute per player.
+   - Reduced motion is respected, and no effect blocks input more than 1.5 s.
+4. **Design:**
+   - design tokens in one file;
+   - a new top bar and home page;
+   - WCAG AA contrast: 0 failures in the audit.
+5. **Player stats:**
+   - stored in the database through a migration and recorded by the server
+     at game end, idempotently;
+   - leaving counts as a loss;
+   - bot and online games are counted separately;
+   - a profile page with match history.
+6. **Online robustness:**
+   - moves from an earlier turn are ignored;
+   - the same player in two tabs is handled ("Play here");
+   - older snapshots can no longer roll the table back;
+   - the player sees a reconnecting banner, and reconnecting is faster;
+   - error messages no longer expose internals, and bad payloads are
+     ignored.
+7. **Final step: two game-stopping bugs found and fixed.** Both existed
+   before this work.
+   - **Solo / bot room:** a quick player could freeze the game. If they
+     played while the computer's previous move was still animating, the
+     computer never moved again.
+   - **Online:** after the second round, "Next Round" stayed disabled
+     ("Starting…") for both players, so a match could not go past round 2
+     without a page reload.
+
+**Left / known limits**
+- An online player who drops during the 3 s start countdown is not replaced
+  by the bot and gets no "left" result. Their turns are still played by the
+  12 s clock. See Part 6, issue 10.
+- 2 vs 2 "Last moves" starts empty after a reload (Part 2).
+- The sounds are placeholders (synthesised stings and text-to-speech voice
+  lines). Replace them with real recordings, keeping the file names.
+- Test rows added to the real `chkobba_games.db` by one early test run are
+  still there; they were not deleted, per the rules (Part 5, "Incident").
+- Players-online counts per server process.
+
+**Risks**
+- The online fixes were tested on one server process only. Several workers
+  with Redis were not tested (the room data they use is shared, so they
+  should work).
+- Fast 3G was simulated by a local relay, not a real mobile network.
+- Audio output itself was never heard (headless browsers); playback calls and
+  volumes were checked instead.
+- The stats migration ran on a copy of the real database, never on the
+  production file itself.
+
+**Verification checklist** (each item was done; see the parts for details)
+- [x] `venv/Scripts/python -m pytest -q`: 98 passed.
+- [x] `ruff check --select E9,F ui engine models services tests tools`: clean.
+- [x] A full match to 11 through the real UI in each mode, with no stall,
+      each recorded once on the profile (Final step below):
+      solo, bot room, 2 vs 2, online with 2 browsers.
+- [x] Online with 2 browsers:
+      - Fast 3G: latency measured, and the timer stays in sync;
+      - refresh, a short cut and a cut over 30 s (bot replacement plus
+        L/W stats);
+      - two tabs, a double send, a stale move and garbage payloads.
+- [x] Screenshots at 1920×1080, 1366×768 and 390×844 for every part in
+      `screenshots/<part>/`: no page overflow, no cut cards, no console
+      errors.
+- [x] WCAG AA contrast audit: 0 failures.
+- [x] Migration: additive, runs once, and backfills (unit tests and a copy
+      of the real DB).
 
 ## How to run and test (all parts)
 
@@ -514,3 +594,58 @@ game, close one browser for 30 s: that player gets a loss, the other a win.
    30 s, the bot takes the seat and the profile shows L "left" / W
    "forfeit".
 4. `venv/Scripts/python -m pytest tests/test_web.py -k OnlineRobustness`
+
+## Final step — full games in every mode ✅
+
+**How**
+- `scratchpad/ui/fullgames.py` plays a whole match to 11 through the real
+  pages, as a player would:
+  - choose the cut;
+  - tap a card, capturing a same-rank card when there is one;
+  - pick a capture when asked;
+  - press "Next Round";
+  - stop at the match-over screen.
+- Online uses two browsers (two players). Afterwards it reads each player's
+  profile history.
+
+**Results** (after the two fixes below)
+
+| Mode | Rounds | Time | Result | On the profile |
+|---|---|---|---|---|
+| Solo (Play now) | 4 | 3:24 | 6–12 | ✓ once |
+| Bot room | 3 | 2:30 | 5–11 | ✓ once |
+| 2 vs 2 | 6 | 5:47 | 9–12 | ✓ once |
+| Online, 2 browsers | 4 | 16:02 | 6–13 / 13–6 | ✓ once each, L for one and W for the other |
+
+- No page showed a console error.
+- Online is slow only because the script plays each browser in turn: many
+  turns ran out the 12 s clock and the server played them.
+- End screens: `screenshots/final/full_<mode>_<n>.png`.
+
+**Bugs found and fixed.** Both existed before this branch, and both stopped
+a game for good.
+
+1. **Solo and bot rooms froze when the player was quick.**
+   - After committing its move, the computer's turn still runs for about
+     0.3–1.3 s, sending animation events. During that time it is already
+     the player's turn.
+   - A card played then asked for the next computer turn while the
+     previous one was still running. That request was dropped without a
+     log line, so the computer never moved again.
+   - Seen once: round 4 of a solo match, "Bot is thinking…" for 15
+     minutes.
+   - Fix: a request that arrives during a run is remembered, and the
+     computer's turn runs once more (`solo_bot_pipeline` in
+     `ui/sockets.py`).
+   - Test: `BotPipelineTests`. It fails on the old code and passes now.
+2. **Online matches stopped after round 2.**
+   - "Next Round" disables itself and shows "Starting…" when pressed. It
+     was never re-enabled, so at the end of round 2 neither player could
+     ask for round 3.
+   - Fix: the button is reset each time the round-over panel opens
+     (`applyRoundOverPanel` in `ui/templates/play.html`).
+   - Verified by the 4-round online match above.
+
+**Files**: `ui/sockets.py`, `ui/templates/play.html`, `tests/test_web.py`.
+
+**Final checks**: 98 tests pass; lint clean.
