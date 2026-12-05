@@ -1,0 +1,645 @@
+{
+  "errors": {
+    "generic": "صارت مشكلة. عاود جرّب.",
+    "invalid_locale": "اللغة هاذي موش موجودة.",
+    "network": "مشكلة في الكونكسيون. ثبّت في الإنترنت متاعك وعاود جرّب.",
+    "invalid_csrf": "السيسيون متاعك وفات. عاود حمّل الصفحة وجرّب.",
+    "missing_guest": "اللاعب موش موجود.",
+    "room_not_found": "الطاولة هاذي ما عادش موجودة.",
+    "room_full": "الطاولة هاذي معبّية.",
+    "not_authorized": "ما تنجّمش تعمل هكّا.",
+    "no_session": "السيسيون متاعك وفات. عاود حمّل الصفحة.",
+    "no_active_game": "ما فمّا حتى طرح قاعد يتلعب.",
+    "missing_data": "فمّا حاجة ناقصة. عاود جرّب.",
+    "invalid_player": "اللاعب موش موجود.",
+    "cannot_add_self": "ما تنجّمش تزيد روحك.",
+    "invite_friends_only": "تنجّم تعرض كان على صحابك.",
+    "request_incoming": "هو بعثلك طلب قبل. اقبلو خير.",
+    "round_not_over": "الدورة مازالت ما وفاتش.",
+    "room_expired": "الطاولة هاذي وفى وقتها.",
+    "request_not_found": "الطلب هذا ما عادش موجود.",
+    "request_already_sent": "الطلب تبعث قبل.",
+    "request_handled": "الطلب هذا تجاوب عليه قبل.",
+    "host_only_cancel": "كان اللي حلّ الطاولة ينجّم يبطّلها.",
+    "name_not_allowed": "الاسم هذا فيه كلمات ولّا حروف موش مسموحة.",
+    "name_empty": "اكتب اسم.",
+    "missing_card": "اختار كارطة قبل.",
+    "invite_expired": "العرضة هاذي وفى وقتها.",
+    "invalid_table_selection": "الكوارط هاذوما من الطاولة ما ينجموش يتّاكلو.",
+    "invalid_restore": "ما نجّمناش نرجّعو اللاعب المسجّل متاعك.",
+    "invalid_cut_choice": "الاختيار هذا في القطعة موش ممكن.",
+    "invalid_hand_selection": "الكارطة هاذي موش في يدّك.",
+    "invalid_avatar": "التصويرة هاذي موش موجودة.",
+    "game_started": "الطرح بدا.",
+    "own_summary": "هذا البروفيل متاعك.",
+    "cannot_cancel_started": "طرح بدا ولّا وفى ما ينجّمش يتبطّل.",
+    "already_friends": "إنتوما صحاب من قبل.",
+    "request_failed": "الطلب ما تبعثش.",
+    "not_your_turn": "موش دورك.",
+    "illegal_move": "اللعبة هاذي موش مسموحة. اختار أكلة صحيحة.",
+    "match_not_over": "الماتش مازال ما وفاش.",
+    "no_rematch_offer": "ما فمّا حتى ريفونش باش تجاوب عليها.",
+    "start_new_game": "الطرح هذا ضاع. ابدا واحد جديد.",
+    "move_not_possible": "اللعبة هاذي ما عادتش ممكنة.",
+    "not_in_room": "إنتي موش تلعب في الطاولة هاذي.",
+    "replaced_by_bot": "غبت برشا: بوت خذا بلاصتك والماتش كمّل بلاش بيك.",
+    "cut_first": "قرّر قبل شنوّة تعمل بالكارطة المقطوعة.",
+    "game_over": "الطرح وفى.",
+    "invalid_target": "السكور هذا موش متاح.",
+    "save_failed": "ما تسجّلش. عاود جرّب.",
+    "profile_load_failed": "ما نجّمناش نحلّو البروفيل هذا.",
+    "invite_failed": "العرضة ما تبعثتش.",
+    "room_create_failed": "ما نجّمناش نحلّو الطاولة.",
+    "friends_load_failed": "ما نجّمناش نجيبو صحابك.",
+    "join_failed": "ما نجّمتش تدخل للطرح هذا.",
+    "find_game_failed": "ما لقينا حتى طرح.",
+    "create_room_failed": "ما نجّمناش نحلّو طاولة."
+  },
+  "commentary": {
+    "chkobba_mine": "مبروك! 🎉",
+    "chkobba_theirs": "علاش هكّا؟ 🤔",
+    "round_won": "صحّة! 💪",
+    "round_lost": "يا خسارة! 😅",
+    "close_call": "شوف شوف 👀"
+  },
+  "score": {
+    "most_cards_count": "الكارطة: أكثر كوارط ({{a}} ضدّ {{b}})",
+    "most_dinari_count": "الديناري: أكثر ♦ ({{a}} ضدّ {{b}})",
+    "seven_dinari": "الحيّة: السبعة ♦",
+    "barmila": "البرميلة",
+    "chkobbas": "شكبّة ✦",
+    "match_score": "سكور الماتش",
+    "target": "الهدف",
+    "round_total": "مجموع الدورة",
+    "to": "على",
+    "total": "المجموع"
+  },
+  "session": {
+    "moved_title": "مفتوح في بلاصة أخرى",
+    "moved_body": "الطرح هذا مفتوح في بلاصة أخرى.",
+    "play_here": "العب هوني"
+  },
+  "connection": {
+    "lost": "الكونكسيون طاحت. قاعدين نعاودو نربطو…",
+    "connected": "متّصل",
+    "disconnected": "موش متّصل",
+    "status": "حالة الكونكسيون"
+  },
+  "panels": {
+    "first_to_zero": "اللي يوصل {{count}} نقاط الأوّل",
+    "first_to_one": "اللي يوصل نقطة وحدة الأوّل",
+    "first_to_two": "اللي يوصل زوز نقاط الأوّل",
+    "first_to_few": "اللي يوصل {{count}} نقاط الأوّل",
+    "first_to_many": "اللي يوصل {{count}} نقطة الأوّل",
+    "first_to_other": "اللي يوصل {{count}} نقطة الأوّل",
+    "this_match": "الماتش هذا",
+    "this_round": "الدورة هاذي",
+    "cards_taken": "الكوارط المكولة",
+    "chkobbas": "الشكبّات",
+    "last_moves": "آخر اللعبات",
+    "moves_empty": "اللعبات باش يظهرو هوني."
+  },
+  "moves": {
+    "you": "إنتي",
+    "mine": {
+      "played": "لعبت {{card}}",
+      "took": "كليت {{cards}} بـ {{card}}",
+      "took_chkobba": "كليت {{cards}} بـ {{card}}. شكبّة!"
+    },
+    "theirs": {
+      "played": "لعب {{card}}",
+      "took": "كلا {{cards}} بـ {{card}}",
+      "took_chkobba": "كلا {{cards}} بـ {{card}}. شكبّة!"
+    }
+  },
+  "common": {
+    "you": "إنتي",
+    "bot": "بوت",
+    "opponent": "الخصم",
+    "them": "هوما",
+    "continue": "كمّل",
+    "save": "سجّل",
+    "cancel": "بطّل",
+    "close": "سكّر",
+    "player": "لاعب",
+    "decline": "ارفض",
+    "loading": "قاعد يتحلّ…",
+    "or": "ولّا",
+    "creating": "قاعد يتحلّ…",
+    "accept": "اقبل",
+    "dismiss": "خلّي",
+    "create": "حلّ",
+    "sending": "قاعد يتبعث…",
+    "us": "إحنا",
+    "done": "باهي"
+  },
+  "capture": {
+    "choose": "اختار شنوّة تاكل",
+    "take": "كول",
+    "choose_hint": "اختار شنوّة تاكل."
+  },
+  "sound": {
+    "off_hint": "الصوت مسكّر: انقر باش تحلّو",
+    "on_hint": "الصوت محلول: انقر باش تسكّرو",
+    "label": "الصوت",
+    "mute": "سكّر الصوت",
+    "cafe_on": "حلّ جوّ القهوة",
+    "ambient_toggle": "جوّ القهوة: حلّ ولّا سكّر",
+    "volume": "قوّة الصوت",
+    "commentary_toggle": "التعاليق: حلّ ولّا سكّر",
+    "ambient_mute": "سكّر صوت الجوّ",
+    "ambient_enable": "حلّ صوت الجوّ",
+    "commentary_on": "التعاليق محلولة: انقر باش تسكّرها",
+    "commentary_off": "التعاليق مسكّرة: انقر باش تحلّها"
+  },
+  "cards": {
+    "name": "{{rank}} {{suit}}",
+    "rank": {
+      "A": "آس",
+      "2": "2",
+      "3": "3",
+      "4": "4",
+      "5": "5",
+      "6": "6",
+      "7": "7",
+      "Q": "دامة",
+      "J": "فالي",
+      "K": "ري"
+    },
+    "suit": {
+      "dinari": "ديناري",
+      "hearts": "كبّة",
+      "spades": "سبادة",
+      "clubs": "تريفل"
+    }
+  },
+  "table": {
+    "no_cards": "ما فمّا حتى كارطة",
+    "empty": "ما فمّا حتى كارطة على الطاولة",
+    "label": "طاولة الشكبّة",
+    "opp_zone": "بلاصة الخصم",
+    "bot_mood": "مزاج البوت",
+    "your_zone": "بلاصتك",
+    "captured_sr_zero": "ما كليت حتى كارطة",
+    "captured_sr_one": "كارطة وحدة مكولة",
+    "captured_sr_two": "زوز كوارط مكولين",
+    "captured_sr_few": "{{count}} كوارط مكولين",
+    "captured_sr_many": "{{count}} كارطة مكولة",
+    "captured_sr_other": "{{count}} كارطة مكولة",
+    "opp_connection": "كونكسيون الخصم",
+    "opp_mood": "مزاج الخصم"
+  },
+  "fx": {
+    "haya": "الحيّة!",
+    "chkobba": "شكبّة!"
+  },
+  "nav": {
+    "home": "الصفحة الرئيسية متاع الشكبّة",
+    "lobby": "اللوبي",
+    "home_short": "الدار"
+  },
+  "brand": {
+    "name": "شكبّة"
+  },
+  "language": {
+    "choose": "اللغة",
+    "short": "تونسي"
+  },
+  "account": {
+    "menu_title": "{{name}}: منيو الكونت",
+    "menu_label": "{{name}}، ليفال {{level}}: منيو الكونت",
+    "level": "ليفال {{level}}",
+    "level_short": "ليفال {{level}}",
+    "edit_profile": "بدّل البروفيل",
+    "profile_stats": "البروفيل والإحصائيات",
+    "friends": "الصحاب"
+  },
+  "chat": {
+    "title": "حديث الطاولة",
+    "say_hello": "سلّم على الخصم متاعك.",
+    "emoji": {
+      "clap": "تصفيق",
+      "laugh": "ضحك",
+      "wow": "واو",
+      "sweat": "أوف",
+      "cool": "رايق",
+      "fire": "شاعلة"
+    },
+    "phrases_label": "كلمات",
+    "phrase": {
+      "salam": "سلام!",
+      "ya3tik": "يعطيك الصحّة",
+      "mabrouk": "مبروك!",
+      "fisa3": "فيسع، فيسع!",
+      "malich": "معليش",
+      "gg": "طرح باهي"
+    },
+    "mute": "سكّت الخصم",
+    "placeholder": "قول حاجة…",
+    "send": "ابعث",
+    "opp_muted": "الخصم مسكّت: انقر باش ترجّعو",
+    "mute_opp": "سكّت الخصم"
+  },
+  "guide": {
+    "how_to_play": "كيفاش تلعب",
+    "title": "كيفاش تجمع النقاط",
+    "rules": "القواعد",
+    "points_intro": "نقطة على كلّ وحدة، في كلّ دورة:",
+    "point_karta_html": "<b>الكارطة:</b> أكثر كوارط مكولة",
+    "point_dinari_html": "<b>الديناري:</b> أكثر ديناري ♦",
+    "point_haya_html": "<b>الحيّة:</b> السبعة ♦",
+    "point_bermila_html": "<b>البرميلة:</b> ثلاثة سبوعة ولّا أكثر. كان السبوعة مقسومين 2–2، ثلاثة ستّات ولّا أكثر",
+    "point_chkobba_html": "<b>كلّ شكبّة:</b> تنظّف الطاولة (موش بآخر كارطة في الدورة)",
+    "taking_title": "كيفاش تاكل",
+    "taking_body": "كول كارطة كيف كيف في القيمة. كان ما فمّاش، كول كوارط مجموعها قدّها. كان تنجّم تاكل، لازمك تاكل.",
+    "values_html": "A = 1 · من 2 لـ 7 كيف ما هوما<br>Q = 8 · J = 9 · K = 10"
+  },
+  "leave": {
+    "title": "تخرج من الطرح؟",
+    "body": "الطرح اللي قاعد تلعب فيه باش يوفى كان ترجع للدار.",
+    "stay": "كمّل العب",
+    "go": "اخرج",
+    "leaving": "قاعد تخرج…",
+    "msg_bot": "تخرج من الطرح هذا؟ اللي عملتو ضدّ البوت باش يضيع.",
+    "msg_cancel_room": "تبطّل الطاولة هاذي وترجع للدار؟",
+    "msg_waiting": "تخرج من بيت الاستنّاية وترجع للدار؟",
+    "msg_home": "ترجع للصفحة الرئيسية؟",
+    "msg_online": "تخرج من الماتش هذا؟ الخصم ينجّم يربحو بالفورفي."
+  },
+  "profile_modal": {
+    "setup_label": "حضّر البروفيل متاعك",
+    "edit_label": "بدّل البروفيل متاعك",
+    "welcome": "مرحبا بيك في الشكبّة",
+    "title": "البروفيل متاعك",
+    "lead": "رقمك كلاعب ثابت. اختار اسم وتصويرة باش تكمّل.",
+    "player_id": "رقم اللاعب",
+    "choose_avatar": "اختار تصويرة",
+    "avatar": {
+      "male": "راجل",
+      "female": "مرا"
+    },
+    "display_name": "الاسم اللي يظهر",
+    "name_placeholder": "اكتب اسم…",
+    "name_too_long_zero": "{{count}} حروف على الأكثر.",
+    "name_too_long_one": "حرف واحد على الأكثر.",
+    "name_too_long_two": "زوز حروف على الأكثر.",
+    "name_too_long_few": "{{count}} حروف على الأكثر.",
+    "name_too_long_many": "{{count}} حرف على الأكثر.",
+    "name_too_long_other": "{{count}} حرف على الأكثر."
+  },
+  "player_card": {
+    "label": "بروفيل اللاعب",
+    "head_to_head": "وجه لوجه",
+    "record_label": "النتايج مع بعضكم (تعادل)",
+    "no_games": "مازلتو ما لعبتو حتى طرح مع بعضكم.",
+    "own_profile": "هذا البروفيل متاعك. استعمل اسمك في الشريط الفوقاني باش تبدّلو.",
+    "record_vs": "النتايج ضدّ {{name}}",
+    "online_player": "لاعب أونلاين",
+    "win_rate_vs": "نسبة الربح متاعك ضدّ {{name}}",
+    "record_value_zero": "{{wins}}–{{losses}} (بلاش تعادل)",
+    "record_value_one": "{{wins}}–{{losses}} (تعادل واحد)",
+    "record_value_two": "{{wins}}–{{losses}} (زوز تعادلات)",
+    "record_value_few": "{{wins}}–{{losses}} ({{count}} تعادلات)",
+    "record_value_many": "{{wins}}–{{losses}} ({{count}} تعادل)",
+    "record_value_other": "{{wins}}–{{losses}} ({{count}} تعادل)",
+    "last_games_zero": "آخر الطروحات مع بعضكم",
+    "last_games_one": "آخر طرح مع بعضكم",
+    "last_games_two": "آخر زوز طروحات مع بعضكم",
+    "last_games_few": "آخر {{count}} طروحات مع بعضكم",
+    "last_games_many": "آخر {{count}} طرح مع بعضكم",
+    "last_games_other": "آخر {{count}} طرح مع بعضكم",
+    "match_score": "إنتي {{mine}} – {{theirs}} {{name}}",
+    "date_forfeit": "{{date}} · فورفي"
+  },
+  "friends": {
+    "add": "زيدو صاحب",
+    "invite_to_play": "اعرض عليه يلعب",
+    "invite_hint": "تبعث عرضة لطرح خاص. صاحبك ينجّم يقبلها من الشاشة متاعو.",
+    "accept_request": "اقبل الصاحب",
+    "are_friends": "✓ صحاب",
+    "request_sent": "الطلب تبعث",
+    "request_sent_toast": "طلب الصحبة تبعث",
+    "now_friends": "وليتو صحاب ✓",
+    "invite_sent": "العرضة تبعثت. نستنّاو في صاحبك…",
+    "your_friends": "صحابك",
+    "friend": "صاحب",
+    "requests": "طلبات الصحبة",
+    "no_requests": "ما فمّا حتى طلب يستنّى.",
+    "sent": "الطلبات اللي بعثتهم",
+    "no_sent": "ما بعثت حتى طلب.",
+    "none_html": "مازال ما عندكش صحاب. العب أونلاين ضدّ واحد واستعمل <b>زيدو صاحب</b> في البروفيل متاعو.",
+    "pending": "يستنّى",
+    "someone": "لاعب",
+    "wants_to_be_friends": "{{name}} يحبّ يولّي صاحبك",
+    "now_friends_with": "وليت صاحب {{name}}",
+    "accepted_yours": "{{name}} قبل طلب الصحبة متاعك ✓",
+    "declined_yours": "{{name}} رفض طلب الصحبة متاعك",
+    "a_friend": "صاحب",
+    "invited_you_zero": "{{name}} عرض عليك تلعب (على {{count}} نقاط)",
+    "invited_you_one": "{{name}} عرض عليك تلعب (على نقطة وحدة)",
+    "invited_you_two": "{{name}} عرض عليك تلعب (على زوز نقاط)",
+    "invited_you_few": "{{name}} عرض عليك تلعب (على {{count}} نقاط)",
+    "invited_you_many": "{{name}} عرض عليك تلعب (على {{count}} نقطة)",
+    "invited_you_other": "{{name}} عرض عليك تلعب (على {{count}} نقطة)",
+    "joined_starting": "صاحبك دخل. الطرح باش يبدا…",
+    "declined_invite": "{{name}} رفض العرضة متاعك"
+  },
+  "result": {
+    "won": "ربح",
+    "lost": "خسر",
+    "draw": "تعادل"
+  },
+  "invite": {
+    "label": "اعرض على صاحب",
+    "title": "العب مع صاحب",
+    "invite": "اعرض",
+    "no_friends": "مازال ما عندكش صحاب. زيد واحد وقت طرح أونلاين (التصويرة متاعو ← زيدو صاحب)، وبعد هو يقبل.",
+    "by_link": "اعرض بليان",
+    "by_link_hint": "حلّ طاولة وابعث الليان لأيّ واحد. موش لازم يكون من صحابك.",
+    "create_link": "حلّ الطاولة واكوبي الليان",
+    "join_game": "ادخل للطرح"
+  },
+  "options": {
+    "play_to": "العب على",
+    "points_short": "نقطة",
+    "difficulty": "صعوبة البوت",
+    "diff": {
+      "easy": "ساهل",
+      "medium": "متوسّط",
+      "hard": "صعيب"
+    },
+    "deal": "فرّق الكوارط",
+    "target_score": "السكور اللي توصلو",
+    "points_zero": "{{count}} نقاط",
+    "points_one": "{{count}} نقطة",
+    "points_two": "{{count}} نقاط",
+    "points_few": "{{count}} نقاط",
+    "points_many": "{{count}} نقطة",
+    "points_other": "{{count}} نقطة",
+    "first_to_play": "شكون يبدا",
+    "opener": {
+      "alternate": "بالدور",
+      "random": "بالزهر"
+    }
+  },
+  "lobby": {
+    "page_title": "اللوبي · شكبّة",
+    "title": "اللوبي العام",
+    "subtitle": "ادخل لطاولة محلولة ولّا حلّ طاولتك",
+    "friends_hint": "كي تقبل طلب صحبة، اعرض على صاحبك هوني باش تلعبو 1v1 خاص.",
+    "create_public": "+ حلّ طاولة عامّة",
+    "to_points_zero": "على {{count}} نقاط",
+    "to_points_one": "على نقطة وحدة",
+    "to_points_two": "على زوز نقاط",
+    "to_points_few": "على {{count}} نقاط",
+    "to_points_many": "على {{count}} نقطة",
+    "to_points_other": "على {{count}} نقطة",
+    "join": "ادخل",
+    "empty": "مازال ما فمّا حتى طاولة محلولة.",
+    "empty_sub": "كون الأوّل اللي يحلّ وحدة!"
+  },
+  "mode": {
+    "1v1": "1v1",
+    "2v2": "2v2",
+    "label": {
+      "1v1": "أونلاين 1v1",
+      "solo": "ضدّ الكمبيوتر",
+      "2v2": "2v2"
+    }
+  },
+  "profile": {
+    "page_title": "{{name}} · شكبّة",
+    "change_name": "بدّل اسمك",
+    "xp": "{{xp}} XP",
+    "progress_to": "التقدّم للّيفال {{level}}",
+    "split_label": "الإحصائيات حسب نوع الخصم",
+    "history": "تاريخ الماتشات",
+    "filter": "فلتر"
+  },
+  "stats": {
+    "games": "طروحات",
+    "win_rate": "نسبة الربح",
+    "streak": "السلسلة",
+    "best_streak": "أحسن سلسلة",
+    "cat": {
+      "online": "أونلاين",
+      "bot": "ضدّ البوتات"
+    },
+    "cat_note": {
+      "online": "ضدّ عباد",
+      "bot": "سولو، طاولات بوتات و2v2"
+    },
+    "played": "لعبت",
+    "won": "ربحت",
+    "lost": "خسرت",
+    "best": "الأحسن",
+    "filter": {
+      "all": "الكلّ",
+      "online": "أونلاين",
+      "bot": "ضدّ البوتات"
+    }
+  },
+  "history": {
+    "date": "التاريخ",
+    "mode": "النوع",
+    "opponents": "الخصوم",
+    "score": "السكور",
+    "result": "النتيجة",
+    "duration": "المدّة",
+    "left": "خرج",
+    "forfeit": "فورفي",
+    "empty": "مازال ما فمّا حتى طرح هوني.",
+    "play_a_game": "العب طرح"
+  },
+  "team": {
+    "page_title": "شكبّة · 2v2",
+    "quit_hint": "اخرج من الماتش وارجع للإعدادات",
+    "quit": "اخرج",
+    "lineup": "إنتي و{{partner}} ضدّ {{a}} و{{b}}",
+    "table_label": "طاولة شكبّة 2v2",
+    "your_partner": "الشريك متاعك",
+    "their_captures": "اللي كلاوه هوما",
+    "our_captures": "اللي كليناه إحنا",
+    "round_results": "نتايج الدورة · 2v2",
+    "match_results": "الماتش وفى · 2v2",
+    "we_win": "الفريق متاعك ربح!",
+    "they_win": "{{a}} و{{b}} ربحو"
+  },
+  "roundover": {
+    "title": "نتايج الدورة",
+    "next_round": "الدورة الجاية ←",
+    "match_total": "مجموع الماتش: {{a}} – {{b}}",
+    "subtitle": "نتايج الدورة",
+    "match_total_html": "مجموع الماتش: {{scores}}"
+  },
+  "matchover": {
+    "title": "الماتش وفى",
+    "final_score": "السكور الأخير",
+    "play_again": "عاود العب",
+    "you_win": "ربحت!",
+    "name_wins": "{{name}} ربح",
+    "tie": "تعادل",
+    "subtitle": "الماتش وفى"
+  },
+  "lastmove": {
+    "captured": "كلا",
+    "you_played": "إنتي لعبت",
+    "played": "{{name}} لعب"
+  },
+  "game": {
+    "playing_badge": "يلعب…",
+    "thinking_badge": "يخمّم…",
+    "your_turn": "دورك",
+    "your_turn_sr": "دورك.",
+    "is_thinking": "{{name}} يخمّم…",
+    "is_playing": "{{name}} يلعب…",
+    "dealing": "قاعد نفرّقو في الكوارط…",
+    "is_playing_sr": "{{name}} يلعب.",
+    "is_thinking_sr": "{{name}} يخمّم."
+  },
+  "home": {
+    "eyebrow": "لعبة كوارط تونسية",
+    "lead": "كول الكوارط، نظّف الطاولة، وخوذ الحيّة.",
+    "resume": "كمّل آخر طرح",
+    "online_html_zero": "<b>{{count}}</b> لاعبين متّصلين",
+    "online_html_one": "<b>{{count}}</b> لاعب متّصل",
+    "online_html_two": "<b>{{count}}</b> لاعبين متّصلين",
+    "online_html_few": "<b>{{count}}</b> لاعبين متّصلين",
+    "online_html_many": "<b>{{count}}</b> لاعب متّصل",
+    "online_html_other": "<b>{{count}}</b> لاعب متّصل",
+    "modes_label": "أنواع اللعب",
+    "online": {
+      "title": "العب أونلاين",
+      "lead": "خصم حقيقي، لايف.",
+      "find": "لوّج على طرح",
+      "browse": "شوف الطاولات المحلولة",
+      "searching": "قاعد نلوّجو…"
+    },
+    "table_size": "عدد اللاعبين",
+    "2v2_soon": "2v2، قريب",
+    "soon": "قريب",
+    "friends": {
+      "title": "العب مع صحابك",
+      "settings": "إعدادات الطاولة",
+      "lead": "طاولة خاصّة وليان تبعثو. صحابك يدخلو كضيوف، بلاش تسجيل.",
+      "steps_label": "حلّ، ابعث، العب",
+      "step_create": "حلّ",
+      "step_share": "ابعث",
+      "step_play": "العب",
+      "create": "حلّ طاولة وابعثها"
+    },
+    "settings": "إعدادات",
+    "practice": {
+      "title": "تدرّب ضدّ البوتات",
+      "info_label": "على الطروحات ضدّ البوتات",
+      "info": "الطروحات ضدّ البوتات تتحسب في إحصائيات «ضدّ البوتات»، عمرها ما تتحسب في الأونلاين.",
+      "settings": "إعدادات التدريب",
+      "lead_1v1": "إنتي ضدّ بوت.",
+      "lead_2v2": "إنتي وبوت شريك ضدّ 2 بوتات.",
+      "start": "ابدا",
+      "dealing": "قاعد نفرّقو…"
+    },
+    "change_name": "بدّل الاسم",
+    "change_name_label": "بدّل الاسم اللي يظهر",
+    "profile_link": "البروفيل والتاريخ الكامل",
+    "recent": "آخر الطروحات",
+    "no_games": "مازال ما لعبت حتى طرح. الطروحات اللي توفى باش يظهرو هوني."
+  },
+  "cut": {
+    "choose_hint": "اختار: تخلّي الكارطة المقطوعة في يدّك ولّا تحطّها على الطاولة.",
+    "wait_dealer": "نستنّاو اللي يفرّق يكمّل القطعة…",
+    "title": "قطعة الكوارط",
+    "keep": "خلّيها في يدّك",
+    "discard": "حطّها على الطاولة",
+    "wait_reveal": "نستنّاو اللي يفرّق يورّي القطعة…",
+    "choose_sr": "اختار تخلّي ولّا تحطّ الكارطة المقطوعة.",
+    "wait_sr": "نستنّاو اختيار القطعة.",
+    "wait_opponent": "نستنّاو الخصم يكمّل القطعة."
+  },
+  "select": {
+    "playing_to_table": "قاعد تحطّ على الطاولة…",
+    "valid_capture": "أكلة صحيحة: انقر على كارطة مضوّية ولّا العب",
+    "choose": "اختار شنوّة تاكل",
+    "rest_of_group": "تو انقر على البقيّة متاع المجموعة",
+    "playing_move": "قاعد تلعب…",
+    "hand_first": "انقر على كارطة من يدّك الأوّل",
+    "not_valid": "موش من أكلة صحيحة",
+    "valid_capture_tap": "أكلة صحيحة: انقر على كارطة مضوّية"
+  },
+  "play": {
+    "page_title": "شكبّة · 1v1",
+    "not_found": {
+      "title": "الطاولة موش موجودة",
+      "sub": "الطاولة هاذي موش موجودة ولّا وفى وقتها."
+    },
+    "quick_match": "طرح سريع",
+    "back_lobby": "ارجع للّوبي",
+    "replaced": {
+      "title": "تبدّلت",
+      "sub": "الماتش كمّل بلاش بيك كي وفى وقت الرجوع."
+    },
+    "full": {
+      "title": "الطرح هذا معبّي",
+      "sub": "فمّا زوز لاعبين في الطاولة هاذي.",
+      "quick_match": "طرح سريع في بلاصتو؟",
+      "view_lobby": "شوف اللوبي"
+    },
+    "join": {
+      "title": "تدخل للطرح هذا؟",
+      "invited_html": "<b>{{name}}</b> عرض عليك ماتش شكبّة خاص.",
+      "how": "انقر لوطة باش تاخذ البلاصة الفارغة. تحليل الليان وحدو ما يدخلكش.",
+      "button": "ادخل للطرح",
+      "joining": "قاعد تدخل…"
+    },
+    "back_home": "ارجع للدار",
+    "vs": "ضدّ",
+    "starting": "الطرح باش يبدا…",
+    "disc": {
+      "default": "الخصم خرج",
+      "waiting": "{{name}} طاحتلو الكونكسيون. نستنّاو يرجع…",
+      "reconnected": "{{name}} رجع 👋",
+      "replaced_by_bot": "{{name}} تبدّل ببوت"
+    },
+    "view_profile": "شوف بروفيل اللاعب",
+    "player_n": "اللاعب {{n}}",
+    "joined": "دخل",
+    "waiting_opponent": "نستنّاو في خصم…",
+    "invite_friend": "اعرض على صاحب:",
+    "invite": "اعرض",
+    "or_share": "ولّا ابعث ليان:",
+    "share_link": "ابعث الليان هذا باش تعرض على صاحب:",
+    "copy_link": "اكوبي الليان",
+    "copy": "اكوبي",
+    "whatsapp": "واتساب",
+    "whatsapp_text": "تعال العب معايا شكبّة: {{url}}",
+    "waiting_for_html": "نستنّاو من {{time}}",
+    "bot_instead": "العب ضدّ بوت خير",
+    "cancel_room": "بطّل الطاولة",
+    "both_joined": "اللاعبين الزوز دخلو. الطرح باش يبدا…",
+    "waiting_friend": "نستنّاو صاحبك يحلّ الليان وينقر على ادخل",
+    "view_name_profile": "شوف بروفيل {{name}}",
+    "go": "يالله!",
+    "cancelling": "قاعد يتبطّل…",
+    "starting_short": "باش يبدا…",
+    "copied": "تكوبى!"
+  },
+  "time": {
+    "seconds_short": "{{s}} ث",
+    "min_sec_short": "{{m}} د {{s}} ث"
+  },
+  "rematch": {
+    "button": "ريفونش؟",
+    "offered": "عرض عليك ريفونش!",
+    "play_again": "نعاودو نلعبو؟",
+    "sent": "العرضة تبعثت. نستنّاو الجواب…",
+    "wants": "{{name}} يحبّ ريفونش!",
+    "declined": "الخصم رفض."
+  },
+  "timer": {
+    "mine": "دورك · {{s}} ث",
+    "theirs": "{{name}} · {{s}} ث",
+    "timeout_cut": "الوقت وفى: القطعة تختارت في بلاصتك",
+    "timeout_play": "الوقت وفى: كارطة تلعبت في بلاصتك",
+    "timeout_theirs": "{{name}} وفالو الوقت"
+  }
+}

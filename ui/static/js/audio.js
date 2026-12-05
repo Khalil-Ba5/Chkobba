@@ -136,7 +136,7 @@
     document.querySelectorAll('[data-audio-toggle]').forEach(function (b) {
       b.classList.toggle('is-muted', m);
       b.setAttribute('aria-pressed', m ? 'true' : 'false');
-      b.title = m ? 'Sound off — click to turn on' : 'Sound on — click to mute';
+      b.title = t(m ? 'sound.off_hint' : 'sound.on_hint');
     });
   }
   document.addEventListener('click', function (e) {

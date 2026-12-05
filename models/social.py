@@ -246,17 +246,17 @@ def send_friend_request(from_guest_id: str, to_guest_id: str) -> dict[str, Any]:
     from_id = (from_guest_id or "").strip()
     to_id = (to_guest_id or "").strip()
     if not _is_human_guest_id(from_id) or not _is_human_guest_id(to_id):
-        return {"ok": False, "error": "Invalid player"}
+        return {"ok": False, "error": "invalid_player"}
     if from_id == to_id:
-        return {"ok": False, "error": "Cannot add yourself"}
+        return {"ok": False, "error": "cannot_add_self"}
 
     rel = get_friend_relation(from_id, to_id)
     if rel["status"] == "friends":
-        return {"ok": False, "error": "Already friends"}
+        return {"ok": False, "error": "already_friends"}
     if rel["status"] == "pending_sent":
-        return {"ok": False, "error": "Request already sent"}
+        return {"ok": False, "error": "request_already_sent"}
     if rel["status"] == "pending_received":
-        return {"ok": False, "error": "They already sent you a request — accept it instead"}
+        return {"ok": False, "error": "request_incoming"}
 
     from datetime import datetime, timezone
 
@@ -307,7 +307,7 @@ def respond_friend_request(
     """Accept or decline an incoming friend request."""
     responder = (responder_guest_id or "").strip()
     if not _is_human_guest_id(responder):
-        return {"ok": False, "error": "Invalid session"}
+        return {"ok": False, "error": "no_session"}
 
     from datetime import datetime, timezone
 
@@ -323,11 +323,11 @@ def respond_friend_request(
             (request_id,),
         ).fetchone()
         if not row:
-            return {"ok": False, "error": "Request not found"}
+            return {"ok": False, "error": "request_not_found"}
         if row["to_guest_id"] != responder:
-            return {"ok": False, "error": "Not authorized"}
+            return {"ok": False, "error": "not_authorized"}
         if row["status"] != "pending":
-            return {"ok": False, "error": "Request already handled"}
+            return {"ok": False, "error": "request_handled"}
 
         from_id = row["from_guest_id"]
         to_id = row["to_guest_id"]

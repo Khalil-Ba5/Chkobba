@@ -123,7 +123,10 @@ from models.guests import (
     get_guest as _get_guest,
     update_display_name as _update_display_name,
     update_avatar_key as _update_avatar_key,
+    get_guest_locale as _get_guest_locale,
+    update_guest_locale as _update_guest_locale,
 )
+from ui import i18n
 _init_models()
 
 
@@ -183,14 +186,9 @@ BOT_NAMES = [
 ]
 BOT_DEFAULT_NAME: str = BOT_NAMES[0]  # change index to pick a different persona
 
-# Commentary lines shown as toasts on notable game events (Tunisian dialect).
-_COMMENTARY: dict[str, str] = {
-    "chkobba_mine":   "Mabrouk! 🎉",
-    "chkobba_theirs": "Aâlach hakka? 🤔",
-    "round_won":      "Yezzi! 💪",
-    "round_lost":     "Aâlach hakka? 🤔",
-    "close_call":     "Chouf chouf 👀",
-}
+# Commentary toasts on notable game events: the page shows the text of
+# "commentary.<event>" (locales/*.json).
+_COMMENTARY_EVENTS = frozenset({"chkobba_mine", "chkobba_theirs", "round_won", "round_lost", "close_call"})
 
 app = Flask(
     __name__,
@@ -387,7 +385,7 @@ def csrf_protect(f):
             token = session.get('_csrf_token', None)
             if not token or not hmac.compare_digest(token, request.form.get('_csrf_token', '')):
                 logger.warning("CSRF validation failed for request to %s", request.path)
-                flash("Invalid request. Please refresh and try again.")
+                flash("invalid_csrf")
                 return redirect(url_for('index'))
         return f(*args, **kwargs)
     return decorated_function
@@ -450,10 +448,8 @@ QUICK_CHAT_EMOJIS = {
     "clap": "👏", "laugh": "😂", "wow": "😮",
     "sweat": "😅", "cool": "😎", "fire": "🔥",
 }
-QUICK_CHAT_PHRASES = {
-    "salam": "Salam!", "ya3tik": "Ya3tik essa7a", "mabrouk": "Mabrouk!",
-    "fisa3": "Fisa3, fisa3!", "malich": "Ma3lich", "gg": "Good game",
-}
+# Phrase ids; the text is "chat.phrase.<id>" in locales/*.json.
+QUICK_CHAT_PHRASES = ("salam", "ya3tik", "mabrouk", "fisa3", "malich", "gg")
 app.jinja_env.globals["QUICK_CHAT_EMOJIS"] = QUICK_CHAT_EMOJIS
 app.jinja_env.globals["QUICK_CHAT_PHRASES"] = QUICK_CHAT_PHRASES
 
@@ -501,6 +497,84 @@ def _inject_player_summary():
         return online_count()
 
     return {"me_stats": me_stats, "players_online": players_online}
+
+
+# ---------------------------------------------------------------------------
+# Language (ui/i18n.py; texts in /locales/*.json)
+# ---------------------------------------------------------------------------
+
+def get_locale() -> str:
+    """This request's language: the player's saved choice, then the
+    language cookie (guests), then the browser's languages."""
+    from flask import g, has_request_context
+    if not has_request_context():
+        return i18n.DEFAULT_LOCALE
+    if "locale" in g:
+        return g.locale
+    lang = None
+    gid = session.get("guest_id")
+    if gid:
+        lang = i18n.normalize(_get_guest_locale(gid))
+    if not lang:
+        lang = i18n.normalize(request.cookies.get(i18n.COOKIE))
+    if not lang:
+        lang = i18n.negotiate(request.accept_languages)
+    g.locale = lang
+    return lang
+
+
+def _t(key: str, **params) -> str:
+    return i18n.translate(get_locale(), key, **params)
+
+
+app.jinja_env.globals["_"] = _t
+
+
+@app.context_processor
+def _inject_i18n():
+    lang = get_locale()
+    return {
+        "lang": lang,
+        "text_dir": i18n.text_dir(lang),
+        "LOCALES": i18n.LOCALES,
+        "LOCALE_NAMES": i18n.LOCALE_NAMES,
+        "i18n_version": i18n.version(),
+    }
+
+
+@app.route("/i18n/<lang>.js")
+def i18n_bundle(lang: str):
+    """The page's texts for i18next: this language plus English as fallback."""
+    from flask import Response, abort
+    if lang not in i18n.LOCALES:
+        abort(404)
+    res = {lang: i18n.resources(lang)}
+    if lang != i18n.DEFAULT_LOCALE:
+        res[i18n.DEFAULT_LOCALE] = i18n.resources(i18n.DEFAULT_LOCALE)
+    payload = {"lng": lang, "dir": i18n.text_dir(lang), "res": res}
+    resp = Response("window.CHK_I18N=" + json.dumps(payload, ensure_ascii=False) + ";",
+                    mimetype="application/javascript")
+    if request.args.get("v"):
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return resp
+
+
+@app.route("/api/profile/locale", methods=["POST"])
+def api_update_locale():
+    """Save the language: on the player's profile and in a cookie."""
+    data = request.get_json(force=True, silent=True) or {}
+    token = session.get("_csrf_token")
+    if not token or not hmac.compare_digest(token, str(data.get("_csrf_token", ""))):
+        return jsonify({"error": "invalid_csrf"}), 403
+    lang = data.get("locale")
+    if lang not in i18n.LOCALES:
+        return jsonify({"error": "invalid_locale"}), 400
+    gid = session.get("guest_id")
+    if gid:
+        _update_guest_locale(gid, lang)
+    resp = jsonify({"ok": True, "locale": lang})
+    resp.set_cookie(i18n.COOKIE, lang, max_age=365 * 24 * 3600, samesite="Lax")
+    return resp
 
 
 @app.route("/api/online")
@@ -690,11 +764,11 @@ def _opp_ui_context(blob: dict | None, my_seat: int) -> dict:
             "opponent_is_human": False,
             "opponent_avatar_color": None,
             "opponent_avatar_initial": None,
-            "bot_name": "Opponent",
+            "bot_name": "",          # the page says "Opponent" in its language
             "bot_avatar_url": None,
         }
     gid = opp.get("guest_id") or ""
-    name = opp.get("display_name") or "Opponent"
+    name = opp.get("display_name") or ""
     opp_seat = opp.get("seat", 1 - my_seat)
     profile = {"opponent_guest_id": gid, "opponent_is_human": True}
     return {
@@ -1612,7 +1686,7 @@ class GameManager:
             event = "chkobba_mine" if mine else "chkobba_theirs"
         elif event == "round":
             event = "round_won" if mine else "round_lost"
-        return _COMMENTARY.get(event)
+        return {"key": "commentary." + event} if event in _COMMENTARY_EVENTS else None
 
     def _record_move_text(self, seat: int, move: Move) -> None:
         """last_human_* holds seat 0's latest move and last_bot_* seat 1's."""
@@ -1636,9 +1710,10 @@ class GameManager:
         rows: list[dict] = []
 
         c0, c1 = len(p0.captured_cards), len(p1.captured_cards)
+        # Labels are text keys + numbers; view_data() swaps them for seat 1.
         rows.append({
-            "label": f"Most cards  ({c0} vs {c1})",
-            "label_swapped": f"Most cards  ({c1} vs {c0})",
+            "label": {"key": "score.most_cards_count", "params": {"a": c0, "b": c1}},
+            "label_swapped": {"key": "score.most_cards_count", "params": {"a": c1, "b": c0}},
             "you": 1 if c0 > c1 else 0,
             "bot": 1 if c1 > c0 else 0,
         })
@@ -1646,24 +1721,24 @@ class GameManager:
         den0 = sum(1 for c in p0.captured_cards if c.suit == Suit.DENARI)
         den1 = sum(1 for c in p1.captured_cards if c.suit == Suit.DENARI)
         rows.append({
-            "label": f"Denari ♦  ({den0} vs {den1})",
-            "label_swapped": f"Denari ♦  ({den1} vs {den0})",
+            "label": {"key": "score.most_dinari_count", "params": {"a": den0, "b": den1}},
+            "label_swapped": {"key": "score.most_dinari_count", "params": {"a": den1, "b": den0}},
             "you": 1 if den0 > den1 else 0,
             "bot": 1 if den1 > den0 else 0,
         })
 
         seven_d = Card(Suit.DENARI, Rank.SEVEN)
         rows.append({
-            "label": "7♦  Seba' Denari",
+            "label": {"key": "score.seven_dinari"},
             "you": 1 if seven_d in p0.captured_cards else 0,
             "bot": 1 if seven_d in p1.captured_cards else 0,
         })
 
         b0, b1 = tunisian_barmila_points(p0.captured_cards, p1.captured_cards)
-        rows.append({"label": "Barmila", "you": b0, "bot": b1})
+        rows.append({"label": {"key": "score.barmila"}, "you": b0, "bot": b1})
 
         rows.append({
-            "label": "Chkobba ✦",
+            "label": {"key": "score.chkobbas"},
             "you": p0.chkobbas,
             "bot": p1.chkobbas,
         })
@@ -1795,22 +1870,22 @@ class GameManager:
         acting_seat = self.human_id if seat is None else seat
 
         if self.phase == GamePhase.CUT_DECISION:
-            flash("Choose what to do with the cut card first.")
+            flash("cut_first")
             return False
 
         if self.phase not in (GamePhase.PLAYING_HUMAN, GamePhase.BOT_MOVING):
             logger.warning("Attempted selected move during phase: %s", self.phase)
-            flash("Game is over.")
+            flash("game_over")
             return False
             
         if self.state is None:
             logger.warning("Attempted selected move with no active game state")
-            flash("Game is over.")
+            flash("game_over")
             return False
             
         if not self._is_human_turn(acting_seat):
             logger.warning("Selected move attempt on non-human turn (seat=%s)", acting_seat)
-            flash("Not your turn!")
+            flash("not_your_turn")
             return False
 
         player = self.state.players[acting_seat]
@@ -1818,7 +1893,7 @@ class GameManager:
         # Validate hand index
         if not (0 <= hand_index < len(player.hand)):
             logger.warning("Invalid hand index %d (hand size: %d)", hand_index, len(player.hand))
-            flash("Invalid hand card selected.")
+            flash("invalid_hand_selection")
             return False
 
         played_card = player.hand[hand_index]
@@ -1828,7 +1903,7 @@ class GameManager:
         if invalid_table_idx:
             logger.warning("Invalid table indices %s (table size: %d)", 
                           invalid_table_idx, len(self.state.table_cards))
-            flash("Invalid table card selected.")
+            flash("invalid_table_selection")
             return False
 
         captured_cards = [self.state.table_cards[i] for i in table_indices]
@@ -1854,7 +1929,7 @@ class GameManager:
                 [card_to_str(c) for c in captured_cards],
                 len(legal),
             )
-            flash("Illegal move. Please select a valid capture.")
+            flash("illegal_move")
             return False
 
         logger.info("Human player executing selected move: %s", describe_move(matching))
@@ -2187,7 +2262,7 @@ class GameManager:
         if not is_solo and room_blob:
             opp_p = _player_at_seat(room_blob, opp_id)
             if opp_p:
-                opp_name = opp_p.get("display_name", "Opponent")
+                opp_name = opp_p.get("display_name") or ""
 
         return {
             "show_start_screen": False,
@@ -2230,9 +2305,6 @@ class GameManager:
             "bot_chkobbas": opp.chkobbas,
             "move_buttons": [],
             "round_over": False,
-            "messages": self.messages[-6:],
-            "last_human_move": self.last_human_move,
-            "last_bot_move": self.last_bot_move,
             "last_human_action": self.last_human_action,
             "last_bot_action": self.last_bot_action,
             "final_points": self.final_points,
@@ -2350,7 +2422,7 @@ class GameManager:
         if not is_solo and room_blob:
             opp_p = _player_at_seat(room_blob, opp_id)
             if opp_p:
-                opp_name = opp_p.get("display_name", "Opponent")
+                opp_name = opp_p.get("display_name") or ""
 
         # Debug info
         debug_data = {}
@@ -2460,9 +2532,6 @@ class GameManager:
             "round_over": self.phase in (GamePhase.ROUND_OVER, GamePhase.MATCH_OVER),
 
             # Messages
-            "messages": self.messages[-6:],
-            "last_human_move": self.last_human_move,
-            "last_bot_move": self.last_bot_move,
             "last_human_action": self.last_human_action,
             "last_bot_action": self.last_bot_action,
 
@@ -2632,7 +2701,7 @@ def play_selected():
     try:
         hand_index = int(hand_index_str)
     except (ValueError, TypeError):
-        flash("Invalid hand selection.")
+        flash("invalid_hand_selection")
         return redirect(url_for("index"))
 
     table_indices = []
@@ -2640,7 +2709,7 @@ def play_selected():
         try:
             table_indices = [int(x) for x in table_indices_str.split(",") if x]
         except (ValueError, TypeError):
-            flash("Invalid table selection.")
+            flash("invalid_table_selection")
             return redirect(url_for("index"))
 
     with _locked_solo_manager() as manager:
@@ -2653,7 +2722,7 @@ def play_selected():
 def start():
     target_score = request.form.get("target_score", type=int)
     if target_score not in TARGET_SCORES:
-        flash("Invalid target score.")
+        flash("invalid_target")
         return redirect(url_for("index"))
     opening_mode = request.form.get("opening_mode", "alternate")
     if opening_mode not in ("alternate", "human", "bot", "random"):
@@ -2701,14 +2770,14 @@ def api_play():
     try:
         hand_index = int(hand_index_str)
     except (ValueError, TypeError):
-        return jsonify({"error": "Invalid hand selection"}), 400
+        return jsonify({"error": "invalid_hand_selection"}), 400
 
     table_indices: list[int] = []
     if table_indices_str:
         try:
             table_indices = [int(x) for x in table_indices_str.split(",") if x]
         except (ValueError, TypeError):
-            return jsonify({"error": "Invalid table selection"}), 400
+            return jsonify({"error": "invalid_table_selection"}), 400
 
     with _locked_solo_manager() as manager:
         manager._apply_selected_move(hand_index, table_indices)
@@ -2752,12 +2821,12 @@ def api_cut_choice():
     elif keep_raw in ("0", "false", "no", "discard", "table"):
         keep_cut = False
     else:
-        return jsonify({"error": "Invalid keep (use true or false)"}), 400
+        return jsonify({"error": "invalid_cut_choice"}), 400
     with _locked_solo_manager() as manager:
         if manager.state is None:
-            return jsonify({"error": "No game"}), 400
+            return jsonify({"error": "no_active_game"}), 400
         if not manager.commit_opening_cut_choice(keep_cut, acting_seat=manager.human_id):
-            return jsonify({"error": "Cannot apply cut choice"}), 400
+            return jsonify({"error": "invalid_cut_choice"}), 400
         return jsonify(manager.view_data())
 
 
@@ -2769,17 +2838,17 @@ def api_update_name():
     # CSRF validation (read token from JSON body)
     token = session.get("_csrf_token")
     if not token or not hmac.compare_digest(token, str(data.get("_csrf_token", ""))):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
 
     name = (data.get("name") or "").strip()[:30]
     if not name:
-        return jsonify({"error": "Name cannot be empty"}), 400
+        return jsonify({"error": "name_empty"}), 400
     if not is_clean(name):
-        return jsonify({"error": "Name contains disallowed words or characters"}), 400
+        return jsonify({"error": "name_not_allowed"}), 400
 
     guest_id = session.get("guest_id")
     if not guest_id:
-        return jsonify({"error": "No guest session"}), 401
+        return jsonify({"error": "no_session"}), 401
 
     avatar_key_raw = data.get("avatar_key")
     avatar_key: str | None
@@ -2794,7 +2863,7 @@ def api_update_name():
         session["avatar_key"] = avatar_key
         _update_avatar_key(guest_id, avatar_key)
     else:
-        return jsonify({"error": "Invalid avatar choice"}), 400
+        return jsonify({"error": "invalid_avatar"}), 400
 
     _update_display_name(guest_id, name)
     session["display_name"] = name
@@ -2825,13 +2894,13 @@ def api_session_restore():
     """Re-attach a previous guest from its signed token (kept in localStorage)."""
     data = request.get_json(force=True, silent=True) or {}
     if not _json_csrf_ok(data):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
     guest_id = _guest_id_from_restore_token(str(data.get("token") or ""))
     if not guest_id:
-        return jsonify({"error": "Invalid restore token"}), 403
+        return jsonify({"error": "invalid_restore"}), 403
     guest = _get_guest(guest_id)
     if not guest:
-        return jsonify({"error": "Guest not found"}), 404
+        return jsonify({"error": "invalid_player"}), 404
 
     session.permanent = True
     session["guest_id"] = guest_id
@@ -2854,11 +2923,11 @@ def api_player_summary(opponent_guest_id: str):
     _ensure_guest_session()
     viewer_id = session.get("guest_id", "")
     if not viewer_id:
-        return jsonify({"error": "No guest session"}), 401
+        return jsonify({"error": "no_session"}), 401
     if opponent_guest_id == viewer_id:
-        return jsonify({"error": "Cannot view your own summary"}), 400
+        return jsonify({"error": "own_summary"}), 400
     if opponent_guest_id in ("bot", "") or len(opponent_guest_id) > 64:
-        return jsonify({"error": "Invalid player"}), 400
+        return jsonify({"error": "invalid_player"}), 400
 
     from models.social import get_head_to_head_stats, get_friend_relation
     from models.guests import get_guest as _get_guest_row
@@ -2935,14 +3004,14 @@ def api_friends_add():
     data = request.get_json(force=True, silent=True) or {}
     token = session.get("_csrf_token")
     if not token or not hmac.compare_digest(token, str(data.get("_csrf_token", ""))):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
 
     viewer_id = session.get("guest_id", "")
     friend_id = (data.get("guest_id") or "").strip()
     if not viewer_id or not friend_id:
-        return jsonify({"error": "Missing guest id"}), 400
+        return jsonify({"error": "missing_guest"}), 400
     if friend_id == viewer_id:
-        return jsonify({"error": "Cannot add yourself"}), 400
+        return jsonify({"error": "cannot_add_self"}), 400
 
     from models.social import send_friend_request, get_friend_relation
 
@@ -2954,7 +3023,7 @@ def api_friends_add():
 
     result = send_friend_request(viewer_id, friend_id)
     if not result.get("ok"):
-        return jsonify({"error": result.get("error", "Could not send request")}), 400
+        return jsonify({"error": result.get("error", "request_failed")}), 400
 
     request_id = result["request_id"]
     _emit_friend_event(
@@ -2979,20 +3048,20 @@ def api_friends_respond():
     data = request.get_json(force=True, silent=True) or {}
     token = session.get("_csrf_token")
     if not token or not hmac.compare_digest(token, str(data.get("_csrf_token", ""))):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
 
     viewer_id = session.get("guest_id", "")
     request_id = _safe_int(data.get("request_id"), 0)
     accept = bool(data.get("accept"))
 
     if not viewer_id or not request_id:
-        return jsonify({"error": "Missing data"}), 400
+        return jsonify({"error": "missing_data"}), 400
 
     from models.social import respond_friend_request
 
     result = respond_friend_request(request_id, viewer_id, accept=accept)
     if not result.get("ok"):
-        return jsonify({"error": result.get("error", "Could not respond")}), 400
+        return jsonify({"error": result.get("error", "request_failed")}), 400
 
     sender_id = result["from_guest_id"]
     _emit_friend_event(
@@ -3067,7 +3136,7 @@ def api_friends_play_invite():
     data = request.get_json(force=True, silent=True) or {}
     token = session.get("_csrf_token")
     if not token or not hmac.compare_digest(token, str(data.get("_csrf_token", ""))):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
 
     viewer_id = session.get("guest_id", "")
     friend_id = (data.get("guest_id") or "").strip()
@@ -3077,12 +3146,12 @@ def api_friends_play_invite():
         target_score = 11
 
     if not viewer_id or not friend_id:
-        return jsonify({"error": "Missing guest id"}), 400
+        return jsonify({"error": "missing_guest"}), 400
 
     from models.social import is_friend
 
     if not is_friend(viewer_id, friend_id):
-        return jsonify({"error": "You can only invite friends"}), 403
+        return jsonify({"error": "invite_friends_only"}), 403
 
     blob = _create_mp_room("private", viewer_id, display_name, target_score)
     room_id = blob["room_id"]
@@ -3120,20 +3189,20 @@ def api_friends_play_invite_respond():
     data = request.get_json(force=True, silent=True) or {}
     token = session.get("_csrf_token")
     if not token or not hmac.compare_digest(token, str(data.get("_csrf_token", ""))):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
 
     viewer_id = session.get("guest_id", "")
     invite_id = (data.get("invite_id") or "").strip()
     accept = bool(data.get("accept"))
 
     if not viewer_id or not invite_id:
-        return jsonify({"error": "Missing data"}), 400
+        return jsonify({"error": "missing_data"}), 400
 
     inv = _friend_play_invites.get(invite_id)
     if not inv or inv.get("status") != "pending":
-        return jsonify({"error": "Invite not found or expired"}), 404
+        return jsonify({"error": "invite_expired"}), 404
     if inv["to_guest_id"] != viewer_id:
-        return jsonify({"error": "Not authorized"}), 403
+        return jsonify({"error": "not_authorized"}), 403
 
     inviter_id = inv["from_guest_id"]
     room_id = inv["room_id"]
@@ -3153,10 +3222,10 @@ def api_friends_play_invite_respond():
         blob = app.game_store.get(room_id)
         if blob is None:
             inv["status"] = "expired"
-            return jsonify({"error": "Room expired"}), 404
+            return jsonify({"error": "room_expired"}), 404
         seat = _join_mp_room_player(room_id, blob, viewer_id, display_name)
         if seat is None:
-            return jsonify({"error": "Room is full"}), 403
+            return jsonify({"error": "room_full"}), 403
         blob["visibility"] = "private_matched"
         app.game_store.set(room_id, blob)
     inv["status"] = "accepted"
@@ -3185,12 +3254,12 @@ def api_friends_remove():
     data = request.get_json(force=True, silent=True) or {}
     token = session.get("_csrf_token")
     if not token or not hmac.compare_digest(token, str(data.get("_csrf_token", ""))):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
 
     viewer_id = session.get("guest_id", "")
     friend_id = (data.get("guest_id") or "").strip()
     if not viewer_id or not friend_id:
-        return jsonify({"error": "Missing guest id"}), 400
+        return jsonify({"error": "missing_guest"}), 400
 
     from models.social import remove_friend
 
@@ -3353,20 +3422,20 @@ def api_join_room(room_id: str):
     data = request.get_json(force=True, silent=True) or {}
     token = session.get("_csrf_token")
     if not token or not hmac.compare_digest(token, str(data.get("_csrf_token", ""))):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
 
     guest_id = session.get("guest_id", "")
     display_name = session.get("display_name", "Guest")
     with app.game_store.room_lock(room_id):
         blob = app.game_store.get(room_id)
         if blob is None or blob.get("mode") != "1v1":
-            return jsonify({"error": "Room not found"}), 404
+            return jsonify({"error": "room_not_found"}), 404
         seated = any(p.get("guest_id") == guest_id for p in blob.get("players", []))
         if not seated and blob.get("status") not in ("waiting", "starting"):
-            return jsonify({"error": "Game already started"}), 400
+            return jsonify({"error": "game_started"}), 400
         seat = _join_mp_room_player(room_id, blob, guest_id, display_name)
     if seat is None:
-        return jsonify({"error": "Room is full"}), 403
+        return jsonify({"error": "room_full"}), 403
 
     return jsonify({
         "ok": True,
@@ -3608,7 +3677,7 @@ def _empty_game_ctx() -> dict:
         "human_captured_count": 0,
         "human_chkobbas": 0,
         "human_is_current": False,
-        "bot_name": "Opponent",
+        "bot_name": "",
         "bot_mood": "😐",
         "bot_avatar_url": None,
         "opponent_guest_id": None,
@@ -3620,7 +3689,6 @@ def _empty_game_ctx() -> dict:
         "bot_chkobbas": 0,
         "move_buttons": [],
         "round_over": False,
-        "messages": [],
         "last_human_move": None,
         "last_bot_move": None,
         "last_human_action": None,
@@ -3644,7 +3712,7 @@ def api_quickmatch():
 
     token = session.get("_csrf_token")
     if not token or not hmac.compare_digest(token, str(data.get("_csrf_token", ""))):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
 
     guest_id     = session.get("guest_id", "")
     display_name = session.get("display_name", "Guest")
@@ -3728,7 +3796,7 @@ def api_cancel_queue():
     data = request.get_json(force=True, silent=True) or {}
     token = session.get("_csrf_token")
     if not token or not hmac.compare_digest(token, str(data.get("_csrf_token", ""))):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
 
     guest_id = session.get("guest_id", "")
     app.matchmaking_queue.cancel(guest_id)
@@ -3742,7 +3810,7 @@ def api_create_invite():
     data = request.get_json(force=True, silent=True) or {}
     token = session.get("_csrf_token")
     if not token or not hmac.compare_digest(token, str(data.get("_csrf_token", ""))):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
 
     guest_id     = session.get("guest_id", "")
     display_name = session.get("display_name", "Guest")
@@ -3763,7 +3831,7 @@ def api_create_public_room():
     data = request.get_json(force=True, silent=True) or {}
     token = session.get("_csrf_token")
     if not token or not hmac.compare_digest(token, str(data.get("_csrf_token", ""))):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
 
     guest_id     = session.get("guest_id", "")
     display_name = session.get("display_name", "Guest")
@@ -3805,7 +3873,7 @@ def api_create_bot_room():
 
     data         = request.get_json(force=True, silent=True) or {}
     if not _json_csrf_ok(data):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
     target_score = _safe_int(data.get("target_score"), 11)
     if target_score not in MP_TARGET_SCORES:
         target_score = 11
@@ -3863,16 +3931,16 @@ def api_cancel_room(room_id: str):
     """Room creator cancels a waiting (or starting) room."""
     _ensure_guest_session()
     if not _json_csrf_ok(request.get_json(force=True, silent=True) or {}):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
     guest_id = session.get("guest_id", "")
     blob = app.game_store.get(room_id)
     if blob is None:
-        return jsonify({"error": "Room not found"}), 404
+        return jsonify({"error": "room_not_found"}), 404
     players = blob.get("players", [])
     if not players or players[0].get("guest_id") != guest_id:
-        return jsonify({"error": "Not authorized — only the room creator can cancel"}), 403
+        return jsonify({"error": "host_only_cancel"}), 403
     if blob.get("status") not in ("waiting", "starting"):
-        return jsonify({"error": "Cannot cancel an active or finished game"}), 400
+        return jsonify({"error": "cannot_cancel_started"}), 400
     app.game_store.delete(room_id)
     socketio.emit("room_closed", {"room_id": room_id}, to=room_id)
     if blob.get("visibility") == "public":
@@ -3887,7 +3955,7 @@ def api_solo_leave():
     data = request.get_json(force=True, silent=True) or {}
     token = session.get("_csrf_token")
     if not token or not hmac.compare_digest(token, str(data.get("_csrf_token", ""))):
-        return jsonify({"error": "Invalid CSRF token"}), 403
+        return jsonify({"error": "invalid_csrf"}), 403
     room_id = session.pop("solo_room_id", None)
     if room_id:
         _abandon_solo(room_id)
@@ -3933,7 +4001,7 @@ def admin_cleanup():
     expected = os.environ.get("ADMIN_TOKEN", "")
     provided = request.headers.get("X-Admin-Token", "") or request.form.get("admin_token", "")
     if not expected or not hmac.compare_digest(expected, provided):
-        return jsonify({"error": "unauthorized"}), 403
+        return jsonify({"error": "not_authorized"}), 403
 
     cutoff = datetime.now(timezone.utc) - timedelta(hours=1)
     deleted: list[str] = []
@@ -3965,7 +4033,7 @@ def admin_cleanup():
 # animates. Same Chkobba rules; scoring pools captures by team (seat % 2).
 # ═══════════════════════════════════════════════════════════════════════════
 
-TEAM_SEAT_NAMES = {0: "You", 1: "Salah", 2: "Sahbi", 3: "Karim"}  # 2 = partner
+TEAM_SEAT_NAMES = {0: "", 1: "Salah", 2: "Sahbi", 3: "Karim"}  # 2 = partner; 0 = "you" (the page's text)
 TEAM_TTL_SECONDS = 86400
 
 
@@ -4164,16 +4232,16 @@ class TeamGame:
         (the ids exposed via table_slots). Returns (events, error)."""
         st = self.state
         if st is None or self.round_over or self.match_over:
-            return None, "No active round"
+            return None, "no_active_game"
         if st.current_player != 0:
-            return None, "Not your turn"
+            return None, "not_your_turn"
         hand = st.players[0].hand
         if not (0 <= hand_index < len(hand)):
-            return None, "Invalid card"
+            return None, "invalid_hand_selection"
         try:
             captured = [st.table_cards[i] for i in table_indices]
         except (IndexError, TypeError):
-            return None, "Invalid capture selection"
+            return None, "invalid_table_selection"
         chosen = hand[hand_index]
         want = sorted(map(str, captured))
         target = None
@@ -4182,7 +4250,7 @@ class TeamGame:
                 target = m
                 break
         if target is None:
-            return None, "Illegal move"
+            return None, "illegal_move"
         events = [self._apply_and_event(target)]
         events.extend(self.run_bots())
         self.save()
@@ -4245,15 +4313,15 @@ class TeamGame:
         sb = Card(Suit.DENARI, Rank.SEVEN)
         b = tunisian_barmila_points(pools[0], pools[1])
         rows = [
-            {"label": "Chkobbas", "us": chk[0], "them": chk[1]},
-            {"label": "Most cards (%d–%d)" % (len(pools[0]), len(pools[1])),
+            {"label": {"key": "score.chkobbas"}, "us": chk[0], "them": chk[1]},
+            {"label": {"key": "score.most_cards_count", "params": {"a": len(pools[0]), "b": len(pools[1])}},
              "us": 1 if len(pools[0]) > len(pools[1]) else 0,
              "them": 1 if len(pools[1]) > len(pools[0]) else 0},
-            {"label": "Most denari (%d–%d)" % (den[0], den[1]),
+            {"label": {"key": "score.most_dinari_count", "params": {"a": den[0], "b": den[1]}},
              "us": 1 if den[0] > den[1] else 0, "them": 1 if den[1] > den[0] else 0},
-            {"label": "7 of Denari",
+            {"label": {"key": "score.seven_dinari"},
              "us": 1 if sb in pools[0] else 0, "them": 1 if sb in pools[1] else 0},
-            {"label": "Barmila", "us": b[0], "them": b[1]},
+            {"label": {"key": "score.barmila"}, "us": b[0], "them": b[1]},
         ]
         return rows
 
@@ -4344,16 +4412,16 @@ def api_team_play():
 def _team_play():
     game = TeamGame.load(session.get("team_room_id", "")) if session.get("team_room_id") else None
     if game is None:
-        return jsonify({"error": "No active game"}), 404
+        return jsonify({"error": "no_active_game"}), 404
     hand_index = request.form.get("hand_index", type=int)
     try:
         table_indices = json.loads(request.form.get("table_indices", "[]"))
         assert isinstance(table_indices, list)
         table_indices = [int(i) for i in table_indices]
     except Exception:
-        return jsonify({"error": "Bad capture payload"}), 400
+        return jsonify({"error": "move_not_possible"}), 400
     if hand_index is None:
-        return jsonify({"error": "Missing card"}), 400
+        return jsonify({"error": "missing_card"}), 400
     events, err = game.play_human(hand_index, table_indices)
     if err:
         return jsonify({"error": err, "view": game.view()}), 400
@@ -4370,9 +4438,9 @@ def api_team_next_round():
 def _team_next_round():
     game = TeamGame.load(session.get("team_room_id", "")) if session.get("team_room_id") else None
     if game is None:
-        return jsonify({"error": "No active game"}), 404
+        return jsonify({"error": "no_active_game"}), 404
     if not game.round_over or game.match_over:
-        return jsonify({"error": "Round is not over"}), 400
+        return jsonify({"error": "round_not_over"}), 400
     view_pre, events = game.next_round()
     return jsonify({"view_pre": view_pre, "events": events, "view": game.view()})
 

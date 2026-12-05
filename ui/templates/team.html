@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="{{ lang }}" dir="{{ text_dir }}">
 <head>
     <meta charset="UTF-8">
+    {% include 'partials/i18n_head.html' %}
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Chkobba — 2 vs 2</title>
+    <title>{{ _('team.page_title') }}</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='%231c1008' stroke='%23d4af37' stroke-width='2'/%3E%3Cpath d='M16 5l2.6 3.8L16 12.6l-2.6-3.8z' fill='%23c1272d'/%3E%3Ctext x='16' y='25.5' font-family='Georgia,serif' font-size='14' font-weight='bold' fill='%23d4af37' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,18 +25,18 @@
 <!-- ── Top bar ── -->
 <header class="hud team-bar">
     {% include 'partials/hud_brand.html' %}
-    <span class="team-mode-tag">2 vs 2</span>
+    <span class="team-mode-tag">{{ _('mode.2v2') }}</span>
     <div class="hud-spacer"></div>
     {% if team_view.active %}
     <div class="hud-scores team-scores">
-        <span class="hud-score you"><span class="hs-label">Us</span><span class="hs-val" id="score-us">{{ team_view.match_scores[0] }}</span></span>
-        <span class="hud-score bot"><span class="hs-label">Them</span><span class="hs-val" id="score-them">{{ team_view.match_scores[1] }}</span></span>
-        <span class="hud-score target"><span class="hs-label">to</span><span class="hs-val gold">{{ team_view.target }}</span></span>
+        <span class="hud-score you"><span class="hs-label">{{ _('common.us') }}</span><span class="hs-val" id="score-us">{{ team_view.match_scores[0] }}</span></span>
+        <span class="hud-score bot"><span class="hs-label">{{ _('common.them') }}</span><span class="hs-val" id="score-them">{{ team_view.match_scores[1] }}</span></span>
+        <span class="hud-score target"><span class="hs-label">{{ _('score.to') }}</span><span class="hs-val gold">{{ team_view.target }}</span></span>
     </div>
-    <button class="hud-icon-btn" id="team-sound-btn" data-audio-toggle aria-label="Sound" title="Mute sounds">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
+    <button class="hud-icon-btn" id="team-sound-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
     <form action="{{ url_for('team_restart') }}" method="post" class="inl">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-        <button class="hud-btn" title="Abandon match and return to setup">Quit</button>
+        <button class="hud-btn" title="{{ _('team.quit_hint') }}">{{ _('team.quit') }}</button>
     </form>
     {% endif %}
     {% include 'partials/hud_user_menu.html' %}
@@ -47,29 +48,29 @@
     <div class="landing-glow"></div>
     <div class="landing-content">
         <div>
-            <h1 class="landing-title">2 vs 2</h1>
-            <p class="landing-sub">You &amp; Sahbi vs Salah &amp; Karim</p>
+            <h1 class="landing-title">{{ _('mode.2v2') }}</h1>
+            <p class="landing-sub">{{ _('team.lineup', partner='Sahbi', a='Salah', b='Karim') }}</p>
         </div>
         <div class="landing-box">
             <form action="{{ url_for('team_start') }}" method="post">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <p class="landing-label">Play to</p>
+                <p class="landing-label">{{ _('options.play_to') }}</p>
                 <div class="target-opts">
                     {% for score in target_scores %}
                     <label class="target-opt">
                         <input type="radio" name="target_score" value="{{ score }}" {% if loop.first %}checked{% endif %}>
                         <span class="opt-val">{{ score }}</span>
-                        <span class="opt-pts">pts</span>
+                        <span class="opt-pts">{{ _('options.points_short') }}</span>
                     </label>
                     {% endfor %}
                 </div>
-                <p class="landing-label">Bot difficulty</p>
+                <p class="landing-label">{{ _('options.difficulty') }}</p>
                 <div class="target-opts">
-                    <label class="target-opt"><input type="radio" name="bot_difficulty" value="easy"><span class="opt-val"><i class="diff-dot easy"></i></span><span class="opt-pts">easy</span></label>
-                    <label class="target-opt"><input type="radio" name="bot_difficulty" value="medium" checked><span class="opt-val"><i class="diff-dot medium"></i></span><span class="opt-pts">medium</span></label>
-                    <label class="target-opt"><input type="radio" name="bot_difficulty" value="hard"><span class="opt-val"><i class="diff-dot hard"></i></span><span class="opt-pts">hard</span></label>
+                    <label class="target-opt"><input type="radio" name="bot_difficulty" value="easy"><span class="opt-val"><i class="diff-dot easy"></i></span><span class="opt-pts">{{ _('options.diff.easy') }}</span></label>
+                    <label class="target-opt"><input type="radio" name="bot_difficulty" value="medium" checked><span class="opt-val"><i class="diff-dot medium"></i></span><span class="opt-pts">{{ _('options.diff.medium') }}</span></label>
+                    <label class="target-opt"><input type="radio" name="bot_difficulty" value="hard"><span class="opt-val"><i class="diff-dot hard"></i></span><span class="opt-pts">{{ _('options.diff.hard') }}</span></label>
                 </div>
-                <button class="btn-deal">Deal Cards</button>
+                <button class="btn-deal">{{ _('options.deal') }}</button>
             </form>
         </div>
     </div>
@@ -77,7 +78,7 @@
 
 {% else %}
 <!-- ════════════════ GAME BOARD ════════════════ -->
-<div class="board team-board" role="application" aria-label="Chkobba 2v2 table">
+<div class="board team-board" dir="ltr" role="application" aria-label="{{ _('team.table_label') }}">
     <div id="turn-announce" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
     <p class="selection-hint team-hint" id="team-hint" aria-live="polite"></p>
 
@@ -88,7 +89,7 @@
                 <span class="avatar-dot team-avatar ally" aria-hidden="true">S</span>
                 <span class="seat-titles">
                     <span class="team-name team-ally">Sahbi</span>
-                    <span class="team-tag">your partner <span class="bot-tag">Bot</span></span>
+                    <span class="team-tag">{{ _('team.your_partner') }} <span class="bot-tag">{{ _('common.bot') }}</span></span>
                 </span>
                 <span class="seat-status" id="seat-status-2"></span>
             </div>
@@ -100,7 +101,7 @@
     <div class="team-row-mid">
         <div class="team-seat team-side team-side-left" id="seat-1" data-seat="1">
             <span class="avatar-dot team-avatar opp" aria-hidden="true">S</span>
-            <span class="team-name team-opp">Salah</span> <span class="bot-tag">Bot</span>
+            <span class="team-name team-opp">Salah</span> <span class="bot-tag">{{ _('common.bot') }}</span>
             <span class="seat-status" id="seat-status-1"></span>
             <div class="seat-cards" id="seat-cards-1"></div>
         </div>
@@ -116,25 +117,25 @@
 
         <div class="team-seat team-side team-side-right" id="seat-3" data-seat="3">
             <span class="avatar-dot team-avatar opp" aria-hidden="true">K</span>
-            <span class="team-name team-opp">Karim</span> <span class="bot-tag">Bot</span>
+            <span class="team-name team-opp">Karim</span> <span class="bot-tag">{{ _('common.bot') }}</span>
             <span class="seat-status" id="seat-status-3"></span>
             <div class="seat-cards" id="seat-cards-3"></div>
             <!-- Their captures, on the opponents' side of the table -->
-            <div class="cap-pile team-cap team-cap-them" id="team-cap-them" data-label="Them" title="Their captures"></div>
+            <div class="cap-pile team-cap team-cap-them" id="team-cap-them" data-label="{{ _('common.them') }}" title="{{ _('team.their_captures') }}"></div>
         </div>
     </div>
 
     <!-- ── Your seat ── -->
     <div class="zone player-zone team-you" id="seat-0">
         <div class="zone-hand-row">
-            <div class="cap-pile team-cap" id="team-cap-us" data-label="Us" title="Our captures"></div>
+            <div class="cap-pile team-cap" id="team-cap-us" data-label="{{ _('common.us') }}" title="{{ _('team.our_captures') }}"></div>
             <div class="zone-cards" id="hand-cards"></div>
             <div class="zone-side zone-side-player">
                 <div class="zone-identity zone-identity-player">
                     <div class="zone-avatar-inline human-avatar-slot">
                         {{ player_avatar(avatar_initial|default('Y'), avatar_color|default('#1e7d45'), human_avatar_url|default(none), false, 'zone-avatar-sm') }}
                     </div>
-                    <span class="zone-name player-name"><span>{{ display_name|default('You') }}</span></span>
+                    <span class="zone-name player-name"><span>{{ display_name or _('common.you') }}</span></span>
                     <span class="zone-status" id="your-status"></span>
                 </div>
             </div>
@@ -147,29 +148,29 @@
 <div class="last-move-window" id="last-move-window" style="display:none" aria-live="polite"></div>
 
 {% set sp_chat = false %}
-{% set sp_you = 'Us' %}
-{% set sp_them = 'Them' %}
+{% set sp_you = _('common.us') %}
+{% set sp_them = _('common.them') %}
 {% include 'partials/side_panels.html' %}
 
 <!-- ── Round over: the shared notebook scorecard ── -->
 <div class="notebook-overlay" id="team-round-over" style="display:none">
     <div class="notebook-card">
-        <div class="nb-title">Scoring! — Chkobba</div>
-        <div class="nb-subtitle">round results · 2 vs 2</div>
+        <div class="nb-title">{{ _('roundover.title') }}</div>
+        <div class="nb-subtitle">{{ _('team.round_results') }}</div>
         <div class="nb-columns">
-            <span>Us</span>
-            <span class="nb-opp-col">Them</span>
+            <span>{{ _('common.us') }}</span>
+            <span class="nb-opp-col">{{ _('common.them') }}</span>
         </div>
         <div id="team-breakdown"></div>
         <div class="nb-divider"></div>
         <div class="nb-total-row">
-            <span class="nb-total-label">Total</span>
+            <span class="nb-total-label">{{ _('score.total') }}</span>
             <span class="nb-total-score" id="tro-us">0</span>
             <span class="nb-total-score nb-total-right" id="tro-them">0</span>
         </div>
         <p class="nb-match" id="tro-match"></p>
         <div class="nb-continue">
-            <button class="btn-stamp" id="team-next-round">Next Round →</button>
+            <button class="btn-stamp" id="team-next-round">{{ _('roundover.next_round') }}</button>
         </div>
     </div>
 </div>
@@ -178,26 +179,26 @@
 <div class="notebook-overlay" id="team-match-over" style="display:none">
     <div class="notebook-card">
         <div class="nb-badge" id="tmo-icon"><span class="tmo-win">{{ icon('trophy', 40) }}</span><span class="tmo-lose">{{ icon('frown', 40) }}</span></div>
-        <div class="nb-title" id="tmo-title">Match Over</div>
-        <div class="nb-subtitle">match over · 2 vs 2</div>
+        <div class="nb-title" id="tmo-title">{{ _('matchover.title') }}</div>
+        <div class="nb-subtitle">{{ _('team.match_results') }}</div>
         <div class="nb-columns">
-            <span>Us</span>
-            <span class="nb-opp-col">Them</span>
+            <span>{{ _('common.us') }}</span>
+            <span class="nb-opp-col">{{ _('common.them') }}</span>
         </div>
         <div id="tmo-breakdown"></div>
         <div class="nb-divider"></div>
         <div class="nb-total-row">
-            <span class="nb-total-label">Round total</span>
+            <span class="nb-total-label">{{ _('score.round_total') }}</span>
             <span class="nb-total-score" id="tmo-us">0</span>
             <span class="nb-total-score nb-total-right" id="tmo-them">0</span>
         </div>
-        <p class="nb-final">Final score <b id="tmo-score">—</b></p>
+        <p class="nb-final">{{ _('matchover.final_score') }} <b id="tmo-score">—</b></p>
         <div class="nb-continue">
             <form action="{{ url_for('team_restart') }}" method="post" class="inl">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <button class="btn-stamp">Play Again</button>
+                <button class="btn-stamp">{{ _('matchover.play_again') }}</button>
             </form>
-            <a href="{{ url_for('index') }}" class="btn-stamp">Home</a>
+            <a href="{{ url_for('index') }}" class="btn-stamp">{{ _('nav.home_short') }}</a>
         </div>
     </div>
 </div>
@@ -214,7 +215,8 @@ var V = JSON.parse(document.getElementById('team-state').textContent);
 var busy = false;
 var selIdx = null, selSet = [];   // capture disambiguation state
 var PILE = { us: '#team-cap-us', them: '#team-cap-them' };
-var NAMES = V.names || {0:'You',1:'Salah',2:'Sahbi',3:'Karim'};
+var NAMES = V.names || {1:'Salah',2:'Sahbi',3:'Karim'};
+NAMES[0] = t('common.you');
 
 /* All sounds go through the audio manager (static/js/audio.js): the
    player's mute and volume apply, as in every mode. */
@@ -254,12 +256,13 @@ function renderLastMove(action){
     _lmwPrevKey = key;
     var teamCls = (action.seat % 2 === 0) ? 'lmw-you' : 'lmw-bot';
     var cap = (action.captured && action.captured.length)
-        ? '<div class="lmw-sep">captured</div><div class="lmw-cards lmw-cap">'+action.captured.map(_lmwCard).join('')+'</div>'
+        ? '<div class="lmw-sep">'+t('lastmove.captured')+'</div><div class="lmw-cards lmw-cap">'+action.captured.map(_lmwCard).join('')+'</div>'
         : '';
     el.className = 'last-move-window ' + teamCls;
     el.classList.remove('lmw-hide');
-    el.innerHTML = '<div class="lmw-head"><span class="lmw-who">'+(NAMES[action.seat]||'Player')+
-                   '</span> played</div><div class="lmw-cards">'+_lmwCard(action.played)+'</div>'+cap;
+    el.innerHTML = '<div class="lmw-head"><span class="lmw-who"></span></div><div class="lmw-cards">'+_lmwCard(action.played)+'</div>'+cap;
+    el.querySelector('.lmw-head').textContent = t(action.seat === 0 ? 'lastmove.you_played' : 'lastmove.played',
+                                                  { name: NAMES[action.seat] || t('common.player') });
     el.style.display = 'none';    // replay the pop-in
     void el.offsetWidth;
     el.style.display = '';
@@ -314,11 +317,11 @@ function setActiveSeat(seat, playing){
         if(el) el.classList.toggle('seat-active', n === seat);
         var st = document.getElementById('seat-status-'+n);
         if(st) st.innerHTML = (n === seat && n !== 0)
-            ? '<span class="badge thinking">'+(playing ? 'Playing…' : 'Thinking…')+'</span>'
+            ? '<span class="badge thinking">'+t(playing ? 'game.playing_badge' : 'game.thinking_badge')+'</span>'
             : '';
     });
     var ys = document.getElementById('your-status');
-    ys.innerHTML = (seat === 0 && V.your_turn && !busy) ? '<span class="badge your-turn-badge">Your turn</span>' : '';
+    ys.innerHTML = (seat === 0 && V.your_turn && !busy) ? '<span class="badge your-turn-badge">'+t('game.your_turn')+'</span>' : '';
 }
 function renderAll(){
     renderHand();
@@ -331,8 +334,8 @@ function renderAll(){
     setActiveSeat(V.current_seat);
     if(V.match_over) showMatchOver();
     else if(V.round_over) showRoundOver();
-    else if(V.your_turn){ setHint(''); announce('Your turn.'); }
-    else setHint((NAMES[V.current_seat]||'Bot') + ' is thinking…');
+    else if(V.your_turn){ setHint(''); announce(t('game.your_turn_sr')); }
+    else setHint(t('game.is_thinking', { name: NAMES[V.current_seat] || t('common.bot') }));
 }
 
 /* ── Bot reveal flip at a seat (reuses .opp-reveal-* CSS) ─────────────── */
@@ -370,7 +373,7 @@ function animateEvent(ev){
     return new Promise(function(resolve){
         var seat = ev.seat;
         renderLastMove(ev.last_action);
-        setHint(seat === 0 ? '' : (NAMES[seat]||'Bot') + ' is playing…');
+        setHint(seat === 0 ? '' : t('game.is_playing', { name: NAMES[seat] || t('common.bot') }));
         setActiveSeat(seat, true);
         var isCapture = ev.captured && ev.captured.length;
         var pileSel = (seat % 2 === 0) ? PILE.us : PILE.them;
@@ -472,7 +475,7 @@ function animateEvents(events){
     return events.reduce(function(p, ev){
         return p.then(function(){ return animateEvent(ev); }).then(function(){
             // Listed once the card has landed, so the list never spoils the reveal.
-            P.move(NAMES[ev.seat] || 'Bot', ev, ev.seat % 2 === 0);
+            P.move(NAMES[ev.seat] || t('common.bot'), ev, ev.seat === 0);
         });
     }, Promise.resolve());
 }
@@ -527,12 +530,12 @@ function _nbScore(v){
 function showRoundOver(){
     fillRound('team-breakdown', 'tro-us', 'tro-them');
     document.getElementById('tro-match').textContent =
-        'Match running total: ' + V.match_scores[0] + ' – ' + V.match_scores[1];
+        t('roundover.match_total', { a: V.match_scores[0], b: V.match_scores[1] });
     document.getElementById('team-round-over').style.display = 'flex';
 }
 function fillRound(rowsId, usId, themId){
     document.getElementById(rowsId).innerHTML = (V.round_breakdown||[]).map(function(r){
-        return '<div class="nb-row"><span class="nb-label">'+r.label+'</span>'+
+        return '<div class="nb-row"><span class="nb-label">'+ChkI18n.tx(r.label)+'</span>'+
                '<span class="nb-score'+(r.us ? '' : ' zero')+'">'+_nbScore(r.us)+'</span>'+
                '<span class="nb-score nb-score-right'+(r.them ? '' : ' zero')+'">'+_nbScore(r.them)+'</span></div>';
     }).join('') || '';
@@ -545,7 +548,7 @@ function showMatchOver(){
     document.getElementById('team-round-over').style.display = 'none';
     var win = V.match_winner === 0;
     document.getElementById('team-match-over').classList.toggle('lose', !win);
-    document.getElementById('tmo-title').textContent = win ? 'Your team wins!' : 'Salah & Karim win';
+    document.getElementById('tmo-title').textContent = win ? t('team.we_win') : t('team.they_win', { a: 'Salah', b: 'Karim' });
     document.getElementById('tmo-score').textContent = V.match_scores[0] + ' – ' + V.match_scores[1];
     fillRound('tmo-breakdown', 'tmo-us', 'tmo-them');
     document.getElementById('team-match-over').style.display = 'flex';
@@ -569,18 +572,18 @@ function submitPlay(handIdx, tableIdxs){
     setHint('');
     post('/api/team/play', { hand_index: handIdx, table_indices: JSON.stringify(tableIdxs || []) })
         .then(function(d){
-            if(d.error){ setHint(d.error); busy = false; V = d.view || V; renderAll(); return; }
+            if(d.error){ setHint(ChkI18n.err(d.error)); busy = false; V = d.view || V; renderAll(); return; }
             animateEvents(d.events).then(function(){
                 V = d.view; busy = false; renderAll();
             });
         })
-        .catch(function(){ setHint('Network error — try again.'); busy = false; renderAll(); });
+        .catch(function(){ setHint(ChkI18n.err('network')); busy = false; renderAll(); });
 }
 
 document.getElementById('team-next-round').addEventListener('click', function(){
     if(busy) return; busy = true;
     post('/api/team/next_round', {}).then(function(d){
-        if(d.error){ busy = false; setHint(d.error); return; }
+        if(d.error){ busy = false; setHint(ChkI18n.err(d.error)); return; }
         document.getElementById('team-round-over').style.display = 'none';
         V = d.view_pre; renderAll();
         animateDealTeamFresh().then(function(){
@@ -636,7 +639,7 @@ document.getElementById('hand-cards').addEventListener('click', function(e){
     window.ChkCapture.show(caps, function(o){
         if(!busy && V.your_turn) submitPlay(idx, o.table_indices);
     });
-    setHint('Choose what to take.');
+    setHint(t('capture.choose_hint'));
 });
 
 document.getElementById('table-cards').addEventListener('click', function(e){

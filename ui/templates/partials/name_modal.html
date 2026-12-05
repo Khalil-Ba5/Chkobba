@@ -1,21 +1,21 @@
 {% from 'partials/player_avatar.html' import player_avatar %}
-<div id="name-modal" class="name-modal-backdrop{% if needs_profile_setup|default(false) %} name-modal-welcome{% endif %}" role="dialog" aria-modal="true" aria-label="{% if needs_profile_setup|default(false) %}Set up your profile{% else %}Change your name{% endif %}" hidden>
+<div id="name-modal" class="name-modal-backdrop{% if needs_profile_setup|default(false) %} name-modal-welcome{% endif %}" role="dialog" aria-modal="true" aria-label="{{ _('profile_modal.setup_label') if needs_profile_setup|default(false) else _('profile_modal.edit_label') }}" hidden>
     <div class="name-modal-box" role="document">
-        <h2 class="name-modal-title" id="name-modal-title">{% if needs_profile_setup|default(false) %}Welcome to Chkobba{% else %}Your profile{% endif %}</h2>
+        <h2 class="name-modal-title" id="name-modal-title">{{ _('profile_modal.welcome') if needs_profile_setup|default(false) else _('profile_modal.title') }}</h2>
         {% if needs_profile_setup|default(false) %}
-        <p class="name-modal-lead" id="name-modal-lead">Your player ID is permanent. Pick a display name and avatar to continue.</p>
+        <p class="name-modal-lead" id="name-modal-lead">{{ _('profile_modal.lead') }}</p>
         {% endif %}
         {% if player_id_label %}
         <div class="name-modal-id-row">
-            <span class="name-modal-id-label">Player ID</span>
+            <span class="name-modal-id-label">{{ _('profile_modal.player_id') }}</span>
             <span class="name-modal-id-value" id="name-modal-player-id">{{ player_id_label }}</span>
         </div>
         {% endif %}
         {% if player_avatar_options %}
-        <div class="avatar-picker" id="avatar-picker" role="radiogroup" aria-label="Choose avatar">
+        <div class="avatar-picker" id="avatar-picker" role="radiogroup" aria-label="{{ _('profile_modal.choose_avatar') }}">
             {% for opt in player_avatar_options %}
             <button type="button" class="avatar-pick-btn{% if avatar_key == opt.key %} selected{% endif %}"
-                    data-key="{{ opt.key }}" aria-label="{{ opt.label }}" aria-pressed="{{ 'true' if avatar_key == opt.key else 'false' }}">
+                    data-key="{{ opt.key }}" aria-label="{{ _('profile_modal.avatar.' ~ opt.key) }}" aria-pressed="{{ 'true' if avatar_key == opt.key else 'false' }}">
                 <img src="{{ opt.url }}" alt="">
             </button>
             {% endfor %}
@@ -24,15 +24,15 @@
         <div id="name-modal-avatar-preview" class="name-modal-avatar-preview human-avatar-slot">
             {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'name-modal-avatar-img') }}
         </div>
-        <label class="name-modal-field-label" for="name-modal-input">Display name</label>
+        <label class="name-modal-field-label" for="name-modal-input">{{ _('profile_modal.display_name') }}</label>
         <input id="name-modal-input" class="name-modal-input" type="text" maxlength="30"
-               placeholder="{% if player_id_label %}{{ player_id_label }}{% else %}Enter a name…{% endif %}"
+               placeholder="{{ player_id_label or _('profile_modal.name_placeholder') }}"
                autocomplete="off" spellcheck="false"
-               value="{{ display_name }}" aria-label="Display name">
+               value="{{ display_name }}" aria-label="{{ _('profile_modal.display_name') }}">
         <p id="name-modal-error" class="name-modal-error" hidden></p>
         <div class="name-modal-actions">
-            <button id="name-modal-save" class="btn-deal name-modal-save">{% if needs_profile_setup|default(false) %}Continue{% else %}Save{% endif %}</button>
-            <button id="name-modal-cancel" class="name-modal-cancel"{% if needs_profile_setup|default(false) %} hidden{% endif %}>Cancel</button>
+            <button id="name-modal-save" class="btn-deal name-modal-save">{{ _('common.continue') if needs_profile_setup|default(false) else _('common.save') }}</button>
+            <button id="name-modal-cancel" class="name-modal-cancel"{% if needs_profile_setup|default(false) %} hidden{% endif %}>{{ _('common.cancel') }}</button>
         </div>
     </div>
 </div>
@@ -132,9 +132,9 @@
         modal.classList.remove('name-modal-welcome');
         var title = document.getElementById('name-modal-title');
         var lead = document.getElementById('name-modal-lead');
-        if (title) title.textContent = 'Your profile';
+        if (title) title.textContent = t('profile_modal.title');
         if (lead) lead.remove();
-        if (saveBtn) saveBtn.textContent = 'Save';
+        if (saveBtn) saveBtn.textContent = t('common.save');
         if (cancelBtn) cancelBtn.hidden = false;
         modal.hidden = true;
     }
@@ -173,8 +173,8 @@
 
     saveBtn.addEventListener('click', function(){
         var name = (input.value || '').trim();
-        if(!name){ showError('Name cannot be empty.'); return; }
-        if(name.length > 30){ showError('Max 30 characters.'); return; }
+        if(!name){ showError(ChkI18n.err('name_empty')); return; }
+        if(name.length > 30){ showError(t('profile_modal.name_too_long', {count: 30})); return; }
 
         saveBtn.disabled = true;
         fetch('/api/profile/name', {
@@ -188,7 +188,7 @@
         })
         .then(function(r){ return r.json().then(function(d){ return {ok:r.ok,data:d}; }); })
         .then(function(res){
-            if(!res.ok){ showError(res.data.error || 'Failed to save.'); return; }
+            if(!res.ok){ showError(ChkI18n.err(res.data.error || 'save_failed')); return; }
             selectedAvatarKey = res.data.avatar_key || null;
             document.querySelectorAll('.hs-name-text, .hud-user-name').forEach(function(el){
                 el.textContent = name; el.title = name;
@@ -200,7 +200,7 @@
             if (isWelcome) finishWelcome();
             else close();
         })
-        .catch(function(){ showError('Network error — try again.'); })
+        .catch(function(){ showError(ChkI18n.err('network')); })
         .finally(function(){ saveBtn.disabled = false; });
     });
 

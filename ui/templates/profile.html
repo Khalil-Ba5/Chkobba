@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang }}" dir="{{ text_dir }}">
 <head>
     <meta charset="UTF-8">
+    {% include 'partials/i18n_head.html' %}
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Chkobba — {{ display_name }}</title>
+    <title>{{ _('profile.page_title', name=display_name) }}</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='%2313231b' stroke='%23d8b54a' stroke-width='2'/%3E%3Cpath d='M16 5l2.6 3.8L16 12.6l-2.6-3.8z' fill='%23c1272d'/%3E%3Ctext x='16' y='25.5' font-family='Georgia,serif' font-size='14' font-weight='bold' fill='%23d8b54a' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,12 +18,12 @@
 <body>
 {% from 'partials/icons.html' import icon %}
 {% from 'partials/player_avatar.html' import player_avatar %}
-<header class="hud">
+<header class="hud hud-contained">
     {% include 'partials/hud_brand.html' %}
     <div class="hud-spacer"></div>
     <nav class="hud-nav">
-        <button class="hud-icon-btn" data-audio-toggle aria-label="Sound" title="Mute sounds">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
-        <a href="{{ url_for('lobby') }}" class="hud-btn">Lobby</a>
+        <button class="hud-icon-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
+        <a href="{{ url_for('lobby') }}" class="hud-btn">{{ _('nav.lobby') }}</a>
         {% include 'partials/hud_user_menu.html' %}
     </nav>
 </header>
@@ -34,58 +35,58 @@
         </span>
         <div class="profile-id">
             <h1><span class="landing-player-name">{{ display_name }}</span>
-                <button class="landing-name-edit" id="open-name-modal" title="Change name" aria-label="Change display name">{{ icon('edit', 14) }}</button></h1>
-            <p class="profile-sub">{% if player_id_label %}{{ player_id_label }} · {% endif %}Level {{ st.level }} · {{ st.xp }} XP</p>
-            <div class="lvl-bar" role="progressbar" aria-label="Progress to level {{ st.level + 1 }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
+                <button class="landing-name-edit" id="open-name-modal" title="{{ _('profile.change_name') }}" aria-label="{{ _('profile.change_name') }}">{{ icon('edit', 14) }}</button></h1>
+            <p class="profile-sub">{% if player_id_label %}{{ player_id_label }} · {% endif %}{{ _('account.level', level=st.level) }} · {{ _('profile.xp', xp=st.xp) }}</p>
+            <div class="lvl-bar" role="progressbar" aria-label="{{ _('profile.progress_to', level=st.level + 1) }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
         </div>
         <dl class="stat-grid profile-overall">
-            <div><dt>Games</dt><dd>{{ st.games }}</dd></div>
-            <div><dt>Win rate</dt><dd>{{ st.win_rate }}%</dd></div>
-            <div><dt>Streak</dt><dd>{{ st.current_streak }}</dd></div>
-            <div><dt>Best streak</dt><dd>{{ st.best_streak }}</dd></div>
+            <div><dt>{{ _('stats.games') }}</dt><dd>{{ st.games }}</dd></div>
+            <div><dt>{{ _('stats.win_rate') }}</dt><dd>{{ st.win_rate }}%</dd></div>
+            <div><dt>{{ _('stats.streak') }}</dt><dd>{{ st.current_streak }}</dd></div>
+            <div><dt>{{ _('stats.best_streak') }}</dt><dd>{{ st.best_streak }}</dd></div>
         </dl>
     </section>
 
-    <section class="profile-split" aria-label="Stats by kind of opponent">
-        {% for key, title, note in [('online', 'Online', 'Against people'), ('bot', 'Vs bots', 'Solo, bot rooms and 2 vs 2')] %}
+    <section class="profile-split" aria-label="{{ _('profile.split_label') }}">
+        {% for key in ['online', 'bot'] %}
         {% set c = st[key] %}
         <div class="panel split-card">
-            <h2 class="panel-title">{{ title }} <small>{{ note }}</small></h2>
+            <h2 class="panel-title">{{ _('stats.cat.' ~ key) }} <small>{{ _('stats.cat_note.' ~ key) }}</small></h2>
             <dl class="split-grid">
-                <div><dt>Played</dt><dd>{{ c.games }}</dd></div>
-                <div><dt>Won</dt><dd class="good">{{ c.wins }}</dd></div>
-                <div><dt>Lost</dt><dd class="bad">{{ c.losses }}</dd></div>
-                <div><dt>Win rate</dt><dd>{{ c.win_rate }}%</dd></div>
-                <div><dt>Streak</dt><dd>{{ c.current_streak }}</dd></div>
-                <div><dt>Best</dt><dd>{{ c.best_streak }}</dd></div>
+                <div><dt>{{ _('stats.played') }}</dt><dd>{{ c.games }}</dd></div>
+                <div><dt>{{ _('stats.won') }}</dt><dd class="good">{{ c.wins }}</dd></div>
+                <div><dt>{{ _('stats.lost') }}</dt><dd class="bad">{{ c.losses }}</dd></div>
+                <div><dt>{{ _('stats.win_rate') }}</dt><dd>{{ c.win_rate }}%</dd></div>
+                <div><dt>{{ _('stats.streak') }}</dt><dd>{{ c.current_streak }}</dd></div>
+                <div><dt>{{ _('stats.best') }}</dt><dd>{{ c.best_streak }}</dd></div>
             </dl>
             <div class="wr-bar" aria-hidden="true"><span style="width:{{ c.win_rate }}%"></span></div>
         </div>
         {% endfor %}
     </section>
 
-    <section class="panel" id="history" aria-label="Match history">
+    <section class="panel" id="history" aria-label="{{ _('profile.history') }}">
         <div class="history-bar">
-            <h2 class="panel-title">Match history</h2>
-            <nav class="seg" aria-label="Filter">
-                {% for f, label in [('all', 'All'), ('online', 'Online'), ('bot', 'Vs bots')] %}
-                <a href="{{ url_for('profile', filter=f) }}#history" class="seg-btn{% if filter == f %} on{% endif %}" {% if filter == f %}aria-current="true"{% endif %}>{{ label }}</a>
+            <h2 class="panel-title">{{ _('profile.history') }}</h2>
+            <nav class="seg" aria-label="{{ _('profile.filter') }}">
+                {% for f in ['all', 'online', 'bot'] %}
+                <a href="{{ url_for('profile', filter=f) }}#history" class="seg-btn{% if filter == f %} on{% endif %}" {% if filter == f %}aria-current="true"{% endif %}>{{ _('stats.filter.' ~ f) }}</a>
                 {% endfor %}
             </nav>
         </div>
         {% if games %}
         <div class="table-wrap">
         <table class="match-table">
-            <thead><tr><th>Date</th><th>Mode</th><th>Opponents</th><th class="num">Score</th><th>Result</th><th class="num">Duration</th></tr></thead>
+            <thead><tr><th>{{ _('history.date') }}</th><th>{{ _('history.mode') }}</th><th>{{ _('history.opponents') }}</th><th class="num">{{ _('history.score') }}</th><th>{{ _('history.result') }}</th><th class="num">{{ _('history.duration') }}</th></tr></thead>
             <tbody>
             {% for g in games %}
             <tr>
                 <td class="dim"><time datetime="{{ g.ended_at }}">{{ g.date }}</time></td>
-                <td>{{ g.mode_label }}</td>
+                <td>{{ _('mode.label.' ~ g.mode) }}</td>
                 <td class="opp">{{ g.opponents }}</td>
                 <td class="num">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</td>
-                <td><span class="res res-{{ g.result }}">{{ {'W':'Won','L':'Lost','D':'Draw'}[g.result] }}</span>
-                    {% if g.abandoned %}<small class="tag">left</small>{% elif g.forfeit %}<small class="tag">forfeit</small>{% endif %}</td>
+                <td><span class="res res-{{ g.result }}">{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}</span>
+                    {% if g.abandoned %}<small class="tag">{{ _('history.left') }}</small>{% elif g.forfeit %}<small class="tag">{{ _('history.forfeit') }}</small>{% endif %}</td>
                 <td class="num dim">{{ g.duration }}</td>
             </tr>
             {% endfor %}
@@ -93,7 +94,7 @@
         </table>
         </div>
         {% else %}
-        <p class="empty-note">No games here yet. <a class="inline-link" href="{{ url_for('index') }}">Play one</a>.</p>
+        <p class="empty-note">{{ _('history.empty') }} <a class="inline-link" href="{{ url_for('index') }}">{{ _('history.play_a_game') }}</a></p>
         {% endif %}
     </section>
 </main>

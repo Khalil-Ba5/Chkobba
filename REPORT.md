@@ -733,3 +733,106 @@ console errors.
 - bots are tagged in solo and in 2 vs 2.
 
 Lint is clean.
+
+### Home cards — polish ✅
+
+- **Cards line up.** The three cards share one six-row grid (CSS subgrid):
+  - same height;
+  - titles, descriptions (two lines reserved), toggles and buttons on the
+    same rows;
+  - all three buttons in one line.
+
+  Older browsers without subgrid fall back to buttons pinned to the bottom.
+- **2v2 that does not exist yet** (Play online and Play with friends): the
+  2v2 button is disabled and carries a "Soon" badge. The "coming soon" box
+  is gone. "Find a game" is always gold and enabled. A saved 2v2 choice
+  falls back to 1v1.
+- **Play online:** the description is now "A real opponent, live."
+- **Play with friends:**
+  - the button is now "Create room & share", with a share icon;
+  - a "Create → Share → Play" line sits above it.
+- **Practice:**
+  - the description follows the toggle: "You against a bot." or "You and a
+    bot partner vs 2 bots.";
+  - the stats note moved into an ⓘ tip (hover, focus or tap).
+- **Settings:** a gear in each card that has settings replaces the global
+  "Options" link:
+  - Play with friends: target score.
+  - Practice: target score, and who plays first in 1v1.
+
+  Each card keeps its own target score. Play online has no gear, because
+  matchmaking keeps the target score of the player already waiting.
+- **Top bar** (home, lobby, profile):
+  - its edges line up with the page content (`--content-max`);
+  - the profile chip shows only the avatar and the level, so it no longer
+    overflows;
+  - the name is kept for screen readers.
+- **Equal cards:** three equal columns (stacked below 760 px). Play online
+  stands out only by its gold border, gold icon and gold button (no glow or
+  tinted background).
+- Spelling: "Practice" everywhere.
+- Screenshots: `screenshots/home3/home_*`, `home_opts_*` (Practice settings
+  and the ⓘ tip open), `lobby_*`, `profile_*`.
+
+
+## i18n: English, French, Tunisian Derja (branch `i18n`)
+
+> **ar-TN is a FIRST DRAFT.** `locales/ar-TN.json` is Tunisian Derja in
+> Arabic script (not MSA), written as a starting point for your review.
+> The words most worth checking are in `locales/GLOSSARY.md`:
+> - the card ranks: آس، دامة، فالي، ري;
+> - the suits: ديناري، كبّة، سبادة، تريفل;
+> - "capture" as كلا / ياكل, a game as طرح, a round as دورة;
+> - the score names: الحيّة، الكارطة، الديناري، البرميلة.
+>
+> English and French are complete.
+
+### How it works
+- **Files:**
+  - `locales/en.json`, `fr.json` and `ar-TN.json`, 472 keys each, with nested keys.
+  - Format: i18next. Parameters are written `{{name}}`; plurals are keys with a CLDR suffix: `_one`, `_other`, plus `_many` in French and `_zero/_two/_few/_many` in Arabic.
+- **Libraries:**
+  - Browser: i18next 25 (vendored in `ui/static/js/vendor/`).
+  - Server: Babel, for the same CLDR plural rules.
+  - Both read the same files.
+- **The server sends codes and keys, never sentences:**
+  - Errors are `{"error": "<code>"}` in HTTP and `{"code": ...}` on the socket; `flash()` also takes a code. The page shows `errors.<code>`.
+  - Commentary and score lines are `{key, params}`.
+  - Missing names are sent empty, and the page writes "Opponent" or "You" in its own language.
+  - Move sentences are no longer sent in game views.
+- **Choosing the language:**
+  - First visit: the browser's language (fr → French, ar → ar-TN, anything else → English).
+  - The globe in every top bar changes it.
+  - The choice is saved on the player profile (migration `0002_guest_locale` adds `guests.locale`), in a 1-year cookie and in this browser. A guest who loses the cookie gets the language back from localStorage.
+- **RTL (ar-TN):**
+  - `<html lang dir>` is set on every page.
+  - The chrome is mirrored: top bar, menus, home cards, panels, notebook, profile, modals. 36 physical CSS properties became logical ones (`inset-inline-end`, `margin-inline-*`, `text-align: start/end`).
+  - **The game table is not mirrored.** Every `.board` has `dir="ltr"`. Card faces, pips, piles, the deck, the hands and every flying card keep physical positions, and `left: 50%` centring stays as it was. The two side panels also keep their sides.
+  - Text parameters (names, card codes such as `K♣`) are wrapped in Unicode isolates in RTL, so "Yasmine · 10 ث" and "كلا 5♥" read in the right order.
+- **Font:** IBM Plex Sans Arabic, loaded for ar-TN only. Cards keep Cinzel/Inter, and letter-spacing is turned off for Arabic, because it breaks the joins.
+- **Digits:** Western 0–9 everywhere. Numbers are inserted as they are; nothing calls `toLocaleString` or `Intl` number formatting. Durations are `m:ss` or `h:mm:ss`.
+- **No sentences built from pieces:**
+  - Every sentence is one key.
+  - Your moves and the opponent's are separate keys (`moves.mine.*` / `moves.theirs.*`), so French and Arabic verbs agree with the subject.
+
+### Checks
+- `python tools/check_locales.py` fails (exit code 1) when:
+  - a key is missing in a language;
+  - a plural form a language needs is missing;
+  - the `{{parameters}}` differ between languages;
+  - a text is empty or holds a control character;
+  - the code uses a key that `en.json` lacks (`_()`, `t()`, `{key: …}`) or sends an error code without `errors.<code>`.
+- `tests/test_locales.py` runs it and checks plurals in all three languages (for example Arabic 2 / 5 / 21), Western digits and language detection.
+- Verified: 106 tests pass, lint is clean, the checker reports "472 keys in en, fr, ar-TN", and there are no console errors on any screenshot.
+
+### Screenshots
+`screenshots/i18n/<screen>_<lang>_<width>x<height>.png` at 1920×1080 and 390×844:
+- `home`: the home page;
+- `online`: the 1v1 online table in mid-game;
+- `solo`: the practice table.
+
+### Kept as they are
+- Bot names (Sahbi, Salah, Karim, Sidi Daoued) are proper names. Opponents' names stored in match history are player data.
+- English and French keep the Tunisian flavour of the commentary and quick chat in Arabizi ("Mabrouk!", "Ya3tik essa77a", "3lech hakka?"). ar-TN writes the same phrases in Arabic script.
+- The developer debug panel (shown only in debug mode) stays in English.
+- 2v2 online and 2v2 with friends still show "Soon" (translated).

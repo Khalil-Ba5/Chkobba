@@ -296,6 +296,29 @@ def update_avatar_key(guest_id: str, avatar_key: str | None) -> None:
         logger.exception("Failed to update avatar for guest %s", guest_id)
 
 
+def get_guest_locale(guest_id: str) -> Optional[str]:
+    """The language the player chose, or None."""
+    try:
+        conn = get_connection()
+        row = conn.execute("SELECT locale FROM guests WHERE guest_id = ?", (guest_id,)).fetchone()
+        conn.close()
+        return row[0] if row and row[0] else None
+    except Exception:
+        logger.exception("Failed to read locale for guest %s", guest_id)
+        return None
+
+
+def update_guest_locale(guest_id: str, locale: str) -> None:
+    """Save the player's chosen language on their profile."""
+    try:
+        conn = get_connection()
+        conn.execute("UPDATE guests SET locale = ? WHERE guest_id = ?", (locale, guest_id))
+        conn.commit()
+        conn.close()
+    except Exception:
+        logger.exception("Failed to update locale for guest %s", guest_id)
+
+
 def link_guest_to_account(guest_id: str, account_id: int) -> None:
     """Set accounts.guest_id so match history survives sign-up."""
     try:

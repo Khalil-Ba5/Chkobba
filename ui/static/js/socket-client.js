@@ -173,7 +173,7 @@
       });
 
       this.socket.on('error', function (data) {
-        console.warn('[socket] server error:', (data || {}).message);
+        console.warn('[socket] server error:', (data || {}).code);
       });
     },
 
@@ -203,9 +203,11 @@
         el.setAttribute('role', 'alertdialog');
         el.setAttribute('aria-labelledby', 'session-moved-title');
         el.innerHTML = '<div class="session-moved-card">' +
-          '<h2 id="session-moved-title">Open in another tab</h2>' +
-          '<p>This game is being played in another tab or window.</p>' +
-          '<button type="button" class="btn-primary">Play here</button></div>';
+          '<h2 id="session-moved-title"></h2><p></p>' +
+          '<button type="button" class="btn-primary"></button></div>';
+        el.querySelector('h2').textContent = t('session.moved_title');
+        el.querySelector('p').textContent = t('session.moved_body');
+        el.querySelector('button').textContent = t('session.play_here');
         el.querySelector('button').addEventListener('click', function () {
           self._moved = false;
           el.classList.remove('show');
@@ -228,7 +230,7 @@
         bar.id = 'conn-banner';
         bar.className = 'conn-banner';
         bar.setAttribute('role', 'status');
-        bar.textContent = 'Connection lost — reconnecting…';
+        bar.textContent = t('connection.lost');
         document.body.appendChild(bar);
       }
       if (bar) bar.classList.toggle('show', status !== 'connected');
@@ -237,7 +239,7 @@
       if (dot) dot.className = 'conn-dot ' + status;
       var label = document.getElementById('conn-status-text');
       if (label) {
-        label.textContent = status === 'connected' ? 'Connected' : 'Disconnected';
+        label.textContent = t(status === 'connected' ? 'connection.connected' : 'connection.disconnected');
       }
     }
   };

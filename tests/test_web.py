@@ -160,9 +160,9 @@ class MultiplayerTests(WebTestCase):
         self.assertEqual(v0["final_points"], v1["final_points"][::-1])
         self.assertEqual((v0["match_winner"], v1["match_winner"]), (0, 1))
         self.assertEqual([r["you"] for r in v0["round_breakdown"]], [r["bot"] for r in v1["round_breakdown"]])
-        self.assertEqual(v0["last_human_move"], v1["last_bot_move"])
-        self.assertIn("You Win!", a.http.get(f"/play/{room_id}").get_data(as_text=True))
-        self.assertNotIn("You Win!", b.http.get(f"/play/{room_id}").get_data(as_text=True))
+        self.assertEqual(v0["last_human_action"], v1["last_bot_action"])
+        self.assertIn("You win!", a.http.get(f"/play/{room_id}").get_data(as_text=True))
+        self.assertNotIn("You win!", b.http.get(f"/play/{room_id}").get_data(as_text=True))
 
     def test_both_seats_get_the_final_sweep(self):
         for _ in range(10):
@@ -548,9 +548,9 @@ class OnlineRobustnessTests(WebTestCase):
         sa.emit("play_card", play)
         received = sa.get_received()
         self.assertEqual(self.moves(room_id), 1)
-        errors = [e["args"][0]["message"] for e in received if e["name"] == "error"]
+        errors = [e["args"][0]["code"] for e in received if e["name"] == "error"]
         self.assertIn("state_snapshot", [e["name"] for e in received])
-        self.assertTrue(errors and all("Invalid card data" not in m for m in errors), errors)
+        self.assertEqual(set(errors), {"move_not_possible"}, errors)   # a code, never internals
 
     def test_late_move_from_an_earlier_turn_is_ignored(self):
         _a, _b, room_id, (sa, sb) = self.table()
@@ -681,6 +681,14 @@ class SoloAndTeamTests(WebTestCase):
             self.assertIn(card, html)
         self.assertLess(html.index('data-card="online"'), html.index('data-card="friends"'))
         self.assertNotIn("mode-grid", html)
+        self.assertNotIn("play-options", html)               # no global Options link
+        self.assertNotIn("Practise", html)
+        # Online and private 2v2 are not built yet: disabled, with a "Soon" badge.
+        self.assertEqual(html.count('data-size="2v2" aria-pressed="false" disabled'), 2)
+        self.assertEqual(html.count('class="soon-badge"'), 2)
+        self.assertEqual(html.count('class="play-card-icon-btn play-gear"'), 2)   # friends, practice
+        self.assertIn("A real opponent, live.", html)
+        self.assertNotIn("0W 0L", html)                      # top bar: avatar and level only
         # Practice posts these forms; both carry the CSRF token and the fields the routes read.
         self.assertIn('id="solo-form"', html)
         self.assertIn('id="team-form"', html)

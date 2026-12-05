@@ -1,25 +1,25 @@
-<div id="friends-hub-modal" class="friends-hub-backdrop" role="dialog" aria-modal="true" aria-label="Friends" hidden>
+<div id="friends-hub-modal" class="friends-hub-backdrop" role="dialog" aria-modal="true" aria-label="{{ _('account.friends') }}" hidden>
     <div class="friends-hub-box" role="document">
-        <button type="button" class="friends-hub-close" id="friends-hub-close" aria-label="Close">&times;</button>
-        <h2 class="friends-hub-title">Friends</h2>
+        <button type="button" class="friends-hub-close" id="friends-hub-close" aria-label="{{ _('common.close') }}">&times;</button>
+        <h2 class="friends-hub-title">{{ _('account.friends') }}</h2>
 
         <section class="friends-hub-section" aria-labelledby="friends-hub-incoming-title">
-            <h3 class="friends-hub-section-title" id="friends-hub-incoming-title">Friend requests</h3>
+            <h3 class="friends-hub-section-title" id="friends-hub-incoming-title">{{ _('friends.requests') }}</h3>
             <div id="friends-hub-incoming" class="friends-hub-list"></div>
-            <p id="friends-hub-incoming-empty" class="friends-hub-empty" hidden>No pending requests.</p>
+            <p id="friends-hub-incoming-empty" class="friends-hub-empty" hidden>{{ _('friends.no_requests') }}</p>
         </section>
 
         <section class="friends-hub-section" aria-labelledby="friends-hub-sent-title">
-            <h3 class="friends-hub-section-title" id="friends-hub-sent-title">Sent invitations</h3>
+            <h3 class="friends-hub-section-title" id="friends-hub-sent-title">{{ _('friends.sent') }}</h3>
             <div id="friends-hub-sent" class="friends-hub-list"></div>
-            <p id="friends-hub-sent-empty" class="friends-hub-empty" hidden>No outgoing requests.</p>
+            <p id="friends-hub-sent-empty" class="friends-hub-empty" hidden>{{ _('friends.no_sent') }}</p>
         </section>
 
         <section class="friends-hub-section" aria-labelledby="friends-hub-friends-title">
-            <h3 class="friends-hub-section-title" id="friends-hub-friends-title">Your friends</h3>
+            <h3 class="friends-hub-section-title" id="friends-hub-friends-title">{{ _('friends.your_friends') }}</h3>
             <div id="friends-hub-friends" class="friends-hub-list"></div>
             <p id="friends-hub-friends-empty" class="friends-hub-empty">
-                No friends yet. Play someone online and use <strong>Add friend</strong> on their profile.
+                {{ _('friends.none_html')|safe }}
             </p>
         </section>
         <p id="friends-hub-error" class="friends-hub-error" hidden></p>
@@ -69,21 +69,21 @@
 
     function renderIncomingRow(req){
         var from = req.from || {};
-        var name = from.display_name || 'Player';
+        var name = from.display_name || t('common.player');
         var row = document.createElement('div');
         row.className = 'friends-hub-row';
         row.innerHTML =
             '<div class="friends-hub-player">'+renderPlayerAvatar(from)+
             '<span class="friends-hub-name">'+esc(name)+'</span></div>'+
             '<div class="friends-hub-actions">'+
-            '<button type="button" class="btn-deal friends-hub-accept" data-request-id="'+req.request_id+'">Accept</button>'+
-            '<button type="button" class="btn-deal btn-secondary friends-hub-decline" data-request-id="'+req.request_id+'">Decline</button>'+
+            '<button type="button" class="btn-deal friends-hub-accept" data-request-id="'+req.request_id+'">'+esc(t('common.accept'))+'</button>'+
+            '<button type="button" class="btn-deal btn-secondary friends-hub-decline" data-request-id="'+req.request_id+'">'+esc(t('common.decline'))+'</button>'+
             '</div>';
         row.querySelector('.friends-hub-accept').addEventListener('click', function(){
             var id = req.request_id;
             postJson('/api/friends/respond', {request_id: id, accept: true}).then(function(res){
                 if (!res.ok) {
-                    if (errEl) { errEl.textContent = res.data.error || 'Could not accept'; errEl.hidden = false; }
+                    if (errEl) { errEl.textContent = ChkI18n.err(res.data.error || 'request_failed'); errEl.hidden = false; }
                     return;
                 }
                 loadHub();
@@ -100,13 +100,13 @@
 
     function renderSentRow(req){
         var to = req.to || {};
-        var name = to.display_name || 'Player';
+        var name = to.display_name || t('common.player');
         var row = document.createElement('div');
         row.className = 'friends-hub-row';
         row.innerHTML =
             '<div class="friends-hub-player">'+renderPlayerAvatar(to)+
             '<span class="friends-hub-name">'+esc(name)+'</span></div>'+
-            '<span class="friends-hub-pending">Pending</span>';
+            '<span class="friends-hub-pending">'+esc(t('friends.pending'))+'</span>';
         return row;
     }
 
@@ -115,7 +115,7 @@
         row.className = 'friends-hub-row';
         row.innerHTML =
             '<div class="friends-hub-player">'+renderPlayerAvatar(f)+
-            '<span class="friends-hub-name">'+esc(f.display_name || 'Friend')+'</span></div>';
+            '<span class="friends-hub-name">'+esc(f.display_name || t('friends.friend'))+'</span></div>';
         return row;
     }
 
@@ -148,7 +148,7 @@
             }
             if (friendsEmpty) friendsEmpty.hidden = friends.length > 0;
         }).catch(function(){
-            if (errEl) { errEl.textContent = 'Could not load friends.'; errEl.hidden = false; }
+            if (errEl) { errEl.textContent = ChkI18n.err('friends_load_failed'); errEl.hidden = false; }
         });
     }
 

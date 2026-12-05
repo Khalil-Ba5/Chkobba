@@ -128,7 +128,7 @@ def _authorize(room_id: str | None) -> tuple[dict | None, int | None]:
     blob = app.game_store.get(room_id) if room_id else None
     seat = _room_seat(blob, room_id) if blob else None
     if seat is None:
-        emit("error", {"message": "You are not a player in this room"})
+        emit("error", {"code": "not_in_room"})
         return None, None
     if blob.get("mode") == "1v1":
         me = next((p for p in blob.get("players", []) if p.get("seat") == seat), None)
@@ -267,7 +267,7 @@ def _mark_disconnected(room_id: str, sid: str, seat: int) -> None:
         "player_disconnected",
         {
             "seat":         seat,
-            "display_name": player.get("display_name", "Opponent"),
+            "display_name": player.get("display_name") or "",   # the page names a nameless one
             "deadline_secs": 30,
             "seq":          _next_seq(room_id),
         },
@@ -367,7 +367,7 @@ def on_rematch_offer(data: dict):
         if old_blob is None:
             return
         if old_blob.get("mode") != "1v1" or old_blob.get("status") != "match_over":
-            emit("error", {"message": "Match is not over yet"})
+            emit("error", {"code": "match_not_over"})
             return
 
         pending_id = old_blob.get("rematch_room")
@@ -440,7 +440,7 @@ def on_rematch_response(data: dict):
         return
     old_room_id = blob.get("rematch_of")
     if not old_room_id or blob.get("status") != "waiting" or blob.get("created_by") == guest_id:
-        emit("error", {"message": "No rematch offer to answer"})
+        emit("error", {"code": "no_rematch_offer"})
         return
 
     if accepted:
@@ -469,12 +469,12 @@ def on_game_join(data: dict):
     data = data if isinstance(data, dict) else {}
     room_id = _rid(data.get("room_id")) or session.get("solo_room_id")
     if not room_id:
-        emit("error", {"message": "No room ID — start a new game"})
+        emit("error", {"code": "start_new_game"})
         return
 
     blob = app.game_store.get(room_id)
     if blob is None:
-        emit("error", {"message": "Room not found — start a new game"})
+        emit("error", {"code": "start_new_game"})
         return
 
     is_mp = (blob.get("mode") == "1v1")
@@ -482,13 +482,13 @@ def on_game_join(data: dict):
 
     if _was_replaced(blob, guest_id):
         emit("you_were_replaced", {
-            "message": "You were replaced by a bot — the match continued without you.",
+            "code": "replaced_by_bot",
         })
         return
 
     my_seat = _room_seat(blob, room_id)
     if my_seat is None:
-        emit("error", {"message": "You are not a player in this room"})
+        emit("error", {"code": "not_in_room"})
         logger.warning(
             "[socket] game_join rejected  room=%.8s  guest=%.8s  reason=guest-not-in-room",
             room_id,
@@ -583,7 +583,7 @@ def on_game_join(data: dict):
                 vd["seq"] = _room_seqs.get(room_id, 0)
                 emit("state_snapshot", vd)
             except RoomNotFoundError:
-                emit("error", {"message": "Game state missing"})
+                emit("error", {"code": "no_active_game"})
             return
 
         if blob.get("status") == "starting":
@@ -649,7 +649,7 @@ def on_game_join(data: dict):
     try:
         manager = GameManager.load(room_id, app.game_store)
     except RoomNotFoundError:
-        emit("error", {"message": "Room not found — start a new game"})
+        emit("error", {"code": "start_new_game"})
         return
 
     vd = manager.view_data()
@@ -670,7 +670,7 @@ def on_play_card(data: dict):
     data = data if isinstance(data, dict) else {}
     room_id = _rid(data.get("room_id")) or session.get("solo_room_id")
     if not room_id:
-        emit("error", {"message": "No room ID"})
+        emit("error", {"code": "room_not_found"})
         return
 
     played_raw   = data.get("card")
@@ -688,11 +688,11 @@ def _play_card_locked(room_id: str, acting_seat: int, played_raw, captures_raw,
     try:
         manager = GameManager.load(room_id, app.game_store)
     except RoomNotFoundError:
-        emit("error", {"message": "Room not found"})
+        emit("error", {"code": "room_not_found"})
         return
 
     if not manager.state:
-        emit("error", {"message": "No active game state"})
+        emit("error", {"code": "no_active_game"})
         return
 
     if _stale_turn(manager, data or {}):
@@ -721,7 +721,7 @@ def _play_card_locked(room_id: str, acting_seat: int, played_raw, captures_raw,
         # Usually a card that already left the hand (a repeat or late tap):
         # say so plainly and show the real state.  Details stay in the log.
         logger.info("[socket] play rejected  room=%.8s  seat=%s  %s", room_id, acting_seat, exc)
-        emit("error", {"message": "That move is no longer possible"})
+        emit("error", {"code": "move_not_possible"})
         _resync(manager, room_id, acting_seat)
         return
 
@@ -944,7 +944,7 @@ def on_cut_choice(data: dict):
     data = data if isinstance(data, dict) else {}
     room_id = _rid(data.get("room_id")) or session.get("solo_room_id")
     if not room_id:
-        emit("error", {"message": "No room ID"})
+        emit("error", {"code": "room_not_found"})
         return
 
     keep_raw = str(data.get("keep", "")).strip().lower()
@@ -953,7 +953,7 @@ def on_cut_choice(data: dict):
     elif keep_raw in ("0", "false", "no", "discard", "table"):
         keep_cut = False
     else:
-        emit("error", {"message": "Invalid keep"})
+        emit("error", {"code": "invalid_cut_choice"})
         return
 
     with app.game_store.room_lock(room_id):
@@ -963,7 +963,7 @@ def on_cut_choice(data: dict):
         try:
             manager = GameManager.load(room_id, app.game_store)
         except RoomNotFoundError:
-            emit("error", {"message": "Room not found"})
+            emit("error", {"code": "room_not_found"})
             return
 
         if _stale_turn(manager, data):
@@ -974,7 +974,7 @@ def on_cut_choice(data: dict):
             vd = manager.view_data(viewer_seat=acting_seat)
             vd["seq"] = _room_seqs.get(room_id, 0)
             emit("state_snapshot", vd)
-            emit("error", {"message": "Cut choice rejected"})
+            emit("error", {"code": "invalid_cut_choice"})
             return
 
     if manager.mode == "1v1":
@@ -1023,10 +1023,10 @@ def on_request_next_round(data: dict):
         try:
             manager = GameManager.load(room_id, app.game_store)
         except RoomNotFoundError:
-            emit("error", {"message": "Room not found"})
+            emit("error", {"code": "room_not_found"})
             return
         if manager.phase != GamePhase.ROUND_OVER:
-            emit("error", {"message": "Round is not over"})
+            emit("error", {"code": "round_not_over"})
             return
         manager.next_round()
 
@@ -1440,7 +1440,7 @@ def _reconnect_timeout(room_id: str, seat: int, guest_id: str, store) -> None:
         disc_name = ""
         for p in blob.get("players", []):
             if p.get("seat") == seat:
-                disc_name = p.get("display_name", "Opponent")
+                disc_name = p.get("display_name") or ""
                 break
 
         # Clear the disconnect record BEFORE loading the manager so save()

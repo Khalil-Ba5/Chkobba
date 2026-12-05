@@ -53,7 +53,7 @@
     bar = document.createElement('div');
     bar.className = 'capture-picker';
     bar.setAttribute('role', 'group');
-    bar.setAttribute('aria-label', 'Choose what to capture');
+    bar.setAttribute('aria-label', t('capture.choose'));
     opts.forEach(function (opt) {
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -61,7 +61,7 @@
       btn._opt = opt;
       var verb = document.createElement('span');
       verb.className = 'cap-verb';
-      verb.textContent = 'Take';
+      verb.textContent = t('capture.take');
       btn.appendChild(verb);
       opt.table_indices.forEach(function (ti, i) {
         if (i) btn.appendChild(document.createTextNode('+'));

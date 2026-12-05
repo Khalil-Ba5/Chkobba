@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr"{% if opp_first_js_deal|default(false) %} class="chk-opp-first-boot"{% endif %}>
+<html lang="{{ lang }}" dir="{{ text_dir }}"{% if opp_first_js_deal|default(false) %} class="chk-opp-first-boot"{% endif %}>
 <head>
     <meta charset="UTF-8">
+    {% include 'partials/i18n_head.html' %}
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Chkobba — 1v1</title>
+    <title>{{ _('play.page_title') }}</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='%231c1008' stroke='%23d4af37' stroke-width='2'/%3E%3Cpath d='M16 5l2.6 3.8L16 12.6l-2.6-3.8z' fill='%23c1272d'/%3E%3Ctext x='16' y='25.5' font-family='Georgia,serif' font-size='14' font-weight='bold' fill='%23d4af37' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,11 +38,11 @@
 <main class="play-room-full">
     <div class="room-full-box">
         <div class="room-full-icon">{{ icon('search', 42) }}</div>
-        <h2 class="room-full-title">Room Not Found</h2>
-        <p class="room-full-sub">This game room doesn't exist or has already expired.</p>
+        <h2 class="room-full-title">{{ _('play.not_found.title') }}</h2>
+        <p class="room-full-sub">{{ _('play.not_found.sub') }}</p>
         <div class="room-full-actions">
-            <a href="{{ url_for('index') }}" class="btn-deal" style="text-decoration:none">Quick Match</a>
-            <a href="{{ url_for('lobby') }}" class="btn-deal btn-secondary" style="text-decoration:none">Back to Lobby</a>
+            <a href="{{ url_for('index') }}" class="btn-deal" style="text-decoration:none">{{ _('play.quick_match') }}</a>
+            <a href="{{ url_for('lobby') }}" class="btn-deal btn-secondary" style="text-decoration:none">{{ _('play.back_lobby') }}</a>
         </div>
     </div>
 </main>
@@ -52,15 +53,15 @@
     <div class="room-full-box">
         <div class="room-full-icon">{{ icon('ban', 42) }}</div>
         {% if was_replaced|default(false) %}
-        <h2 class="room-full-title">You were replaced</h2>
-        <p class="room-full-sub">The match continued without you after the reconnect window expired.</p>
+        <h2 class="room-full-title">{{ _('play.replaced.title') }}</h2>
+        <p class="room-full-sub">{{ _('play.replaced.sub') }}</p>
         {% else %}
-        <h2 class="room-full-title">This game is full</h2>
-        <p class="room-full-sub">Two players are already in this room.</p>
+        <h2 class="room-full-title">{{ _('play.full.title') }}</h2>
+        <p class="room-full-sub">{{ _('play.full.sub') }}</p>
         {% endif %}
         <div class="room-full-actions">
-            <a href="{{ url_for('index') }}" class="btn-deal" style="text-decoration:none">Quick Match instead?</a>
-            <a href="{{ url_for('lobby') }}" class="btn-deal btn-secondary" style="text-decoration:none">View Lobby</a>
+            <a href="{{ url_for('index') }}" class="btn-deal" style="text-decoration:none">{{ _('play.full.quick_match') }}</a>
+            <a href="{{ url_for('lobby') }}" class="btn-deal btn-secondary" style="text-decoration:none">{{ _('play.full.view_lobby') }}</a>
         </div>
     </div>
 </main>
@@ -70,14 +71,14 @@
 <main class="play-room-full play-join-gate">
     <div class="room-full-box">
         <div class="room-full-icon">{{ icon('users', 42) }}</div>
-        <h2 class="room-full-title">Join this game?</h2>
+        <h2 class="room-full-title">{{ _('play.join.title') }}</h2>
         <p class="room-full-sub">
-            <strong>{{ invite_creator_name|e }}</strong> invited you to a private Chkobba match.
-            Tap below to take the open seat — opening the link alone does not join the room.
+            {{ _('play.join.invited_html', name=invite_creator_name|e)|safe }}
+            {{ _('play.join.how') }}
         </p>
         <div class="room-full-actions">
-            <button type="button" id="confirm-join-room-btn" class="btn-deal">Join game</button>
-            <a href="{{ url_for('index') }}" class="btn-deal btn-secondary" style="text-decoration:none">Back home</a>
+            <button type="button" id="confirm-join-room-btn" class="btn-deal">{{ _('play.join.button') }}</button>
+            <a href="{{ url_for('index') }}" class="btn-deal btn-secondary" style="text-decoration:none">{{ _('play.back_home') }}</a>
         </div>
         <p id="join-room-error" class="room-full-sub" style="color:#e88;margin-top:.75rem" hidden></p>
     </div>
@@ -93,7 +94,7 @@
     }
     btn.addEventListener('click', function(){
         btn.disabled = true;
-        btn.textContent = 'Joining…';
+        btn.textContent = t('play.join.joining');
         if (err) err.hidden = true;
         fetch('/api/rooms/{{ room_id }}/join', {
             method: 'POST',
@@ -108,16 +109,16 @@
                 return;
             }
             btn.disabled = false;
-            btn.textContent = 'Join game';
+            btn.textContent = t('play.join.button');
             if (err) {
-                err.textContent = (res.data && res.data.error) || 'Could not join.';
+                err.textContent = ChkI18n.err((res.data && res.data.error) || 'join_failed');
                 err.hidden = false;
             }
         })
         .catch(function(){
             btn.disabled = false;
-            btn.textContent = 'Join game';
-            if (err) { err.textContent = 'Network error.'; err.hidden = false; }
+            btn.textContent = t('play.join.button');
+            if (err) { err.textContent = ChkI18n.err('network'); err.hidden = false; }
         });
     });
 })();
@@ -130,11 +131,11 @@
     <div class="countdown-box">
         <div class="countdown-players">
             <span id="cdo-p0" class="cdo-name"></span>
-            <span class="cdo-vs">VS</span>
+            <span class="cdo-vs">{{ _('play.vs') }}</span>
             <span id="cdo-p1" class="cdo-name"></span>
         </div>
         <div id="countdown-number" class="countdown-number">3</div>
-        <p class="countdown-sub">Game starting&hellip;</p>
+        <p class="countdown-sub">{{ _('play.starting') }}</p>
     </div>
 </div>
 
@@ -142,8 +143,8 @@
 <div id="disc-banner" class="disc-banner hidden" role="alert" aria-live="assertive">
     <div class="disc-banner-inner">
         <span class="disc-icon">{{ icon('warning', 16) }}</span>
-        <span id="disc-msg" class="disc-msg">Opponent disconnected</span>
-        <span id="disc-timer" class="disc-timer">30s</span>
+        <span id="disc-msg" class="disc-msg">{{ _('play.disc.default') }}</span>
+        <span id="disc-timer" class="disc-timer">{{ _('time.seconds_short', s=30) }}</span>
     </div>
 </div>
 
@@ -151,10 +152,10 @@
 <div id="replaced-overlay" class="countdown-overlay hidden">
     <div class="countdown-box" style="max-width:380px">
         <div class="room-full-icon">{{ icon('frown', 42) }}</div>
-        <h2 class="room-full-title" style="margin:.75rem 0 .5rem">You were replaced</h2>
-        <p class="room-full-sub">The match continued without you after the reconnect window expired.</p>
+        <h2 class="room-full-title" style="margin:.75rem 0 .5rem">{{ _('play.replaced.title') }}</h2>
+        <p class="room-full-sub">{{ _('play.replaced.sub') }}</p>
         <div class="room-full-actions" style="margin-top:1.5rem">
-            <a href="{{ url_for('lobby') }}" class="btn-deal" style="text-decoration:none">Back to Lobby</a>
+            <a href="{{ url_for('lobby') }}" class="btn-deal" style="text-decoration:none">{{ _('play.back_lobby') }}</a>
         </div>
     </div>
 </div>
@@ -171,7 +172,7 @@
                 {% if my_seat|default(0) == 0 and human_avatar_url %}
                     {{ player_avatar('', '', human_avatar_url, true) }}
                 {% elif my_seat|default(0) != 0 and p0.guest_id|default(none) and not p0.is_bot|default(false) %}
-                    <button type="button" class="opp-profile-trigger" data-guest-id="{{ p0.guest_id }}" title="View player profile">
+                    <button type="button" class="opp-profile-trigger" data-guest-id="{{ p0.guest_id }}" title="{{ _('play.view_profile') }}">
                         {{ player_avatar(
                             (p0.display_name or 'P')[0]|upper,
                             p0.guest_id|avatar_color_filter,
@@ -185,18 +186,18 @@
                     {{ (p0.display_name or 'P1')[0] | upper }}
                 </span>
                 {% endif %}
-                <span class="waiting-player-name">{{ p0.display_name or 'Player 1' }}</span>
-                <span class="waiting-badge joined">joined</span>
+                <span class="waiting-player-name">{{ p0.display_name or _('play.player_n', n=1) }}</span>
+                <span class="waiting-badge joined">{{ _('play.joined') }}</span>
             </div>
 
-            <div class="waiting-vs">VS</div>
+            <div class="waiting-vs">{{ _('play.vs') }}</div>
 
             <div class="waiting-player waiting-player-empty" id="wp-1">
                 {% if p1 %}
                     {% if my_seat|default(0) == 1 and human_avatar_url %}
                         {{ player_avatar('', '', human_avatar_url, true) }}
                     {% elif my_seat|default(0) != 1 and p1.guest_id|default(none) and not p1.is_bot|default(false) %}
-                        <button type="button" class="opp-profile-trigger" data-guest-id="{{ p1.guest_id }}" title="View player profile">
+                        <button type="button" class="opp-profile-trigger" data-guest-id="{{ p1.guest_id }}" title="{{ _('play.view_profile') }}">
                             {{ player_avatar(
                                 (p1.display_name or 'P')[0]|upper,
                                 p1.guest_id|avatar_color_filter,
@@ -212,11 +213,11 @@
                         {{ (p1.display_name or 'P2')[0] | upper }}
                     </span>
                     {% endif %}
-                    <span class="waiting-player-name">{{ p1.display_name or 'Player 2' }}</span>
-                    <span class="waiting-badge joined">joined</span>
+                    <span class="waiting-player-name">{{ p1.display_name or _('play.player_n', n=2) }}</span>
+                    <span class="waiting-badge joined">{{ _('play.joined') }}</span>
                 {% else %}
                     <span class="avatar-dot avatar-lg waiting-avatar-empty">?</span>
-                    <span class="waiting-player-name" id="waiting-opp-name">Waiting for opponent…</span>
+                    <span class="waiting-player-name" id="waiting-opp-name">{{ _('play.waiting_opponent') }}</span>
                     <span class="waiting-spinner" id="waiting-spinner"></span>
                 {% endif %}
             </div>
@@ -224,7 +225,7 @@
 
         <div class="waiting-invite">
             {% if friends|default([])|length > 0 %}
-            <p class="waiting-invite-label">Invite an accepted friend:</p>
+            <p class="waiting-invite-label">{{ _('play.invite_friend') }}</p>
             <div class="waiting-friends-list lobby-friends-list">
                 {% for f in friends %}
                 <div class="lobby-friend-row waiting-friend-row" data-guest-id="{{ f.guest_id }}">
@@ -236,25 +237,25 @@
                         {% endif %}
                         <span class="lobby-friend-name">{{ f.display_name }}</span>
                     </div>
-                    <button type="button" class="btn-lobby-join lobby-friend-invite-btn waiting-friend-invite-btn" data-guest-id="{{ f.guest_id }}">Invite</button>
+                    <button type="button" class="btn-lobby-join lobby-friend-invite-btn waiting-friend-invite-btn" data-guest-id="{{ f.guest_id }}">{{ _('play.invite') }}</button>
                 </div>
                 {% endfor %}
             </div>
             {% endif %}
             {% if invite_url %}
-            <p class="waiting-invite-label">{% if friends|default([])|length > 0 %}Or share a link:{% else %}Share this link to invite a friend:{% endif %}</p>
+            <p class="waiting-invite-label">{% if friends|default([])|length > 0 %}{{ _('play.or_share') }}{% else %}{{ _('play.share_link') }}{% endif %}</p>
             <div class="waiting-invite-row">
                 <input id="invite-url-input" class="waiting-invite-url" type="text" readonly value="{{ invite_url }}">
-                <button id="copy-invite-btn" class="btn-copy-invite" title="Copy link">{{ icon('copy', 14, 'ic-inline') }}Copy</button>
+                <button id="copy-invite-btn" class="btn-copy-invite" title="{{ _('play.copy_link') }}">{{ icon('copy', 14, 'ic-inline') }}{{ _('play.copy') }}</button>
                 <a id="whatsapp-invite-btn" class="btn-copy-invite btn-whatsapp" target="_blank" rel="noopener"
-                   href="https://wa.me/?text={{ ('Play Chkobba with me: ' ~ invite_url)|urlencode }}">WhatsApp</a>
+                   href="https://wa.me/?text={{ _('play.whatsapp_text', url=invite_url)|urlencode }}">{{ _('play.whatsapp') }}</a>
             </div>
             {% endif %}
         </div>
 
         <!-- ── Waiting timer ── -->
         <p class="waiting-timer-line">
-            Waiting&nbsp;<span id="waiting-timer" class="waiting-timer">0s</span>
+            {{ _('play.waiting_for_html', time='<span id="waiting-timer" class="waiting-timer">' ~ _('time.seconds_short', s=0) ~ '</span>')|safe }}
         </p>
 
         <!-- ── Pre-game chat ── -->
@@ -268,18 +269,18 @@
             </div>
             <div class="chat-input-row">
                 <input type="text" id="chat-input" class="chat-input"
-                       placeholder="Say something…" maxlength="200" autocomplete="off">
-                <button id="chat-send" class="chat-send">Send</button>
+                       placeholder="{{ _('chat.placeholder') }}" maxlength="200" autocomplete="off">
+                <button id="chat-send" class="chat-send">{{ _('chat.send') }}</button>
             </div>
         </div>
 
         <div class="waiting-actions">
-            <button id="bot-instead-btn" class="btn-copy-invite">Play a bot instead</button>
-            <button id="cancel-room-btn" class="btn-waiting-cancel">Cancel room</button>
+            <button id="bot-instead-btn" class="btn-copy-invite">{{ _('play.bot_instead') }}</button>
+            <button id="cancel-room-btn" class="btn-waiting-cancel">{{ _('play.cancel_room') }}</button>
         </div>
 
         <p id="waiting-status-msg" class="waiting-status-msg">
-            {% if p1 and p1.guest_id|default('') %}Both players joined — starting game…{% else %}Waiting for your friend to open the link and tap Join{% endif %}
+            {% if p1 and p1.guest_id|default('') %}{{ _('play.both_joined') }}{% else %}{{ _('play.waiting_friend') }}{% endif %}
         </p>
     </div>
 </div>
@@ -295,21 +296,21 @@
         <span class="turn-timer-track" aria-hidden="true"><span id="turn-timer-fill"></span></span>
     </div>
     {% endif %}
-    <p id="selection-hint" class="selection-hint" aria-live="polite">{% if awaiting_cut_choice|default(false) %}{% if is_opening_cutter|default(false) %}Choose: keep the cut card in hand or place it on the table.{% else %}Waiting for the dealer to finish the cut…{% endif %}{% elif opp_first_js_deal|default(false) %}Dealing cards…{% elif not round_over and not has_pending_bot and not human_is_current %}Opponent is thinking…{% endif %}</p>
+    <p id="selection-hint" class="selection-hint" aria-live="polite">{% if awaiting_cut_choice|default(false) %}{% if is_opening_cutter|default(false) %}{{ _('cut.choose_hint') }}{% else %}{{ _('cut.wait_dealer') }}{% endif %}{% elif opp_first_js_deal|default(false) %}{{ _('game.dealing') }}{% elif not round_over and not has_pending_bot and not human_is_current %}{{ _('game.is_thinking', name=bot_name or _('common.opponent')) }}{% endif %}</p>
 </div>
-<div class="board{% if game_active %}{% if human_is_current and not round_over and not has_pending_bot %} player-active{% elif not round_over and not has_pending_bot %} bot-active{% elif has_pending_bot %} bot-active{% endif %}{% endif %}" role="application" aria-label="Chkobba table">
+<div class="board{% if game_active %}{% if human_is_current and not round_over and not has_pending_bot %} player-active{% elif not round_over and not has_pending_bot %} bot-active{% elif has_pending_bot %} bot-active{% endif %}{% endif %}" dir="ltr" role="application" aria-label="{{ _('table.label') }}">
 
     <!-- ── Turn announcement (screen-reader only) ── -->
     <div id="turn-announce" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
     <!-- ── Opponent Zone ── -->
-    <div class="zone opp-zone" aria-label="Opponent zone">
+    <div class="zone opp-zone" aria-label="{{ _('table.opp_zone') }}">
         <div class="zone-hand-row">
             <div class="zone-side zone-side-opp">
                 <div class="zone-identity">
                     {% if opponent_is_human|default(false) and opponent_guest_id|default(none) %}
                     <button type="button" class="opp-profile-trigger zone-avatar-inline" id="opp-profile-trigger"
-                            data-guest-id="{{ opponent_guest_id }}" title="View player profile"
+                            data-guest-id="{{ opponent_guest_id }}" title="{{ _('play.view_profile') }}"
                             aria-label="View {{ bot_name }} profile">
                         {{ player_avatar(
                             (bot_name|default('O'))[0]|upper,
@@ -323,32 +324,32 @@
                     </div>
                     {% endif %}
                     <span class="zone-name opp-name">
-                        <span class="conn-dot conn-dot-opp" id="opp-conn-dot" title="Opponent connection"></span>
-                        <span class="bot-mood" title="Opponent mood">{{ bot_mood }}</span>
-                        <span class="zone-display-name">{{ bot_name }}</span>
-                        {% if game_mode != '1v1' %}<span class="bot-tag">Bot</span>{% endif %}
+                        <span class="conn-dot conn-dot-opp" id="opp-conn-dot" title="{{ _('table.opp_connection') }}"></span>
+                        <span class="bot-mood" title="{{ _('table.opp_mood') }}">{{ bot_mood }}</span>
+                        <span class="zone-display-name">{{ bot_name or _('common.opponent') }}</span>
+                        {% if game_mode != '1v1' %}<span class="bot-tag">{{ _('common.bot') }}</span>{% endif %}
                     </span>
                     <span class="zone-stats"><span class="chk-star">{{ bot_chkobbas }}✦</span></span>
                     <span class="zone-status">
                         {% if opp_first_js_deal|default(false) %}
                         {% elif game_active and not human_is_current and not round_over and not has_pending_bot %}
-                            <span class="badge thinking">Thinking…</span>
+                            <span class="badge thinking">{{ _('game.thinking_badge') }}</span>
                         {% elif game_active and has_pending_bot %}
-                            <span class="badge thinking">Playing…</span>
+                            <span class="badge thinking">{{ _('game.playing_badge') }}</span>
                         {% endif %}
                     </span>
                 </div>
             </div>
             <div class="zone-cards init-hidden" id="bot-cards">
                 {% if opp_first_js_deal|default(false) %}
-                <span class="zone-empty">No cards</span>
+                <span class="zone-empty">{{ _('table.no_cards') }}</span>
                 {% else %}
                 {% set hidden_count = (bot_hand_count - 1) if (has_pending_bot and pending_bot_played_card) else bot_hand_count %}
                 {% for _ in range([hidden_count, 0] | max) %}<div class="card card-back"></div>{% endfor %}
                 {% if has_pending_bot and pending_bot_played_card %}
                     <div class="card bot-capture-card {% if '♥' in pending_bot_played_card or '♦' in pending_bot_played_card %}red-suit{% endif %}">{{ pending_bot_played_card }}</div>
                 {% endif %}
-                {% if bot_hand_count == 0 and not has_pending_bot and game_active %}<span class="zone-empty">No cards</span>{% endif %}
+                {% if bot_hand_count == 0 and not has_pending_bot and game_active %}<span class="zone-empty">{{ _('table.no_cards') }}</span>{% endif %}
                 {% endif %}
             </div>
             {% set cap_layers = 5 if bot_captured_count >= 20 else (4 if bot_captured_count >= 12 else (3 if bot_captured_count >= 5 else (2 if bot_captured_count >= 2 else (1 if bot_captured_count >= 1 else 0)))) %}
@@ -365,7 +366,7 @@
         <div class="felt-logo" aria-hidden="true"></div>
         <div class="felt-cards" id="table-cards">
             {% if opp_first_js_deal|default(false) %}
-                <p class="felt-empty">No cards on the table</p>
+                <p class="felt-empty">{{ _('table.empty') }}</p>
             {% elif table_slots and (table_slots | map(attribute='card') | select | list) %}
                 {% for i in range(0, table_slots | length, 2) %}
                     {% set col_idx = i // 2 %}
@@ -393,7 +394,7 @@
                     {% endif %}
                 {% endfor %}
             {% else %}
-                <p class="felt-empty">{% if game_active %}No cards on the table{% endif %}</p>
+                <p class="felt-empty">{% if game_active %}{{ _('table.empty') }}{% endif %}</p>
             {% endif %}
         </div>
         <div class="deck-badge" aria-label="{{ deck_remaining }} cards in deck">
@@ -407,7 +408,7 @@
     </div>
 
     <!-- ── Player Zone ── -->
-    <div class="zone player-zone{% if game_active and human_is_current and not round_over and not has_pending_bot %} your-turn{% endif %}" aria-label="Your zone">
+    <div class="zone player-zone{% if game_active and human_is_current and not round_over and not has_pending_bot %} your-turn{% endif %}" aria-label="{{ _('table.your_zone') }}">
         <div class="zone-hand-row">
             {% set cap_layers = 5 if human_captured_count >= 20 else (4 if human_captured_count >= 12 else (3 if human_captured_count >= 5 else (2 if human_captured_count >= 2 else (1 if human_captured_count >= 1 else 0)))) %}
             <div class="cap-pile" id="player-cap">
@@ -417,14 +418,14 @@
             </div>
             <div class="zone-cards init-hidden" id="hand-cards">
                 {% if opp_first_js_deal|default(false) %}
-                    <span class="zone-empty">No cards</span>
+                    <span class="zone-empty">{{ _('table.no_cards') }}</span>
                 {% elif human_hand %}
                     {% for card in human_hand %}
                     <div class="card hand-card {% if '♥' in card or '♦' in card %}red-suit{% endif %}{% if human_is_current and not round_over and not has_pending_bot %} selectable{% endif %}"
                         data-hand-index="{{ loop.index0 }}" data-card-str="{{ card }}">{{ card }}</div>
                     {% endfor %}
                 {% elif game_active %}
-                    <span class="zone-empty">No cards</span>
+                    <span class="zone-empty">{{ _('table.no_cards') }}</span>
                 {% endif %}
             </div>
             <div class="zone-side zone-side-player">
@@ -438,7 +439,7 @@
                     <span class="zone-stats"><span class="chk-star">{{ human_chkobbas }}✦</span></span>
                     <span class="zone-status">
                         {% if game_active and human_is_current and not round_over and not has_pending_bot %}
-                            <span class="badge your-turn-badge">Your turn</span>
+                            <span class="badge your-turn-badge">{{ _('game.your_turn') }}</span>
                         {% endif %}
                     </span>
                 </div>
@@ -450,28 +451,21 @@
          aria-labelledby="cut-choice-title"
          style="display:{% if awaiting_cut_choice|default(false) %}flex{% else %}none{% endif %};">
         <div class="cut-choice-panel">
-            <h2 id="cut-choice-title" class="cut-choice-title">Deck cut</h2>
+            <h2 id="cut-choice-title" class="cut-choice-title">{{ _('cut.title') }}</h2>
             {% if awaiting_cut_choice|default(false) and is_opening_cutter|default(false) and cut_card %}
             <div id="cut-card-display" class="card cut-card-display {% if '♥' in cut_card or '♦' in cut_card %}red-suit{% endif %}">{{ cut_card }}</div>
             <div class="cut-choice-actions">
-                <button type="button" class="btn-deal" id="cut-keep-btn">Keep in hand</button>
-                <button type="button" class="btn-deal btn-secondary" id="cut-discard-btn">Put on table</button>
+                <button type="button" class="btn-deal" id="cut-keep-btn">{{ _('cut.keep') }}</button>
+                <button type="button" class="btn-deal btn-secondary" id="cut-discard-btn">{{ _('cut.discard') }}</button>
             </div>
             {% elif awaiting_cut_choice|default(false) %}
-            <p class="cut-choice-wait">Waiting for the dealer to reveal the cut…</p>
+            <p class="cut-choice-wait">{{ _('cut.wait_reveal') }}</p>
             {% endif %}
         </div>
     </div>
 
 </div><!-- /board -->
 
-<!-- ── Move Log ── -->
-{% if last_human_move or last_bot_move %}
-<div class="move-log">
-    {% if last_human_move %}<span class="log-you">You {{ last_human_move }}</span>{% endif %}
-    {% if last_bot_move %}<span class="log-bot">{{ bot_name }} {{ last_bot_move }}</span>{% endif %}
-</div>
-{% endif %}
 
 {% if game_active %}
 </div><!-- /game-shell -->
@@ -481,13 +475,13 @@
 {% if show_next_round %}
 <div class="notebook-overlay">
     <div class="notebook-card">
-        <div class="nb-title">Scoring! — Chkobba</div>
-        <div class="nb-subtitle">round results</div>
+        <div class="nb-title">{{ _('roundover.title') }}</div>
+        <div class="nb-subtitle">{{ _('roundover.subtitle') }}</div>
         {% include 'partials/scorecard_body.html' %}
-        <p class="nb-match">Match running total: {{ match_scores[0] }} – {{ match_scores[1] }}</p>
+        <p class="nb-match">{{ _('roundover.match_total', a=match_scores[0], b=match_scores[1]) }}</p>
         <div class="nb-continue">
             <!-- In multiplayer, next_round is triggered via SocketIO when server is ready -->
-            <button class="btn-stamp" onclick="var _rm=window.location.pathname.match(/\/play\/([^\/]+)/);window.location.href=_rm?'/play/'+_rm[1]+'?next_round=1':'/'">Next Round →</button>
+            <button class="btn-stamp" onclick="var _rm=window.location.pathname.match(/\/play\/([^\/]+)/);window.location.href=_rm?'/play/'+_rm[1]+'?next_round=1':'/'">{{ _('roundover.next_round') }}</button>
         </div>
     </div>
 </div>
@@ -499,24 +493,24 @@
     <div class="notebook-card">
         {% if match_winner == 0 %}
             <div class="nb-badge win">{{ icon('trophy', 40) }}</div>
-            <div class="nb-title">You Win!</div>
+            <div class="nb-title">{{ _('matchover.you_win') }}</div>
             <script>window.addEventListener('load', function(){ if(window.ChkAnim) window.ChkAnim.matchWinCelebration(); });</script>
         {% elif match_winner == 1 %}
             <div class="nb-badge">{{ icon('frown', 40) }}</div>
-            <div class="nb-title">{{ bot_name }} Wins</div>
+            <div class="nb-title">{{ _('matchover.name_wins', name=bot_name or _('common.opponent')) }}</div>
         {% else %}
             <div class="nb-badge">{{ icon('tie', 40) }}</div>
-            <div class="nb-title">It's a Tie</div>
+            <div class="nb-title">{{ _('matchover.tie') }}</div>
         {% endif %}
-        <div class="nb-subtitle">match over</div>
+        <div class="nb-subtitle">{{ _('matchover.subtitle') }}</div>
         {% if round_breakdown %}
         {% include 'partials/scorecard_body.html' %}
         {% endif %}
-        <p class="nb-final">Final score <b>{{ match_scores[0] }} – {{ match_scores[1] }}</b></p>
+        <p class="nb-final">{{ _('matchover.final_score') }} <b>{{ match_scores[0] }} – {{ match_scores[1] }}</b></p>
         <div class="nb-continue">
-            <a href="{{ url_for('lobby') }}" class="btn-stamp">Back to Lobby</a>
+            <a href="{{ url_for('lobby') }}" class="btn-stamp">{{ _('play.back_lobby') }}</a>
             {% if game_mode == "1v1" %}
-            <button id="rematch-btn" class="btn-stamp btn-rematch">Rematch?</button>
+            <button id="rematch-btn" class="btn-stamp btn-rematch">{{ _('rematch.button') }}</button>
             {% endif %}
         </div>
         <!-- Rematch status messages (hidden by default) -->
@@ -528,11 +522,11 @@
 <div id="rematch-offer-overlay" class="overlay" style="display:none">
     <div class="modal">
         <div class="modal-icon ic-gold">{{ icon('swap', 42) }}</div>
-        <h2 class="modal-title" id="rematch-from-name">Rematch offered!</h2>
-        <p id="rematch-offer-msg" class="modal-final" style="font-size:.95rem">Play again?</p>
+        <h2 class="modal-title" id="rematch-from-name">{{ _('rematch.offered') }}</h2>
+        <p id="rematch-offer-msg" class="modal-final" style="font-size:.95rem">{{ _('rematch.play_again') }}</p>
         <div class="modal-actions">
-            <button id="rematch-accept-btn" class="btn-deal">Accept</button>
-            <button id="rematch-decline-btn" class="btn-deal btn-secondary">Decline</button>
+            <button id="rematch-accept-btn" class="btn-deal">{{ _('common.accept') }}</button>
+            <button id="rematch-decline-btn" class="btn-deal btn-secondary">{{ _('common.decline') }}</button>
         </div>
     </div>
 </div>
@@ -541,28 +535,28 @@
 <!-- ── Round over without a reload (filled from state_snapshot) ── -->
 <div id="round-over-prompt" class="notebook-overlay" style="display:none">
     <div class="notebook-card">
-        <div class="nb-title">Scoring! — Chkobba</div>
-        <div class="nb-subtitle">round results</div>
+        <div class="nb-title">{{ _('roundover.title') }}</div>
+        <div class="nb-subtitle">{{ _('roundover.subtitle') }}</div>
         <div class="nb-columns">
-            <span>You</span>
-            <span class="nb-opp-col" id="rop-opp">{{ bot_name|default('Opponent') }}</span>
+            <span>{{ _('common.you') }}</span>
+            <span class="nb-opp-col" id="rop-opp">{{ bot_name or _('common.opponent') }}</span>
         </div>
         <div id="rop-rows"></div>
         <div class="nb-divider"></div>
         <div class="nb-total-row">
-            <span class="nb-total-label">Round total</span>
+            <span class="nb-total-label">{{ _('score.round_total') }}</span>
             <span class="nb-total-score" id="rop-you">0</span>
             <span class="nb-total-score nb-total-right" id="rop-them">0</span>
         </div>
-        <p class="nb-match">Match running total: <span id="rop-scores">—</span></p>
+        <p class="nb-match">{{ _('roundover.match_total_html', scores='<span id="rop-scores">—</span>')|safe }}</p>
         <div class="nb-continue">
-            <button id="rop-next-btn" class="btn-stamp">Next Round →</button>
+            <button id="rop-next-btn" class="btn-stamp">{{ _('roundover.next_round') }}</button>
         </div>
     </div>
 </div>
 
 {% set sp_chat = game_mode == '1v1' %}
-{% set sp_them = 'Opponent' if sp_chat else bot_name|default('Bot') %}
+{% set sp_them = _('common.opponent') if sp_chat else (bot_name or _('common.bot')) %}
 {% include 'partials/side_panels.html' %}
 </div><!-- /game-board-wrap -->
 
@@ -592,7 +586,7 @@
     "round_moves_played":           round_moves_played|default(0),
     "match_scores":                 match_scores,
     "bot_mood":                     bot_mood|default('😐'),
-    "bot_name":                     bot_name|default('Opponent'),
+    "bot_name":                     bot_name|default(''),
     "bot_avatar_url":               bot_avatar_url|default(none),
     "opponent_guest_id":            opponent_guest_id|default(none),
     "opponent_is_human":            opponent_is_human|default(false),
@@ -690,8 +684,8 @@ var isRed = _CA.isRed, rectObj = _CA.rectObj, enhance = _CA.enhance,
     flyFromDeckToEl = _CA.flyFromDeckToEl, animateDeal = _CA.animateDeal;
 
 var CSRF=(document.querySelector('meta[name="csrf-token"]')||{}).getAttribute('content')||'';
-function oppPlayingMsg(n){ return (n||'Opponent')+' is playing…'; }
-function oppThinkMsg(n){ return (n||'Opponent')+' is thinking…'; }
+function oppPlayingMsg(n){ return t('game.is_playing', { name: n || t('common.opponent') }); }
+function oppThinkMsg(n){ return t('game.is_thinking', { name: n || t('common.opponent') }); }
 window.oppThinkMsg=oppThinkMsg;   // also used by the socket handlers below
 var _busy=false;
 var _state=null;
@@ -918,7 +912,7 @@ function predictPlay(state,handIdx,tableIdxs){
         pending_bot_played_card:null, pending_bot_is_capture:false,
         pending_bot_captured_indices:[], pending_bot_is_chkobba:false,
         match_scores:state.match_scores?state.match_scores.slice():[0,0],
-        bot_mood:state.bot_mood||'😐', bot_name:state.bot_name||'Opponent',
+        bot_mood:state.bot_mood||'😐', bot_name:state.bot_name||t('common.opponent'),
         bot_hand_count:state.bot_hand_count, bot_captured_count:state.bot_captured_count,
         bot_chkobbas:state.bot_chkobbas, human_chkobbas:state.human_chkobbas,
         deck_remaining:state.deck_remaining, capture_map:{}, commentary_toast:null,
@@ -973,7 +967,7 @@ function onServerConfirm(serverState){
     var hint=document.getElementById('selection-hint');
     if(hint) hint.textContent=oppPlayingMsg(serverState.bot_name);
     var bSt=document.querySelector('.opp-zone .zone-status');
-    if(bSt) bSt.innerHTML='<span class="badge thinking">Playing…</span>';
+    if(bSt) bSt.innerHTML='<span class="badge thinking">'+t('game.playing_badge')+'</span>';
     _botRevealPipelineActive=true;
     _ensureBotPendingCardDom(serverState);
     revealBotPendingCard(serverState.pending_bot_played_card,function(){
@@ -1328,14 +1322,14 @@ function applyRoundOverPanel(st){
     // The button disables itself ("Starting\u2026") when pressed; without this reset
     // a 1v1 match stuck after its second round (no page reload between rounds).
     var ropNext=document.getElementById('rop-next-btn');
-    if(ropNext){ ropNext.disabled=false; ropNext.textContent='Next Round \u2192'; }
+    if(ropNext){ ropNext.disabled=false; ropNext.textContent=t('roundover.next_round'); }
     if(ropScores) ropScores.textContent=(st.match_scores||['?','?']).join(' \u2013 ');
     var ropRows=document.getElementById('rop-rows');
     if(ropRows){
         ropRows.textContent='';
         (st.round_breakdown||[]).forEach(function(r){
             var row=document.createElement('div'); row.className='nb-row';
-            [['nb-label',r.label],['nb-score',r.you],['nb-score nb-score-right',r.bot]].forEach(function(c,i){
+            [['nb-label',ChkI18n.tx(r.label)],['nb-score',r.you],['nb-score nb-score-right',r.bot]].forEach(function(c,i){
                 var cell=document.createElement('span');
                 cell.className=c[0]+(i&&!c[1]?' zero':'');
                 cell.textContent=i?(c[1]>0?'+'+c[1]:(c[1]?c[1]:'\u2014')):c[1];
@@ -1353,7 +1347,7 @@ function applyRoundOverPanel(st){
     if(pCap) pCap.innerHTML=buildCapPile(st.human_captured_count);
     if(bCap) bCap.innerHTML=buildCapPile(st.bot_captured_count);
     var tc=document.getElementById('table-cards');
-    if(tc) tc.innerHTML='<p class="felt-empty">No cards on the table</p>';
+    if(tc) tc.innerHTML='<p class="felt-empty">'+t('table.empty')+'</p>';
 }
 
 // ── Deal animation: cards fly one-by-one from the deck to each hand ────────
@@ -1391,7 +1385,7 @@ function _finishBotCaptureSync(force){
     if(_botCaptureFlyWatchdog){ clearTimeout(_botCaptureFlyWatchdog); _botCaptureFlyWatchdog = null; }
     _botMoveCommitted = true;
     var human = !!(_state.human_is_current && !_state.round_over && !_state.has_pending_bot);
-    var oppName = _state.bot_name || 'Opponent';
+    var oppName = _state.bot_name || t('common.opponent');
     _syncGameDom(_state, human, _pendingBotSnap || null);
     if(!_state.has_pending_bot) _pendingBotSnap = null;
     _domFp.table = _fpTable(_state);
@@ -1517,7 +1511,7 @@ function resumeBotPendingAfterZoneAnim(fallbackSt, opts){
         return;
     }
     if(!live) return;
-    var oppName = live.bot_name || 'Opponent';
+    var oppName = live.bot_name || t('common.opponent');
     var humanTurn = !!(live.human_is_current && !live.has_pending_bot &&
                        !live.round_over && !live.awaiting_cut_choice);
     _applyHandSelectability(humanTurn);
@@ -1529,8 +1523,8 @@ function resumeBotPendingAfterZoneAnim(fallbackSt, opts){
     }
     var bStEl = document.querySelector('.opp-zone .zone-status');
     if(bStEl && !live.awaiting_cut_choice){
-        if(live.has_pending_bot) bStEl.innerHTML = '<span class="badge thinking">Playing…</span>';
-        else if(!live.human_is_current) bStEl.innerHTML = '<span class="badge thinking">Thinking…</span>';
+        if(live.has_pending_bot) bStEl.innerHTML = '<span class="badge thinking">'+t('game.playing_badge')+'</span>';
+        else if(!live.human_is_current) bStEl.innerHTML = '<span class="badge thinking">'+t('game.thinking_badge')+'</span>';
         else bStEl.innerHTML = '';
     }
     var playCard=live.pending_bot_played_card||
@@ -1605,7 +1599,7 @@ function animateBotCapture(st){
         if(st.pending_bot_is_chkobba && window.chkobbaAnimation){
             capEls.forEach(function(e){ e.classList.add('chkobba-glow'); });
             if(window.showCommentaryToast && window.toastsEnabled && window.toastsEnabled())
-                window.showCommentaryToast('Mabrouk! \uD83C\uDF89');
+                window.showCommentaryToast({ key: 'commentary.chkobba_mine' });
             var felt = document.querySelector('.felt-cards') || document.querySelector('.felt');
             setTimeout(function(){
                 window.chkobbaAnimation(felt || document.body, doAjaxFly);
@@ -1717,7 +1711,7 @@ function runSocketCaptureFly(data){
     var isMine = data.seat === mySeat;
 
     if(data.is_chkobba && window.showCommentaryToast && window.toastsEnabled && window.toastsEnabled())
-        window.showCommentaryToast('Mabrouk! \uD83C\uDF89');
+        window.showCommentaryToast({ key: 'commentary.chkobba_mine' });
 
     if(isMine){
         if(!_pendingCaptureEls || !_pendingCaptureEls.length) return;
@@ -1817,16 +1811,16 @@ function updateTurnAnnounce(st, human, oppName){
     if(!el) return;
     if(st.awaiting_cut_choice){
         el.textContent = st.is_opening_cutter
-            ? 'Choose keep or discard for the cut card.'
-            : 'Waiting for the cut choice.';
+            ? t('cut.choose_sr')
+            : t('cut.wait_sr');
     } else if(st.round_over || st.match_over){
         el.textContent = '';
     } else if(human){
-        el.textContent = 'Your turn.';
+        el.textContent = t('game.your_turn_sr');
     } else if(st.has_pending_bot){
-        el.textContent = (oppName || 'Opponent') + ' is playing.';
+        el.textContent = t('game.is_playing_sr', { name: oppName || t('common.opponent') });
     } else {
-        el.textContent = (oppName || 'Opponent') + ' is thinking.';
+        el.textContent = t('game.is_thinking_sr', { name: oppName || t('common.opponent') });
     }
 }
 
@@ -1844,16 +1838,16 @@ function updateCutOverlayPlay(st){
     if(st.is_opening_cutter && st.cut_card){
         _lastSeenCutCard=st.cut_card;
         var red=(/[♥♦]/).test(st.cut_card)?' red-suit':'';
-        panel.innerHTML='<h2 id="cut-choice-title" class="cut-choice-title">Deck cut</h2>'+
+        panel.innerHTML='<h2 id="cut-choice-title" class="cut-choice-title">'+t('cut.title')+'</h2>'+
             '<div id="cut-card-display" class="card cut-card-display'+red+'">'+_escapeCutHtmlPlay(st.cut_card)+'</div>'+
             '<div class="cut-choice-actions">'+
-            '<button type="button" class="btn-deal" id="cut-keep-btn">Keep in hand</button>'+
-            '<button type="button" class="btn-deal btn-secondary" id="cut-discard-btn">Put on table</button></div>';
+            '<button type="button" class="btn-deal" id="cut-keep-btn">'+t('cut.keep')+'</button>'+
+            '<button type="button" class="btn-deal btn-secondary" id="cut-discard-btn">'+t('cut.discard')+'</button></div>';
         var cd=document.getElementById('cut-card-display'); if(cd) enhance(cd);
         bindCutChoiceButtonsPlay();
     } else {
-        panel.innerHTML='<h2 class="cut-choice-title">Deck cut</h2>'+
-            '<p class="cut-choice-wait">Waiting for your opponent to finish the cut.</p>';
+        panel.innerHTML='<h2 class="cut-choice-title">'+t('cut.title')+'</h2>'+
+            '<p class="cut-choice-wait">'+t('cut.wait_opponent')+'</p>';
     }
 }
 function bindCutChoiceButtonsPlay(){
@@ -1890,7 +1884,7 @@ function syncOpponentAvatarUI(st){
     if(!st||st.game_mode!=='1v1'||!st.opponent_is_human||!st.opponent_guest_id) return;
     var identity=document.querySelector('.opp-zone .zone-identity');
     if(!identity) return;
-    var name=st.bot_name||'Opponent';
+    var name=st.bot_name||t('common.opponent');
     var inner=buildOppAvatarInner(st,'zone-avatar-sm');
     var btn=document.getElementById('opp-profile-trigger');
     if(!btn){
@@ -1898,13 +1892,13 @@ function syncOpponentAvatarUI(st){
         btn.type='button';
         btn.className='opp-profile-trigger zone-avatar-inline';
         btn.id='opp-profile-trigger';
-        btn.title='View player profile';
+        btn.title=t('play.view_profile');
         var nameEl=identity.querySelector('.zone-name');
         if(nameEl) identity.insertBefore(btn,nameEl);
         else identity.insertBefore(btn,identity.firstChild);
     }
     btn.dataset.guestId=st.opponent_guest_id;
-    btn.setAttribute('aria-label','View '+name+' profile');
+    btn.setAttribute('aria-label',t('play.view_name_profile',{ name: name }));
     btn.innerHTML=inner;
     var plainAv=identity.querySelector('.zone-avatar-inline:not(.opp-profile-trigger)');
     if(plainAv) plainAv.remove();
@@ -1987,7 +1981,7 @@ function applyState(st,snap,prevStateOverride){
     }
 
     var human=!!(st.human_is_current&&!st.round_over&&!st.has_pending_bot);
-    var oppName=st.bot_name||'Opponent';
+    var oppName=st.bot_name||t('common.opponent');
 
     if(_deferSnapshotDom()){
         _applyHudOnly(st, human, oppName);
@@ -2068,9 +2062,9 @@ function applyState(st,snap,prevStateOverride){
     var bc=document.getElementById('bot-cards');
     if(oppOpensFirstDeal && !_isDealing){
         document.documentElement.classList.remove('chk-opp-first-boot');
-        if(tc) tc.innerHTML='<p class="felt-empty">No cards on the table</p>';
-        if(hc) hc.innerHTML='<span class="zone-empty">No cards</span>';
-        if(bc) bc.innerHTML='<span class="zone-empty">No cards</span>';
+        if(tc) tc.innerHTML='<p class="felt-empty">'+t('table.empty')+'</p>';
+        if(hc) hc.innerHTML='<span class="zone-empty">'+t('table.no_cards')+'</span>';
+        if(bc) bc.innerHTML='<span class="zone-empty">'+t('table.no_cards')+'</span>';
     }
 
     var board=document.querySelector('.board');
@@ -2092,8 +2086,8 @@ function applyState(st,snap,prevStateOverride){
     var bStatus=document.querySelector('.opp-zone .zone-status');
     if(bStatus){
         if(oppOpensFirstDeal && !st.awaiting_cut_choice) bStatus.innerHTML='';
-        else if(st.has_pending_bot) bStatus.innerHTML='<span class="badge thinking">Playing…</span>';
-        else if(!st.human_is_current) bStatus.innerHTML='<span class="badge thinking">Thinking…</span>';
+        else if(st.has_pending_bot) bStatus.innerHTML='<span class="badge thinking">'+t('game.playing_badge')+'</span>';
+        else if(!st.human_is_current) bStatus.innerHTML='<span class="badge thinking">'+t('game.thinking_badge')+'</span>';
         else bStatus.innerHTML='';
     }
     var bCap=document.getElementById('bot-cap');
@@ -2124,14 +2118,14 @@ function applyState(st,snap,prevStateOverride){
     var pCap=document.getElementById('player-cap');
     if(pCap) pCap.innerHTML=buildCapPile(st.human_captured_count);
     var pStatus=document.querySelector('.player-zone .zone-status');
-    if(pStatus) pStatus.innerHTML=human?'<span class="badge your-turn-badge">Your turn</span>':'';
+    if(pStatus) pStatus.innerHTML=human?'<span class="badge your-turn-badge">'+t('game.your_turn')+'</span>':'';
 
     var hint=document.getElementById('selection-hint');
     if(hint){
         if(st.awaiting_cut_choice){
-            hint.textContent=st.is_opening_cutter?'Choose: keep the cut card in hand or place it on the table.':'Waiting for the dealer to finish the cut…';
+            hint.textContent=st.is_opening_cutter?t('cut.choose_hint'):t('cut.wait_dealer');
         } else {
-            if(oppOpensFirstDeal) hint.textContent='Dealing cards…';
+            if(oppOpensFirstDeal) hint.textContent=t('game.dealing');
             else hint.textContent=st.has_pending_bot?oppPlayingMsg(oppName):(human?'':oppThinkMsg(oppName));
         }
     }
@@ -2568,8 +2562,8 @@ function attachListeners(_captureMapIgnored){
         if(_selHand===null){_valid=false;return;}
         var arr=Array.from(_selTable);
         _valid=Boolean(findMatch(_selHand,arr));
-        if(_valid) tip(arr.length===0?'Playing to the table…':'Valid capture — tap a highlighted card');
-        else      tip(arr.length===0?'Choose what to take':'Now tap the rest of that group');
+        if(_valid) tip(arr.length===0?t('select.playing_to_table'):t('select.valid_capture_tap'));
+        else      tip(arr.length===0?t('select.choose'):t('select.rest_of_group'));
         window.ChkCapture.narrow(arr);
     }
 
@@ -2583,7 +2577,7 @@ function attachListeners(_captureMapIgnored){
         reset(); _selHand=idx; _selHandEl=card; card.classList.add('selected');
         var opts=(_captureOptsForHand(idx, card)||[]).filter(function(o){return o.is_capture;});
         if(opts.length===0){
-            _valid=true; _selTable.clear(); tip('Playing to the table…');
+            _valid=true; _selTable.clear(); tip(t('select.playing_to_table'));
             playCard(parseInt(idx,10),[],card,null,false,false);
             return;
         }
@@ -2597,7 +2591,7 @@ function attachListeners(_captureMapIgnored){
             });
             var allNE=document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').length;
             var isChk=selT.length>0&&selT.length===allNE;
-            _valid=true; tip('Playing move…');
+            _valid=true; tip(t('select.playing_move'));
             playCard(parseInt(idx,10),Array.from(_selTable),card,selT,true,isChk);
             return;
         }
@@ -2609,7 +2603,7 @@ function attachListeners(_captureMapIgnored){
                 var on=_selTable.has(parseInt(c.dataset.tableIndex,10)); c.classList.toggle('selected',on); return on;
             });
             var allNE=document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').length;
-            tip('Playing move…');
+            tip(t('select.playing_move'));
             playCard(parseInt(_selHand,10),o.table_indices.slice(),_selHandEl,selT,true,selT.length===allNE);
         });
         refresh();
@@ -2618,14 +2612,14 @@ function attachListeners(_captureMapIgnored){
         if(!_canHumanPlay()) return;
         var card=e.target.closest('.table-card.selectable');
         if(!card) return;
-        if(_selHand===null){tip('Tap a card in your hand first');return;}
-        if(!card.classList.contains('valid-capture')){tip('Not part of a valid capture');return;}
+        if(_selHand===null){tip(t('select.hand_first'));return;}
+        if(!card.classList.contains('valid-capture')){tip(t('select.not_valid'));return;}
         var idx=parseInt(card.dataset.tableIndex,10);
         if(_selTable.has(idx)){_selTable.delete(idx);card.classList.remove('selected');}
         else{_selTable.add(idx);card.classList.add('selected');}
         refresh();
         if(_valid){
-            window.ChkCapture.hide(); tip('Playing move…');
+            window.ChkCapture.hide(); tip(t('select.playing_move'));
             var selT=Array.from(document.querySelectorAll('#table-cards .card.selectable')).filter(function(c){return c.classList.contains('selected');});
             var allNE=Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
             var isChk=selT.length>0&&selT.length===allNE.length;
@@ -2653,12 +2647,12 @@ function attachListeners(_captureMapIgnored){
 
     if(oppOpensFirstInit){
         var tc0=document.getElementById('table-cards'), hc0=document.getElementById('hand-cards'), bc0=document.getElementById('bot-cards');
-        if(tc0) tc0.innerHTML='<p class="felt-empty">No cards on the table</p>';
-        if(hc0) hc0.innerHTML='<span class="zone-empty">No cards</span>';
-        if(bc0) bc0.innerHTML='<span class="zone-empty">No cards</span>';
+        if(tc0) tc0.innerHTML='<p class="felt-empty">'+t('table.empty')+'</p>';
+        if(hc0) hc0.innerHTML='<span class="zone-empty">'+t('table.no_cards')+'</span>';
+        if(bc0) bc0.innerHTML='<span class="zone-empty">'+t('table.no_cards')+'</span>';
         document.documentElement.classList.add('chk-opp-first-boot');
         var hint0=document.getElementById('selection-hint');
-        if(hint0) hint0.textContent='Dealing cards…';
+        if(hint0) hint0.textContent=t('game.dealing');
         var bSt0=document.querySelector('.opp-zone .zone-status');
         if(bSt0) bSt0.innerHTML='';
     }
@@ -2802,8 +2796,8 @@ document.addEventListener('DOMContentLoaded', function(){
         var names = data.player_names || [];
         var p0El = document.getElementById('cdo-p0');
         var p1El = document.getElementById('cdo-p1');
-        if(p0El) p0El.textContent = names[0] || 'Player 1';
-        if(p1El) p1El.textContent = names[1] || 'Player 2';
+        if(p0El) p0El.textContent = names[0] || t('play.player_n', { n: 1 });
+        if(p1El) p1El.textContent = names[1] || t('play.player_n', { n: 2 });
 
         cdo.classList.remove('hidden');
         var numEl = document.getElementById('countdown-number');
@@ -2812,7 +2806,7 @@ document.addEventListener('DOMContentLoaded', function(){
         var iv = setInterval(function(){
             count--;
             if(numEl){
-                numEl.textContent = count > 0 ? count : 'Go!';
+                numEl.textContent = count > 0 ? count : t('play.go');
                 numEl.style.transform = 'scale(1.25)';
                 setTimeout(function(){ numEl.style.transform = ''; }, 180);
             }
@@ -2835,15 +2829,15 @@ document.addEventListener('DOMContentLoaded', function(){
             slotEl.classList.remove('waiting-player-empty');
             var avInner = waitingAvatarHtml(data);
             var avHtml = (data.guest_id && ps.game_mode === '1v1')
-                ? '<button type="button" class="opp-profile-trigger" data-guest-id="'+escHtml(data.guest_id)+'" title="View player profile">'+avInner+'</button>'
+                ? '<button type="button" class="opp-profile-trigger" data-guest-id="'+escHtml(data.guest_id)+'" title="'+escHtml(t('play.view_profile'))+'">'+avInner+'</button>'
                 : avInner;
             slotEl.innerHTML =
                 avHtml
-                + '<span class="waiting-player-name">'+escHtml(data.display_name||'Opponent')+'</span>'
-                + '<span class="waiting-badge joined">joined</span>';
+                + '<span class="waiting-player-name">'+escHtml(data.display_name||t('common.opponent'))+'</span>'
+                + '<span class="waiting-badge joined">'+escHtml(t('play.joined'))+'</span>';
         }
         var msg = document.getElementById('waiting-status-msg');
-        if(msg) msg.textContent = 'Both players joined \u2014 starting game\u2026';
+        if(msg) msg.textContent = t('play.both_joined');
     });
 
     function escHtml(s){
@@ -2864,16 +2858,16 @@ document.addEventListener('DOMContentLoaded', function(){
         if(!slotEl) return;
         slotEl.classList.remove('waiting-player-empty');
         var nameEl = slotEl.querySelector('.waiting-player-name');
-        var name = data.display_name || (nameEl ? nameEl.textContent : 'Player');
+        var name = data.display_name || (nameEl ? nameEl.textContent : t('common.player'));
         var avInner = waitingAvatarHtml(data);
         var isOpp = ps.game_mode === '1v1' && data.guest_id && data.guest_id !== ps.guest_id;
         var avHtml = isOpp
-            ? '<button type="button" class="opp-profile-trigger" data-guest-id="'+escHtml(data.guest_id)+'" title="View player profile">'+avInner+'</button>'
+            ? '<button type="button" class="opp-profile-trigger" data-guest-id="'+escHtml(data.guest_id)+'" title="'+escHtml(t('play.view_profile'))+'">'+avInner+'</button>'
             : avInner;
         slotEl.innerHTML =
             avHtml
             + '<span class="waiting-player-name">'+escHtml(name)+'</span>'
-            + '<span class="waiting-badge joined">joined</span>';
+            + '<span class="waiting-badge joined">'+escHtml(t('play.joined'))+'</span>';
     }
 
     window.Game.on('player_profile_updated', function(data){
@@ -2924,7 +2918,7 @@ document.addEventListener('DOMContentLoaded', function(){
     window.Game.on('waiting_state', function(data){
         if(data.status === 'starting'){
             var msg = document.getElementById('waiting-status-msg');
-            if(msg) msg.textContent = data.message || 'Game is starting\u2026';
+            if(msg) msg.textContent = t('play.starting');
         }
     });
 
@@ -2941,7 +2935,7 @@ document.addEventListener('DOMContentLoaded', function(){
         d.className = 'chat-msg' + ((data.display_name === ps.display_name) ? ' self-msg' : '');
         var n = document.createElement('span');
         n.className = 'chat-name';
-        n.textContent = data.display_name || 'Player';
+        n.textContent = data.display_name || t('common.player');
         d.appendChild(n);
         d.appendChild(document.createTextNode(data.message || ''));
         list.appendChild(d);
@@ -2972,7 +2966,7 @@ document.addEventListener('DOMContentLoaded', function(){
         if(!btn) return;
         btn.addEventListener('click', function(){
             btn.disabled = true;
-            btn.textContent = 'Cancelling\u2026';
+            btn.textContent = t('play.cancelling');
             fetch('/api/rooms/' + ps.room_id + '/cancel', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
@@ -2995,7 +2989,7 @@ document.addEventListener('DOMContentLoaded', function(){
         btn.addEventListener('click', function(){
             var ws = document.getElementById('waiting-screen');
             btn.disabled = true;
-            btn.textContent = 'Starting…';
+            btn.textContent = t('play.starting_short');
             post('/api/rooms/' + ps.room_id + '/cancel')
               .then(function(){ return post('/api/rooms/create-bot', {target_score: +(ws && ws.dataset.targetScore) || 11}); })
               .then(function(d){ window.location.href = d.room_id ? '/play/' + d.room_id : '/lobby'; })
@@ -3013,7 +3007,7 @@ document.addEventListener('DOMContentLoaded', function(){
         setInterval(function(){
             var sec = Math.floor((Date.now() - origin) / 1000);
             var m = Math.floor(sec / 60), s = sec % 60;
-            timerEl.textContent = (m > 0 ? m + 'm ' : '') + s + 's';
+            timerEl.textContent = m > 0 ? t('time.min_sec_short', { m: m, s: s }) : t('time.seconds_short', { s: s });
         }, 1000);
     })();
 
@@ -3030,25 +3024,25 @@ document.addEventListener('DOMContentLoaded', function(){
             var engine = window._gameEngine;
             return (engine && engine.getState) ? engine.getState() : null;
         }
-        function oppName(){ var st = engineState(); return (st && st.bot_name) || 'Opponent'; }
+        function oppName(){ var st = engineState(); return (st && st.bot_name) || t('common.opponent'); }
         function isMine(seat){
             var st = engineState();
             return seat === window._chkMySeat(st);
         }
-        function who(seat){ return isMine(seat) ? 'You' : oppName(); }
+        function who(seat){ return isMine(seat) ? t('common.you') : oppName(); }
 
         function stats(st){
             if(!st || !st.match_scores) return;
             P.stats({
                 scores: st.match_scores,
                 target: st.target_score || document.getElementById('waiting-screen').dataset.targetScore,
-                opp: st.bot_name || 'Opponent',
+                opp: st.bot_name || t('common.opponent'),
                 cards: [st.human_captured_count, st.bot_captured_count],
                 chkobbas: [st.human_chkobbas, st.bot_chkobbas]
             });
         }
         stats(ps);
-        if(!ps.round_over) P.seed(ps, ps.bot_name || 'Opponent');
+        if(!ps.round_over) P.seed(ps, ps.bot_name || t('common.opponent'));
         window.Game.socket.on('state_snapshot', function(data){ stats(data); setTimeout(P.place, 60); });
 
         // A bot's card is still face down when its event arrives: list it after the reveal.
@@ -3066,7 +3060,7 @@ document.addEventListener('DOMContentLoaded', function(){
         if(!muteBtn) return;   // no talk against a bot
         function paintMute(){
             muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
-            muteBtn.textContent = muted ? 'Opponent muted \u2014 tap to unmute' : 'Mute opponent';
+            muteBtn.textContent = t(muted ? 'chat.opp_muted' : 'chat.mute_opp');
         }
         paintMute();
         muteBtn.addEventListener('click', function(){
@@ -3106,10 +3100,11 @@ document.addEventListener('DOMContentLoaded', function(){
         var fill = document.getElementById('turn-timer-fill');
         var engine = window._gameEngine;
         var st = (engine && engine.getState) ? engine.getState() : null;
-        var who = turn.mine ? 'Your turn' : ((st && st.bot_name) || 'Opponent');
+        var oppLabel = (st && st.bot_name) || t('common.opponent');
         function tick(){
             var left = Math.max(0, (end - Date.now()) / 1000);
-            label.textContent = who + ' \u00b7 ' + Math.ceil(Math.min(left, turn.total)) + 's';
+            var secs = Math.ceil(Math.min(left, turn.total));
+            label.textContent = turn.mine ? t('timer.mine', { s: secs }) : t('timer.theirs', { name: oppLabel, s: secs });
             fill.style.transform = 'scaleX(' + Math.min(1, left / turn.total) + ')';
             box.classList.toggle('urgent', left <= 3);
             if(left <= 0) clearInterval(_turnIv);
@@ -3130,8 +3125,8 @@ document.addEventListener('DOMContentLoaded', function(){
         var mine = data.seat === window._chkMySeat(st);
         if(window.showCommentaryToast){
             window.showCommentaryToast(mine
-                ? (data.kind === 'cut' ? 'Time\u2019s up \u2014 the cut was chosen for you' : 'Time\u2019s up \u2014 a card was played for you')
-                : (st.bot_name || 'Opponent') + ' ran out of time');
+                ? { key: data.kind === 'cut' ? 'timer.timeout_cut' : 'timer.timeout_play' }
+                : { key: 'timer.timeout_theirs', params: { name: st.bot_name || t('common.opponent') } });
         }
         if(mine && data.kind === 'play') engine.autoPlay(data);
     });
@@ -3140,11 +3135,11 @@ document.addEventListener('DOMContentLoaded', function(){
     window.Game.on('bot_thinking', function(){
         var engine = window._gameEngine;
         var st = (engine && engine.getState) ? engine.getState() : null;
-        var opp = (st && st.bot_name) ? st.bot_name : 'Opponent';
+        var opp = (st && st.bot_name) ? st.bot_name : t('common.opponent');
         var hint = document.getElementById('selection-hint');
         if(hint) hint.textContent = oppThinkMsg(opp);
         var bSt = document.querySelector('.opp-zone .zone-status');
-        if(bSt) bSt.innerHTML = '<span class="badge thinking">Thinking…</span>';
+        if(bSt) bSt.innerHTML = '<span class="badge thinking">'+t('game.thinking_badge')+'</span>';
     });
 
     // ── Chkobba commentary ────────────────────────────────────────────────
@@ -3193,18 +3188,18 @@ document.addEventListener('DOMContentLoaded', function(){
         if(board)   board.classList.add('game-paused');
         if(oppDot)  oppDot.className = 'conn-dot conn-dot-opp disconnected';
 
-        var name = data.display_name || 'Opponent';
-        if(msgEl) msgEl.textContent = name + ' disconnected \u2014 waiting to reconnect\u2026';
+        var name = data.display_name || t('common.opponent');
+        if(msgEl) msgEl.textContent = t('play.disc.waiting', { name: name });
         banner.classList.remove('hidden');
 
         // Countdown from deadline_secs down to 0.
         var secs = (data.deadline_secs || 30);
-        if(timerEl) timerEl.textContent = secs + 's';
+        if(timerEl) timerEl.textContent = t('time.seconds_short', { s: secs });
         clearInterval(_discCountdownIv);
         _discCountdownIv = setInterval(function(){
             secs--;
             if(secs <= 0){ clearInterval(_discCountdownIv); secs = 0; }
-            if(timerEl) timerEl.textContent = secs + 's';
+            if(timerEl) timerEl.textContent = t('time.seconds_short', { s: secs });
         }, 1000);
     });
 
@@ -3217,7 +3212,7 @@ document.addEventListener('DOMContentLoaded', function(){
         if(board)   board.classList.remove('game-paused');
         if(oppDot)  oppDot.className = 'conn-dot conn-dot-opp connected';
         if(window.showCommentaryToast)
-            window.showCommentaryToast((data.display_name || 'Opponent') + ' reconnected \uD83D\uDC4B');
+            window.showCommentaryToast({ key: 'play.disc.reconnected', params: { name: data.display_name || t('common.opponent') } });
     });
 
 
@@ -3228,7 +3223,7 @@ document.addEventListener('DOMContentLoaded', function(){
         if(banner) banner.classList.add('hidden');
         if(board)  board.classList.remove('game-paused');
         if(window.showCommentaryToast)
-            window.showCommentaryToast((data.display_name || 'Opponent') + ' was replaced by bot');
+            window.showCommentaryToast({ key: 'play.disc.replaced_by_bot', params: { name: data.display_name || t('common.opponent') } });
     });
 
     window.Game.on('you_were_replaced', function(){
@@ -3251,8 +3246,8 @@ document.addEventListener('DOMContentLoaded', function(){
         if(offerBtn && sock){
             offerBtn.addEventListener('click', function(){
                 offerBtn.disabled = true;
-                offerBtn.textContent = 'Waiting for opponent\u2026';
-                if(statusEl){ statusEl.style.display=''; statusEl.textContent='Offer sent — waiting for response\u2026'; }
+                offerBtn.textContent = t('play.waiting_opponent');
+                if(statusEl){ statusEl.style.display=''; statusEl.textContent=t('rematch.sent'); }
                 sock.emit('rematch_offer', {room_id: roomId});
             });
         }
@@ -3267,7 +3262,7 @@ document.addEventListener('DOMContentLoaded', function(){
             rematchNewRoom = data.new_room_id;
             var ov = document.getElementById('rematch-offer-overlay');
             var nm = document.getElementById('rematch-from-name');
-            if(nm)  nm.textContent = (data.from_player || 'Opponent') + ' wants a rematch!';
+            if(nm)  nm.textContent = t('rematch.wants', { name: data.from_player || t('common.opponent') });
             if(ov){ ov.style.display = 'flex'; }
 
             document.getElementById('rematch-accept-btn').onclick = function(){
@@ -3287,8 +3282,8 @@ document.addEventListener('DOMContentLoaded', function(){
         // Opponent declined.
         window.Game.on('rematch_declined', function(){
             var offerBtn2 = document.getElementById('rematch-btn');
-            if(offerBtn2){ offerBtn2.disabled = false; offerBtn2.textContent = 'Rematch?'; }
-            if(statusEl){ statusEl.textContent = 'Opponent declined.'; }
+            if(offerBtn2){ offerBtn2.disabled = false; offerBtn2.textContent = t('rematch.button'); }
+            if(statusEl){ statusEl.textContent = t('rematch.declined'); }
             var ov = document.getElementById('rematch-offer-overlay');
             if(ov) ov.style.display = 'none';
         });
@@ -3328,10 +3323,10 @@ document.addEventListener('DOMContentLoaded', function(){
                     if (res.ok && res.data.room_id) {
                         window.location.href = '/play/' + res.data.room_id;
                     } else {
-                        alert((res.data && res.data.error) || 'Could not invite.');
+                        alert(ChkI18n.err((res.data && res.data.error) || 'invite_failed'));
                     }
                 })
-                .catch(function(){ btn.disabled = false; alert('Network error.'); });
+                .catch(function(){ btn.disabled = false; alert(ChkI18n.err('network')); });
             });
         });
     })();
@@ -3343,7 +3338,7 @@ document.addEventListener('DOMContentLoaded', function(){
         copyBtn.addEventListener('click', function(){
             urlInput.select();
             navigator.clipboard.writeText(urlInput.value).catch(function(){});
-            var copyHtml = copyBtn.innerHTML; copyBtn.textContent = '\u2713 Copied!';
+            var copyHtml = copyBtn.innerHTML; copyBtn.textContent = '\u2713 ' + t('play.copied');
             copyBtn.style.background = 'rgba(46,160,67,.3)';
             copyBtn.style.borderColor = 'rgba(46,160,67,.5)';
             copyBtn.style.color = '#5ddc8a';
@@ -3367,7 +3362,7 @@ document.addEventListener('DOMContentLoaded', function(){
             if(_ps && _ps.game_mode === '1v1' && window.Game && window.Game.socket && window.Game.socket.connected){
                 window.Game.socket.emit('request_next_round', { room_id: _ps.room_id });
                 ropBtn.disabled = true;
-                ropBtn.textContent = 'Starting\u2026';
+                ropBtn.textContent = t('play.starting_short');
             } else if(_roomId) {
                 window.location.href = '/play/' + _roomId[1] + '?next_round=1';
             } else {
@@ -3385,7 +3380,8 @@ document.addEventListener('DOMContentLoaded', function(){
     function showToast(msg){
         var el=document.getElementById('commentary-toast');
         if(!el||!msg) return;
-        el.textContent=msg; el.classList.add('visible');
+        el.textContent=(typeof msg==='object')?ChkI18n.tx(msg):msg;   // server: {key}
+        el.classList.add('visible');
         setTimeout(function(){el.classList.remove('visible');},2200);
     }
     function toastsEnabled(){ return localStorage.getItem('chk_toasts')!=='off'; }
