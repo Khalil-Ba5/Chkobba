@@ -885,6 +885,15 @@ function _tryResumeBotRevealFromHud(st){
 
 var _activeHandDealKey=null;
 
+/* This page's seat (0/1). The state can be a local prediction, so fall back
+   to the seat the socket client was started with. */
+function _mySeat(st){
+    if(st && typeof st.my_seat === 'number') return st.my_seat;
+    if(window.Game && typeof window.Game.mySeat === 'number') return window.Game.mySeat;
+    return 0;
+}
+window._chkMySeat = _mySeat;
+
 function _useSocket(){
     return !!(window.Game && window.Game.socket && window.Game.socket.connected);
 }
@@ -914,6 +923,8 @@ function predictPlay(state,handIdx,tableIdxs){
         bot_chkobbas:state.bot_chkobbas, human_chkobbas:state.human_chkobbas,
         deck_remaining:state.deck_remaining, capture_map:{}, commentary_toast:null,
         last_played_card:playedCard, last_played_by:'human',
+        // Who "you" are: socket handlers compare event seats with my_seat.
+        my_seat:state.my_seat, game_mode:state.game_mode, room_id:state.room_id,
         human_hand:state.human_hand.filter(function(_,i){return i!==handIdx;}),
         table_slots:state.table_slots.map(function(s){return{card:s.card,table_index:s.table_index};}),
         human_captured_count:state.human_captured_count
@@ -1153,7 +1164,7 @@ function revealBotPendingCard(cardStr, onDone){
 }
 
 function captureEventFromState(st){
-    var mySeat=(st&&st.my_seat!=null)?st.my_seat:0;
+    var mySeat=_mySeat(st);
     var capStrs=[];
     (st.pending_bot_captured_indices||[]).forEach(function(ci){
         var slots=st.table_slots||[];
@@ -1702,7 +1713,7 @@ function queueBotCaptureEvent(data){
 
 function runSocketCaptureFly(data){
     if(!data || typeof data.seat !== 'number') return;
-    var mySeat = (_state && _state.my_seat != null) ? _state.my_seat : 0;
+    var mySeat = _mySeat(_state);
     var isMine = data.seat === mySeat;
 
     if(data.is_chkobba && window.showCommentaryToast && window.toastsEnabled && window.toastsEnabled())
@@ -3022,7 +3033,7 @@ document.addEventListener('DOMContentLoaded', function(){
         function oppName(){ var st = engineState(); return (st && st.bot_name) || 'Opponent'; }
         function isMine(seat){
             var st = engineState();
-            return seat === ((st && st.my_seat != null) ? st.my_seat : ps.my_seat);
+            return seat === window._chkMySeat(st);
         }
         function who(seat){ return isMine(seat) ? 'You' : oppName(); }
 
@@ -3116,7 +3127,7 @@ document.addEventListener('DOMContentLoaded', function(){
         var st = (engine && engine.getState) ? engine.getState() : null;
         if(!st || !data) return;
         showTurnClock(null);
-        var mine = data.seat === st.my_seat;
+        var mine = data.seat === window._chkMySeat(st);
         if(window.showCommentaryToast){
             window.showCommentaryToast(mine
                 ? (data.kind === 'cut' ? 'Time\u2019s up \u2014 the cut was chosen for you' : 'Time\u2019s up \u2014 a card was played for you')
@@ -3142,7 +3153,7 @@ document.addEventListener('DOMContentLoaded', function(){
         var engine = window._gameEngine;
         var st = (engine && engine.getState) ? engine.getState() : null;
         if(!st || typeof data.seat !== 'number') return;
-        if(data.seat === st.my_seat) return;
+        if(data.seat === window._chkMySeat(st)) return;
         if(st.game_mode === 'solo') return;
         if(engine.isBotRevealPipelineActive && engine.isBotRevealPipelineActive()) return;
         if(st.has_pending_bot) return;
@@ -3156,7 +3167,7 @@ document.addEventListener('DOMContentLoaded', function(){
         var eng = window._gameEngine;
         if(!eng || !data || typeof data.seat !== 'number') return;
         var st = eng.getState ? eng.getState() : null;
-        var mySeat = (st && st.my_seat != null) ? st.my_seat : 0;
+        var mySeat = window._chkMySeat(st);
         if(data.seat === mySeat){
             if(eng.runSocketCaptureFly) eng.runSocketCaptureFly(data);
         } else if(st && st.game_mode !== 'solo' && !st.has_pending_bot &&
