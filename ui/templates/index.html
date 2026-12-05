@@ -215,7 +215,7 @@
             <ul class="recent-list">
                 {% for g in st.recent %}
                 <li>
-                    <span class="res res-{{ g.result }}" aria-label="{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}">{{ _({'W': 'result.short.won', 'L': 'result.short.lost', 'D': 'result.short.draw'}[g.result]) }}</span>
+                    <span class="res res-{{ g.result }}" role="img" aria-label="{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}">{{ icon({'W': 'check', 'L': 'x', 'D': 'equal'}[g.result], 16) }}</span>
                     <span class="rg-main"><b>{{ g.opponents }}</b><small>{{ _('mode.label.' ~ g.mode) }}{% if g.forfeit %} · {{ _('history.forfeit') }}{% endif %}</small></span>
                     <span class="rg-score">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</span>
                     <time class="rg-date" datetime="{{ g.date }}">{{ g.date }}</time>

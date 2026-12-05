@@ -66,14 +66,15 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Win | win / won | gagner / gagné | ربح |
 | Lose | lose / lost | perdre / perdu | خسر |
 | Draw / tie | draw / tie | nul / égalité | تعادل |
-| You win! | You win! | Vous gagnez ! | ربحت! |
-| W / L / D (short) | W / L / D | V / D / N | ر / خ / ت |
+| You win! | You win! | Tu gagnes ! | ربحت! |
+| Result badge (recent games) | ✓ / ✗ / = icons, green / red / grey, same in every language | | |
 
 ## People
 
 | Concept | en | fr | ar-TN |
 |---|---|---|---|
-| You | You | Vous | إنتي |
+| You (label: scores, columns) | You | Toi | إنتي |
+| You (subject of a move: "You played …") | You | Tu | إنتي |
 | Opponent | Opponent | Adversaire | الخصم |
 | Bot | Bot | Bot | بوت |
 | Partner (2v2) | partner | partenaire | الشريك |
@@ -83,16 +84,30 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 ## Table talk
 
 Commentary toasts and quick-chat phrases keep their Tunisian flavour.
-English and French show them in Latin letters, ar-TN in Arabic script.
+English and French show them in **Arabizi** (Latin letters, with digits for
+Arabic sounds: 3 = ع, 7 = ح, a doubled 77 = حّ), always spelled as below;
+ar-TN writes them in Arabic script.
+
+| Derja word (Arabizi) | Meaning | Arabic script |
+|---|---|---|
+| 3lech hakka? | Why like that? | علاش هكّا؟ |
+| Sa77a | Well done, good on you | صحّة |
+| Ya3tik essa77a | Thanks, well played | يعطيك الصحّة |
+| Ma3lich | Never mind | معليش |
+| Mabrouk | Congratulations | مبروك |
+| Fisa3 | Quick, hurry | فيسع |
+| Chouf | Look | شوف |
+| Salam | Hello | سلام |
 
 | id | en / fr | ar-TN |
 |---|---|---|
 | chkobba (yours) | Mabrouk! 🎉 | مبروك! 🎉 |
-| chkobba (theirs), round lost | Aâlach hakka? 🤔 | علاش هكّا؟ 🤔 |
-| round won | Yezzi! 💪 | صحّة! 💪 |
+| chkobba (theirs) | 3lech hakka? 🤔 | علاش هكّا؟ 🤔 |
+| round lost | 3lech hakka? 🤔 | يا خسارة! 😅 |
+| round won | Sa77a! 💪 | صحّة! 💪 |
 | close call | Chouf chouf 👀 | شوف شوف 👀 |
 | salam | Salam! | سلام! |
-| ya3tik | Ya3tik essa7a | يعطيك الصحّة |
+| ya3tik | Ya3tik essa77a | يعطيك الصحّة |
 | fisa3 | Fisa3, fisa3! | فيسع، فيسع! |
 | malich | Ma3lich | معليش |
 | gg | Good game / Bien joué | طرح باهي |
@@ -101,3 +116,9 @@ English and French show them in Latin letters, ar-TN in Arabic script.
 
 The bot personas (Sahbi, Salah, Karim, Sidi Daoued) are proper names. They are
 not translated.
+
+## French typography and tone
+
+- French uses **tu** everywhere (casual), with **toi** as a label ("Toi 3 – 1").
+- A narrow no-break space (U+202F) goes before `! ? : ;` and inside « ».
+  `tools/check_locales.py` enforces it.

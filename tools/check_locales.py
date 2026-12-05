@@ -8,6 +8,7 @@ Fails (exit code 1) when:
 * the {{parameters}} of a key differ between languages (a plural form may
   leave out {{count}}, e.g. Arabic "one" and "two" often spell the number);
 * a text is empty or holds a control character;
+* a French text lacks the narrow no-break space (U+202F) before ! ? : ;
 * the code uses a key that en.json does not have: _('…') in templates,
   t('…') / {key: '…'} in scripts, error codes the server sends.
 
@@ -30,6 +31,8 @@ PLURAL_FORMS = {
 }
 SUFFIXES = ("zero", "one", "two", "few", "many", "other")
 PARAM = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
+# French: ! ? : ; take a narrow no-break space (U+202F) before them ("://" aside).
+FR_MISSING_SPACE = re.compile(r"(?<! )(?:[!?;]|:(?!//))")
 
 # Keys used by the code.
 USES = [
@@ -142,6 +145,9 @@ def check() -> list[str]:
                     errors.append(f"{lang}: {base}{'_' + form if form else ''} is empty")
                 elif re.search(r"[\x00-\x1f\x7f]", text):
                     errors.append(f"{lang}: {base}{'_' + form if form else ''} has a control character")
+                elif lang == "fr" and FR_MISSING_SPACE.search(text):
+                    errors.append(f"fr: {base}{'_' + form if form else ''} needs a narrow no-break "
+                                  "space (U+202F) before ! ? : ;")
         langs = [l for l in LOCALES if l in params]
         for lang in langs[1:]:
             if params[lang] != params[langs[0]]:

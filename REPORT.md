@@ -833,6 +833,6 @@ Lint is clean.
 
 ### Kept as they are
 - Bot names (Sahbi, Salah, Karim, Sidi Daoued) are proper names. Opponents' names stored in match history are player data.
-- English and French keep the Tunisian flavour of the commentary and quick chat ("Mabrouk!", "Ya3tik essa7a"). ar-TN writes the same phrases in Arabic script.
+- English and French keep the Tunisian flavour of the commentary and quick chat in Arabizi ("Mabrouk!", "Ya3tik essa77a", "3lech hakka?"). ar-TN writes the same phrases in Arabic script.
 - The developer debug panel (shown only in debug mode) stays in English.
 - 2v2 online and 2v2 with friends still show "Soon" (translated).

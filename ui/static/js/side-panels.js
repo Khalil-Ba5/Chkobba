@@ -115,7 +115,8 @@
     var text = (a.captured && a.captured.length)
       ? t(k + (chk ? 'took_chkobba' : 'took'), { cards: a.captured.map(ltr).join(' '), card: ltr(a.played) })
       : t(k + 'played', { card: ltr(a.played) });
-    add('qc-moves', who, text, mine);
+    // The subject of "played …" (fr "Tu", not the label "Toi").
+    add('qc-moves', mine ? t('moves.you') : who, text, mine);
   }
 
   /* Solo keeps one "last action" per side in its state; list each new one. */
