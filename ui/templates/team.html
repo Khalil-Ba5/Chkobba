@@ -592,8 +592,11 @@ document.getElementById('team-next-round').addEventListener('click', function(){
 // Fresh-round deal: table cards fly in too.
 function animateDealTeamFresh(){
     return new Promise(function(resolve){
-        sfx('dealing_start', .25);
-        setTimeout(resolve, _flyDealEls(_collectDealEls(true)));
+        // Same short clips as the mid-round deal: the 4.6 s "deal_start" clip
+        // ran on for more than twice as long as this ~2 s deal.
+        var items = _collectDealEls(true);
+        _dealSounds(items.length);
+        setTimeout(resolve, _flyDealEls(items));
     });
 }
 
