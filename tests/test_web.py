@@ -279,6 +279,115 @@ class ReplacementTests(WebTestCase):
         self.assertEqual(record["scores"], manager.match_scores)
 
 
+class StatsTests(WebTestCase):
+    """Player stats are written by the server when a game ends, once."""
+
+    def stats(self, player):
+        from services.stats import summary
+        return summary(player.guest_id)
+
+    def finish_1v1(self, seat0=12, seat1=3):
+        a, b, room_id, manager = self.room_1v1()
+        manager.match_scores = [seat0, seat1]
+        self.play_out_round(manager)
+        self.assertEqual(manager.phase, web.GamePhase.MATCH_OVER)
+        return a, b, room_id, manager
+
+    def test_online_match_counts_for_both_players_in_the_online_category(self):
+        a, b, _room, manager = self.finish_1v1()
+        winner, loser = (a, b) if manager.match_winner == 0 else (b, a)
+        w, lo = self.stats(winner), self.stats(loser)
+        self.assertEqual((w["online"]["wins"], w["online"]["games"], w["online"]["current_streak"]), (1, 1, 1))
+        self.assertEqual((lo["online"]["losses"], lo["online"]["win_rate"]), (1, 0))
+        self.assertEqual((w["bot"]["games"], lo["bot"]["games"]), (0, 0))
+        game = w["recent"][0]
+        self.assertEqual((game["mode"], game["result"]), ("1v1", "W"))
+        self.assertIsNotNone(game["duration_s"])
+        self.assertNotIn(game["opponents"], ("", "?"))
+
+    def test_the_same_match_is_never_counted_twice(self):
+        a, _b, _room, manager = self.finish_1v1()
+        manager._record_stats_match_over()
+        manager._record_stats_match_over()
+        self.assertEqual(self.stats(a)["online"]["games"], 1)
+
+    def test_online_player_who_leaves_loses_and_the_other_wins(self):
+        a, b, room_id, manager = self.room_1v1()
+        blob = app.game_store.get(room_id)
+        blob["status"] = "active"
+        blob["disconnect"] = {"guest_id": a.guest_id, "seat": 0}
+        app.game_store.set(room_id, blob)
+        sockets._disconnect_tasks[room_id] = a.guest_id
+        with mock.patch.object(sockets.socketio, "sleep"):
+            sockets._reconnect_timeout(room_id, 0, a.guest_id, app.game_store)
+        gone, stays = self.stats(a), self.stats(b)
+        self.assertEqual((gone["online"]["losses"], gone["recent"][0]["abandoned"]), (1, True))
+        self.assertEqual((stays["online"]["wins"], stays["recent"][0]["forfeit"]), (1, True))
+        # The rest of the game is against the bot and is not counted again.
+        manager = self.load(room_id)
+        self.assertEqual(manager.bot_replacement_seat, 0)
+        manager.match_scores = [3, 12]
+        manager.match_winner = 1
+        manager._record_stats_match_over()
+        self.assertEqual(self.stats(b)["games"], 1)
+
+    def test_leaving_a_solo_game_is_a_loss_against_bots(self):
+        p = Player()
+        p.http.post("/start", data={"_csrf_token": p.csrf, "target_score": 11})
+        p.post("/api/solo/leave")
+        st = self.stats(p)
+        self.assertEqual((st["bot"]["losses"], st["online"]["games"]), (1, 0))
+        self.assertTrue(st["recent"][0]["abandoned"])
+        self.assertEqual(st["recent"][0]["mode"], "solo")
+
+    def test_starting_over_abandons_the_game_in_progress(self):
+        p = Player()
+        p.http.post("/start", data={"_csrf_token": p.csrf, "target_score": 11})
+        p.http.post("/start", data={"_csrf_token": p.csrf, "target_score": 21})
+        self.assertEqual(self.stats(p)["bot"]["losses"], 1)
+
+    def test_leaving_the_home_page_without_a_game_records_nothing(self):
+        p = Player()
+        p.post("/api/solo/leave")
+        self.assertEqual(self.stats(p)["games"], 0)
+
+    def test_finished_solo_match_is_recorded(self):
+        p = Player()
+        p.http.post("/start", data={"_csrf_token": p.csrf, "target_score": 11})
+        with p.http.session_transaction() as s:
+            room_id = s["solo_room_id"]
+        manager = self.load(room_id)
+        manager.match_winner = manager.human_id
+        manager.match_scores[manager.human_id] = 11
+        manager._record_stats_match_over()
+        st = self.stats(p)
+        self.assertEqual((st["bot"]["wins"], st["recent"][0]["mode"]), (1, "solo"))
+
+    def test_quitting_2v2_is_a_loss_and_finishing_is_recorded(self):
+        p = Player()
+        p.http.post("/team/start", data={"_csrf_token": p.csrf, "target_score": 11})
+        p.http.post("/team/restart", data={"_csrf_token": p.csrf})
+        self.assertEqual(self.stats(p)["bot"]["losses"], 1)
+        p.http.post("/team/start", data={"_csrf_token": p.csrf, "target_score": 11})
+        with p.http.session_transaction() as s:
+            game = web.TeamGame.load(s["team_room_id"])
+        game.match_scores = [11, 2]
+        game.match_winner = 0
+        game.record_stats("W")
+        game.record_stats("W")
+        st = self.stats(p)
+        self.assertEqual((st["bot"]["wins"], st["bot"]["games"], st["recent"][0]["mode"]), (1, 2, "2v2"))
+
+    def test_profile_page_and_history_redirect(self):
+        a, _b, _room, _manager = self.finish_1v1()
+        page = a.http.get("/profile").get_data(as_text=True)
+        self.assertIn("Match history", page)
+        self.assertIn("Online 1v1", page)
+        self.assertIn("No games here yet", a.http.get("/profile?filter=bot").get_data(as_text=True))
+        self.assertEqual(a.http.get("/history").status_code, 302)
+        self.assertEqual(a.http.get("/").status_code, 200)
+
+
 class TurnClockTests(WebTestCase):
     def setUp(self):
         super().setUp()

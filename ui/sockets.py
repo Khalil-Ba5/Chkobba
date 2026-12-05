@@ -1384,6 +1384,7 @@ def _reconnect_timeout(room_id: str, seat: int, guest_id: str, store) -> None:
 
         try:
             manager = GameManager.load(room_id, store)
+            manager.record_abandon(seat)     # stats: loss for the leaver, win for the other
             manager.replace_with_bot(seat)   # sets mode=solo, queues bot move if needed
         except Exception as exc:
             logger.exception("[disc] replace_with_bot failed  room=%.8s: %s", room_id, exc)

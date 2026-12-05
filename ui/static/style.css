@@ -4230,3 +4230,62 @@ body:not(.session-game) { overflow-x: hidden; }
 
 /* AA: the empty-table hint sits on the felt */
 .felt-empty { color: var(--color-text-muted); }
+
+/* ── Profile ── */
+main.profile {
+    width: 100%;
+    max-width: var(--content-max);
+    margin: 0 auto;
+    padding: var(--space-8) var(--space-6) var(--space-16);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+.profile-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: var(--space-5);
+}
+.profile-avatar .avatar-hs, .profile-avatar img, .profile-avatar .avatar-dot { width: 64px; height: 64px; font-size: 1.6rem; }
+.profile-id h1 { font-size: var(--text-xl); font-weight: var(--weight-bold); color: var(--color-text); display: flex; align-items: center; gap: var(--space-2); }
+.profile-sub { font-size: var(--text-sm); color: var(--color-gold); margin: var(--space-1) 0 var(--space-3); }
+.profile-id .lvl-bar { margin: 0; max-width: 320px; }
+.profile-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.split-card .panel-title small { text-transform: none; letter-spacing: 0; font-weight: var(--weight-regular); color: var(--color-text-subtle); margin-left: var(--space-2); }
+.split-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); }
+.split-grid dt { font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); }
+.split-grid dd { font-size: var(--text-xl); font-weight: var(--weight-bold); color: var(--color-text); }
+.split-grid dd.good { color: var(--color-success); }
+.split-grid dd.bad { color: var(--color-danger); }
+.wr-bar { height: 6px; margin-top: var(--space-4); border-radius: var(--radius-pill); background: rgba(240, 113, 107, .35); overflow: hidden; }
+.wr-bar span { display: block; height: 100%; background: var(--color-success); }
+.history-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+.history-bar .panel-title { margin: 0; }
+.seg { display: inline-flex; padding: 3px; border-radius: var(--radius-pill); background: var(--color-surface); border: 1px solid var(--color-border); }
+.seg-btn { display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-pill); font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-text-muted); }
+.seg-btn:hover { color: var(--color-text); }
+.seg-btn.on { background: var(--color-gold); color: var(--color-on-gold); }
+.table-wrap { overflow-x: auto; }
+.match-table { width: 100%; border-collapse: collapse; font-size: var(--text-md); }
+.match-table th { text-align: left; font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); font-weight: var(--weight-semibold); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); }
+.match-table td { padding: var(--space-3); border-bottom: 1px solid var(--color-border); color: var(--color-text); vertical-align: middle; }
+.match-table tr:last-child td { border-bottom: 0; }
+.match-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.match-table .dim { color: var(--color-text-muted); }
+.match-table .opp { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.match-table .res { width: auto; padding: 0 var(--space-2); height: 24px; font-size: var(--text-xs); }
+.match-table .tag { margin-left: var(--space-1); font-size: var(--text-2xs); color: var(--color-text-muted); }
+@media (max-width: 900px) {
+    .profile-head { grid-template-columns: auto minmax(0, 1fr); }
+    .profile-overall { grid-column: 1 / -1; }
+    .profile-split { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+    main.profile { padding: var(--space-5) var(--space-3) var(--space-12); }
+    .split-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--space-3); }
+    .history-bar { flex-direction: column; align-items: flex-start; }
+    .match-table th:nth-child(1), .match-table td:nth-child(1),
+    .match-table th:nth-child(6), .match-table td:nth-child(6) { display: none; }
+    .match-table td, .match-table th { padding: var(--space-2); }
+}

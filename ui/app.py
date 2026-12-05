@@ -2016,6 +2016,7 @@ class GameManager:
 
             # Save match to database
             self._persist_match()
+            self._record_stats_match_over()
             # Persist final state so the user sees the match-over screen
             # after a page reload; admin cleanup removes it after TTL.
             self.save()
@@ -2042,6 +2043,76 @@ class GameManager:
                         display_name = p.get("display_name") or display_name
                         break
         return guest_id, display_name
+
+    # ── Player stats (services/stats.py): recorded here, at the end only ──
+    def _match_key(self) -> str:
+        return f"{self.room_id}:{int(self.match_start_time or 0)}"
+
+    def _seat_players(self) -> dict[int, dict]:
+        blob = self._store.get(self.room_id) if (self._store and self.room_id) else None
+        return {int(p.get("seat", i)): p for i, p in enumerate((blob or {}).get("players", []))}
+
+    def _result_for(self, seat: int) -> str:
+        if self.match_winner is None:
+            return "D"
+        return "W" if self.match_winner == seat else "L"
+
+    def _record_stats_match_over(self) -> None:
+        """A match just ended normally: record it for every human in it."""
+        from services.stats import record_game
+        try:
+            dur = int(time() - self.match_start_time) if self.match_start_time else None
+            sc = list(self.match_scores)
+            seats = self._seat_players()
+            if self.mode == "1v1":
+                for seat in (0, 1):
+                    me, opp = seats.get(seat) or {}, seats.get(1 - seat) or {}
+                    record_game(me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
+                                category="online", opponents=[opp.get("display_name") or "Opponent"],
+                                my_score=sc[seat], opp_score=sc[1 - seat],
+                                result=self._result_for(seat), duration_s=dur)
+            elif self.mode == "solo" and self.bot_replacement_seat is None:
+                # (A game whose opponent left was already recorded when they left.)
+                gid, _name = self._guest_identity_for_persist()
+                bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
+                record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
+                            opponents=[bot], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
+                            result=self._result_for(self.human_id), duration_s=dur)
+        except Exception:
+            logger.exception("stats: match-over record failed  room=%.8s", self.room_id)
+
+    def in_progress(self) -> bool:
+        return (self.state is not None and self.match_start_time is not None
+                and self.phase not in (GamePhase.MENU, GamePhase.MATCH_OVER))
+
+    def record_abandon(self, leaver_seat: int) -> None:
+        """A player left a game in progress: a loss for them. In online 1v1 the
+        player who stayed gets the win (forfeit); the rest of their game is
+        against the bot and is not counted again."""
+        if not self.in_progress():
+            return
+        from services.stats import record_game
+        try:
+            dur = int(time() - self.match_start_time)
+            sc = list(self.match_scores)
+            seats = self._seat_players()
+            if self.mode == "1v1":
+                for seat in (0, 1):
+                    me, opp = seats.get(seat) or {}, seats.get(1 - seat) or {}
+                    left = seat == leaver_seat
+                    record_game(me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
+                                category="online", opponents=[opp.get("display_name") or "Opponent"],
+                                my_score=sc[seat], opp_score=sc[1 - seat],
+                                result="L" if left else "W", duration_s=dur,
+                                abandoned=left, forfeit_win=not left)
+            elif self.mode == "solo" and self.bot_replacement_seat is None and leaver_seat == self.human_id:
+                gid, _name = self._guest_identity_for_persist()
+                bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
+                record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
+                            opponents=[bot], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
+                            result="L", duration_s=dur, abandoned=True)
+        except Exception:
+            logger.exception("stats: abandon record failed  room=%.8s", self.room_id)
 
     def _persist_match(self) -> None:
         """Save the completed match to the database."""
@@ -2589,6 +2660,7 @@ def start():
     if bot_difficulty not in BOT_DIFFICULTIES:
         bot_difficulty = "hard"
     room_id = _get_solo_room_id()          # creates/reuses session entry
+    _abandon_solo(room_id)                 # replacing a game in progress = leaving it
     GameManager.create(
         room_id, target_score, app.game_store,
         opening_mode=opening_mode, bot_difficulty=bot_difficulty,
@@ -3762,16 +3834,25 @@ def api_create_bot_room():
 
 @app.route("/history")
 def history():
-    """Show the current user's last 20 matches."""
+    """The match history now lives on the profile page."""
+    return redirect(url_for("profile") + "#history")
+
+
+@app.route("/profile")
+def profile():
+    """The player's own stats (overall, online, vs bots) and match history."""
     _ensure_guest_session()
-    from models.db import get_user_matches
+    from services.stats import history as stats_history, summary
     guest_id = session.get("guest_id", "")
-    profile = _guest_profile_kwargs()
-    matches = get_user_matches(guest_id, limit=20)
+    filt = request.args.get("filter", "all")
+    if filt not in ("all", "online", "bot"):
+        filt = "all"
     return render_template(
-        "history.html",
-        matches=matches,
-        **profile,
+        "profile.html",
+        st=summary(guest_id),
+        games=stats_history(guest_id, limit=100, category=None if filt == "all" else filt),
+        filter=filt,
+        **_guest_profile_kwargs(),
     )
 
 
@@ -3807,8 +3888,21 @@ def api_solo_leave():
         return jsonify({"error": "Invalid CSRF token"}), 403
     room_id = session.pop("solo_room_id", None)
     if room_id:
+        _abandon_solo(room_id)
         app.game_store.delete(room_id)
     return jsonify({"ok": True, "redirect": url_for("index")})
+
+
+def _abandon_solo(room_id: str) -> None:
+    """Leaving a solo game before it ends counts as a loss (stats only)."""
+    if not room_id or app.game_store.get(room_id) is None:
+        return
+    try:
+        m = GameManager.load(room_id, app.game_store)
+        if m is not None and m.mode == "solo":
+            m.record_abandon(m.human_id)
+    except Exception:
+        logger.exception("stats: solo abandon failed  room=%.8s", room_id)
 
 
 @app.route("/restart", methods=["POST"])
@@ -3816,6 +3910,7 @@ def api_solo_leave():
 def restart():
     room_id = session.pop("solo_room_id", None)
     if room_id:
+        _abandon_solo(room_id)
         app.game_store.delete(room_id)
     return redirect(url_for("index"))
 
@@ -3900,6 +3995,9 @@ class TeamGame:
         self.last_played_by: int | None = None       # seat that made the last play
         self.last_action: dict | None = None         # {seat, played, captured, chkobba}
         self.moves_played: int = 0                   # moves this round (0 = fresh deal)
+        self.owner: str = ""                         # guest id of the human (stats)
+        self.started_at: float | None = None
+        self.recorded: bool = False
 
     # ── persistence ──────────────────────────────────────────────────────
     def _blob(self) -> dict:
@@ -3918,6 +4016,9 @@ class TeamGame:
             "last_played_by": self.last_played_by,
             "last_action": self.last_action,
             "moves_played": self.moves_played,
+            "owner": self.owner,
+            "started_at": self.started_at,
+            "recorded": self.recorded,
             "table_slots": [card_to_data(c) if c is not None else None for c in self.table_slots],
             "state": None if st is None else {
                 "players": [
@@ -3954,6 +4055,9 @@ class TeamGame:
         g.last_played_by = blob.get("last_played_by")
         g.last_action = blob.get("last_action")
         g.moves_played = blob.get("moves_played", 0)
+        g.owner = blob.get("owner", "")
+        g.started_at = blob.get("started_at")
+        g.recorded = blob.get("recorded", False)
         g.table_slots = [card_from_data(c) if c is not None else None
                          for c in blob.get("table_slots", [])]
         sd = blob.get("state")
@@ -3985,8 +4089,22 @@ class TeamGame:
         g.difficulty = difficulty if difficulty in BOT_DIFFICULTIES else "medium"
         g.state = create_team_initial_state(opener=g.opener)
         g.table_slots = _tslot_populate(list(g.state.table_cards))
+        g.owner = session.get("guest_id", "")
+        g.started_at = time()
         g.save()
         return g
+
+    def record_stats(self, result: str, abandoned: bool = False) -> None:
+        """Once per match: the human's team result, in the 'bot' category."""
+        if self.recorded or not self.owner:
+            return
+        from services.stats import record_game
+        record_game(self.owner, match_key=f"{self.room_id}:{int(self.started_at or 0)}", mode="2v2",
+                    category="bot", opponents=[TEAM_SEAT_NAMES[1], TEAM_SEAT_NAMES[3]],
+                    my_score=self.match_scores[0], opp_score=self.match_scores[1], result=result,
+                    duration_s=int(time() - self.started_at) if self.started_at else None,
+                    abandoned=abandoned)
+        self.recorded = True
 
     # ── play ─────────────────────────────────────────────────────────────
     def _bot_move(self) -> Move:
@@ -4078,6 +4196,7 @@ class TeamGame:
         if hi >= self.target and self.match_scores[0] != self.match_scores[1]:
             self.match_over = True
             self.match_winner = 0 if self.match_scores[0] > self.match_scores[1] else 1
+            self.record_stats("W" if self.match_winner == 0 else "L")
 
     def next_round(self) -> tuple[dict, list[dict]]:
         """Start the next round. Returns (view_before_bots, events) so the client
@@ -4194,6 +4313,9 @@ def team_start():
     if target not in TARGET_SCORES:
         target = 11
     difficulty = request.form.get("bot_difficulty", "medium")
+    old = TeamGame.load(session.get("team_room_id", "")) if session.get("team_room_id") else None
+    if old is not None and old.state is not None and not old.match_over:
+        old.record_stats("L", abandoned=True)          # replacing a match in progress = leaving it
     TeamGame.create(_team_room_id(), target, difficulty)
     return redirect(url_for("team_page"))
 
@@ -4203,6 +4325,9 @@ def team_start():
 def team_restart():
     rid = session.pop("team_room_id", None)
     if rid:
+        game = TeamGame.load(rid)
+        if game is not None and game.state is not None and not game.match_over:
+            game.record_stats("L", abandoned=True)      # quitting a match = a loss
         app.game_store.delete(rid)
     return redirect(url_for("team_page"))
 

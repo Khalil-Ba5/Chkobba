@@ -166,6 +166,9 @@ def init_models() -> None:
     """)
 
     conn.commit()
+    # Versioned, additive migrations (player stats, …): see models/migrations.py.
+    from models.migrations import run_migrations
+    run_migrations(conn)
     conn.close()
     logger.info("Multiplayer tables initialised in %s", DB_PATH)
 

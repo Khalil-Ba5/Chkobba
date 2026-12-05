@@ -262,3 +262,107 @@ colour; text over the photo itself (only the side labels) was checked by eye.
 **How to test**: open `/`: Play now starts a game; the mode cards open quick
 match, the invite dialog, the bot setup and 2v2. Play a game to the end: the
 top bar's level/W–L and the home stats and recent games update.
+
+## Part 5 — Player stats ✅
+
+**What changed**
+- **Migration system** `models/migrations.py`: ordered, additive migrations
+  recorded in a new `schema_migrations` table, each in one transaction, run at
+  start-up from `init_models()`. They only add; nothing is ever dropped or
+  deleted. A second start applies nothing.
+- **Migration 0001_player_stats** adds:
+  - `player_matches`: one row per player per game: date (`ended_at`), mode,
+    category (`online` / `bot`), opponents, own and opponent score, result
+    W/L/D, `abandoned` (this player left), `forfeit_win` (won because the
+    opponent left), duration in seconds. Unique on (player, match key).
+  - `player_stats`: running totals per player and category: games, wins,
+    losses, draws, current streak, best streak.
+  - It backfills both from the existing `mp_matches` log, which is left as
+    it was. Older games have no duration, so it shows "–".
+- **Recording is server-side, at game end only** (`services/stats.py`,
+  `record_game`). It writes the history row and the totals in one transaction
+  and is idempotent, so a repeated end event never counts twice.
+  - **Online 1v1** match over: both players, category `online`.
+  - **Solo / bot room** match over: the human, category `bot`.
+  - **2v2** match over: the human's team result, category `bot`.
+  - **Abandon = loss for the leaver**:
+    - Online: the reconnect window (30 s) expires. The leaver gets L (left),
+      the other player W (forfeit). The rest of that game is against the
+      bot and is not counted again.
+    - Solo: "Leave"/"Restart", or starting a new game over one in progress.
+    - 2v2: "Quit", or starting a new match over one in progress.
+- **Bot games are tracked separately from online games** (two categories);
+  the overall figures add them up, and the overall streak follows all games
+  in time order.
+- **Profile page** `/profile`:
+  - Header: avatar, name, player number, level and XP bar, overall games,
+    win rate, current and best streak.
+  - Two cards, **Online** and **Vs bots**, each with played, won, lost, win
+    rate, streak and best, plus a win-rate bar.
+  - **Match history**: date, mode, opponents, score, result (with "left" /
+    "forfeit" tags), duration. Filter: All / Online / Vs bots.
+  - "Profile & stats" is in the player menu. `/history` now redirects to the
+    profile. The old history template is removed; its data is all on the
+    profile.
+- Home page and top bar now read from these tables.
+
+**Files**: `models/migrations.py` (new), `models/db.py`, `services/stats.py`,
+`ui/app.py`, `ui/sockets.py`, `ui/templates/profile.html` (new),
+`ui/templates/history.html` (removed), `ui/templates/index.html`,
+`ui/templates/partials/hud_user_menu.html`, `ui/static/style.css`,
+`tests/test_stats.py` (new), `tests/test_web.py`, `tests/conftest.py` (new).
+
+**Decisions**
+- Win rate is a whole percent with halves rounded up (1 of 8 → 13 %); 0 % with
+  no games. Draws count as games and break a streak.
+- When an online opponent leaves, the player who stayed gets a forfeit **win**
+  (the online game is over for stats), not a loss for the leaver only.
+- Leaving a *bot room* page (`/play/…`) without quitting keeps the game alive
+  in the server's store, so it is not an abandonment. Solo, 2v2 and online
+  have explicit or timed exits and are covered.
+- The old `mp_matches` log is still written (friend head-to-head uses it);
+  stats come from the new tables only.
+
+**Verified**
+- 16 unit tests (`tests/test_stats.py`): win rate (incl. 0 games and
+  rounding), streaks (current/best, loss at the end, draws, order), totals,
+  level, the migration (backfill numbers, old table untouched, runs once,
+  works on an empty DB), and a guard that tests never use the real database.
+- 9 integration tests (`StatsTests` in `tests/test_web.py`):
+  - an online match counts once for both players, only in `online`;
+  - recording the same match again changes nothing;
+  - an online leaver (the real 30 s timeout task, with sleep patched) gets L
+    and the other player W, and the rest of the game is not counted;
+  - solo leave and starting over count as abandon losses;
+  - a home visit with no game records nothing;
+  - a finished solo match, 2v2 quit and finish (recorded once) all count;
+  - the profile renders, its filter works, and `/history` redirects.
+- The migration on a **copy** of the real database: 13 `mp_matches` and 172
+  guests unchanged; 29 history rows and 23 totals backfilled; a second run
+  does nothing.
+- 89 tests pass, lint clean. Screenshots `screenshots/part5/`: profile and home
+  with seeded games at 3 sizes, contrast audit 0 failures.
+
+**Incident found and fixed while testing.** The new `tests/test_stats.py`
+was collected before `tests/test_web.py`. Importing it loaded
+`engine.persistence` first, so one full test run (2026-12-05, 00:55–00:59
+UTC) used the real `chkobba_games.db` instead of a temporary one.
+- That run added test data only: 72 guests with random ids and player
+  numbers, 7 solo `matches`, 1 `mp_matches` row (id 13) and their stats rows.
+  It also applied migration 0001 to that file, which the app would have done
+  on its next start anyway.
+- No existing row was changed or deleted.
+- Fix: `tests/conftest.py` sets a temporary database before any test module
+  loads, and a test now fails if the suite ever points at the real file. The
+  next full run left the file's modification time unchanged.
+- Following the "never delete user data" rule, nothing was removed. To look
+  at those rows:
+  `SELECT * FROM guests WHERE created_at BETWEEN '2026-12-05T00:55' AND '2026-12-05T01:00';`
+  (similarly `matches.created_at` between `2026-12-05T01:55` and `01:59`
+  local time, `mp_matches.id = 13`, `player_matches.ended_at` in the UTC
+  window).
+
+**How to test**: play a game to the end (any mode) and open *Profile & stats*
+from the player menu: the game is in the history and in the right card.
+Start a solo game and press Leave: a loss tagged "left" appears. In an online
+game, close one browser for 30 s: that player gets a loss, the other a win.
