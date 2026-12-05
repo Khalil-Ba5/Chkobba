@@ -150,7 +150,8 @@ def _fmt_duration(s: int | None) -> str:
     if s is None:
         return "–"
     m, sec = divmod(int(s), 60)
-    return f"{m}:{sec:02d}" if m < 60 else f"{m // 60}h {m % 60:02d}m"
+    # Digits only, so every language shows it as is.
+    return f"{m}:{sec:02d}" if m < 60 else f"{m // 60}:{m % 60:02d}:{sec:02d}"
 
 
 def history(guest_id: str, limit: int = 50, category: str | None = None) -> list[dict]:

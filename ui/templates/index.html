@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     {% include 'partials/i18n_head.html' %}
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Chkobba</title>
+    <title>{{ _('brand.name') }}</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='%231c1008' stroke='%23d4af37' stroke-width='2'/%3E%3Cpath d='M16 5l2.6 3.8L16 12.6l-2.6-3.8z' fill='%23c1272d'/%3E%3Ctext x='16' y='25.5' font-family='Georgia,serif' font-size='14' font-weight='bold' fill='%23d4af37' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -49,18 +49,18 @@
     {% set st = me_stats() %}
     <section class="home-hero">
         <div class="hero-copy">
-            <p class="eyebrow">Tunisian card game</p>
-            <h1 class="home-title">Chkobba</h1>
-            <p class="hero-lead">Capture cards, sweep the table, take the 7aya.</p>
+            <p class="eyebrow">{{ _('home.eyebrow') }}</p>
+            <h1 class="home-title">{{ _('brand.name') }}</h1>
+            <p class="hero-lead">{{ _('home.lead') }}</p>
             {% if has_saved_session %}
             <div class="hero-actions">
                 <form action="{{ url_for('resume') }}" method="post" class="inl">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                    <button class="btn-ghost">⟳ Resume last game</button>
+                    <button class="btn-ghost">⟳ {{ _('home.resume') }}</button>
                 </form>
             </div>
             {% endif %}
-            <p class="online-pill" aria-live="polite"><span class="online-dot" aria-hidden="true"></span><b id="online-count">{{ players_online() }}</b>&nbsp;<span id="online-label">{{ 'player' if players_online() == 1 else 'players' }} online</span></p>
+            <p class="online-pill" aria-live="polite"><span class="online-dot" aria-hidden="true"></span><span id="online-label">{{ _('home.online_html', count=players_online())|safe }}</span></p>
         </div>
         <div class="landing-preview hero-cards" aria-hidden="true">
             <div class="prev-card red-suit" style="--r:-16deg;--y: 8px">7♦</div>
@@ -73,104 +73,104 @@
     {# Three ways to play. The cards share one grid, so their rows (title,
        text, toggle, extra, button, footer) line up across the three. Choices
        are remembered per player in this browser; see the script at the end. #}
-    <section class="play-modes" aria-label="Game modes" id="play-modes">
+    <section class="play-modes" aria-label="{{ _('home.modes_label') }}" id="play-modes">
         <article class="play-card play-card-primary" data-card="online">
             <header class="play-card-head">
                 <span class="mode-icon" aria-hidden="true">{{ icon('zap', 22) }}</span>
-                <h2>Play online</h2>
+                <h2>{{ _('home.online.title') }}</h2>
             </header>
-            <p class="play-card-lead">A real opponent, live.</p>
+            <p class="play-card-lead">{{ _('home.online.lead') }}</p>
             <div class="play-card-toggle">
-                <div class="seg seg-toggle" role="group" aria-label="Table size">
-                    <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
+                <div class="seg seg-toggle" role="group" aria-label="{{ _('home.table_size') }}">
+                    <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">{{ _('mode.1v1') }}</button>
                     <button type="button" class="seg-btn seg-soon" data-size="2v2" aria-pressed="false" disabled
-                            aria-label="2v2, coming soon">2v2 <span class="soon-badge">Soon</span></button>
+                            aria-label="{{ _('home.2v2_soon') }}">{{ _('mode.2v2') }} <span class="soon-badge">{{ _('home.soon') }}</span></button>
                 </div>
             </div>
             <div class="play-card-extra"></div>
-            <button type="button" class="btn-play-card btn-gold" id="find-game-btn">Find a game</button>
-            <a href="{{ url_for('lobby') }}" class="play-card-foot play-card-link">Browse open tables</a>
+            <button type="button" class="btn-play-card btn-gold" id="find-game-btn">{{ _('home.online.find') }}</button>
+            <a href="{{ url_for('lobby') }}" class="play-card-foot play-card-link">{{ _('home.online.browse') }}</a>
         </article>
 
         <article class="play-card" data-card="friends">
             <header class="play-card-head">
                 <span class="mode-icon" aria-hidden="true">{{ icon('link', 22) }}</span>
-                <h2>Play with friends</h2>
-                <button type="button" class="play-card-icon-btn play-gear" aria-label="Room settings" title="Settings"
+                <h2>{{ _('home.friends.title') }}</h2>
+                <button type="button" class="play-card-icon-btn play-gear" aria-label="{{ _('home.friends.settings') }}" title="{{ _('home.settings') }}"
                         aria-expanded="false" aria-controls="friends-settings">{{ icon('settings', 18) }}</button>
             </header>
-            <p class="play-card-lead">A private table and a link to share. Friends join as guests, no signup.</p>
+            <p class="play-card-lead">{{ _('home.friends.lead') }}</p>
             <div class="play-card-toggle">
-                <div class="seg seg-toggle" role="group" aria-label="Table size">
-                    <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
+                <div class="seg seg-toggle" role="group" aria-label="{{ _('home.table_size') }}">
+                    <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">{{ _('mode.1v1') }}</button>
                     <button type="button" class="seg-btn seg-soon" data-size="2v2" aria-pressed="false" disabled
-                            aria-label="2v2, coming soon">2v2 <span class="soon-badge">Soon</span></button>
+                            aria-label="{{ _('home.2v2_soon') }}">{{ _('mode.2v2') }} <span class="soon-badge">{{ _('home.soon') }}</span></button>
                 </div>
             </div>
-            <p class="play-card-extra play-steps" aria-label="Create, share, play">
-                <span>Create</span><span aria-hidden="true">&rarr;</span><span>Share</span><span aria-hidden="true">&rarr;</span><span>Play</span>
+            <p class="play-card-extra play-steps" aria-label="{{ _('home.friends.steps_label') }}">
+                <span>{{ _('home.friends.step_create') }}</span><span aria-hidden="true" class="flip-rtl">&rarr;</span><span>{{ _('home.friends.step_share') }}</span><span aria-hidden="true" class="flip-rtl">&rarr;</span><span>{{ _('home.friends.step_play') }}</span>
             </p>
-            <button type="button" class="btn-play-card" id="create-room-btn">{{ icon('share', 18) }}Create room &amp; share</button>
+            <button type="button" class="btn-play-card" id="create-room-btn">{{ icon('share', 18) }}{{ _('home.friends.create') }}</button>
             <span class="play-card-foot" aria-hidden="true"></span>
-            <div class="play-settings" id="friends-settings" role="group" aria-label="Room settings" hidden>
+            <div class="play-settings" id="friends-settings" role="group" aria-label="{{ _('home.friends.settings') }}" hidden>
                 <fieldset>
-                    <legend>Play to</legend>
-                    <div class="seg" role="group" aria-label="Target score">
+                    <legend>{{ _('options.play_to') }}</legend>
+                    <div class="seg" role="group" data-seg="target" aria-label="{{ _('options.target_score') }}">
                         {% for score in target_scores %}
-                        <button type="button" class="seg-btn" data-target="{{ score }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ score }} pts</button>
+                        <button type="button" class="seg-btn" data-target="{{ score }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ _('options.points', count=score) }}</button>
                         {% endfor %}
                     </div>
                 </fieldset>
-                <button type="button" class="play-settings-done">Done</button>
+                <button type="button" class="play-settings-done">{{ _('common.done') }}</button>
             </div>
         </article>
 
         <article class="play-card" data-card="practice">
             <header class="play-card-head">
                 <span class="mode-icon" aria-hidden="true">{{ icon('robot', 22) }}</span>
-                <h2>Practice vs bots</h2>
+                <h2>{{ _('home.practice.title') }}</h2>
                 <span class="play-info">
-                    <button type="button" class="play-card-icon-btn" aria-label="About bot games" aria-describedby="practice-info">{{ icon('info', 18) }}</button>
-                    <span class="play-tip" role="tooltip" id="practice-info">Bot games count in your "Vs bots" stats, never in online stats.</span>
+                    <button type="button" class="play-card-icon-btn" aria-label="{{ _('home.practice.info_label') }}" aria-describedby="practice-info">{{ icon('info', 18) }}</button>
+                    <span class="play-tip" role="tooltip" id="practice-info">{{ _('home.practice.info') }}</span>
                 </span>
-                <button type="button" class="play-card-icon-btn play-gear" aria-label="Practice settings" title="Settings"
+                <button type="button" class="play-card-icon-btn play-gear" aria-label="{{ _('home.practice.settings') }}" title="{{ _('home.settings') }}"
                         aria-expanded="false" aria-controls="practice-settings">{{ icon('settings', 18) }}</button>
             </header>
-            <p class="play-card-lead" data-lead-1v1="You against a bot." data-lead-2v2="You and a bot partner vs 2 bots.">You against a bot.</p>
+            <p class="play-card-lead" data-lead-1v1="{{ _('home.practice.lead_1v1') }}" data-lead-2v2="{{ _('home.practice.lead_2v2') }}">{{ _('home.practice.lead_1v1') }}</p>
             <div class="play-card-toggle">
-                <div class="seg seg-toggle" role="group" aria-label="Table size">
-                    <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
-                    <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">2v2</button>
+                <div class="seg seg-toggle" role="group" aria-label="{{ _('home.table_size') }}">
+                    <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">{{ _('mode.1v1') }}</button>
+                    <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">{{ _('mode.2v2') }}</button>
                 </div>
             </div>
             <div class="play-card-extra">
-                <div class="seg seg-diff" role="group" aria-label="Bot difficulty">
-                    <button type="button" class="seg-btn" data-diff="easy" aria-pressed="false">Easy</button>
-                    <button type="button" class="seg-btn" data-diff="medium" aria-pressed="true">Medium</button>
-                    <button type="button" class="seg-btn" data-diff="hard" aria-pressed="false">Hard</button>
+                <div class="seg seg-diff" role="group" aria-label="{{ _('options.difficulty') }}">
+                    <button type="button" class="seg-btn" data-diff="easy" aria-pressed="false">{{ _('options.diff.easy') }}</button>
+                    <button type="button" class="seg-btn" data-diff="medium" aria-pressed="true">{{ _('options.diff.medium') }}</button>
+                    <button type="button" class="seg-btn" data-diff="hard" aria-pressed="false">{{ _('options.diff.hard') }}</button>
                 </div>
             </div>
-            <button type="button" class="btn-play-card" id="practice-start-btn">Start</button>
+            <button type="button" class="btn-play-card" id="practice-start-btn">{{ _('home.practice.start') }}</button>
             <span class="play-card-foot" aria-hidden="true"></span>
-            <div class="play-settings" id="practice-settings" role="group" aria-label="Practice settings" hidden>
+            <div class="play-settings" id="practice-settings" role="group" aria-label="{{ _('home.practice.settings') }}" hidden>
                 <fieldset>
-                    <legend>Play to</legend>
-                    <div class="seg" role="group" aria-label="Target score">
+                    <legend>{{ _('options.play_to') }}</legend>
+                    <div class="seg" role="group" data-seg="target" aria-label="{{ _('options.target_score') }}">
                         {% for score in target_scores %}
-                        <button type="button" class="seg-btn" data-target="{{ score }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ score }} pts</button>
+                        <button type="button" class="seg-btn" data-target="{{ score }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ _('options.points', count=score) }}</button>
                         {% endfor %}
                     </div>
                 </fieldset>
                 <fieldset>
-                    <legend>First to play <small>(1v1)</small></legend>
-                    <div class="seg" role="group" aria-label="First to play">
-                        <button type="button" class="seg-btn" data-opener="alternate" aria-pressed="true">Alternate</button>
-                        <button type="button" class="seg-btn" data-opener="human" aria-pressed="false">You</button>
-                        <button type="button" class="seg-btn" data-opener="bot" aria-pressed="false">Bot</button>
-                        <button type="button" class="seg-btn" data-opener="random" aria-pressed="false">Random</button>
+                    <legend>{{ _('options.first_to_play') }} <small>({{ _('mode.1v1') }})</small></legend>
+                    <div class="seg" role="group" data-seg="opener" aria-label="{{ _('options.first_to_play') }}">
+                        <button type="button" class="seg-btn" data-opener="alternate" aria-pressed="true">{{ _('options.opener.alternate') }}</button>
+                        <button type="button" class="seg-btn" data-opener="human" aria-pressed="false">{{ _('common.you') }}</button>
+                        <button type="button" class="seg-btn" data-opener="bot" aria-pressed="false">{{ _('common.bot') }}</button>
+                        <button type="button" class="seg-btn" data-opener="random" aria-pressed="false">{{ _('options.opener.random') }}</button>
                     </div>
                 </fieldset>
-                <button type="button" class="play-settings-done">Done</button>
+                <button type="button" class="play-settings-done">{{ _('common.done') }}</button>
             </div>
         </article>
     </section>
@@ -196,34 +196,34 @@
                 </span>
                 <div class="who">
                     <span class="landing-player-name">{{ display_name }}</span>
-                    <button class="landing-name-edit" id="open-name-modal" title="Change name" aria-label="Change display name">{{ icon('edit', 13) }}</button>
-                    <span class="lvl-line">Level {{ st.level }}</span>
+                    <button class="landing-name-edit" id="open-name-modal" title="{{ _('home.change_name') }}" aria-label="{{ _('home.change_name_label') }}">{{ icon('edit', 13) }}</button>
+                    <span class="lvl-line">{{ _('account.level', level=st.level) }}</span>
                 </div>
             </div>
-            <div class="lvl-bar" role="progressbar" aria-label="Progress to level {{ st.level + 1 }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
+            <div class="lvl-bar" role="progressbar" aria-label="{{ _('profile.progress_to', level=st.level + 1) }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
             <dl class="stat-grid">
-                <div><dt>Games</dt><dd>{{ st.games }}</dd></div>
-                <div><dt>Win rate</dt><dd>{{ st.win_rate }}%</dd></div>
-                <div><dt>Streak</dt><dd>{{ st.streak }}</dd></div>
-                <div><dt>Best streak</dt><dd>{{ st.best_streak }}</dd></div>
+                <div><dt>{{ _('stats.games') }}</dt><dd>{{ st.games }}</dd></div>
+                <div><dt>{{ _('stats.win_rate') }}</dt><dd>{{ st.win_rate }}%</dd></div>
+                <div><dt>{{ _('stats.streak') }}</dt><dd>{{ st.streak }}</dd></div>
+                <div><dt>{{ _('stats.best_streak') }}</dt><dd>{{ st.best_streak }}</dd></div>
             </dl>
-            <a href="{{ url_for('profile') }}" class="mode-link">Profile and full history</a>
+            <a href="{{ url_for('profile') }}" class="mode-link">{{ _('home.profile_link') }}</a>
         </div>
         <div class="panel recent-panel">
-            <h2 class="panel-title">Recent games</h2>
+            <h2 class="panel-title">{{ _('home.recent') }}</h2>
             {% if st.recent %}
             <ul class="recent-list">
                 {% for g in st.recent %}
                 <li>
-                    <span class="res res-{{ g.result }}" aria-label="{{ {'W':'Won','L':'Lost','D':'Draw'}[g.result] }}">{{ g.result }}</span>
-                    <span class="rg-main"><b>{{ g.opponents }}</b><small>{{ g.mode_label }}{% if g.forfeit %} · forfeit{% endif %}</small></span>
+                    <span class="res res-{{ g.result }}" aria-label="{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}">{{ _({'W': 'result.short.won', 'L': 'result.short.lost', 'D': 'result.short.draw'}[g.result]) }}</span>
+                    <span class="rg-main"><b>{{ g.opponents }}</b><small>{{ _('mode.label.' ~ g.mode) }}{% if g.forfeit %} · {{ _('history.forfeit') }}{% endif %}</small></span>
                     <span class="rg-score">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</span>
                     <time class="rg-date" datetime="{{ g.date }}">{{ g.date }}</time>
                 </li>
                 {% endfor %}
             </ul>
             {% else %}
-            <p class="empty-note">No games yet. Your finished games will show up here.</p>
+            <p class="empty-note">{{ _('home.no_games') }}</p>
             {% endif %}
         </div>
     </section>
@@ -234,15 +234,15 @@
 <div class="game-shell">
 <div class="table-status-bar" id="table-status-bar">
     {% include 'partials/table_match_scores.html' %}
-    <p id="selection-hint" class="selection-hint" aria-live="polite">{% if awaiting_cut_choice|default(false) %}{% if is_opening_cutter|default(false) %}Choose: keep the cut card in hand or place it on the table.{% else %}Waiting for the dealer to finish the cut…{% endif %}{% elif opp_first_js_deal|default(false) %}Dealing cards…{% endif %}</p>
+    <p id="selection-hint" class="selection-hint" aria-live="polite">{% if awaiting_cut_choice|default(false) %}{% if is_opening_cutter|default(false) %}{{ _('cut.choose_hint') }}{% else %}{{ _('cut.wait_dealer') }}{% endif %}{% elif opp_first_js_deal|default(false) %}{{ _('game.dealing') }}{% endif %}</p>
 </div>
-<div class="board{% if human_is_current and not round_over and not has_pending_bot %} player-active{% elif not round_over and not has_pending_bot and not human_is_current %} bot-active{% elif has_pending_bot %} bot-active{% endif %}" dir="ltr" role="application" aria-label="Chkobba table">
+<div class="board{% if human_is_current and not round_over and not has_pending_bot %} player-active{% elif not round_over and not has_pending_bot and not human_is_current %} bot-active{% elif has_pending_bot %} bot-active{% endif %}" dir="ltr" role="application" aria-label="{{ _('table.label') }}">
 
     <!-- ── Turn announcement (screen-reader only) ── -->
     <div id="turn-announce" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
     <!-- ── Opponent Zone ── -->
-    <div class="zone opp-zone" aria-label="Opponent zone">
+    <div class="zone opp-zone" aria-label="{{ _('table.opp_zone') }}">
         <div class="zone-hand-row">
             <div class="zone-side zone-side-opp">
                 <div class="zone-identity">
@@ -252,31 +252,31 @@
                     </div>
                     {% endif %}
                     <span class="zone-name opp-name">
-                        <span class="bot-mood" title="Bot mood">{{ bot_mood }}</span>
+                        <span class="bot-mood" title="{{ _('table.bot_mood') }}">{{ bot_mood }}</span>
                         <span class="zone-display-name">{{ bot_name }}</span>
-                        <span class="bot-tag">Bot</span>
+                        <span class="bot-tag">{{ _('common.bot') }}</span>
                     </span>
                     <span class="zone-stats"><span class="chk-star">{{ bot_chkobbas }}✦</span></span>
                     <span class="zone-status">
                         {% if opp_first_js_deal|default(false) %}
                         {% elif not human_is_current and not round_over and not has_pending_bot %}
-                            <span class="badge thinking">Thinking…</span>
+                            <span class="badge thinking">{{ _('game.thinking_badge') }}</span>
                         {% elif has_pending_bot %}
-                            <span class="badge thinking">Playing…</span>
+                            <span class="badge thinking">{{ _('game.playing_badge') }}</span>
                         {% endif %}
                     </span>
                 </div>
             </div>
             <div class="zone-cards init-hidden" id="bot-cards">
                 {% if opp_first_js_deal|default(false) %}
-                <span class="zone-empty">No cards</span>
+                <span class="zone-empty">{{ _('table.no_cards') }}</span>
                 {% else %}
                 {% set hidden_count = (bot_hand_count - 1) if (has_pending_bot and pending_bot_played_card) else bot_hand_count %}
                 {% for _ in range([hidden_count, 0] | max) %}<div class="card card-back"></div>{% endfor %}
                 {% if has_pending_bot and pending_bot_played_card %}
                     <div class="card bot-capture-card {% if '♥' in pending_bot_played_card or '♦' in pending_bot_played_card %}red-suit{% endif %}">{{ pending_bot_played_card }}</div>
                 {% endif %}
-                {% if bot_hand_count == 0 and not has_pending_bot %}<span class="zone-empty">No cards</span>{% endif %}
+                {% if bot_hand_count == 0 and not has_pending_bot %}<span class="zone-empty">{{ _('table.no_cards') }}</span>{% endif %}
                 {% endif %}
             </div>
             {% set cap_layers = 5 if bot_captured_count >= 20 else (4 if bot_captured_count >= 12 else (3 if bot_captured_count >= 5 else (2 if bot_captured_count >= 2 else (1 if bot_captured_count >= 1 else 0)))) %}
@@ -293,7 +293,7 @@
         <div class="felt-logo" aria-hidden="true"></div>
         <div class="felt-cards" id="table-cards">
             {% if opp_first_js_deal|default(false) %}
-                <p class="felt-empty">No cards on the table</p>
+                <p class="felt-empty">{{ _('table.empty') }}</p>
             {% elif table_slots and (table_slots | map(attribute='card') | select | list) %}
                 {% for i in range(0, table_slots | length, 2) %}
                     {% set col_idx = i // 2 %}
@@ -321,7 +321,7 @@
                     {% endif %}
                 {% endfor %}
             {% else %}
-                <p class="felt-empty">No cards on the table</p>
+                <p class="felt-empty">{{ _('table.empty') }}</p>
             {% endif %}
         </div>
         <div class="deck-badge" aria-label="{{ deck_remaining }} cards in deck">
@@ -335,24 +335,24 @@
     </div>
 
     <!-- ── Player Zone ── -->
-    <div class="zone player-zone{% if human_is_current and not round_over and not has_pending_bot %} your-turn{% endif %}" aria-label="Your zone">
+    <div class="zone player-zone{% if human_is_current and not round_over and not has_pending_bot %} your-turn{% endif %}" aria-label="{{ _('table.your_zone') }}">
         <div class="zone-hand-row">
             {% set cap_layers = 5 if human_captured_count >= 20 else (4 if human_captured_count >= 12 else (3 if human_captured_count >= 5 else (2 if human_captured_count >= 2 else (1 if human_captured_count >= 1 else 0)))) %}
             <div class="cap-pile" id="player-cap">
                 {% for _ in range(cap_layers) %}<div class="card card-back pile-card"></div>{% endfor %}
                 {% if human_captured_count > 0 %}<span class="cap-count" aria-hidden="true">{{ human_captured_count }}</span>{% endif %}
-                <span class="sr-only">{{ human_captured_count }} cards captured</span>
+                <span class="sr-only">{{ _('table.captured_sr', count=human_captured_count) }}</span>
             </div>
             <div class="zone-cards init-hidden" id="hand-cards">
                 {% if opp_first_js_deal|default(false) %}
-                    <span class="zone-empty">No cards</span>
+                    <span class="zone-empty">{{ _('table.no_cards') }}</span>
                 {% elif human_hand %}
                     {% for card in human_hand %}
                     <div class="card hand-card {% if '♥' in card or '♦' in card %}red-suit{% endif %}{% if human_is_current and not round_over and not has_pending_bot %} selectable{% endif %}"
                         data-hand-index="{{ loop.index0 }}" data-card-str="{{ card }}">{{ card }}</div>
                     {% endfor %}
                 {% else %}
-                    <span class="zone-empty">No cards</span>
+                    <span class="zone-empty">{{ _('table.no_cards') }}</span>
                 {% endif %}
             </div>
             <div class="zone-side zone-side-player">
@@ -366,7 +366,7 @@
                     <span class="zone-stats"><span class="chk-star">{{ human_chkobbas }}✦</span></span>
                     <span class="zone-status">
                         {% if human_is_current and not round_over and not has_pending_bot %}
-                            <span class="badge your-turn-badge">Your turn</span>
+                            <span class="badge your-turn-badge">{{ _('game.your_turn') }}</span>
                         {% endif %}
                     </span>
                 </div>
@@ -379,15 +379,15 @@
          aria-labelledby="cut-choice-title"
          style="display:{% if awaiting_cut_choice|default(false) %}flex{% else %}none{% endif %};">
         <div class="cut-choice-panel">
-            <h2 id="cut-choice-title" class="cut-choice-title">Deck cut</h2>
+            <h2 id="cut-choice-title" class="cut-choice-title">{{ _('cut.title') }}</h2>
             {% if awaiting_cut_choice|default(false) and is_opening_cutter|default(false) and cut_card %}
             <div id="cut-card-display" class="card cut-card-display {% if '♥' in cut_card or '♦' in cut_card %}red-suit{% endif %}">{{ cut_card }}</div>
             <div class="cut-choice-actions">
-                <button type="button" class="btn-deal" id="cut-keep-btn" data-keep="true">Keep in hand</button>
-                <button type="button" class="btn-deal btn-secondary" id="cut-discard-btn" data-keep="false">Put on table</button>
+                <button type="button" class="btn-deal" id="cut-keep-btn" data-keep="true">{{ _('cut.keep') }}</button>
+                <button type="button" class="btn-deal btn-secondary" id="cut-discard-btn" data-keep="false">{{ _('cut.discard') }}</button>
             </div>
             {% elif awaiting_cut_choice|default(false) %}
-            <p class="cut-choice-wait">Waiting for the dealer to reveal the cut…</p>
+            <p class="cut-choice-wait">{{ _('cut.wait_reveal') }}</p>
             {% endif %}
         </div>
     </div>
@@ -398,7 +398,7 @@
 <div class="last-move-window" id="last-move-window" style="display:none" aria-live="polite"></div>
 
 {% set sp_chat = false %}
-{% set sp_them = bot_name|default('Bot') %}
+{% set sp_them = bot_name or _('common.bot') %}
 {% include 'partials/side_panels.html' %}
 
 </div><!-- /game-shell -->
@@ -429,14 +429,14 @@
 <div class="notebook-overlay">
     <div class="notebook-card">
 
-        <div class="nb-title">Scoring! — Chkobba</div>
-        <div class="nb-subtitle">round results</div>
+        <div class="nb-title">{{ _('roundover.title') }}</div>
+        <div class="nb-subtitle">{{ _('roundover.subtitle') }}</div>
 
         {% include 'partials/scorecard_body.html' %}
-        <p class="nb-match">Match running total: {{ match_scores[0] }} – {{ match_scores[1] }}</p>
+        <p class="nb-match">{{ _('roundover.match_total', a=match_scores[0], b=match_scores[1]) }}</p>
 
         <div class="nb-continue">
-            <a href="/?next_round=1" class="btn-stamp" style="text-decoration:none">Next Round →</a>
+            <a href="/?next_round=1" class="btn-stamp" style="text-decoration:none">{{ _('roundover.next_round') }}</a>
         </div>
 
     </div>
@@ -449,24 +449,24 @@
     <div class="notebook-card">
         {% if match_winner == 0 %}
             <div class="nb-badge win">{{ icon('trophy', 40) }}</div>
-            <div class="nb-title">You Win!</div>
+            <div class="nb-title">{{ _('matchover.you_win') }}</div>
             <script>window.addEventListener('load', function(){ if(window.ChkAnim) window.ChkAnim.matchWinCelebration(); });</script>
         {% elif match_winner == 1 %}
             <div class="nb-badge">{{ icon('robot', 40) }}</div>
-            <div class="nb-title">{{ bot_name }} Wins</div>
+            <div class="nb-title">{{ _('matchover.name_wins', name=bot_name or _('common.opponent')) }}</div>
         {% else %}
             <div class="nb-badge">{{ icon('tie', 40) }}</div>
-            <div class="nb-title">It's a Tie</div>
+            <div class="nb-title">{{ _('matchover.tie') }}</div>
         {% endif %}
-        <div class="nb-subtitle">match over</div>
+        <div class="nb-subtitle">{{ _('matchover.subtitle') }}</div>
         {% if round_breakdown %}
         {% include 'partials/scorecard_body.html' %}
         {% endif %}
-        <p class="nb-final">Final score <b>{{ match_scores[0] }} – {{ match_scores[1] }}</b></p>
+        <p class="nb-final">{{ _('matchover.final_score') }} <b>{{ match_scores[0] }} – {{ match_scores[1] }}</b></p>
         <div class="nb-continue">
             <form action="{{ url_for('restart') }}" method="post" class="inl">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <button class="btn-stamp">Play Again</button>
+                <button class="btn-stamp">{{ _('matchover.play_again') }}</button>
             </form>
         </div>
     </div>
@@ -761,7 +761,7 @@ function predictPlay(state, handIdx, tableIdxs){
         pending_bot_captured_indices: [], pending_bot_is_chkobba: false,
         match_scores:       state.match_scores ? state.match_scores.slice() : [0,0],
         bot_mood:           state.bot_mood  || '😐',
-        bot_name:           state.bot_name  || 'Bot',
+        bot_name:           state.bot_name  || t('common.bot'),
         bot_hand_count:     state.bot_hand_count,
         bot_captured_count: state.bot_captured_count,
         bot_chkobbas:       state.bot_chkobbas,
@@ -820,9 +820,9 @@ function onServerConfirm(serverState){
     _stashPendingPlayFromState(serverState);
     if(serverState.pending_bot_is_capture){ _stashBotCaptureTable(serverState); _armBotCaptureFlyPending(); }
     var hint = document.getElementById('selection-hint');
-    if(hint) hint.textContent = 'Bot is playing…';
+    if(hint) hint.textContent = t('game.is_playing', { name: serverState.bot_name || t('common.bot') });
     var bSt = document.querySelector('.opp-zone .zone-status');
-    if(bSt) bSt.innerHTML = '<span class="badge thinking">Playing…</span>';
+    if(bSt) bSt.innerHTML = '<span class="badge thinking">'+t('game.playing_badge')+'</span>';
     _botRevealPipelineActive = true;
     _ensureBotPendingCardDom(serverState);
     revealBotPendingCard(serverState.pending_bot_played_card, function(){
@@ -1148,13 +1148,14 @@ function resumeBotPendingAfterZoneAnim(fallbackSt, opts){
     _ensureBotPendingCardDom(live);
     var hintEl = document.getElementById('selection-hint');
     if(hintEl && !live.awaiting_cut_choice){
-        if(live.has_pending_bot) hintEl.textContent = 'Bot is playing…';
-        else hintEl.textContent = !live.human_is_current ? 'Bot is thinking…' : '';
+        var liveBot = { name: live.bot_name || t('common.bot') };
+        if(live.has_pending_bot) hintEl.textContent = t('game.is_playing', liveBot);
+        else hintEl.textContent = !live.human_is_current ? t('game.is_thinking', liveBot) : '';
     }
     var bStEl = document.querySelector('.opp-zone .zone-status');
     if(bStEl && !live.awaiting_cut_choice){
-        if(live.has_pending_bot) bStEl.innerHTML = '<span class="badge thinking">Playing…</span>';
-        else if(!live.human_is_current) bStEl.innerHTML = '<span class="badge thinking">Thinking…</span>';
+        if(live.has_pending_bot) bStEl.innerHTML = '<span class="badge thinking">'+t('game.playing_badge')+'</span>';
+        else if(!live.human_is_current) bStEl.innerHTML = '<span class="badge thinking">'+t('game.thinking_badge')+'</span>';
         else bStEl.innerHTML = '';
     }
     var playCard = live.pending_bot_played_card ||
@@ -1231,7 +1232,7 @@ function animateBotCapture(st){
         if(st.pending_bot_is_chkobba && window.chkobbaAnimation){
             capEls.forEach(function(e){ e.classList.add('chkobba-glow'); });
             if(window.showCommentaryToast && window.toastsEnabled && window.toastsEnabled())
-                window.showCommentaryToast('Mabrouk! \uD83C\uDF89');
+                window.showCommentaryToast({ key: 'commentary.chkobba_mine' });
             var felt = document.querySelector('.felt-cards') || document.querySelector('.felt');
             setTimeout(function(){
                 window.chkobbaAnimation(felt || document.body, doAjaxFly);
@@ -1346,7 +1347,7 @@ function runSocketCaptureFly(data){
     var isMine = data.seat === mySeat;
 
     if(data.is_chkobba && window.showCommentaryToast && window.toastsEnabled && window.toastsEnabled())
-        window.showCommentaryToast('Mabrouk! \uD83C\uDF89');
+        window.showCommentaryToast({ key: 'commentary.chkobba_mine' });
 
     if(isMine){
         if(!_pendingCaptureEls || !_pendingCaptureEls.length) return;
@@ -1446,16 +1447,16 @@ function updateTurnAnnounce(st, human){
     if(!el) return;
     if(st.awaiting_cut_choice){
         el.textContent = st.is_opening_cutter
-            ? 'Choose keep or discard for the cut card.'
-            : 'Waiting for the cut choice.';
+            ? t('cut.choose_sr')
+            : t('cut.wait_sr');
     } else if(st.round_over || st.match_over){
         el.textContent = '';
     } else if(human){
-        el.textContent = 'Your turn.';
+        el.textContent = t('game.your_turn_sr');
     } else if(st.has_pending_bot){
-        el.textContent = 'Bot is playing.';
+        el.textContent = t('game.is_playing_sr', { name: st.bot_name || t('common.bot') });
     } else {
-        el.textContent = 'Bot is thinking.';
+        el.textContent = t('game.is_thinking_sr', { name: st.bot_name || t('common.bot') });
     }
 }
 
@@ -1510,14 +1511,14 @@ function renderLastMoveWindow(st){
     // since in solo it plays right after you).
     var changed = false;
     if(botChanged && st.last_bot_action && st.last_bot_action.played){
-        _lmwLatest = { who: (st.bot_name || 'Bot'), cls: 'lmw-bot', action: st.last_bot_action }; changed = true;
+        _lmwLatest = { who: (st.bot_name || t('common.bot')), mine: false, cls: 'lmw-bot', action: st.last_bot_action }; changed = true;
     } else if(youChanged && st.last_human_action && st.last_human_action.played){
-        _lmwLatest = { who: 'You', cls: 'lmw-you', action: st.last_human_action }; changed = true;
+        _lmwLatest = { who: '', mine: true, cls: 'lmw-you', action: st.last_human_action }; changed = true;
     } else if(!_lmwLatest){
         if(st.last_bot_action && st.last_bot_action.played)
-            { _lmwLatest = { who: (st.bot_name || 'Bot'), cls: 'lmw-bot', action: st.last_bot_action }; changed = true; }
+            { _lmwLatest = { who: (st.bot_name || t('common.bot')), mine: false, cls: 'lmw-bot', action: st.last_bot_action }; changed = true; }
         else if(st.last_human_action && st.last_human_action.played)
-            { _lmwLatest = { who: 'You', cls: 'lmw-you', action: st.last_human_action }; changed = true; }
+            { _lmwLatest = { who: '', mine: true, cls: 'lmw-you', action: st.last_human_action }; changed = true; }
     }
     if(!_lmwLatest || !_lmwLatest.action || !_lmwLatest.action.played){
         el.style.display = 'none'; el.innerHTML = ''; return;
@@ -1527,12 +1528,14 @@ function renderLastMoveWindow(st){
     if(!changed) return;
     var a = _lmwLatest.action;
     var capHtml = (a.captured && a.captured.length)
-        ? '<div class="lmw-sep">captured</div><div class="lmw-cards lmw-cap">'+a.captured.map(_lmwCardHtml).join('')+'</div>'
+        ? '<div class="lmw-sep">'+t('lastmove.captured')+'</div><div class="lmw-cards lmw-cap">'+a.captured.map(_lmwCardHtml).join('')+'</div>'
         : '';
     el.className = 'last-move-window ' + _lmwLatest.cls;
     el.classList.remove('lmw-hide');
-    el.innerHTML = '<div class="lmw-head"><span class="lmw-who">'+_lmwLatest.who+'</span> played</div>'+
+    el.innerHTML = '<div class="lmw-head"></div>'+
                    '<div class="lmw-cards">'+_lmwCardHtml(a.played)+'</div>'+capHtml;
+    el.querySelector('.lmw-head').textContent = _lmwLatest.mine ? t('lastmove.you_played')
+                                                                : t('lastmove.played', { name: _lmwLatest.who });
     el.style.display = 'none';   // force the pop-in animation to replay
     void el.offsetWidth;
     el.style.display = '';
@@ -1816,16 +1819,16 @@ function updateCutOverlay(st){
     if(st.is_opening_cutter && st.cut_card){
         _lastSeenCutCard = st.cut_card;
         var red=(/[♥♦]/).test(st.cut_card)?' red-suit':'';
-        panel.innerHTML='<h2 id="cut-choice-title" class="cut-choice-title">Deck cut</h2>'+
+        panel.innerHTML='<h2 id="cut-choice-title" class="cut-choice-title">'+t('cut.title')+'</h2>'+
             '<div id="cut-card-display" class="card cut-card-display'+red+'">'+_escapeCutHtml(st.cut_card)+'</div>'+
             '<div class="cut-choice-actions">'+
-            '<button type="button" class="btn-deal" id="cut-keep-btn">Keep in hand</button>'+
-            '<button type="button" class="btn-deal btn-secondary" id="cut-discard-btn">Put on table</button></div>';
+            '<button type="button" class="btn-deal" id="cut-keep-btn">'+t('cut.keep')+'</button>'+
+            '<button type="button" class="btn-deal btn-secondary" id="cut-discard-btn">'+t('cut.discard')+'</button></div>';
         var cd=document.getElementById('cut-card-display'); if(cd) enhance(cd);
         bindCutChoiceButtons();
     } else {
-        panel.innerHTML='<h2 class="cut-choice-title">Deck cut</h2>'+
-            '<p class="cut-choice-wait">Waiting for your opponent to finish the cut.</p>';
+        panel.innerHTML='<h2 class="cut-choice-title">'+t('cut.title')+'</h2>'+
+            '<p class="cut-choice-wait">'+t('cut.wait_opponent')+'</p>';
     }
 }
 function bindCutChoiceButtons(){
@@ -2004,9 +2007,9 @@ function applyState(st, snap, prevState){
     var bc=document.getElementById('bot-cards');
     if(oppOpensFirstDeal && !_isDealing){
         document.documentElement.classList.remove('chk-opp-first-boot');
-        if(tc) tc.innerHTML='<p class="felt-empty">No cards on the table</p>';
-        if(hc) hc.innerHTML='<span class="zone-empty">No cards</span>';
-        if(bc) bc.innerHTML='<span class="zone-empty">No cards</span>';
+        if(tc) tc.innerHTML='<p class="felt-empty">'+t('table.empty')+'</p>';
+        if(hc) hc.innerHTML='<span class="zone-empty">'+t('table.no_cards')+'</span>';
+        if(bc) bc.innerHTML='<span class="zone-empty">'+t('table.no_cards')+'</span>';
     }
 
     // Board classes
@@ -2031,8 +2034,8 @@ function applyState(st, snap, prevState){
     var bStatus=document.querySelector('.opp-zone .zone-status');
     if(bStatus){
         if(oppOpensFirstDeal && !st.awaiting_cut_choice) bStatus.innerHTML='';
-        else if(st.has_pending_bot) bStatus.innerHTML='<span class="badge thinking">Playing…</span>';
-        else if(!st.human_is_current) bStatus.innerHTML='<span class="badge thinking">Thinking…</span>';
+        else if(st.has_pending_bot) bStatus.innerHTML='<span class="badge thinking">'+t('game.playing_badge')+'</span>';
+        else if(!st.human_is_current) bStatus.innerHTML='<span class="badge thinking">'+t('game.thinking_badge')+'</span>';
         else bStatus.innerHTML='';
     }
 
@@ -2064,17 +2067,18 @@ function applyState(st, snap, prevState){
     var pCap=document.getElementById('player-cap');
     if(pCap) pCap.innerHTML=buildCapPile(st.human_captured_count);
     var pStatus=document.querySelector('.player-zone .zone-status');
-    if(pStatus) pStatus.innerHTML=human?'<span class="badge your-turn-badge">Your turn</span>':'';
+    if(pStatus) pStatus.innerHTML=human?'<span class="badge your-turn-badge">'+t('game.your_turn')+'</span>':'';
 
     // Hint bar
     var hint=document.getElementById('selection-hint');
     if(hint){
         if(st.awaiting_cut_choice){
-            hint.textContent=st.is_opening_cutter?'Choose: keep the cut card in hand or place it on the table.':'Waiting for the dealer to finish the cut…';
+            hint.textContent=st.is_opening_cutter?t('cut.choose_hint'):t('cut.wait_dealer');
         } else {
-            if(oppOpensFirstDeal) hint.textContent='Dealing cards…';
-            else hint.textContent=st.has_pending_bot?'Bot is playing…':
-                (!st.human_is_current?'Bot is thinking…':'');
+            var stBot={ name: st.bot_name || t('common.bot') };
+            if(oppOpensFirstDeal) hint.textContent=t('game.dealing');
+            else hint.textContent=st.has_pending_bot?t('game.is_playing', stBot):
+                (!st.human_is_current?t('game.is_thinking', stBot):'');
         }
     }
     updateTurnAnnounce(st, human);
@@ -2522,8 +2526,8 @@ function attachListeners(_captureMapIgnored){
         if(_selHand===null){_valid=false;sync();return;}
         var arr=Array.from(_selTable);
         _valid=Boolean(findMatch(_selHand,arr)); sync();
-        if(_valid) tip(arr.length===0?'Playing to the table…':'Valid capture — tap a highlighted card or Play');
-        else      tip(arr.length===0?'Choose what to take':'Now tap the rest of that group');
+        if(_valid) tip(arr.length===0?t('select.playing_to_table'):t('select.valid_capture'));
+        else      tip(arr.length===0?t('select.choose'):t('select.rest_of_group'));
         window.ChkCapture.narrow(arr);
     }
     function submitMove(){
@@ -2545,7 +2549,7 @@ function attachListeners(_captureMapIgnored){
         reset(); _selHand=idx; _selHandEl=card; card.classList.add('selected');
         var opts=(_captureOptsForHand(idx, card)||[]).filter(function(o){return o.is_capture;});
         if(opts.length===0){
-            _valid=true; _selTable.clear(); sync(); tip('Playing to the table…');
+            _valid=true; _selTable.clear(); sync(); tip(t('select.playing_to_table'));
             playCard(parseInt(idx,10),[],card,null,false,false);
             return;
         }
@@ -2556,7 +2560,7 @@ function attachListeners(_captureMapIgnored){
             document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').forEach(function(c){
                 if(_selTable.has(parseInt(c.dataset.tableIndex,10))) c.classList.add('selected');
             });
-            _valid=true; sync(); tip('Playing move…');
+            _valid=true; sync(); tip(t('select.playing_move'));
             submitMove();
             return;
         }
@@ -2567,7 +2571,7 @@ function attachListeners(_captureMapIgnored){
             document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').forEach(function(c){
                 c.classList.toggle('selected',_selTable.has(parseInt(c.dataset.tableIndex,10)));
             });
-            _valid=true; sync(); tip('Playing move…');
+            _valid=true; sync(); tip(t('select.playing_move'));
             submitMove();
         });
         refresh();
@@ -2576,14 +2580,14 @@ function attachListeners(_captureMapIgnored){
         if(!_canHumanPlay()) return;
         var card=e.target.closest('.table-card.selectable');
         if(!card) return;
-        if(_selHand===null){tip('Tap a card in your hand first');return;}
-        if(!card.classList.contains('valid-capture')){tip('Not part of a valid capture');return;}
+        if(_selHand===null){tip(t('select.hand_first'));return;}
+        if(!card.classList.contains('valid-capture')){tip(t('select.not_valid'));return;}
         var idx=parseInt(card.dataset.tableIndex,10);
         if(_selTable.has(idx)){_selTable.delete(idx);card.classList.remove('selected');}
         else{_selTable.add(idx);card.classList.add('selected');}
         refresh();
         if(_valid){
-            window.ChkCapture.hide(); tip('Playing move…');
+            window.ChkCapture.hide(); tip(t('select.playing_move'));
             submitMove();
         }
     });
@@ -2616,12 +2620,12 @@ function attachListeners(_captureMapIgnored){
 
     if(oppOpensFirstInit){
         var tcE0 = document.getElementById('table-cards'), hcE0 = document.getElementById('hand-cards'), bcE0 = document.getElementById('bot-cards');
-        if(tcE0) tcE0.innerHTML = '<p class="felt-empty">No cards on the table</p>';
-        if(hcE0) hcE0.innerHTML = '<span class="zone-empty">No cards</span>';
-        if(bcE0) bcE0.innerHTML = '<span class="zone-empty">No cards</span>';
+        if(tcE0) tcE0.innerHTML = '<p class="felt-empty">'+t('table.empty')+'</p>';
+        if(hcE0) hcE0.innerHTML = '<span class="zone-empty">'+t('table.no_cards')+'</span>';
+        if(bcE0) bcE0.innerHTML = '<span class="zone-empty">'+t('table.no_cards')+'</span>';
         document.documentElement.classList.add('chk-opp-first-boot');
         var hint0 = document.getElementById('selection-hint');
-        if(hint0) hint0.textContent = 'Dealing cards…';
+        if(hint0) hint0.textContent = t('game.dealing');
         var bSt0 = document.querySelector('.opp-zone .zone-status');
         if(bSt0) bSt0.innerHTML = '';
     }
@@ -2739,10 +2743,10 @@ document.addEventListener('DOMContentLoaded', function(){
         var hint = document.getElementById('selection-hint');
         var eng = window._gameEngine;
         var st = eng && eng.getState ? eng.getState() : null;
-        var botName = (st && st.bot_name) || 'Bot';
-        if(hint) hint.textContent = botName + ' is thinking\u2026';
+        var botName = (st && st.bot_name) || t('common.bot');
+        if(hint) hint.textContent = t('game.is_thinking', { name: botName });
         var bSt = document.querySelector('.opp-zone .zone-status');
-        if(bSt) bSt.innerHTML = '<span class="badge thinking">Thinking…</span>';
+        if(bSt) bSt.innerHTML = '<span class="badge thinking">'+t('game.thinking_badge')+'</span>';
     });
 
     window.Game.on('cards_captured', function(data){
@@ -2910,7 +2914,7 @@ document.addEventListener('DOMContentLoaded', function(){
         enabled = on;
         window.ChkAudio.setMuted(!on);
         var btn = document.getElementById('sound-btn');
-        if(btn) btn.title = on ? 'Mute background sounds' : 'Enable background sounds';
+        if(btn) btn.title = t(on ? 'sound.ambient_mute' : 'sound.ambient_enable');
         var slider = document.getElementById('sound-slider');
         if(slider) slider.disabled = !on;
         if(on){ startAll(); } else { stopAll(); }
@@ -2942,7 +2946,7 @@ document.addEventListener('DOMContentLoaded', function(){
         var toastBtn = document.getElementById('toast-toggle-btn');
         if(btn){
             updateSoundIcon();
-            btn.title = enabled ? 'Mute background sounds' : 'Enable background sounds';
+            btn.title = t(enabled ? 'sound.ambient_mute' : 'sound.ambient_enable');
             btn.addEventListener('click', function(e){
                 e.stopPropagation();
                 setEnabled(!enabled);
@@ -2960,13 +2964,13 @@ document.addEventListener('DOMContentLoaded', function(){
         if(toastBtn){
             var toastsOn = localStorage.getItem('chk_toasts') !== 'off';
             toastBtn.style.opacity = toastsOn ? '1' : '.35';
-            toastBtn.title = toastsOn ? 'Commentary ON — click to mute' : 'Commentary OFF — click to enable';
+            toastBtn.title = t(toastsOn ? 'sound.commentary_on' : 'sound.commentary_off');
             toastBtn.addEventListener('click', function(e){
                 e.stopPropagation();
                 toastsOn = !toastsOn;
                 localStorage.setItem('chk_toasts', toastsOn ? 'on' : 'off');
                 toastBtn.style.opacity = toastsOn ? '1' : '.35';
-                toastBtn.title = toastsOn ? 'Commentary ON — click to mute' : 'Commentary OFF — click to enable';
+                toastBtn.title = t(toastsOn ? 'sound.commentary_on' : 'sound.commentary_off');
             });
         }
 
@@ -3041,9 +3045,9 @@ document.addEventListener('DOMContentLoaded', function(){
             apply();
         });
         wireSeg(card('practice').querySelector('.seg-diff'), 'data-diff', 'diff');
-        wireSeg(card('friends').querySelector('[aria-label="Target score"]'), 'data-target', 'friendsTarget');
-        wireSeg(card('practice').querySelector('[aria-label="Target score"]'), 'data-target', 'practiceTarget');
-        wireSeg(card('practice').querySelector('[aria-label="First to play"]'), 'data-opener', 'opener');
+        wireSeg(card('friends').querySelector('[data-seg="target"]'), 'data-target', 'friendsTarget');
+        wireSeg(card('practice').querySelector('[data-seg="target"]'), 'data-target', 'practiceTarget');
+        wireSeg(card('practice').querySelector('[data-seg="opener"]'), 'data-opener', 'opener');
         save();
 
         // Gear: the card's settings cover the card until "Done".
@@ -3076,22 +3080,22 @@ document.addEventListener('DOMContentLoaded', function(){
         // Play online 1v1: matchmaking (the waiting screen handles the queue).
         // The waiting player's room sets the target, so there is no setting here.
         findBtn.addEventListener('click', function(){
-            busy(findBtn, 'Searching\u2026');
+            busy(findBtn, t('home.online.searching'));
             doPost('/api/rooms/quickmatch', {target_score: 11})
             .then(function(d){
                 if(d.room_id) window.location.href = '/play/' + d.room_id;
-                else{ idle(findBtn); alert(d.error || 'Could not find a game.'); }
+                else{ idle(findBtn); alert(ChkI18n.err(d.error || 'find_game_failed')); }
             }).catch(function(){ idle(findBtn); });
         });
 
         // Play with friends 1v1: a private room; its waiting screen has the link
         // (copy, WhatsApp) and the host's options.
         roomBtn.addEventListener('click', function(){
-            busy(roomBtn, 'Creating\u2026');
+            busy(roomBtn, t('common.creating'));
             doPost('/api/rooms/invite', {target_score: +pref.friendsTarget})
             .then(function(d){
                 if(d.room_id) window.location.href = '/play/' + d.room_id;
-                else{ idle(roomBtn); alert(d.error || 'Could not create a room.'); }
+                else{ idle(roomBtn); alert(ChkI18n.err(d.error || 'create_room_failed')); }
             }).catch(function(){ idle(roomBtn); });
         });
 
@@ -3101,7 +3105,7 @@ document.addEventListener('DOMContentLoaded', function(){
             f.target_score.value = pref.practiceTarget;
             f.bot_difficulty.value = pref.diff;
             if(f.opening_mode) f.opening_mode.value = pref.opener;
-            busy(startBtn, 'Dealing\u2026');
+            busy(startBtn, t('home.practice.dealing'));
             f.submit();
         });
 
@@ -3113,13 +3117,11 @@ document.addEventListener('DOMContentLoaded', function(){
     }
 
     // ── Players online: refresh every 30 s ─────────────────────────────────
-    var onlineEl = document.getElementById('online-count');
+    var onlineEl = document.getElementById('online-label');
     if(onlineEl){
         setInterval(function(){
             fetch('/api/online').then(function(r){ return r.json(); }).then(function(d){
-                onlineEl.textContent = d.online;
-                var l = document.getElementById('online-label');
-                if(l) l.textContent = (d.online === 1 ? 'player' : 'players') + ' online';
+                onlineEl.innerHTML = t('home.online_html', { count: +d.online || 0 });
             }).catch(function(){});
         }, 30000);
     }

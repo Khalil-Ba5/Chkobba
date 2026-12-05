@@ -71,7 +71,7 @@
       $('qc-cards-' + side).textContent = (d.cards && d.cards[i]) || 0;
       $('qc-chk-' + side).textContent = (d.chkobbas && d.chkobbas[i]) || 0;
     });
-    $('qc-target').textContent = 'First to ' + target + ' points';
+    $('qc-target').textContent = t('panels.first_to', { count: target });
     if (d.opp) $('qc-name-opp').textContent = d.opp;
   }
 
@@ -108,9 +108,11 @@
   function move(who, a, mine) {
     if (!a || !a.played) return;
     var chk = a.chkobba || a.is_chkobba;
+    // Your moves and theirs are separate texts: verbs agree with the subject.
+    var k = mine ? 'moves.mine.' : 'moves.theirs.';
     var text = (a.captured && a.captured.length)
-      ? 'took ' + a.captured.join(' ') + ' with ' + a.played + (chk ? ' — Chkobba!' : '')
-      : 'played ' + a.played;
+      ? t(k + (chk ? 'took_chkobba' : 'took'), { cards: a.captured.join(' '), card: a.played })
+      : t(k + 'played', { card: a.played });
     add('qc-moves', who, text, mine);
   }
 
@@ -134,7 +136,7 @@
       var key = a && a.played ? a.played + ':' + (a.captured || []).join() : '';
       if (!key || key === seen[side]) return;
       seen[side] = key;
-      move(side === 'you' ? 'You' : (st.bot_name || 'Bot'),
+      move(side === 'you' ? t('common.you') : (st.bot_name || t('common.bot')),
            { played: a.played, captured: a.captured, chkobba: swept }, side === 'you');
     });
     setTimeout(place, 60);
@@ -144,7 +146,7 @@
   function seed(st, oppName) {
     if (!root || !st || seen.seeded) return;
     seen.seeded = true;
-    var rows = [['You', st.last_human_action, true], [oppName, st.last_bot_action, false]];
+    var rows = [[t('common.you'), st.last_human_action, true], [oppName, st.last_bot_action, false]];
     if (st.last_played_by === 'human') rows.reverse();
     rows.forEach(function (r) { if (r[1] && r[1].played) move(r[0], r[1], r[2]); });
   }

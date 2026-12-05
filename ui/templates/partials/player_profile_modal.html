@@ -1,37 +1,37 @@
 {# Opponent profile popup — 1v1 online human opponents only #}
-<div id="player-profile-modal" class="player-profile-backdrop" role="dialog" aria-modal="true" aria-label="Player profile" hidden>
+<div id="player-profile-modal" class="player-profile-backdrop" role="dialog" aria-modal="true" aria-label="{{ _('player_card.label') }}" hidden>
     <div class="player-profile-box" role="document">
-        <button type="button" class="player-profile-close" id="player-profile-close" aria-label="Close">&times;</button>
+        <button type="button" class="player-profile-close" id="player-profile-close" aria-label="{{ _('common.close') }}">&times;</button>
         <div class="player-profile-head">
             <div id="player-profile-avatar" class="player-profile-avatar-slot"></div>
             <div class="player-profile-head-text">
-                <h2 id="player-profile-name" class="player-profile-name">Player</h2>
-                <p id="player-profile-subtitle" class="player-profile-subtitle">Head-to-head</p>
+                <h2 id="player-profile-name" class="player-profile-name">{{ _('common.player') }}</h2>
+                <p id="player-profile-subtitle" class="player-profile-subtitle">{{ _('player_card.head_to_head') }}</p>
             </div>
         </div>
         <div id="player-profile-stats" class="player-profile-stats" hidden>
             <div class="player-profile-stat">
                 <span class="player-profile-stat-val" id="player-profile-winrate">—</span>
-                <span class="player-profile-stat-lbl" id="player-profile-winrate-lbl">Your win rate vs them</span>
+                <span class="player-profile-stat-lbl" id="player-profile-winrate-lbl"></span>
             </div>
             <div class="player-profile-stat">
                 <span class="player-profile-stat-val" id="player-profile-record">0–0</span>
-                <span class="player-profile-stat-lbl" id="player-profile-record-lbl">Games together (draws)</span>
+                <span class="player-profile-stat-lbl" id="player-profile-record-lbl">{{ _('player_card.record_label') }}</span>
             </div>
         </div>
-        <p id="player-profile-h2h-empty" class="player-profile-empty" hidden>No games played together yet.</p>
+        <p id="player-profile-h2h-empty" class="player-profile-empty" hidden>{{ _('player_card.no_games') }}</p>
         <ul id="player-profile-matches" class="player-profile-matches"></ul>
         <p id="player-profile-error" class="player-profile-error" hidden></p>
         <div class="player-profile-actions player-profile-actions-stack" id="player-profile-actions">
-            <button type="button" id="player-profile-friend-btn" class="btn-deal player-profile-friend-btn">Add friend</button>
-            <button type="button" id="player-profile-invite-btn" class="btn-deal player-profile-invite-btn" hidden>Invite to play</button>
+            <button type="button" id="player-profile-friend-btn" class="btn-deal player-profile-friend-btn">{{ _('friends.add') }}</button>
+            <button type="button" id="player-profile-invite-btn" class="btn-deal player-profile-invite-btn" hidden>{{ _('friends.invite_to_play') }}</button>
         </div>
         <p id="player-profile-invite-hint" class="player-profile-invite-hint" hidden>
-            Sends a private game invite — your friend can accept from their screen.
+            {{ _('friends.invite_hint') }}
         </p>
         <div class="player-profile-request-row" id="player-profile-request-row" hidden>
-            <button type="button" id="player-profile-accept-btn" class="btn-deal">Accept friend</button>
-            <button type="button" id="player-profile-decline-btn" class="btn-deal btn-secondary">Decline</button>
+            <button type="button" id="player-profile-accept-btn" class="btn-deal">{{ _('friends.accept_request') }}</button>
+            <button type="button" id="player-profile-decline-btn" class="btn-deal btn-secondary">{{ _('common.decline') }}</button>
         </div>
     </div>
 </div>
@@ -88,9 +88,9 @@
     }
 
     function resultLabel(r){
-        if (r === 'won') return 'Won';
-        if (r === 'lost') return 'Lost';
-        return 'Draw';
+        if (r === 'won') return t('result.won');
+        if (r === 'lost') return t('result.lost');
+        return t('result.draw');
     }
 
     function resultClass(r){
@@ -111,15 +111,15 @@
             friendBtn.classList.remove('is-friend', 'is-pending');
             friendBtn.disabled = false;
             if (currentFriendStatus === 'friends') {
-                friendBtn.textContent = '✓ Friends';
+                friendBtn.textContent = t('friends.are_friends');
                 friendBtn.classList.add('is-friend');
                 friendBtn.disabled = true;
             } else if (currentFriendStatus === 'pending_sent') {
-                friendBtn.textContent = 'Request sent';
+                friendBtn.textContent = t('friends.request_sent');
                 friendBtn.classList.add('is-pending');
                 friendBtn.disabled = true;
             } else {
-                friendBtn.textContent = 'Add friend';
+                friendBtn.textContent = t('friends.add');
             }
         }
         if (inviteBtn) {
@@ -143,7 +143,7 @@
         guestId = (guestId || '').trim();
         if (!guestId || loading) return;
         if (typeof ps !== 'undefined' && ps && ps.guest_id && guestId === ps.guest_id) {
-            showError('That is your profile — use your name in the HUD to edit it.');
+            showError(t('player_card.own_profile'));
             return;
         }
         currentGuestId = guestId;
@@ -153,7 +153,7 @@
         if (listEl) listEl.innerHTML = '';
         if (emptyEl) emptyEl.hidden = true;
         if (statsEl) statsEl.hidden = true;
-        if (nameEl) nameEl.textContent = 'Loading…';
+        if (nameEl) nameEl.textContent = t('common.loading');
         renderAvatar({ avatar_initial: '?', avatar_color: '#888' });
         updateFriendUI();
         modal.hidden = false;
@@ -164,25 +164,25 @@
             .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, data:d}; }); })
             .then(function(res){
                 if (!res.ok) {
-                    showError(res.data.error || 'Could not load profile.');
+                    showError(ChkI18n.err(res.data.error || 'profile_load_failed'));
                     return;
                 }
                 var d = res.data;
                 currentFriendStatus = d.friend_status || (d.is_friend ? 'friends' : 'none');
                 currentRequestId = d.friend_request_id || null;
-                var oppName = d.display_name || 'Player';
+                var oppName = d.display_name || t('common.player');
                 if (nameEl) nameEl.textContent = oppName;
                 if (subtitleEl) {
                     var totalPreview = (d.head_to_head && d.head_to_head.total) || 0;
                     subtitleEl.textContent = totalPreview > 0
-                        ? ('Record vs ' + oppName)
-                        : ('Online player');
+                        ? t('player_card.record_vs', { name: oppName })
+                        : t('player_card.online_player');
                 }
                 if (winrateLbl) {
-                    winrateLbl.textContent = 'Your win rate vs ' + oppName;
+                    winrateLbl.textContent = t('player_card.win_rate_vs', { name: oppName });
                 }
                 if (recordLbl) {
-                    recordLbl.textContent = 'Record together (draws)';
+                    recordLbl.textContent = t('player_card.record_label');
                 }
                 renderAvatar(d);
 
@@ -200,8 +200,8 @@
                             : '—';
                     }
                     if (recordEl) {
-                        recordEl.textContent = (h2h.wins || 0) + '–' + (h2h.losses || 0)
-                            + ' (' + (h2h.draws || 0) + ' draws)';
+                        recordEl.textContent = t('player_card.record_value', {
+                            wins: h2h.wins || 0, losses: h2h.losses || 0, count: h2h.draws || 0 });
                     }
                 }
 
@@ -211,27 +211,28 @@
                     if (recent.length) {
                         var title = document.createElement('li');
                         title.className = 'player-profile-matches-title';
-                        title.textContent = 'Last ' + recent.length + ' games together';
+                        title.textContent = t('player_card.last_games', { count: recent.length });
                         listEl.appendChild(title);
                     }
                     recent.forEach(function(m){
                         var li = document.createElement('li');
                         li.className = 'player-profile-match';
                         var score = (m.my_score != null && m.opp_score != null)
-                            ? ('You ' + m.my_score + ' – ' + m.opp_score + ' ' + oppName) : '—';
+                            ? t('player_card.match_score', { mine: m.my_score, theirs: m.opp_score, name: oppName }) : '—';
                         var date = formatDate(m.ended_at);
-                        var forfeit = m.was_forfeit ? ' · forfeit' : '';
-                        li.innerHTML =
-                            '<span class="player-profile-match-result '+resultClass(m.result)+'">'
-                            + resultLabel(m.result) + '</span>'
-                            + '<span class="player-profile-match-score">' + score + '</span>'
-                            + '<span class="player-profile-match-date">' + date + forfeit + '</span>';
+                        // textContent: the opponent's name is never read as HTML
+                        [['player-profile-match-result ' + resultClass(m.result), resultLabel(m.result)],
+                         ['player-profile-match-score', score],
+                         ['player-profile-match-date', m.was_forfeit ? t('player_card.date_forfeit', { date: date }) : date]
+                        ].forEach(function(c){
+                            var s = document.createElement('span'); s.className = c[0]; s.textContent = c[1]; li.appendChild(s);
+                        });
                         listEl.appendChild(li);
                     });
                 }
                 updateFriendUI();
             })
-            .catch(function(){ showError('Network error.'); })
+            .catch(function(){ showError(ChkI18n.err('network')); })
             .finally(function(){ loading = false; });
     }
 
@@ -276,7 +277,7 @@
             postJson('/api/friends/add', {guest_id: currentGuestId})
             .then(function(res){
                 if (!res.ok) {
-                    showError(res.data.error || 'Could not send request.');
+                    showError(ChkI18n.err(res.data.error || 'request_failed'));
                     friendBtn.disabled = false;
                     return;
                 }
@@ -284,11 +285,11 @@
                 showError('');
                 updateFriendUI();
                 if (window.showCommentaryToast) {
-                    window.showCommentaryToast('Friend request sent');
+                    window.showCommentaryToast(t('friends.request_sent_toast'));
                 }
             })
             .catch(function(){
-                showError('Network error.');
+                showError(ChkI18n.err('network'));
                 friendBtn.disabled = false;
             });
         });
@@ -301,7 +302,7 @@
             postJson('/api/friends/respond', {request_id: currentRequestId, accept: true})
             .then(function(res){
                 if (!res.ok) {
-                    showError(res.data.error || 'Could not accept.');
+                    showError(ChkI18n.err(res.data.error || 'request_failed'));
                     acceptBtn.disabled = false;
                     return;
                 }
@@ -309,10 +310,10 @@
                 currentRequestId = null;
                 showError('');
                 updateFriendUI();
-                if (window.showCommentaryToast) window.showCommentaryToast('You are now friends ✓');
+                if (window.showCommentaryToast) window.showCommentaryToast(t('friends.now_friends'));
                 if (window.reloadLobbyFriendsList) window.reloadLobbyFriendsList();
             })
-            .catch(function(){ showError('Network error.'); acceptBtn.disabled = false; });
+            .catch(function(){ showError(ChkI18n.err('network')); acceptBtn.disabled = false; });
         });
     }
 
@@ -349,12 +350,12 @@
             .then(function(res){
                 inviteBtn.disabled = false;
                 if (!res.ok) {
-                    showError(res.data.error || 'Could not send invite.');
+                    showError(ChkI18n.err(res.data.error || 'invite_failed'));
                     return;
                 }
                 showError('');
                 if (window.showCommentaryToast) {
-                    window.showCommentaryToast('Invite sent — waiting for friend…');
+                    window.showCommentaryToast(t('friends.invite_sent'));
                 }
                 if (res.data.room_id && window.location.pathname.indexOf('/play/') === 0) {
                     window.location.reload();
@@ -363,7 +364,7 @@
                 }
             })
             .catch(function(){
-                showError('Network error.');
+                showError(ChkI18n.err('network'));
                 inviteBtn.disabled = false;
             });
         });

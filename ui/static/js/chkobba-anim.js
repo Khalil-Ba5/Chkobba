@@ -75,12 +75,13 @@
     });
   }
 
-  /* Accessible name for a card string like "7♦" → "7 of Denari". */
-  var SUIT_NAMES = { '♦': 'Denari', '♥': 'Cups', '♠': 'Swords', '♣': 'Clubs' };
+  /* Accessible name for a card string like "7♦" → "7 of Dinari" (cards.* texts). */
+  var SUIT_KEYS = { '♦': 'dinari', '♥': 'hearts', '♠': 'spades', '♣': 'clubs' };
   function cardAriaLabel(cardStr) {
     if (!cardStr || cardStr.length < 2) return cardStr || '';
-    var suit = SUIT_NAMES[cardStr.slice(-1)] || cardStr.slice(-1);
-    return cardStr.slice(0, -1) + ' of ' + suit;
+    var T = window.ChkI18n.t, rank = cardStr.slice(0, -1), suit = SUIT_KEYS[cardStr.slice(-1)];
+    if (!suit) return cardStr;
+    return T('cards.name', { rank: T('cards.rank.' + rank), suit: T('cards.suit.' + suit) });
   }
   /* Attributes appended to selectable cards so keyboard/SR users can play. */
   function _selAttrs(cardStr) {
@@ -165,7 +166,7 @@
     return ' style="--fr:' + fr.toFixed(1) + 'deg;--fy:' + fy.toFixed(1) + 'px"';
   }
   function buildHand(cards, canSelect) {
-    if (!cards || !cards.length) return '<span class="zone-empty">No cards</span>';
+    if (!cards || !cards.length) return '<span class="zone-empty">' + window.ChkI18n.t('table.no_cards') + '</span>';
     var sel = canSelect ? ' selectable' : '';
     var n = cards.length;
     return cards.map(function (c, i) {
@@ -201,9 +202,9 @@
   }
 
   function buildTable(slots, sel, lastCard, lastBy) {
-    if (!slots) return '<p class="felt-empty">No cards on the table</p>';
+    if (!slots) return '<p class="felt-empty">' + window.ChkI18n.t('table.empty') + '</p>';
     var hasSome = slots.some(function (s) { return s && s.card; });
-    if (!hasSome) return '<p class="felt-empty">No cards on the table</p>';
+    if (!hasSome) return '<p class="felt-empty">' + window.ChkI18n.t('table.empty') + '</p>';
     var html = '';
     for (var i = 0; i < slots.length; i += 2) {
       var colIdx = Math.floor(i / 2);
@@ -219,7 +220,7 @@
   }
 
   function buildRoundEndTableFromSweepCards(cards) {
-    if (!cards || !cards.length) return '<p class="felt-empty">No cards on the table</p>';
+    if (!cards || !cards.length) return '<p class="felt-empty">' + window.ChkI18n.t('table.empty') + '</p>';
     var html = '';
     for (var i = 0; i < cards.length; i += 2) {
       var c0 = cards[i], c1 = cards[i + 1];
@@ -252,7 +253,7 @@
     for (var i = 0; i < hiddenCount; i++) h += '<div class="card card-back"></div>';
     if (hasPending && pendingCard)
       h += '<div class="card bot-capture-card card-back" data-pending-card="' + pendingCard + '" data-revealed="0"></div>';
-    if (!hiddenCount && !hasPending) h += '<span class="zone-empty">No cards</span>';
+    if (!hiddenCount && !hasPending) h += '<span class="zone-empty">' + window.ChkI18n.t('table.no_cards') + '</span>';
     return h;
   }
 
@@ -660,7 +661,7 @@
   }
 
   function _hayaCue(cx, cy) {
-    _banner('7aya!', 'fx-haya', cx, Math.max(40, cy), animMs(950));
+    _banner(window.ChkI18n.t('fx.haya'), 'fx-haya', cx, Math.max(40, cy), animMs(950));
     _sfx('haya');
     setTimeout(function () { _sfx('haya_voice'); }, 90);
     haptic([15, 30, 15]);
@@ -1126,7 +1127,7 @@
     if (felt) { felt.classList.add('chkobba-flash'); setTimeout(function () { felt.classList.remove('chkobba-flash'); }, CHKOBBA_TOTAL_MS - 200); }
     _shake(felt);
     if (!REDUCED_MOTION) _spawnParticles(cx, cy);
-    _banner('CHKOBBA!', 'fx-chkobba', cx, cy, CHKOBBA_TOTAL_MS);
+    _banner(window.ChkI18n.t('fx.chkobba'), 'fx-chkobba', cx, cy, CHKOBBA_TOTAL_MS);
     _sfx('chkobba');
     setTimeout(function () { _sfx('chkobba_voice'); }, 120);
     haptic([25, 40, 25]);

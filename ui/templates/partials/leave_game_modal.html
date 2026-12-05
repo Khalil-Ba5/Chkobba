@@ -1,10 +1,10 @@
 <div id="leave-game-modal" class="leave-game-backdrop" role="dialog" aria-modal="true" aria-labelledby="leave-game-title" hidden>
     <div class="leave-game-box" role="document">
-        <h2 id="leave-game-title" class="leave-game-title">Leave game?</h2>
-        <p id="leave-game-message" class="leave-game-message">Your current game will end if you go home.</p>
+        <h2 id="leave-game-title" class="leave-game-title">{{ _('leave.title') }}</h2>
+        <p id="leave-game-message" class="leave-game-message">{{ _('leave.body') }}</p>
         <div class="leave-game-actions">
-            <button type="button" class="btn-deal leave-game-stay" id="leave-game-stay">Keep playing</button>
-            <button type="button" class="btn-deal btn-secondary leave-game-go" id="leave-game-go">Leave</button>
+            <button type="button" class="btn-deal leave-game-stay" id="leave-game-stay">{{ _('leave.stay') }}</button>
+            <button type="button" class="btn-deal btn-secondary leave-game-go" id="leave-game-go">{{ _('leave.go') }}</button>
         </div>
     </div>
 </div>
@@ -38,7 +38,7 @@
     function postRestart(){
         if (goBtn) {
             goBtn.disabled = true;
-            goBtn.textContent = 'Leaving…';
+            goBtn.textContent = t('leave.leaving');
         }
         fetch('/api/solo/leave', {
             method: 'POST',
@@ -75,7 +75,7 @@
         if (isWaitingRoom() && ps.my_seat === 0) {
             if (goBtn) {
                 goBtn.disabled = true;
-                goBtn.textContent = 'Leaving…';
+                goBtn.textContent = t('leave.leaving');
             }
             fetch('/api/rooms/' + encodeURIComponent(ps.room_id) + '/cancel', {
                 method: 'POST',
@@ -112,20 +112,18 @@
     function setMessage(ps){
         if (!msgEl) return;
         if (!ps || !ps.room_id || ps.room_id === '__no_room__') {
-            msgEl.textContent = 'Leave this game? Your progress against the bot will be lost.';
+            msgEl.textContent = t('leave.msg_bot');
             return;
         }
         if (isWaitingRoom()) {
-            msgEl.textContent = ps.my_seat === 0
-                ? 'Cancel this room and return home?'
-                : 'Leave the waiting room and go home?';
+            msgEl.textContent = t(ps.my_seat === 0 ? 'leave.msg_cancel_room' : 'leave.msg_waiting');
             return;
         }
         if (ps.match_over) {
-            msgEl.textContent = 'Return to the home screen?';
+            msgEl.textContent = t('leave.msg_home');
             return;
         }
-        msgEl.textContent = 'Leave this match? You may forfeit the game for your opponent.';
+        msgEl.textContent = t('leave.msg_online');
     }
 
     function close(){ modal.hidden = true; }
@@ -134,7 +132,7 @@
         var link = document.getElementById('hud-brand-link');
         if (link && link.dataset.home) homeUrl = link.dataset.home;
         setMessage(readPageState());
-        if (goBtn) { goBtn.disabled = false; goBtn.textContent = 'Leave'; }
+        if (goBtn) { goBtn.disabled = false; goBtn.textContent = t('leave.go'); }
         modal.hidden = false;
     }
 

@@ -267,7 +267,7 @@ def _mark_disconnected(room_id: str, sid: str, seat: int) -> None:
         "player_disconnected",
         {
             "seat":         seat,
-            "display_name": player.get("display_name", "Opponent"),
+            "display_name": player.get("display_name") or "",   # the page names a nameless one
             "deadline_secs": 30,
             "seq":          _next_seq(room_id),
         },
@@ -1440,7 +1440,7 @@ def _reconnect_timeout(room_id: str, seat: int, guest_id: str, store) -> None:
         disc_name = ""
         for p in blob.get("players", []):
             if p.get("seat") == seat:
-                disc_name = p.get("display_name", "Opponent")
+                disc_name = p.get("display_name") or ""
                 break
 
         # Clear the disconnect record BEFORE loading the manager so save()

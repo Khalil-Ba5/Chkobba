@@ -1,12 +1,12 @@
 {# Invite friends to play — home page & anywhere friends list is passed #}
-<div id="invite-friend-modal" class="invite-friend-backdrop" role="dialog" aria-modal="true" aria-label="Invite a friend" hidden>
+<div id="invite-friend-modal" class="invite-friend-backdrop" role="dialog" aria-modal="true" aria-label="{{ _('invite.label') }}" hidden>
     <div class="invite-friend-box" role="document">
-        <button type="button" class="invite-friend-close" id="invite-friend-close" aria-label="Close">&times;</button>
-        <h2 class="invite-friend-title">Play with a friend</h2>
+        <button type="button" class="invite-friend-close" id="invite-friend-close" aria-label="{{ _('common.close') }}">&times;</button>
+        <h2 class="invite-friend-title">{{ _('invite.title') }}</h2>
 
-        <p class="invite-friend-section-label">Your friends</p>
+        <p class="invite-friend-section-label">{{ _('friends.your_friends') }}</p>
         <div class="invite-friend-target lobby-friends-target">
-            <span class="lobby-target-label">Play to</span>
+            <span class="lobby-target-label">{{ _('options.play_to') }}</span>
             <label class="lobby-target-opt">
                 <input type="radio" name="invite_friend_target" value="11" checked> <span>11</span>
             </label>
@@ -28,18 +28,18 @@
                     {% endif %}
                     <span class="lobby-friend-name">{{ f.display_name }}</span>
                 </div>
-                <button type="button" class="btn-lobby-join lobby-friend-invite-btn" data-guest-id="{{ f.guest_id }}">Invite</button>
+                <button type="button" class="btn-lobby-join lobby-friend-invite-btn" data-guest-id="{{ f.guest_id }}">{{ _('invite.invite') }}</button>
             </div>
             {% endfor %}
         </div>
         <p class="invite-friend-empty" id="invite-friend-empty"{% if friends|default([])|length > 0 %} hidden{% endif %}>
-            No friends yet. Add someone during an online game (their avatar → Add friend), then they accept.
+            {{ _('invite.no_friends') }}
         </p>
 
-        <div class="invite-friend-divider"><span>or</span></div>
-        <p class="invite-friend-section-label">Invite by link</p>
-        <p class="invite-friend-link-hint">Create a room and send the link to anyone (they don’t need to be on your friends list).</p>
-        <button type="button" id="invite-friend-link-btn" class="btn-deal invite-friend-link-btn">Create room &amp; copy link</button>
+        <div class="invite-friend-divider"><span>{{ _('common.or') }}</span></div>
+        <p class="invite-friend-section-label">{{ _('invite.by_link') }}</p>
+        <p class="invite-friend-link-hint">{{ _('invite.by_link_hint') }}</p>
+        <button type="button" id="invite-friend-link-btn" class="btn-deal invite-friend-link-btn">{{ _('invite.create_link') }}</button>
     </div>
 </div>
 
@@ -85,16 +85,16 @@
         })
         .then(function(r){ return r.json().then(function(d){ return {ok: r.ok, data: d}; }); })
         .then(function(res){
-            if (btn) { btn.disabled = false; btn.textContent = 'Invite'; }
+            if (btn) { btn.disabled = false; btn.textContent = t('invite.invite'); }
             if (!res.ok) {
-                alert((res.data && res.data.error) || 'Could not invite.');
+                alert(ChkI18n.err((res.data && res.data.error) || 'invite_failed'));
                 return;
             }
             if (res.data.room_id) window.location.href = '/play/' + res.data.room_id;
         })
         .catch(function(){
-            if (btn) { btn.disabled = false; btn.textContent = 'Invite'; }
-            alert('Network error.');
+            if (btn) { btn.disabled = false; btn.textContent = t('invite.invite'); }
+            alert(ChkI18n.err('network'));
         });
     }
 
@@ -124,8 +124,8 @@
                   + esc(f.avatar_initial || '?') + '</span>';
             row.innerHTML =
                 '<div class="lobby-friend-player">'+av
-                + '<span class="lobby-friend-name">'+esc(f.display_name || 'Friend')+'</span></div>'
-                + '<button type="button" class="btn-lobby-join lobby-friend-invite-btn">Invite</button>';
+                + '<span class="lobby-friend-name">'+esc(f.display_name || t('friends.friend'))+'</span></div>'
+                + '<button type="button" class="btn-lobby-join lobby-friend-invite-btn">'+esc(t('invite.invite'))+'</button>';
             listEl.appendChild(row);
             bindRow(row);
         });
@@ -162,7 +162,7 @@
     if (linkBtn) {
         linkBtn.addEventListener('click', function(){
             linkBtn.disabled = true;
-            linkBtn.textContent = 'Creating…';
+            linkBtn.textContent = t('common.creating');
             fetch('/api/rooms/invite', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
@@ -174,13 +174,13 @@
                 if (d.room_id) window.location.href = '/play/' + d.room_id;
                 else {
                     linkBtn.disabled = false;
-                    linkBtn.textContent = 'Create room & copy link';
-                    alert(d.error || 'Could not create room.');
+                    linkBtn.textContent = t('invite.create_link');
+                    alert(ChkI18n.err(d.error || 'room_create_failed'));
                 }
             })
             .catch(function(){
                 linkBtn.disabled = false;
-                linkBtn.textContent = 'Create room & copy link';
+                linkBtn.textContent = t('invite.create_link');
             });
         });
     }

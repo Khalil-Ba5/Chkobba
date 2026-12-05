@@ -448,10 +448,8 @@ QUICK_CHAT_EMOJIS = {
     "clap": "👏", "laugh": "😂", "wow": "😮",
     "sweat": "😅", "cool": "😎", "fire": "🔥",
 }
-QUICK_CHAT_PHRASES = {
-    "salam": "Salam!", "ya3tik": "Ya3tik essa7a", "mabrouk": "Mabrouk!",
-    "fisa3": "Fisa3, fisa3!", "malich": "Ma3lich", "gg": "Good game",
-}
+# Phrase ids; the text is "chat.phrase.<id>" in locales/*.json.
+QUICK_CHAT_PHRASES = ("salam", "ya3tik", "mabrouk", "fisa3", "malich", "gg")
 app.jinja_env.globals["QUICK_CHAT_EMOJIS"] = QUICK_CHAT_EMOJIS
 app.jinja_env.globals["QUICK_CHAT_PHRASES"] = QUICK_CHAT_PHRASES
 
@@ -766,11 +764,11 @@ def _opp_ui_context(blob: dict | None, my_seat: int) -> dict:
             "opponent_is_human": False,
             "opponent_avatar_color": None,
             "opponent_avatar_initial": None,
-            "bot_name": "Opponent",
+            "bot_name": "",          # the page says "Opponent" in its language
             "bot_avatar_url": None,
         }
     gid = opp.get("guest_id") or ""
-    name = opp.get("display_name") or "Opponent"
+    name = opp.get("display_name") or ""
     opp_seat = opp.get("seat", 1 - my_seat)
     profile = {"opponent_guest_id": gid, "opponent_is_human": True}
     return {
@@ -2264,7 +2262,7 @@ class GameManager:
         if not is_solo and room_blob:
             opp_p = _player_at_seat(room_blob, opp_id)
             if opp_p:
-                opp_name = opp_p.get("display_name", "Opponent")
+                opp_name = opp_p.get("display_name") or ""
 
         return {
             "show_start_screen": False,
@@ -2424,7 +2422,7 @@ class GameManager:
         if not is_solo and room_blob:
             opp_p = _player_at_seat(room_blob, opp_id)
             if opp_p:
-                opp_name = opp_p.get("display_name", "Opponent")
+                opp_name = opp_p.get("display_name") or ""
 
         # Debug info
         debug_data = {}
@@ -3679,7 +3677,7 @@ def _empty_game_ctx() -> dict:
         "human_captured_count": 0,
         "human_chkobbas": 0,
         "human_is_current": False,
-        "bot_name": "Opponent",
+        "bot_name": "",
         "bot_mood": "😐",
         "bot_avatar_url": None,
         "opponent_guest_id": None,
@@ -4035,7 +4033,7 @@ def admin_cleanup():
 # animates. Same Chkobba rules; scoring pools captures by team (seat % 2).
 # ═══════════════════════════════════════════════════════════════════════════
 
-TEAM_SEAT_NAMES = {0: "You", 1: "Salah", 2: "Sahbi", 3: "Karim"}  # 2 = partner
+TEAM_SEAT_NAMES = {0: "", 1: "Salah", 2: "Sahbi", 3: "Karim"}  # 2 = partner; 0 = "you" (the page's text)
 TEAM_TTL_SECONDS = 86400
 
 

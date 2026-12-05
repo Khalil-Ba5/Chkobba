@@ -1,0 +1,38 @@
+{# Language: a globe in the top bar; the choice is saved on the profile
+   (and in a cookie + this browser) by ChkI18n.setLanguage(). #}
+{% from 'partials/icons.html' import icon %}
+<div class="lang-wrap">
+    <button type="button" class="hud-icon-btn lang-trigger" id="lang-trigger"
+            aria-haspopup="true" aria-expanded="false" aria-controls="lang-menu"
+            title="{{ _('language.choose') }}" aria-label="{{ _('language.choose') }}: {{ LOCALE_NAMES[lang] }}">
+        {{ icon('globe', 17) }}<span class="lang-code" aria-hidden="true">{{ _('language.short') }}</span>
+    </button>
+    <div class="lang-menu" id="lang-menu" role="menu" hidden>
+        {% for code in LOCALES %}
+        <button type="button" class="lang-option" role="menuitemradio" lang="{{ code }}"
+                dir="{{ 'rtl' if code == 'ar-TN' else 'ltr' }}" data-lang="{{ code }}"
+                aria-checked="{{ 'true' if code == lang else 'false' }}">{{ LOCALE_NAMES[code] }}</button>
+        {% endfor %}
+    </div>
+</div>
+<script>
+(function(){
+    var trigger = document.getElementById('lang-trigger');
+    var menu = document.getElementById('lang-menu');
+    if (!trigger || !menu) return;
+    function show(open){
+        menu.hidden = !open;
+        trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) { var c = menu.querySelector('[aria-checked="true"]') || menu.querySelector('button'); if (c) c.focus(); }
+    }
+    trigger.addEventListener('click', function(e){ e.stopPropagation(); show(menu.hidden); });
+    document.addEventListener('click', function(e){ if (!menu.hidden && !menu.contains(e.target)) show(false); });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !menu.hidden) { show(false); trigger.focus(); } });
+    menu.addEventListener('click', function(e){
+        var b = e.target.closest('.lang-option'); if (!b) return;
+        if (b.getAttribute('aria-checked') === 'true') { show(false); return; }
+        menu.querySelectorAll('.lang-option').forEach(function(o){ o.disabled = true; });
+        window.ChkI18n.setLanguage(b.dataset.lang);
+    });
+})();
+</script>

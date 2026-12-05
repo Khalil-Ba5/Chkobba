@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     {% include 'partials/i18n_head.html' %}
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Lobby — Chkobba</title>
+    <title>{{ _('lobby.page_title') }}</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='%231c1008' stroke='%23d4af37' stroke-width='2'/%3E%3Cpath d='M16 5l2.6 3.8L16 12.6l-2.6-3.8z' fill='%23c1272d'/%3E%3Ctext x='16' y='25.5' font-family='Georgia,serif' font-size='14' font-weight='bold' fill='%23d4af37' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,8 +22,8 @@
     {% include 'partials/hud_brand.html' %}
     <div class="hud-spacer"></div>
     <nav class="hud-nav">
-        <span class="conn-dot" title="Connection status" aria-hidden="true"></span>
-        <a href="{{ url_for('lobby') }}" class="hud-btn active">Lobby</a>
+        <span class="conn-dot" title="{{ _('connection.status') }}" aria-hidden="true"></span>
+        <a href="{{ url_for('lobby') }}" class="hud-btn active">{{ _('nav.lobby') }}</a>
         {% include 'partials/hud_user_menu.html' %}
     </nav>
 </header>
@@ -31,16 +31,16 @@
 <!-- ════════════════ LOBBY ════════════════ -->
 <main class="lobby-main">
     <div class="lobby-header">
-        <h1 class="lobby-title">Public Lobby</h1>
-        <p class="lobby-sub">Join an open game or create your own</p>
+        <h1 class="lobby-title">{{ _('lobby.title') }}</h1>
+        <p class="lobby-sub">{{ _('lobby.subtitle') }}</p>
     </div>
 
     <!-- Friends — invite to private game -->
     <section class="lobby-friends" id="lobby-friends-section" aria-labelledby="lobby-friends-title">
-        <h2 class="lobby-friends-title" id="lobby-friends-title">Friends</h2>
-        <p class="lobby-friends-hint">After you accept a friend request, invite them here to play a private 1v1.</p>
+        <h2 class="lobby-friends-title" id="lobby-friends-title">{{ _('account.friends') }}</h2>
+        <p class="lobby-friends-hint">{{ _('lobby.friends_hint') }}</p>
         <div class="lobby-friends-target">
-            <span class="lobby-target-label">Play to</span>
+            <span class="lobby-target-label">{{ _('options.play_to') }}</span>
             <label class="lobby-target-opt">
                 <input type="radio" name="friend_invite_target" value="11" checked> <span>11</span>
             </label>
@@ -62,22 +62,22 @@
                     {% endif %}
                     <span class="lobby-friend-name">{{ f.display_name }}</span>
                 </div>
-                <button type="button" class="btn-lobby-join lobby-friend-invite-btn" data-guest-id="{{ f.guest_id }}">Invite to play</button>
+                <button type="button" class="btn-lobby-join lobby-friend-invite-btn" data-guest-id="{{ f.guest_id }}">{{ _('friends.invite_to_play') }}</button>
             </div>
             {% endfor %}
         </div>
         <p class="lobby-friends-empty" id="lobby-friends-empty"{% if friends|default([])|length > 0 %} hidden{% endif %}>
-            No friends yet. Play someone online and use <strong>Add friend</strong> on their avatar.
+            {{ _('friends.none_html')|safe }}
         </p>
     </section>
 
     <!-- Create a public room -->
     <div class="lobby-actions">
         <button id="create-public-btn" class="btn-lobby-create">
-            + Create Public Room
+            {{ _('lobby.create_public') }}
         </button>
         <div id="create-target-selector" class="lobby-target-selector" style="display:none">
-            <span class="lobby-target-label">Play to</span>
+            <span class="lobby-target-label">{{ _('options.play_to') }}</span>
             <label class="lobby-target-opt">
                 <input type="radio" name="lobby_target" value="11" checked> <span>11</span>
             </label>
@@ -87,7 +87,7 @@
             <label class="lobby-target-opt">
                 <input type="radio" name="lobby_target" value="31"> <span>31</span>
             </label>
-            <button id="confirm-create-btn" class="btn-lobby-confirm">Create</button>
+            <button id="confirm-create-btn" class="btn-lobby-confirm">{{ _('common.create') }}</button>
         </div>
     </div>
 
@@ -101,16 +101,16 @@
                     <span class="lobby-room-name">{{ room.creator_name }}</span>
                 </div>
                 <div class="lobby-room-meta">
-                    <span class="lobby-room-mode">1v1</span>
-                    <span class="lobby-room-target">to {{ room.target_score }} pts</span>
+                    <span class="lobby-room-mode">{{ _('mode.1v1') }}</span>
+                    <span class="lobby-room-target">{{ _('lobby.to_points', count=room.target_score) }}</span>
                 </div>
-                <a href="{{ url_for('play_room', room_id=room.room_id) }}" class="btn-lobby-join">Join</a>
+                <a href="{{ url_for('play_room', room_id=room.room_id) }}" class="btn-lobby-join">{{ _('lobby.join') }}</a>
             </div>
             {% endfor %}
         {% else %}
             <div class="lobby-empty" id="lobby-empty">
-                <p>No open rooms yet.</p>
-                <p class="lobby-empty-sub">Be the first to create one!</p>
+                <p>{{ _('lobby.empty') }}</p>
+                <p class="lobby-empty-sub">{{ _('lobby.empty_sub') }}</p>
             </div>
         {% endif %}
     </div>
@@ -161,10 +161,10 @@
           +   '<span class="lobby-room-name">' + escHtml(room.creator_name || '?') + '</span>'
           + '</div>'
           + '<div class="lobby-room-meta">'
-          +   '<span class="lobby-room-mode">1v1</span>'
-          +   '<span class="lobby-room-target">to ' + (room.target_score || 11) + ' pts</span>'
+          +   '<span class="lobby-room-mode">' + escHtml(t('mode.1v1')) + '</span>'
+          +   '<span class="lobby-room-target">' + escHtml(t('lobby.to_points', { count: room.target_score || 11 })) + '</span>'
           + '</div>'
-          + '<a href="/play/' + room.room_id + '" class="btn-lobby-join">Join</a>';
+          + '<a href="/play/' + room.room_id + '" class="btn-lobby-join">' + escHtml(t('lobby.join')) + '</a>';
         container.insertBefore(row, container.firstChild);
     }
 
@@ -199,7 +199,7 @@
 
     function inviteFriendToPlay(guestId, btn){
         if(!guestId) return;
-        if(btn){ btn.disabled = true; btn.textContent = 'Sending…'; }
+        if(btn){ btn.disabled = true; btn.textContent = t('common.sending'); }
         fetch('/api/friends/play-invite', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -211,9 +211,9 @@
         })
         .then(function(r){ return r.json().then(function(d){ return {ok: r.ok, data: d}; }); })
         .then(function(res){
-            if(btn){ btn.disabled = false; btn.textContent = 'Invite to play'; }
+            if(btn){ btn.disabled = false; btn.textContent = t('friends.invite_to_play'); }
             if(!res.ok){
-                alert((res.data && res.data.error) || 'Could not send invite.');
+                alert(ChkI18n.err((res.data && res.data.error) || 'invite_failed'));
                 return;
             }
             if(res.data.room_id){
@@ -221,8 +221,8 @@
             }
         })
         .catch(function(){
-            if(btn){ btn.disabled = false; btn.textContent = 'Invite to play'; }
-            alert('Network error.');
+            if(btn){ btn.disabled = false; btn.textContent = t('friends.invite_to_play'); }
+            alert(ChkI18n.err('network'));
         });
     }
 
@@ -236,8 +236,8 @@
               + escHtml(f.avatar_initial || '?') + '</span>';
         row.innerHTML =
             '<div class="lobby-friend-player">'+av
-            + '<span class="lobby-friend-name">'+escHtml(f.display_name || 'Friend')+'</span></div>'
-            + '<button type="button" class="btn-lobby-join lobby-friend-invite-btn">Invite to play</button>';
+            + '<span class="lobby-friend-name">'+escHtml(f.display_name || t('friends.friend'))+'</span></div>'
+            + '<button type="button" class="btn-lobby-join lobby-friend-invite-btn">'+escHtml(t('friends.invite_to_play'))+'</button>';
         var btn = row.querySelector('.lobby-friend-invite-btn');
         btn.addEventListener('click', function(){
             inviteFriendToPlay(f.guest_id, btn);
@@ -300,7 +300,7 @@
         radios.forEach(function(r){ if(r.checked) target = parseInt(r.value, 10); });
 
         confirmBtn.disabled = true;
-        confirmBtn.textContent = 'Creating…';
+        confirmBtn.textContent = t('common.creating');
 
         fetch('/api/rooms/public', {
             method: 'POST',
@@ -313,13 +313,13 @@
                 window.location.href = '/play/' + d.room_id;
             } else {
                 confirmBtn.disabled = false;
-                confirmBtn.textContent = 'Create';
-                alert(d.error || 'Failed to create room.');
+                confirmBtn.textContent = t('common.create');
+                alert(ChkI18n.err(d.error || 'room_create_failed'));
             }
         })
         .catch(function(){
             confirmBtn.disabled = false;
-            confirmBtn.textContent = 'Create';
+            confirmBtn.textContent = t('common.create');
         });
     });
 })();

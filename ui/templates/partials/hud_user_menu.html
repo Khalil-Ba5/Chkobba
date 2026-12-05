@@ -1,21 +1,22 @@
 {% from 'partials/player_avatar.html' import player_avatar %}
+{% include 'partials/lang_switcher.html' %}
 <div class="hud-user-wrap">
     <button type="button" class="hud-user-trigger" id="hud-user-trigger"
             aria-expanded="false" aria-haspopup="true" aria-controls="hud-user-dropdown"
-            title="{{ display_name|e }}: account menu" aria-label="{{ display_name|e }}, level {{ me_stats().level }}: account menu">
+            title="{{ _('account.menu_title', name=display_name) }}" aria-label="{{ _('account.menu_label', name=display_name, level=me_stats().level) }}">
         <span id="hud-player-avatar" class="human-avatar-slot">
             {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}
         </span>
         {% set _s = me_stats() %}
         {# The chip shows the avatar and level; the name stays for screen readers. #}
         <span class="hud-user-name hs-name-text sr-only">{{ display_name }}</span>
-        <span class="hud-user-level" title="Level {{ _s.level }}">Lv {{ _s.level }}</span>
+        <span class="hud-user-level" title="{{ _('account.level', level=_s.level) }}">{{ _('account.level_short', level=_s.level) }}</span>
         <span class="hud-user-chevron" aria-hidden="true">▾</span>
     </button>
     <div class="hud-user-dropdown" id="hud-user-dropdown" role="menu" hidden>
-        <button type="button" class="hud-user-menu-item" id="hud-menu-edit" role="menuitem">Edit profile</button>
-        <a href="{{ url_for('profile') }}" class="hud-user-menu-item" role="menuitem">Profile &amp; stats</a>
-        <button type="button" class="hud-user-menu-item" id="hud-menu-friends" role="menuitem">Friends</button>
+        <button type="button" class="hud-user-menu-item" id="hud-menu-edit" role="menuitem">{{ _('account.edit_profile') }}</button>
+        <a href="{{ url_for('profile') }}" class="hud-user-menu-item" role="menuitem">{{ _('account.profile_stats') }}</a>
+        <button type="button" class="hud-user-menu-item" id="hud-menu-friends" role="menuitem">{{ _('account.friends') }}</button>
     </div>
 </div>
 <script>

@@ -3,7 +3,7 @@
     <div class="friend-social-toast-inner">
         <p id="friend-social-toast-msg" class="friend-social-toast-msg"></p>
         <div id="friend-social-toast-actions" class="friend-social-toast-actions"></div>
-        <button type="button" class="friend-social-toast-dismiss" id="friend-social-toast-dismiss" aria-label="Dismiss">&times;</button>
+        <button type="button" class="friend-social-toast-dismiss" id="friend-social-toast-dismiss" aria-label="{{ _('common.dismiss') }}">&times;</button>
     </div>
 </div>
 
@@ -60,21 +60,21 @@
 
         sock.on('friend_request_received', function(data){
             var from = (data && data.from) || {};
-            var name = from.display_name || 'A player';
-            showToast(name + ' wants to be friends', [
-                {label: 'Accept', className: 'friend-accept', onClick: function(){
+            var name = from.display_name || t('friends.someone');
+            showToast(t('friends.wants_to_be_friends', { name: name }), [
+                {label: t('common.accept'), className: 'friend-accept', onClick: function(){
                     postJson('/api/friends/respond', {request_id: data.request_id, accept: true})
                         .then(function(res){
                             if (!res.ok && window.showCommentaryToast) {
-                                window.showCommentaryToast(res.data.error || 'Could not accept');
+                                window.showCommentaryToast(ChkI18n.err(res.data.error || 'request_failed'));
                             } else if (window.showCommentaryToast) {
-                                window.showCommentaryToast('You are now friends with ' + name);
+                                window.showCommentaryToast(t('friends.now_friends_with', { name: name }));
                             }
                             if (window.reloadFriendsHub) window.reloadFriendsHub();
                             if (window.reloadLobbyFriendsList) window.reloadLobbyFriendsList();
                         });
                 }},
-                {label: 'Decline', className: 'btn-secondary friend-decline', onClick: function(){
+                {label: t('common.decline'), className: 'btn-secondary friend-decline', onClick: function(){
                     postJson('/api/friends/respond', {request_id: data.request_id, accept: false});
                 }}
             ]);
@@ -82,35 +82,35 @@
 
         sock.on('friend_request_resolved', function(data){
             var to = (data && data.to) || {};
-            var name = to.display_name || 'Player';
+            var name = to.display_name || t('common.player');
             if (data.accept) {
                 if (window.showCommentaryToast) {
-                    window.showCommentaryToast(name + ' accepted your friend request ✓');
+                    window.showCommentaryToast(t('friends.accepted_yours', { name: name }));
                 }
                 if (window.onFriendStatusChanged) window.onFriendStatusChanged(data);
                 if (window.reloadLobbyFriendsList) window.reloadLobbyFriendsList();
                 if (window.reloadFriendsHub) window.reloadFriendsHub();
             } else if (window.showCommentaryToast) {
-                window.showCommentaryToast(name + ' declined your friend request');
+                window.showCommentaryToast(t('friends.declined_yours', { name: name }));
             }
         });
 
         sock.on('play_invite_received', function(data){
             var from = (data && data.from) || {};
-            var name = from.display_name || 'A friend';
+            var name = from.display_name || t('friends.a_friend');
             var pts = data.target_score || 11;
-            showToast(name + ' invited you to play (to ' + pts + ' pts)', [
-                {label: 'Join game', className: 'friend-accept', onClick: function(){
+            showToast(t('friends.invited_you', { name: name, count: pts }), [
+                {label: t('invite.join_game'), className: 'friend-accept', onClick: function(){
                     postJson('/api/friends/play-invite/respond', {invite_id: data.invite_id, accept: true})
                         .then(function(res){
                             if (res.ok && res.data.play_url) {
                                 window.location.href = res.data.play_url;
                             } else if (window.showCommentaryToast) {
-                                window.showCommentaryToast((res.data && res.data.error) || 'Could not join');
+                                window.showCommentaryToast(ChkI18n.err((res.data && res.data.error) || 'join_failed'));
                             }
                         });
                 }},
-                {label: 'Decline', className: 'btn-secondary friend-decline', onClick: function(){
+                {label: t('common.decline'), className: 'btn-secondary friend-decline', onClick: function(){
                     postJson('/api/friends/play-invite/respond', {invite_id: data.invite_id, accept: false});
                 }}
             ]);
@@ -119,7 +119,7 @@
         sock.on('play_invite_resolved', function(data){
             if (data.accept && data.room_id) {
                 if (window.showCommentaryToast) {
-                    window.showCommentaryToast('Friend joined — starting game…');
+                    window.showCommentaryToast(t('friends.joined_starting'));
                 }
                 var url = '/play/' + data.room_id;
                 if (window.location.pathname.indexOf('/play/') !== 0) {
@@ -127,7 +127,7 @@
                 }
             } else if (!data.accept && window.showCommentaryToast) {
                 var to = data.to || {};
-                window.showCommentaryToast((to.display_name || 'Friend') + ' declined your invite');
+                window.showCommentaryToast(t('friends.declined_invite', { name: to.display_name || t('friends.friend') }));
             }
         });
     }
@@ -155,11 +155,11 @@
                 if (!list.length) return;
                 var req = list[0];
                 var from = req.from || {};
-                showToast((from.display_name || 'A player') + ' wants to be friends', [
-                    {label: 'Accept', className: 'friend-accept', onClick: function(){
+                showToast(t('friends.wants_to_be_friends', { name: from.display_name || t('friends.someone') }), [
+                    {label: t('common.accept'), className: 'friend-accept', onClick: function(){
                         postJson('/api/friends/respond', {request_id: req.request_id, accept: true});
                     }},
-                    {label: 'Decline', className: 'btn-secondary friend-decline', onClick: function(){
+                    {label: t('common.decline'), className: 'btn-secondary friend-decline', onClick: function(){
                         postJson('/api/friends/respond', {request_id: req.request_id, accept: false});
                     }}
                 ]);
