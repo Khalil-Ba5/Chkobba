@@ -1,6 +1,6 @@
 {% from 'partials/icons.html' import icon %}
 {# Same top bar on café reception and solo game. #}
-<header class="hud">
+<header class="hud{% if show_start_screen %} hud-contained{% endif %}">
     {% include 'partials/hud_brand.html' %}
     <div class="hud-spacer"></div>
     <nav class="hud-nav">

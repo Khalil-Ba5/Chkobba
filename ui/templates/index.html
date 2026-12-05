@@ -69,80 +69,110 @@
         </div>
     </section>
 
-    {# Three ways to play. Choices (1v1/2v2, difficulty, options) are remembered
-       per player in this browser; see the script at the end of this page. #}
+    {# Three ways to play. The cards share one grid, so their rows (title,
+       text, toggle, extra, button, footer) line up across the three. Choices
+       are remembered per player in this browser; see the script at the end. #}
     <section class="play-modes" aria-label="Game modes" id="play-modes">
         <article class="play-card play-card-primary" data-card="online">
             <header class="play-card-head">
                 <span class="mode-icon" aria-hidden="true">{{ icon('zap', 22) }}</span>
                 <h2>Play online</h2>
             </header>
-            <p class="play-card-lead">A random opponent, live, 12 seconds a turn.</p>
-            <div class="seg seg-toggle" role="group" aria-label="Table size">
-                <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
-                <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">2v2</button>
+            <p class="play-card-lead">A real opponent, live.</p>
+            <div class="play-card-toggle">
+                <div class="seg seg-toggle" role="group" aria-label="Table size">
+                    <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
+                    <button type="button" class="seg-btn seg-soon" data-size="2v2" aria-pressed="false" disabled
+                            aria-label="2v2, coming soon">2v2 <span class="soon-badge">Soon</span></button>
+                </div>
             </div>
-            <p class="play-card-soon" hidden>Online 2 vs 2 is coming soon. Practise it against bots for now.</p>
+            <div class="play-card-extra"></div>
             <button type="button" class="btn-play-card btn-gold" id="find-game-btn">Find a game</button>
-            <a href="{{ url_for('lobby') }}" class="play-card-link">Browse open tables</a>
+            <a href="{{ url_for('lobby') }}" class="play-card-foot play-card-link">Browse open tables</a>
         </article>
 
         <article class="play-card" data-card="friends">
             <header class="play-card-head">
                 <span class="mode-icon" aria-hidden="true">{{ icon('link', 22) }}</span>
                 <h2>Play with friends</h2>
+                <button type="button" class="play-card-icon-btn play-gear" aria-label="Room settings" title="Settings"
+                        aria-expanded="false" aria-controls="friends-settings">{{ icon('settings', 18) }}</button>
             </header>
             <p class="play-card-lead">A private table and a link to share. Friends join as guests, no signup.</p>
-            <div class="seg seg-toggle" role="group" aria-label="Table size">
-                <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
-                <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">2v2</button>
+            <div class="play-card-toggle">
+                <div class="seg seg-toggle" role="group" aria-label="Table size">
+                    <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
+                    <button type="button" class="seg-btn seg-soon" data-size="2v2" aria-pressed="false" disabled
+                            aria-label="2v2, coming soon">2v2 <span class="soon-badge">Soon</span></button>
+                </div>
             </div>
-            <p class="play-card-soon" hidden>Private 2 vs 2 tables are coming soon.</p>
-            <button type="button" class="btn-play-card" id="create-room-btn">Create room</button>
+            <p class="play-card-extra play-steps" aria-label="Create, share, play">
+                <span>Create</span><span aria-hidden="true">&rarr;</span><span>Share</span><span aria-hidden="true">&rarr;</span><span>Play</span>
+            </p>
+            <button type="button" class="btn-play-card" id="create-room-btn">{{ icon('share', 18) }}Create room &amp; share</button>
+            <span class="play-card-foot" aria-hidden="true"></span>
+            <div class="play-settings" id="friends-settings" role="group" aria-label="Room settings" hidden>
+                <fieldset>
+                    <legend>Play to</legend>
+                    <div class="seg" role="group" aria-label="Target score">
+                        {% for score in target_scores %}
+                        <button type="button" class="seg-btn" data-target="{{ score }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ score }} pts</button>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+                <button type="button" class="play-settings-done">Done</button>
+            </div>
         </article>
 
         <article class="play-card" data-card="practice">
             <header class="play-card-head">
                 <span class="mode-icon" aria-hidden="true">{{ icon('robot', 22) }}</span>
                 <h2>Practice vs bots</h2>
+                <span class="play-info">
+                    <button type="button" class="play-card-icon-btn" aria-label="About bot games" aria-describedby="practice-info">{{ icon('info', 18) }}</button>
+                    <span class="play-tip" role="tooltip" id="practice-info">Bot games count in your "Vs bots" stats, never in online stats.</span>
+                </span>
+                <button type="button" class="play-card-icon-btn play-gear" aria-label="Practice settings" title="Settings"
+                        aria-expanded="false" aria-controls="practice-settings">{{ icon('settings', 18) }}</button>
             </header>
-            <p class="play-card-lead" data-lead-1v1="You against a bot." data-lead-2v2="You and a bot partner against two bots.">You against a bot.</p>
-            <div class="seg seg-toggle" role="group" aria-label="Table size">
-                <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
-                <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">2v2</button>
+            <p class="play-card-lead" data-lead-1v1="You against a bot." data-lead-2v2="You and a bot partner vs 2 bots.">You against a bot.</p>
+            <div class="play-card-toggle">
+                <div class="seg seg-toggle" role="group" aria-label="Table size">
+                    <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
+                    <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">2v2</button>
+                </div>
             </div>
-            <div class="seg seg-diff" role="group" aria-label="Bot difficulty">
-                <button type="button" class="seg-btn" data-diff="easy" aria-pressed="false">Easy</button>
-                <button type="button" class="seg-btn" data-diff="medium" aria-pressed="true">Medium</button>
-                <button type="button" class="seg-btn" data-diff="hard" aria-pressed="false">Hard</button>
+            <div class="play-card-extra">
+                <div class="seg seg-diff" role="group" aria-label="Bot difficulty">
+                    <button type="button" class="seg-btn" data-diff="easy" aria-pressed="false">Easy</button>
+                    <button type="button" class="seg-btn" data-diff="medium" aria-pressed="true">Medium</button>
+                    <button type="button" class="seg-btn" data-diff="hard" aria-pressed="false">Hard</button>
+                </div>
             </div>
             <button type="button" class="btn-play-card" id="practice-start-btn">Start</button>
-            <p class="play-card-note">Bot games count in your "Vs bots" stats, never online.</p>
+            <span class="play-card-foot" aria-hidden="true"></span>
+            <div class="play-settings" id="practice-settings" role="group" aria-label="Practice settings" hidden>
+                <fieldset>
+                    <legend>Play to</legend>
+                    <div class="seg" role="group" aria-label="Target score">
+                        {% for score in target_scores %}
+                        <button type="button" class="seg-btn" data-target="{{ score }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ score }} pts</button>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend>First to play <small>(1v1)</small></legend>
+                    <div class="seg" role="group" aria-label="First to play">
+                        <button type="button" class="seg-btn" data-opener="alternate" aria-pressed="true">Alternate</button>
+                        <button type="button" class="seg-btn" data-opener="human" aria-pressed="false">You</button>
+                        <button type="button" class="seg-btn" data-opener="bot" aria-pressed="false">Bot</button>
+                        <button type="button" class="seg-btn" data-opener="random" aria-pressed="false">Random</button>
+                    </div>
+                </fieldset>
+                <button type="button" class="play-settings-done">Done</button>
+            </div>
         </article>
     </section>
-
-    <div class="play-options">
-        <button type="button" class="play-options-link" id="play-options-btn" aria-expanded="false" aria-controls="play-options">Options</button>
-        <div class="play-options-panel panel" id="play-options" hidden>
-            <fieldset>
-                <legend>Play to</legend>
-                <div class="seg" role="group" aria-label="Target score">
-                    {% for score in target_scores %}
-                    <button type="button" class="seg-btn" data-target="{{ score }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ score }} pts</button>
-                    {% endfor %}
-                </div>
-            </fieldset>
-            <fieldset>
-                <legend>First to play <small>(practice 1v1)</small></legend>
-                <div class="seg" role="group" aria-label="First to play">
-                    <button type="button" class="seg-btn" data-opener="alternate" aria-pressed="true">Alternate</button>
-                    <button type="button" class="seg-btn" data-opener="human" aria-pressed="false">You</button>
-                    <button type="button" class="seg-btn" data-opener="bot" aria-pressed="false">Bot</button>
-                    <button type="button" class="seg-btn" data-opener="random" aria-pressed="false">Random</button>
-                </div>
-            </fieldset>
-        </div>
-    </div>
 
     {# Practice starts post these (server routes /start and /team/start). #}
     <form action="{{ url_for('start') }}" method="post" id="solo-form" hidden>
@@ -2975,9 +3005,12 @@ document.addEventListener('DOMContentLoaded', function(){
     if(modes){
         var gid = {{ (session.get('guest_id') or '')|tojson }};
         var KEY = 'chk_home:' + gid;
-        var DEF = { online: '1v1', friends: '1v1', practice: '1v1', diff: 'medium', target: '11', opener: 'alternate' };
+        var DEF = { online: '1v1', friends: '1v1', practice: '1v1', diff: 'medium',
+                    friendsTarget: '11', practiceTarget: '11', opener: 'alternate' };
         var pref = Object.assign({}, DEF);
         try{ Object.assign(pref, JSON.parse(localStorage.getItem(KEY) || '{}')); }catch(_e){}
+        // Older saves had one target for every card.
+        if(pref.target){ pref.friendsTarget = pref.practiceTarget = String(pref.target); delete pref.target; }
         function save(){ try{ localStorage.setItem(KEY, JSON.stringify(pref)); }catch(_e){} }
 
         function press(group, attr, value){
@@ -2985,57 +3018,65 @@ document.addEventListener('DOMContentLoaded', function(){
                 b.setAttribute('aria-pressed', b.getAttribute(attr) === String(value) ? 'true' : 'false');
             });
         }
+        // A remembered choice that is no longer on offer (a disabled "Soon"
+        // button) falls back to the default.
         function wireSeg(group, attr, key, after){
             if(!group) return;
-            if(!group.querySelector('.seg-btn[' + attr + '="' + pref[key] + '"]')) pref[key] = DEF[key];
+            if(!group.querySelector('.seg-btn[' + attr + '="' + pref[key] + '"]:not(:disabled)')) pref[key] = DEF[key];
             press(group, attr, pref[key]);
             group.addEventListener('click', function(e){
-                var b = e.target.closest('.seg-btn'); if(!b) return;
+                var b = e.target.closest('.seg-btn'); if(!b || b.disabled) return;
                 pref[key] = b.getAttribute(attr); press(group, attr, pref[key]); save();
                 if(after) after();
             });
         }
+        function card(name){ return modes.querySelector('[data-card="' + name + '"]'); }
 
-        // Online 2v2 does not exist yet: the toggle shows a note and disables the action.
-        function sizeCard(name, btn){
-            var card = modes.querySelector('[data-card="' + name + '"]');
-            function apply(){
-                var two = pref[name] === '2v2';
-                var soon = card.querySelector('.play-card-soon');
-                var lead = card.querySelector('.play-card-lead[data-lead-1v1]');
-                if(soon) soon.hidden = !two;
-                if(lead) lead.textContent = lead.getAttribute('data-lead-' + pref[name]);
-                if(btn && name !== 'practice') btn.disabled = two;
-            }
-            wireSeg(card.querySelector('.seg-toggle'), 'data-size', name, apply);
+        ['online', 'friends', 'practice'].forEach(function(name){
+            var c = card(name);
+            var lead = c.querySelector('.play-card-lead[data-lead-1v1]');
+            function apply(){ if(lead) lead.textContent = lead.getAttribute('data-lead-' + pref[name]); }
+            wireSeg(c.querySelector('.seg-toggle'), 'data-size', name, apply);
             apply();
-        }
+        });
+        wireSeg(card('practice').querySelector('.seg-diff'), 'data-diff', 'diff');
+        wireSeg(card('friends').querySelector('[aria-label="Target score"]'), 'data-target', 'friendsTarget');
+        wireSeg(card('practice').querySelector('[aria-label="Target score"]'), 'data-target', 'practiceTarget');
+        wireSeg(card('practice').querySelector('[aria-label="First to play"]'), 'data-opener', 'opener');
+        save();
+
+        // Gear: the card's settings cover the card until "Done".
+        modes.querySelectorAll('.play-gear').forEach(function(gear){
+            var panel = document.getElementById(gear.getAttribute('aria-controls'));
+            function show(open){
+                panel.hidden = !open;
+                gear.setAttribute('aria-expanded', open ? 'true' : 'false');
+                if(open){ var f = panel.querySelector('.seg-btn[aria-pressed="true"]'); if(f) f.focus(); }
+                else gear.focus();
+            }
+            gear.addEventListener('click', function(){ show(panel.hidden); });
+            panel.querySelector('.play-settings-done').addEventListener('click', function(){ show(false); });
+            panel.addEventListener('keydown', function(e){ if(e.key === 'Escape') show(false); });
+        });
+
+        // ⓘ tips open on hover or focus (CSS); a tap toggles them on touch.
+        modes.querySelectorAll('.play-info > button').forEach(function(b){
+            b.addEventListener('click', function(){ b.parentNode.classList.toggle('open'); });
+            b.addEventListener('blur', function(){ b.parentNode.classList.remove('open'); });
+        });
 
         var findBtn = document.getElementById('find-game-btn');
         var roomBtn = document.getElementById('create-room-btn');
         var startBtn = document.getElementById('practice-start-btn');
-        sizeCard('online', findBtn);
-        sizeCard('friends', roomBtn);
-        sizeCard('practice', startBtn);
-        wireSeg(modes.querySelector('.seg-diff'), 'data-diff', 'diff');
-        var opts = document.getElementById('play-options');
-        wireSeg(opts.querySelector('[aria-label="Target score"]'), 'data-target', 'target');
-        wireSeg(opts.querySelector('[aria-label="First to play"]'), 'data-opener', 'opener');
-        save();
 
-        var optBtn = document.getElementById('play-options-btn');
-        optBtn.addEventListener('click', function(){
-            opts.hidden = !opts.hidden;
-            optBtn.setAttribute('aria-expanded', opts.hidden ? 'false' : 'true');
-        });
-
-        function busy(btn, label){ btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = label; }
-        function idle(btn){ btn.disabled = false; btn.textContent = btn.dataset.label || btn.textContent; }
+        function busy(btn, label){ btn.disabled = true; btn.dataset.html = btn.innerHTML; btn.textContent = label; }
+        function idle(btn){ btn.disabled = false; if(btn.dataset.html) btn.innerHTML = btn.dataset.html; }
 
         // Play online 1v1: matchmaking (the waiting screen handles the queue).
+        // The waiting player's room sets the target, so there is no setting here.
         findBtn.addEventListener('click', function(){
             busy(findBtn, 'Searching\u2026');
-            doPost('/api/rooms/quickmatch', {target_score: +pref.target})
+            doPost('/api/rooms/quickmatch', {target_score: 11})
             .then(function(d){
                 if(d.room_id) window.location.href = '/play/' + d.room_id;
                 else{ idle(findBtn); alert(d.error || 'Could not find a game.'); }
@@ -3046,7 +3087,7 @@ document.addEventListener('DOMContentLoaded', function(){
         // (copy, WhatsApp) and the host's options.
         roomBtn.addEventListener('click', function(){
             busy(roomBtn, 'Creating\u2026');
-            doPost('/api/rooms/invite', {target_score: +pref.target})
+            doPost('/api/rooms/invite', {target_score: +pref.friendsTarget})
             .then(function(d){
                 if(d.room_id) window.location.href = '/play/' + d.room_id;
                 else{ idle(roomBtn); alert(d.error || 'Could not create a room.'); }
@@ -3056,7 +3097,7 @@ document.addEventListener('DOMContentLoaded', function(){
         // Practice: 1v1 (solo) or 2v2 (you + bot partner vs two bots).
         startBtn.addEventListener('click', function(){
             var f = document.getElementById(pref.practice === '2v2' ? 'team-form' : 'solo-form');
-            f.target_score.value = pref.target;
+            f.target_score.value = pref.practiceTarget;
             f.bot_difficulty.value = pref.diff;
             if(f.opening_mode) f.opening_mode.value = pref.opener;
             busy(startBtn, 'Dealing\u2026');
@@ -3066,9 +3107,7 @@ document.addEventListener('DOMContentLoaded', function(){
         // Back from a game restores the page from cache: free the buttons again.
         window.addEventListener('pageshow', function(e){
             if(!e.persisted) return;
-            [findBtn, roomBtn, startBtn].forEach(function(b){ if(b.dataset.label) idle(b); });
-            if(pref.online === '2v2') findBtn.disabled = true;
-            if(pref.friends === '2v2') roomBtn.disabled = true;
+            [findBtn, roomBtn, startBtn].forEach(function(b){ if(b.dataset.html) idle(b); });
         });
     }
 

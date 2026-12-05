@@ -4002,10 +4002,7 @@ body.session-game .hud {
     max-width: min(46vw, 16rem);
 }
 .hud-user-trigger:hover { background: var(--color-surface-hover); border-color: var(--color-border-strong); }
-.hud-user-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.15; }
 .hud-user-name { font-size: var(--text-sm); }
-.hud-user-meta { font-size: var(--text-2xs); color: var(--color-text-muted); white-space: nowrap; }
-.hud-user-meta .lvl { color: var(--color-gold); font-weight: var(--weight-bold); }
 .hud-user-dropdown {
     background: var(--color-surface-solid);
     border: 1px solid var(--color-border-gold);
@@ -4018,7 +4015,6 @@ body.session-game .hud {
 @media (max-width: 640px) {
     .hud, body.session-game .hud { padding: 0 var(--space-3); gap: var(--space-2); }
     .hud .brand-word { display: none; }
-    .hud-user-text { display: none; }
     .hud-user-trigger { padding: 3px; }
     .hud .hud-btn { padding: 0 var(--space-3); }
 }
@@ -4156,18 +4152,19 @@ body:not(.session-game) { overflow-x: hidden; }
     color: var(--color-gold);
 }
 
-/* ── Home: three ways to play ── */
+/* ── Home: three ways to play ──
+   The cards are subgrids of one six-row grid (title, text, toggle, extra,
+   button, footer), so every row, and every button, lines up across cards. */
 .play-modes {
     display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(6, auto);
     gap: var(--space-4);
-    align-items: stretch;
 }
 .play-card {
     position: relative;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
     gap: var(--space-3);
     padding: var(--space-5);
     background: var(--color-bg-raised);
@@ -4176,6 +4173,21 @@ body:not(.session-game) { overflow-x: hidden; }
     box-shadow: var(--shadow-1);
     overflow: hidden;
     transition: border-color var(--dur-fast) ease;
+}
+@supports (grid-template-rows: subgrid) {
+    .play-card {
+        display: grid;
+        grid-row: span 6;
+        grid-template-rows: subgrid;
+        row-gap: var(--space-3);
+        align-items: start;
+    }
+    .play-card-head   { grid-row: 1; }
+    .play-card-lead   { grid-row: 2; }
+    .play-card-toggle { grid-row: 3; }
+    .play-card-extra  { grid-row: 4; }
+    .btn-play-card    { grid-row: 5; align-self: end; }
+    .play-card-foot   { grid-row: 6; }
 }
 .play-card:hover { border-color: var(--color-border-gold); }
 .play-card::after {                 /* a corner of zellige */
@@ -4197,27 +4209,40 @@ body:not(.session-game) { overflow-x: hidden; }
     box-shadow: var(--shadow-2), 0 0 0 1px rgba(var(--gold-rgb), .18), 0 10px 40px -12px rgba(var(--gold-rgb), .35);
 }
 .play-card-primary .mode-icon { background: var(--color-gold); color: var(--color-on-gold); }
-.play-card-head { display: flex; align-items: center; gap: var(--space-3); }
-.play-card-head h2 { font-size: var(--text-lg); font-weight: var(--weight-bold); color: var(--color-text); }
-.play-card-primary .play-card-head h2 { font-size: var(--text-xl); }
-.play-card-lead { font-size: var(--text-md); color: var(--color-text-muted); line-height: var(--leading-normal); }
+.play-card-head { display: flex; align-items: center; gap: var(--space-3); width: 100%; position: relative; z-index: 3;   /* its ⓘ tip shows over the settings panel */ }
+.play-card-head h2 { font-size: var(--text-lg); font-weight: var(--weight-bold); color: var(--color-text); flex: 1; min-width: 0; }
+.play-card-lead {
+    font-size: var(--text-md);
+    color: var(--color-text-muted);
+    line-height: var(--leading-normal);
+    min-height: calc(2em * var(--leading-normal));   /* two lines, whatever the text */
+}
 .play-card .seg { max-width: 100%; }
-button.seg-btn { background: transparent; border: 0; cursor: pointer; font-family: inherit; }
+button.seg-btn { background: transparent; border: 0; cursor: pointer; font-family: inherit; gap: var(--space-1); }
 .seg-btn[aria-pressed="true"] { background: var(--color-gold); color: var(--color-on-gold); }
 .seg-btn:focus-visible { outline: 2px solid var(--color-gold-light); outline-offset: 2px; }
-.play-card-soon {
-    font-size: var(--text-sm);
-    color: var(--color-gold-light);
+.seg-btn.seg-soon:disabled { cursor: not-allowed; color: var(--color-text-subtle); }
+.soon-badge {
+    padding: 1px 6px;
+    border-radius: var(--radius-pill);
     background: var(--color-gold-soft);
-    border-radius: var(--radius-sm);
-    padding: var(--space-2) var(--space-3);
+    color: var(--color-gold-light);
+    font-size: var(--text-2xs);
+    font-weight: var(--weight-bold);
+    letter-spacing: .04em;
+    text-transform: uppercase;
 }
-.play-card-soon[hidden] { display: none; }
+.play-steps {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-subtle);
+}
+.play-steps span:not([aria-hidden]) { color: var(--color-text-muted); font-weight: var(--weight-semibold); }
 .btn-play-card {
-    margin-top: auto;               /* buttons line up at the bottom of each card */
-    display: inline-flex; align-items: center; justify-content: center;
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
     width: 100%;
-    min-height: 48px;
+    min-height: 52px;
+    margin-top: auto;               /* flex fallback: buttons at the bottom */
     padding: 0 var(--space-5);
     border-radius: var(--radius-md);
     background: var(--color-surface);
@@ -4227,9 +4252,9 @@ button.seg-btn { background: transparent; border: 0; cursor: pointer; font-famil
     font-size: var(--text-md);
     transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease, transform var(--dur-fast) ease;
 }
+.btn-play-card .ic { flex: none; }
 .btn-play-card:hover:not(:disabled) { background: var(--color-gold-soft); border-color: var(--color-gold); }
 .btn-play-card.btn-gold {
-    min-height: 54px;
     font-size: var(--text-lg);
     letter-spacing: .02em;
     border: 0;
@@ -4238,37 +4263,75 @@ button.seg-btn { background: transparent; border: 0; cursor: pointer; font-famil
     box-shadow: var(--shadow-2), inset 0 1px 0 rgba(255, 255, 255, .35);
 }
 .btn-play-card.btn-gold:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-3), var(--shadow-gold); }
-.btn-play-card:disabled { opacity: .45; cursor: not-allowed; transform: none; }
-.btn-play-card[aria-busy="true"] { cursor: progress; }
+.btn-play-card:disabled { cursor: progress; }
+.play-card-foot { min-height: 1.4em; justify-self: center; align-self: center; }
 .play-card-link {
-    align-self: center;
     font-size: var(--text-sm);
     color: var(--color-gold);
     text-decoration: underline;
     text-underline-offset: 3px;
 }
-.play-card-note { font-size: var(--text-xs); color: var(--color-text-subtle); align-self: center; text-align: center; }
 
-.play-options { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); margin-top: calc(-1 * var(--space-2)); }
-.play-options-link {
-    display: inline-flex; align-items: center; gap: var(--space-1);
-    min-height: 36px; padding: 0 var(--space-3);
-    background: none; border: 0; cursor: pointer; font-family: inherit;
-    font-size: var(--text-sm); color: var(--color-text-muted);
-    text-decoration: underline; text-underline-offset: 3px;
+/* Small round buttons in a card's title row: ⓘ and the settings gear */
+.play-card-icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px; flex: none;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    transition: background var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease;
 }
-.play-options-link:hover { color: var(--color-text); }
-.play-options-link::after { content: '\25BE'; text-decoration: none; display: inline-block; transition: transform var(--dur-fast) ease; }
-.play-options-link[aria-expanded="true"]::after { transform: rotate(180deg); }
-.play-options-panel {
-    display: flex; flex-wrap: wrap; justify-content: center;
-    gap: var(--space-4) var(--space-8);
-    width: 100%; max-width: 720px;
+.play-card-icon-btn:hover, .play-card-icon-btn[aria-expanded="true"] {
+    background: var(--color-surface-hover); color: var(--color-text); border-color: var(--color-border);
 }
-.play-options-panel[hidden] { display: none; }
-.play-options-panel fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
-.play-options-panel legend { font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); font-weight: var(--weight-semibold); margin-bottom: var(--space-2); }
-.play-options-panel legend small { text-transform: none; letter-spacing: 0; font-weight: var(--weight-regular); color: var(--color-text-subtle); }
+.play-card-icon-btn:focus-visible { outline: 2px solid var(--color-gold-light); outline-offset: 2px; }
+.play-info { position: relative; display: inline-flex; }
+.play-tip {
+    position: absolute;
+    top: calc(100% + 6px); right: -44px;
+    width: min(240px, 70vw);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-solid);
+    border: 1px solid var(--color-border-gold);
+    box-shadow: var(--shadow-2);
+    color: var(--color-text);
+    font-size: var(--text-xs);
+    line-height: var(--leading-normal);
+    opacity: 0; visibility: hidden;
+    transition: opacity var(--dur-fast) ease, visibility var(--dur-fast) ease;
+    z-index: 5;
+}
+.play-info:hover .play-tip, .play-info:focus-within .play-tip, .play-info.open .play-tip { opacity: 1; visibility: visible; }
+
+/* A card's settings, over the card body until "Done" */
+.play-settings {
+    position: absolute;
+    inset: calc(var(--space-5) + 48px) 0 0 0;
+    z-index: 2;
+    display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4);
+    padding: var(--space-2) var(--space-5) var(--space-5);
+    background: var(--color-bg-raised);
+    overflow-y: auto;
+}
+.play-settings[hidden] { display: none; }
+.play-settings fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.play-settings legend { font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); font-weight: var(--weight-semibold); margin-bottom: var(--space-2); }
+.play-settings legend small { text-transform: none; letter-spacing: 0; font-weight: var(--weight-regular); color: var(--color-text-subtle); }
+.play-settings .seg { flex-wrap: wrap; }
+.play-settings-done {
+    margin-top: auto; align-self: stretch;
+    min-height: 44px;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-gold);
+    color: var(--color-text);
+    font-weight: var(--weight-bold);
+    cursor: pointer;
+}
+.play-settings-done:hover { background: var(--color-gold-soft); }
 
 .home-lower {
     display: grid;
@@ -4312,7 +4375,7 @@ button.seg-btn { background: transparent; border: 0; cursor: pointer; font-famil
 .empty-note { color: var(--color-text-muted); font-size: var(--text-md); }
 
 @media (max-width: 980px) {
-    .play-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .play-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
     .play-card-primary { grid-column: 1 / -1; }
     .home-lower { grid-template-columns: 1fr; }
 }
@@ -4324,10 +4387,9 @@ button.seg-btn { background: transparent; border: 0; cursor: pointer; font-famil
     .hero-cards { display: none; }
     .play-modes { grid-template-columns: 1fr; gap: var(--space-3); }
     .play-card { padding: var(--space-4); }
-    .play-card-head h2, .play-card-primary .play-card-head h2 { font-size: var(--text-lg); }
-    .play-options-panel { flex-direction: column; align-items: center; }
-    .play-options-panel fieldset { align-items: center; }
-    .play-options-panel .seg { flex-wrap: wrap; justify-content: center; }
+    .play-card-lead { min-height: 0; }
+    .play-card-extra:empty { display: none; }
+    .play-settings { inset: calc(var(--space-4) + 48px) 0 0 0; padding: var(--space-2) var(--space-4) var(--space-4); }
     .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .recent-list li { grid-template-columns: 28px minmax(0, 1fr) auto; }
     .rg-date { display: none; }
@@ -4443,3 +4505,21 @@ main.profile {
     white-space: nowrap;
 }
 .team-side .bot-tag { margin-left: 0; }
+
+/* Top bar on content pages: its edges line up with the page content */
+.hud.hud-contained {
+    padding-left: max(var(--space-5), calc((100% - var(--content-max)) / 2 + var(--space-6)));
+    padding-right: max(var(--space-5), calc((100% - var(--content-max)) / 2 + var(--space-6)));
+}
+.hud .hud-nav { min-width: 0; }
+.hud-user-trigger { max-width: none; flex-shrink: 0; }
+.hud-user-level {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+    color: var(--color-gold);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+    .hud.hud-contained { padding-left: var(--space-4); padding-right: var(--space-4); }
+}

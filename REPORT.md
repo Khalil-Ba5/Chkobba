@@ -733,3 +733,40 @@ console errors.
 - bots are tagged in solo and in 2 vs 2.
 
 Lint is clean.
+
+### Home cards — polish ✅
+
+- **Cards line up.** The three cards share one six-row grid (CSS subgrid):
+  - same height;
+  - titles, descriptions (two lines reserved), toggles and buttons on the
+    same rows;
+  - all three buttons in one line.
+
+  Older browsers without subgrid fall back to buttons pinned to the bottom.
+- **2v2 that does not exist yet** (Play online and Play with friends): the
+  2v2 button is disabled and carries a "Soon" badge. The "coming soon" box
+  is gone. "Find a game" is always gold and enabled. A saved 2v2 choice
+  falls back to 1v1.
+- **Play online:** the description is now "A real opponent, live."
+- **Play with friends:**
+  - the button is now "Create room & share", with a share icon;
+  - a "Create → Share → Play" line sits above it.
+- **Practice:**
+  - the description follows the toggle: "You against a bot." or "You and a
+    bot partner vs 2 bots.";
+  - the stats note moved into an ⓘ tip (hover, focus or tap).
+- **Settings:** a gear in each card that has settings replaces the global
+  "Options" link:
+  - Play with friends: target score.
+  - Practice: target score, and who plays first in 1v1.
+
+  Each card keeps its own target score. Play online has no gear, because
+  matchmaking keeps the target score of the player already waiting.
+- **Top bar** (home, lobby, profile):
+  - its edges line up with the page content (`--content-max`);
+  - the profile chip shows only the avatar and the level, so it no longer
+    overflows;
+  - the name is kept for screen readers.
+- Spelling: "Practice" everywhere.
+- Screenshots: `screenshots/home3/home_*`, `home_opts_*` (Practice settings
+  and the ⓘ tip open), `lobby_*`, `profile_*`.
