@@ -4289,3 +4289,31 @@ main.profile {
     .match-table th:nth-child(6), .match-table td:nth-child(6) { display: none; }
     .match-table td, .match-table th { padding: var(--space-2); }
 }
+
+/* ── Own connection banner and "open in another tab" (Part 6) ─────────── */
+.conn-banner {
+    position: fixed; left: 50%; top: calc(var(--topbar-h) + 8px); z-index: var(--z-toast);
+    transform: translate(-50%, -12px); opacity: 0; pointer-events: none;
+    padding: 8px 16px; border-radius: var(--radius-pill);
+    background: var(--color-danger-bg); color: #fff; font-size: var(--text-sm); font-weight: 600;
+    box-shadow: var(--shadow-2); transition: opacity .2s, transform .2s;
+}
+.conn-banner.show { opacity: 1; transform: translate(-50%, 0); }
+.session-moved {
+    position: fixed; inset: 0; z-index: var(--z-fx); display: none;  /* above the turn clock and effects */
+    align-items: center; justify-content: center; padding: 16px;
+    background: var(--color-overlay); backdrop-filter: blur(3px);
+}
+.session-moved.show { display: flex; }
+.session-moved-card {
+    max-width: 360px; padding: 24px; text-align: center; border-radius: var(--radius-lg);
+    background: var(--color-surface-solid); border: 1px solid var(--color-border-gold); box-shadow: var(--shadow-3);
+}
+.session-moved-card h2 { margin: 0 0 8px; font-family: var(--font-display); color: var(--color-gold); font-size: var(--text-xl); }
+.session-moved-card p { margin: 0 0 18px; color: var(--color-text-muted); }
+.session-moved-card button {
+    padding: 10px 22px; border: 0; border-radius: var(--radius-pill); cursor: pointer;
+    background: var(--color-gold); color: var(--color-on-gold); font-weight: 700; font-size: var(--text-base);
+}
+.session-moved-card button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .conn-banner { transition: none; } }

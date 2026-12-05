@@ -112,18 +112,51 @@ def _solo_room_has_live_socket(room_id: str, store) -> bool:
     return any(p.get("sid") for p in blob.get("players", []) if not p.get("is_bot"))
 
 
+def _rid(value) -> str | None:
+    """A room id from a client payload, or None if it is not a plain short string."""
+    return value if isinstance(value, str) and 0 < len(value) <= 64 else None
+
+
 def _authorize(room_id: str | None) -> tuple[dict | None, int | None]:
     """(blob, seat) if the caller holds a seat in *room_id*; else emit an error.
 
     The seat comes from the room itself, never from what the client sent or from
-    a different room this socket joined earlier.
+    a different room this socket joined earlier.  In a 1v1 only the tab that
+    joined last may act: an older tab of the same player is told the game moved.
     """
     blob = app.game_store.get(room_id) if room_id else None
     seat = _room_seat(blob, room_id) if blob else None
     if seat is None:
         emit("error", {"message": "You are not a player in this room"})
         return None, None
+    if blob.get("mode") == "1v1":
+        me = next((p for p in blob.get("players", []) if p.get("seat") == seat), None)
+        if me and me.get("sid") and me["sid"] != request.sid:
+            emit("session_moved", {"room_id": room_id})
+            return None, None
     return blob, seat
+
+
+def _resync(manager: GameManager, room_id: str, seat: int) -> None:
+    """Send the caller the room as it is now (after a rejected or stale action)."""
+    vd = manager.view_data(viewer_seat=seat)
+    vd["seq"] = _room_seqs.get(room_id, 0)
+    emit("state_snapshot", vd)
+
+
+def _stale_turn(manager: GameManager, data: dict) -> bool:
+    """True if a 1v1 action names a turn that is no longer the running one.
+
+    The page sends the key of the turn it showed when the player acted, so a
+    move that arrives late (slow network, a retry) can never land on the next
+    turn.  Clients that send no key are not checked.
+    """
+    key = data.get("turn_key")
+    if manager.mode != "1v1" or not isinstance(key, str):
+        return False
+    blob = app.game_store.get(manager.room_id) or {}
+    turn = blob.get("turn")
+    return bool(turn) and turn.get("key") != key
 
 
 def emit_to_guest(guest_id: str, event: str, payload: dict) -> bool:
@@ -279,8 +312,8 @@ def on_cancel_matchmaking(_data=None):
 @socketio.on("room_chat")
 def on_room_chat(data: dict):
     """A player sends a chat message in the waiting room (or in-game)."""
-    data = data or {}
-    room_id = data.get("room_id") or _sid_to_room.get(request.sid)
+    data = data if isinstance(data, dict) else {}
+    room_id = _rid(data.get("room_id")) or _sid_to_room.get(request.sid)
     if not room_id:
         return
 
@@ -320,8 +353,8 @@ def on_room_chat(data: dict):
 @socketio.on("rematch_offer")
 def on_rematch_offer(data: dict):
     """Player who just finished a match offers a rematch."""
-    data = data or {}
-    old_room_id = data.get("room_id") or _sid_to_room.get(request.sid)
+    data = data if isinstance(data, dict) else {}
+    old_room_id = _rid(data.get("room_id")) or _sid_to_room.get(request.sid)
     if not old_room_id:
         return
 
@@ -396,8 +429,8 @@ def on_rematch_offer(data: dict):
 @socketio.on("rematch_response")
 def on_rematch_response(data: dict):
     """Opponent responds to a rematch offer."""
-    data     = data or {}
-    room_id  = data.get("room_id")   # the NEW rematch room
+    data     = data if isinstance(data, dict) else {}
+    room_id  = _rid(data.get("room_id"))   # the NEW rematch room
     accepted = bool(data.get("accepted"))
     guest_id = session.get("guest_id", "")
 
@@ -432,8 +465,8 @@ def _new_room_id() -> str:
 
 @socketio.on("game_join")
 def on_game_join(data: dict):
-    data = data or {}
-    room_id = data.get("room_id") or session.get("solo_room_id")
+    data = data if isinstance(data, dict) else {}
+    room_id = _rid(data.get("room_id")) or session.get("solo_room_id")
     if not room_id:
         emit("error", {"message": "No room ID — start a new game"})
         return
@@ -478,13 +511,24 @@ def on_game_join(data: dict):
     if is_mp:
         # Update only this player's presence in the latest blob snapshot.
         # This avoids clobbering another worker's concurrent join write.
-        latest_blob = app.game_store.get(room_id) or blob
-        for p in latest_blob.get("players", []):
-            if p.get("guest_id") == guest_id:
-                p["connected"] = True
-                p["sid"] = request.sid
-                break
-        app.game_store.set(room_id, latest_blob)
+        with app.game_store.room_lock(room_id):
+            latest_blob = app.game_store.get(room_id) or blob
+            old_sid = None
+            for p in latest_blob.get("players", []):
+                if p.get("guest_id") == guest_id:
+                    old_sid = p.get("sid")
+                    p["connected"] = True
+                    p["sid"] = request.sid
+                    break
+            app.game_store.set(room_id, latest_blob)
+        if old_sid and old_sid != request.sid:
+            # Same player, another tab: this one takes over and the old one
+            # stops receiving the game (its page offers "Play here").
+            socketio.emit("session_moved", {"room_id": room_id}, to=old_sid)
+            leave_room(room_id, sid=old_sid)
+            if _sid_to_room.get(old_sid) == room_id:
+                _sid_to_room[old_sid] = None
+            logger.info("[socket] session moved  room=%.8s  seat=%s", room_id, my_seat)
 
         # Re-fetch (in case another worker modified it between our read and write).
         blob = app.game_store.get(room_id)
@@ -622,8 +666,8 @@ def on_game_join(data: dict):
 
 @socketio.on("play_card")
 def on_play_card(data: dict):
-    data = data or {}
-    room_id = data.get("room_id") or session.get("solo_room_id")
+    data = data if isinstance(data, dict) else {}
+    room_id = _rid(data.get("room_id")) or session.get("solo_room_id")
     if not room_id:
         emit("error", {"message": "No room ID"})
         return
@@ -635,10 +679,11 @@ def on_play_card(data: dict):
         _blob, acting_seat = _authorize(room_id)
         if acting_seat is None:
             return
-        _play_card_locked(room_id, acting_seat, played_raw, captures_raw)
+        _play_card_locked(room_id, acting_seat, played_raw, captures_raw, data)
 
 
-def _play_card_locked(room_id: str, acting_seat: int, played_raw, captures_raw) -> None:
+def _play_card_locked(room_id: str, acting_seat: int, played_raw, captures_raw,
+                      data: dict | None = None) -> None:
     try:
         manager = GameManager.load(room_id, app.game_store)
     except RoomNotFoundError:
@@ -649,6 +694,10 @@ def _play_card_locked(room_id: str, acting_seat: int, played_raw, captures_raw) 
         emit("error", {"message": "No active game state"})
         return
 
+    if _stale_turn(manager, data or {}):
+        logger.info("[socket] stale play ignored  room=%.8s  seat=%s", room_id, acting_seat)
+        _resync(manager, room_id, acting_seat)
+        return
 
     # ------------------------------------------------------------------
     # Convert card-data payloads → hand / table indices
@@ -665,14 +714,18 @@ def _play_card_locked(room_id: str, acting_seat: int, played_raw, captures_raw) 
                 if tc == cap_card and i not in table_indices:
                     table_indices.append(i)
                     break
+        if not isinstance(captures_raw, list) or len(table_indices) != len(captures_raw):
+            raise ValueError("capture not on the table")
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
-        emit("error", {"message": f"Invalid card data: {exc}"})
+        # Usually a card that already left the hand (a repeat or late tap):
+        # say so plainly and show the real state.  Details stay in the log.
+        logger.info("[socket] play rejected  room=%.8s  seat=%s  %s", room_id, acting_seat, exc)
+        emit("error", {"message": "That move is no longer possible"})
+        _resync(manager, room_id, acting_seat)
         return
 
     if not _perform_play(manager, room_id, acting_seat, hand_index, table_indices):
-        vd = manager.view_data(viewer_seat=acting_seat)
-        vd["seq"] = _room_seqs.get(room_id, 0)
-        emit("state_snapshot", vd)
+        _resync(manager, room_id, acting_seat)
 
 
 def _perform_play(
@@ -868,8 +921,8 @@ def _restart_turn_clock(room_id: str) -> None:
 @socketio.on("quick_chat")
 def on_quick_chat(data: dict):
     """A preset phrase or emoji from one 1v1 player to the table."""
-    data = data or {}
-    room_id = data.get("room_id")
+    data = data if isinstance(data, dict) else {}
+    room_id = _rid(data.get("room_id"))
     item = str(data.get("id", ""))
     if item not in QUICK_CHAT_EMOJIS and item not in QUICK_CHAT_PHRASES:
         return
@@ -887,8 +940,8 @@ def on_quick_chat(data: dict):
 @socketio.on("cut_choice")
 def on_cut_choice(data: dict):
     """Opening round: cutter chooses keep (Path A) or discard to table (Path B)."""
-    data = data or {}
-    room_id = data.get("room_id") or session.get("solo_room_id")
+    data = data if isinstance(data, dict) else {}
+    room_id = _rid(data.get("room_id")) or session.get("solo_room_id")
     if not room_id:
         emit("error", {"message": "No room ID"})
         return
@@ -912,6 +965,10 @@ def on_cut_choice(data: dict):
             emit("error", {"message": "Room not found"})
             return
 
+        if _stale_turn(manager, data):
+            _resync(manager, room_id, acting_seat)
+            return
+
         if not manager.commit_opening_cut_choice(keep_cut, acting_seat=acting_seat):
             vd = manager.view_data(viewer_seat=acting_seat)
             vd["seq"] = _room_seqs.get(room_id, 0)
@@ -931,8 +988,8 @@ def on_cut_choice(data: dict):
 
 @socketio.on("request_resync")
 def on_request_resync(data: dict):
-    data = data or {}
-    room_id = data.get("room_id") or session.get("solo_room_id")
+    data = data if isinstance(data, dict) else {}
+    room_id = _rid(data.get("room_id")) or session.get("solo_room_id")
     if not room_id:
         return
 
@@ -953,8 +1010,8 @@ def on_request_resync(data: dict):
 @socketio.on("request_next_round")
 def on_request_next_round(data: dict):
     """Client requests the next round after round_over (multiplayer or solo bot)."""
-    data = data or {}
-    room_id = data.get("room_id") or _sid_to_room.get(request.sid)
+    data = data if isinstance(data, dict) else {}
+    room_id = _rid(data.get("room_id")) or _sid_to_room.get(request.sid)
     if not room_id:
         return
 

@@ -505,6 +505,116 @@ class QuickChatTests(WebTestCase):
         self.assertEqual(self.reactions(second), [])
 
 
+class OnlineRobustnessTests(WebTestCase):
+    """Part 6 audit: repeated, late and malformed actions; two tabs."""
+
+    def setUp(self):
+        super().setUp()
+        sockets._turn_watchers.clear()
+
+    def table(self):
+        a, b, room_id, _manager = self.room_1v1()
+        socks = [a.socket(), b.socket()]
+        for sock in socks:
+            sock.emit("game_join", {"room_id": room_id})
+            sock.get_received()
+        return a, b, room_id, socks
+
+    def move_payload(self, room_id, with_key=True):
+        manager = self.load(room_id)
+        move = manager.state.legal_moves()[0]
+        data = {
+            "room_id": room_id,
+            "card": web.card_to_data(move.played_card),
+            "captures": [web.card_to_data(c) for c in move.captured_cards],
+        }
+        if with_key:
+            data["turn_key"] = app.game_store.get(room_id)["turn"]["key"]
+        return data
+
+    def moves(self, room_id):
+        return len(self.load(room_id).state.move_history)
+
+    def test_turn_view_carries_the_turn_key(self):
+        _a, _b, room_id, manager = self.room_1v1()
+        self.assertEqual(manager.view_data(viewer_seat=0)["turn"]["key"],
+                         app.game_store.get(room_id)["turn"]["key"])
+
+    def test_repeated_play_is_applied_once_with_a_plain_error(self):
+        _a, _b, room_id, (sa, _sb) = self.table()
+        play = self.move_payload(room_id, with_key=False)
+        sa.emit("play_card", play)
+        sa.get_received()
+        sa.emit("play_card", play)
+        received = sa.get_received()
+        self.assertEqual(self.moves(room_id), 1)
+        errors = [e["args"][0]["message"] for e in received if e["name"] == "error"]
+        self.assertIn("state_snapshot", [e["name"] for e in received])
+        self.assertTrue(errors and all("Invalid card data" not in m for m in errors), errors)
+
+    def test_late_move_from_an_earlier_turn_is_ignored(self):
+        _a, _b, room_id, (sa, sb) = self.table()
+        first = self.move_payload(room_id)
+        sa.emit("play_card", first)
+        sb.emit("play_card", self.move_payload(room_id))
+        self.assertEqual(self.moves(room_id), 2)
+        # Seat 0 is up again; a delayed copy of its last move, tagged with the
+        # old turn, must not be played as this turn's move.
+        late = self.move_payload(room_id, with_key=False)
+        late["turn_key"] = first["turn_key"]
+        sa.get_received()
+        sa.emit("play_card", late)
+        self.assertEqual(self.moves(room_id), 2)
+        self.assertIn("state_snapshot", events(sa))
+        sa.emit("play_card", self.move_payload(room_id))
+        self.assertEqual(self.moves(room_id), 3)
+
+    def test_malformed_payloads_change_nothing(self):
+        _a, _b, room_id, (sa, _sb) = self.table()
+        before = self.load(room_id)._build_game_data()["state"]
+        card = self.move_payload(room_id)["card"]
+        for payload in ("x", None, 5, ["a"], {"room_id": ["x"]}, {"room_id": {"a": 1}},
+                        {"room_id": room_id, "card": "zz"},
+                        {"room_id": room_id, "card": card, "captures": "abc"},
+                        {"room_id": room_id, "card": card, "captures": {"a": 1}},
+                        {"room_id": room_id, "card": card, "captures": [{"suit": "?", "rank": 99}]}):
+            for name in ("play_card", "cut_choice", "game_join", "request_resync", "room_chat", "quick_chat"):
+                sa.emit(name, payload)
+        self.assertEqual(self.load(room_id)._build_game_data()["state"], before)
+
+    def test_newer_tab_takes_over_and_older_tab_cannot_play(self):
+        a, _b, room_id, (old_tab, other) = self.table()
+        new_tab = a.socket()
+        new_tab.emit("game_join", {"room_id": room_id})
+        self.assertIn("session_moved", events(old_tab))
+        old_tab.emit("play_card", self.move_payload(room_id))
+        self.assertEqual(self.moves(room_id), 0)
+        self.assertIn("session_moved", events(old_tab))
+        # Closing the old tab does not pause the game for the opponent.
+        other.get_received()
+        old_tab.disconnect()
+        self.assertNotIn("player_disconnected", events(other))
+        self.assertIsNone(app.game_store.get(room_id).get("disconnect"))
+        new_tab.emit("play_card", self.move_payload(room_id))
+        self.assertEqual(self.moves(room_id), 1)
+
+    def test_older_tab_can_take_the_game_back(self):
+        a, _b, room_id, (old_tab, _other) = self.table()
+        new_tab = a.socket()
+        new_tab.emit("game_join", {"room_id": room_id})
+        old_tab.emit("game_join", {"room_id": room_id})      # "Play here"
+        self.assertIn("session_moved", events(new_tab))
+        old_tab.emit("play_card", self.move_payload(room_id))
+        self.assertEqual(self.moves(room_id), 1)
+
+    def test_closing_the_only_tab_starts_the_reconnect_window(self):
+        _a, _b, room_id, (sa, sb) = self.table()
+        sa.disconnect()
+        self.assertIn("player_disconnected", events(sb))
+        self.assertEqual(app.game_store.get(room_id)["disconnect"]["seat"], 0)
+        self.assertIsNone(app.game_store.get(room_id).get("turn"))
+
+
 class SoloAndTeamTests(WebTestCase):
     def test_solo_http_round(self):
         p = Player()

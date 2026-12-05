@@ -1396,6 +1396,8 @@ class GameManager:
             # May exceed "total" during the grace period; the page holds at total.
             "remaining": round(max(0.0, turn["deadline"] - time()), 1),
             "total": TURN_SECONDS,
+            # Sent back with a move, so a late packet cannot land on a later turn.
+            "key": turn["key"],
         }
 
     def _restore_from_game_data(self, data: dict) -> None:

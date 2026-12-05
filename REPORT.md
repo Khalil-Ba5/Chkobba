@@ -366,3 +366,151 @@ UTC) used the real `chkobba_games.db` instead of a temporary one.
 from the player menu: the game is in the history and in the right card.
 Start a solo game and press Leave: a loss tagged "left" appears. In an online
 game, close one browser for 30 s: that player gets a loss, the other a win.
+
+## Part 6 — Online audit ✅
+
+**How it was tested**
+- Two real browsers (headless Edge, separate profiles = two players) against
+  the dev server. Player B goes through a local TCP relay
+  (`scratchpad/ui/online_audit.py`). The relay can:
+  - add DevTools "Fast 3G" conditions: 562 ms round trip, 180 KB/s down,
+    84 KB/s up;
+  - cut every connection (forced disconnect) and accept new ones again.
+- Latency = time from the mover's `play_card` emit to the *other* page
+  receiving `card_played`, `cards_captured` or `state_snapshot`. "Own ack" is
+  the same for the mover's own page.
+- 7 new socket tests (`OnlineRobustnessTests` in `tests/test_web.py`).
+
+**Measured**
+
+| | other page, median / max | own ack, median / max |
+|---|---|---|
+| Direct (localhost) | 19 / 38 ms | 48 / 70 ms |
+| B on Fast 3G | 311–373 / 552 ms | 626–712 / 1 448 ms |
+
+- **Timer sync.** With B on Fast 3G both pages showed the same second
+  (10 s / 10 s). Earlier there was 1 s of drift; the client gets the
+  remaining time, not a wall-clock deadline. The idle player's card was
+  played for them after 12.8 s, which includes the server's grace and the
+  page animation, and the last 3 s were red.
+- **Refresh** mid-game: same hand, table and turn after the reload.
+- **Short cut** of B (12.7 s):
+  - A sees the "waiting to reconnect… 27s" banner;
+  - B now sees its own "Connection lost — reconnecting…" banner;
+  - B came back in 2.8 s (was 6.1 s) with the same state, and the next moves
+    took 13–24 ms.
+- **Long cut** of B (40 s, more than the 30 s window):
+  - B's seat was given to the bot and the game went on for A;
+  - stats: B (the leaver) got L "left", A got W "forfeit".
+- **Two tabs, same player.** The older tab shows "Open in another tab —
+  Play here", and closing the newer tab no longer pauses or forfeits the
+  game. Pressing "Play here" took the game back and moves worked.
+- **Double send** of the same move: applied once. **Stale move** (old turn
+  key on a later turn): ignored, state resent. **Out-of-turn** move: rejected.
+  **Garbage payloads** (strings, numbers, lists, bad room ids, bad cards):
+  no change and no server error.
+
+**Issues found, most severe first, and what was done**
+
+1. **High — late or repeated move could land on the player's next turn.**
+   - On a slow link, a retried or delayed `play_card` arriving after the
+     opponent's reply was checked only against the *current* hand. If that
+     card was still in hand it was played as the new turn's move, a move
+     the player never chose for that turn.
+   - Fix: each 1v1 turn has a key (round, move count, seat, phase) that is
+     now sent to the page with the clock. The page sends it back with
+     `play_card` and `cut_choice`; a different key is ignored and the
+     current state is resent.
+   - Pages that send no key are not checked, so older pages keep working.
+2. **High — the same player in two tabs.**
+   - Both tabs could play.
+   - Closing one tab started the 30 s disconnect window, then a bot
+     replacement and a recorded loss, even though the player was still at
+     the table in the other tab.
+   - Fix: the tab that joins last owns the seat. The older tab is told
+     (`session_moved`), leaves the room's broadcasts, and is refused if it
+     acts. Its disconnect no longer counts, because the seat points at the
+     new socket.
+   - Its page shows "Open in another tab" with a **Play here** button that
+     takes the game back.
+   - This also fixes a refresh whose old socket disconnects late: that no
+     longer pauses the game.
+3. **Medium — an older snapshot could roll the table back.** A
+   `state_snapshot` that arrived after newer events was still applied. The
+   page now drops snapshots older than the last event it has; the counter
+   resets on reconnect, so resyncs still work.
+4. **Medium — the player whose connection dropped got no message.** Only a
+   small dot changed while their moves were silently dropped. There is now a
+   "Connection lost — reconnecting…" banner.
+5. **Medium — slow reconnect.** Socket.IO's default backoff took 6.1 s to
+   come back after a 12.7 s cut. Retries now start at 0.5 s and are capped
+   at 2 s; measured 2.8 s.
+6. **Low — internal error text sent to players.** A card not in hand
+   returned `Invalid card data: <python exception>`. It is now "That move is
+   no longer possible", plus the current state; details go to the log.
+   Captures that are not on the table are now rejected; before, they were
+   dropped from the move before validation.
+7. **Low — malformed payloads.** A non-object payload or a non-string
+   `room_id` raised inside socket handlers. Every handler now treats
+   anything but an object as empty, and room ids must be short strings.
+8. **Note, not changed — `flash()` in socket handlers.** These calls in the
+   shared move code have no effect over sockets. They are harmless and left
+   as they are.
+
+9. **Low, found during screenshots and fixed — the turn clock showed above
+   the "Open in another tab" screen.** The clock's layer is higher than
+   modals. The screen now uses the top layer. `tabs_first_tab.png` was taken
+   before this fix.
+10. **Low — left open: a drop during the 3 s start countdown.** The
+    30 s reconnect window starts only once the game is running. A player
+    who drops during the countdown still has their turns played for them
+    by the 12 s clock and can rejoin at any time. But if they never come
+    back they are not replaced by the bot, and no "left" result is
+    recorded. Changing the match-start flow this late seemed riskier than
+    this case.
+
+**Checked and already correct, so not changed**
+- Every move is validated on the server:
+  - the seat comes from the room, not from the client;
+  - phase, turn, the card in hand and an exact legal-move match are all
+    checked;
+  - mandatory captures stay enforced.
+- Delta events are deduplicated by sequence number.
+- The reconnect window cancels its timeout task.
+- The turn clock stops while a player is away and restarts on return.
+
+**Files**: `ui/sockets.py`, `ui/app.py` (turn key in `turn_view`),
+`ui/static/js/socket-client.js`, `ui/templates/play.html`,
+`ui/static/style.css`, `tests/test_web.py`.
+
+**Not verified**
+- Real mobile networks. Fast 3G was simulated by the relay, which adds
+  delay and caps bandwidth but drops no packets.
+- Several server workers with Redis. The tab check uses the socket id stored
+  in the room, which works across workers, but only one worker was run.
+- Screenshots (`screenshots/part6/`): the online table, profile and home at
+  1920×1080, 1366×768 and 390×844. No page overflow, no cut cards and no
+  console errors. Also:
+  - `disc_B_own_banner.png`: the player's own connection banner;
+  - `disc_A_view.png`: the opponent's waiting banner;
+  - `tabs_first_tab.png` and `tabs_play_here.png`: the two-tab handover;
+  - `disc_long_A.png` and `disc_long_B.png`: after the bot replacement.
+- Test tooling: headless runs that hit an outer timeout never ran their
+  cleanup, and 75 headless Edge instances piled up and slowed the machine.
+  They were killed (only headless instances with a debugging port). The
+  audit script now has its own watchdog.
+- Two tabs in a desktop browser with a visible window. Headless Edge
+  throttles a hidden tab hard: its socket was dropped and reconnected while
+  in the background. The handover still worked.
+- The tab rule covers 1v1 only. Solo, bot rooms and 2v2 have no opponent
+  to wrong, so they are left as they were.
+
+**How to test**
+1. Open an online game in two browsers.
+2. Open the same game in a second tab of one browser: the first tab shows
+   "Play here". Close the second tab and press Play here: the game goes on.
+3. Turn off the network on one side (DevTools → Offline) for a few seconds:
+   "Connection lost — reconnecting…", then the same state. For more than
+   30 s, the bot takes the seat and the profile shows L "left" / W
+   "forfeit".
+4. `venv/Scripts/python -m pytest tests/test_web.py -k OnlineRobustness`

@@ -1840,7 +1840,7 @@ function updateCutOverlayPlay(st){
 function bindCutChoiceButtonsPlay(){
     function send(keep){
         if(window.Game&&window.Game.socket&&window.Game.socket.connected&&_state&&_state.room_id){
-            window.Game.socket.emit('cut_choice',{room_id:_state.room_id,keep:keep});
+            window.Game.socket.emit('cut_choice',{room_id:_state.room_id,keep:keep,turn_key:window.Game.turnKey||undefined});
             return;
         }
         var fd=new FormData();
@@ -3060,6 +3060,7 @@ document.addEventListener('DOMContentLoaded', function(){
         var box = document.getElementById('turn-timer');
         if(!box) return;
         clearInterval(_turnIv);
+        window.Game.turnKey = turn ? (turn.key || null) : null;
         if(!turn){ box.classList.add('idle'); return; }
         var end = Date.now() + turn.remaining * 1000;
         var label = document.getElementById('turn-timer-label');
