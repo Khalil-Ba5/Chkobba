@@ -55,6 +55,9 @@
     --color-warning: #f0a54a;
     --color-info:    #6cc8f2;
     --color-focus:   #ffd970;
+    /* 2 vs 2 seats (white initials on both pass AA: 5.6 and 5.4) */
+    --color-team-ally: #1e7d45;
+    --color-team-opp:  #236fa0;
 
     /* ── Type */
     --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;

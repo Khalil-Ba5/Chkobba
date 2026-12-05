@@ -1504,10 +1504,12 @@ body:not(.session-game) .hud .conn-dot { display: none; }
     position: relative;
     min-height: 96px;
 }
-.team-row-top .team-cap-them {
-    position: absolute;
-    right: .5rem; top: 50%;
-    transform: translateY(-50%);
+/* Their pile sits under the right-hand opponent's cards: on the opponents'
+   side of the table, never next to your partner. */
+.team-seat .team-cap-them {
+    position: absolute; top: 100%; left: 50%;
+    transform: translateX(-50%);
+    margin-top: 1.1rem;          /* room for its "Them" label */
 }
 
 /* Middle band: left seat | felt | right seat — a real 4-seat table */
@@ -1522,20 +1524,29 @@ body:not(.session-game) .hud .conn-dot { display: none; }
 .team-felt { min-width: 0; }
 
 /* ── Seats ── */
+/* Seats look like the other modes: no box, and the player whose turn it is
+   sits in the same warm pool of light as in solo / 1v1. */
 .team-seat {
     position: relative;
     display: flex; flex-direction: column; align-items: center;
     gap: .3rem;
     padding: .5rem .55rem .6rem;
     border-radius: var(--radius-lg);
-    background: rgba(255,255,255,.035);
-    border: 1px solid rgba(255,255,255,.09);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
     overflow: visible;
-    transition: border-color .25s ease, box-shadow .25s ease;
 }
+.team-seat::before {
+    content: '';
+    position: absolute; inset: -18px -26px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center,
+        rgba(var(--gold-rgb),.32) 0%, rgba(var(--gold-rgb),.12) 48%, transparent 72%);
+    opacity: 0;
+    transition: opacity .45s ease;
+    pointer-events: none;
+    z-index: -1;
+}
+.team-seat.seat-active::before { opacity: .8; }
 .team-seat.team-partner {
-    border-color: rgba(93,235,138,.22);
     min-width: 270px;
     flex-direction: row;
     align-items: center;
@@ -1547,10 +1558,6 @@ body:not(.session-game) .hud .conn-dot { display: none; }
 }
 .team-partner .seat-titles {
     display: flex; flex-direction: column; align-items: flex-start; gap: .1rem;
-}
-.team-seat.seat-active {
-    border-color: rgba(var(--gold-rgb),.55);
-    box-shadow: 0 0 22px rgba(var(--gold-rgb),.22), inset 0 1px 0 rgba(255,255,255,.05);
 }
 .team-seat.seat-active .team-avatar {
     box-shadow: 0 0 0 2px var(--gold), 0 2px 10px rgba(0,0,0,.5);
@@ -1564,9 +1571,12 @@ body:not(.session-game) .hud .conn-dot { display: none; }
     flex-shrink: 0;
     transition: box-shadow .25s ease;
 }
+.team-avatar.ally { background: var(--color-team-ally); }
+.team-avatar.opp  { background: var(--color-team-opp); }
+img.team-avatar { object-fit: cover; }
+/* Names as in solo / 1v1: normal case, opponents orange, your side green. */
 .team-name {
-    font-size: .68rem; font-weight: 700;
-    letter-spacing: .05em; text-transform: uppercase;
+    font-size: .78rem; font-weight: 700;
     white-space: nowrap;
 }
 .team-name.team-opp  { color: var(--orange); }

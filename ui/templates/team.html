@@ -18,6 +18,7 @@
 </head>
 <body class="session-game table-3d">
 {% from 'partials/icons.html' import icon %}
+{% from 'partials/player_avatar.html' import player_avatar %}
 
 
 <!-- ── Top bar ── -->
@@ -78,12 +79,13 @@
 <!-- ════════════════ GAME BOARD ════════════════ -->
 <div class="board team-board" role="application" aria-label="Chkobba 2v2 table">
     <div id="turn-announce" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <p class="selection-hint team-hint" id="team-hint" aria-live="polite"></p>
 
     <!-- ── Partner across the table ── -->
     <div class="team-row-top">
         <div class="team-seat team-partner" id="seat-2" data-seat="2">
             <div class="seat-head">
-                <span class="avatar-dot team-avatar" style="background:#1e7d45">S</span>
+                <span class="avatar-dot team-avatar ally" aria-hidden="true">S</span>
                 <span class="seat-titles">
                     <span class="team-name team-ally">Sahbi</span>
                     <span class="team-tag">your partner</span>
@@ -92,13 +94,12 @@
             </div>
             <div class="seat-cards" id="seat-cards-2"></div>
         </div>
-        <div class="cap-pile team-cap team-cap-them" id="team-cap-them" data-label="Them" title="Their captures"></div>
     </div>
 
     <!-- ── Middle: left opponent | felt | right opponent ── -->
     <div class="team-row-mid">
         <div class="team-seat team-side team-side-left" id="seat-1" data-seat="1">
-            <span class="avatar-dot team-avatar" style="background:#b3563c">S</span>
+            <span class="avatar-dot team-avatar opp" aria-hidden="true">S</span>
             <span class="team-name team-opp">Salah</span>
             <span class="seat-status" id="seat-status-1"></span>
             <div class="seat-cards" id="seat-cards-1"></div>
@@ -114,10 +115,12 @@
         </div>
 
         <div class="team-seat team-side team-side-right" id="seat-3" data-seat="3">
-            <span class="avatar-dot team-avatar" style="background:#8a4d9e">K</span>
+            <span class="avatar-dot team-avatar opp" aria-hidden="true">K</span>
             <span class="team-name team-opp">Karim</span>
             <span class="seat-status" id="seat-status-3"></span>
             <div class="seat-cards" id="seat-cards-3"></div>
+            <!-- Their captures, on the opponents' side of the table -->
+            <div class="cap-pile team-cap team-cap-them" id="team-cap-them" data-label="Them" title="Their captures"></div>
         </div>
     </div>
 
@@ -128,15 +131,16 @@
             <div class="zone-cards" id="hand-cards"></div>
             <div class="zone-side zone-side-player">
                 <div class="zone-identity zone-identity-player">
-                    <span class="avatar-dot team-avatar" style="background:#1f7a4d">Y</span>
-                    <span class="zone-name player-name"><span>You</span></span>
+                    <div class="zone-avatar-inline human-avatar-slot">
+                        {{ player_avatar(avatar_initial|default('Y'), avatar_color|default('#1e7d45'), human_avatar_url|default(none), false, 'zone-avatar-sm') }}
+                    </div>
+                    <span class="zone-name player-name"><span>{{ display_name|default('You') }}</span></span>
                     <span class="zone-status" id="your-status"></span>
                 </div>
             </div>
         </div>
     </div>
 
-    <p class="selection-hint team-hint" id="team-hint" aria-live="polite"></p>
 </div>
 
 <!-- Last-move window (shared design with solo) -->
@@ -327,7 +331,7 @@ function renderAll(){
     setActiveSeat(V.current_seat);
     if(V.match_over) showMatchOver();
     else if(V.round_over) showRoundOver();
-    else if(V.your_turn){ setHint('Your turn — tap a card to play it.'); announce('Your turn.'); }
+    else if(V.your_turn){ setHint(''); announce('Your turn.'); }
     else setHint((NAMES[V.current_seat]||'Bot') + ' is thinking…');
 }
 
@@ -476,6 +480,13 @@ function animateEvents(events){
 /* ── Deal animation for a fresh batch (all four seats) ────────────────── */
 // Same tempo/feel as the solo deal, ±8° by side.
 function _flyDealEls(items){ return A.dealItems(items); }   // shared deal (chkobba-anim.js)
+// One deal sound per seat's 3 cards, in time with the cards. A single 0.65 s
+// clip used to stop after the first two seats of a 12-card deal.
+function _dealSounds(count){
+    for(var g = 0; g < count; g += 3){
+        (function(delay){ setTimeout(function(){ sfx('dealing_middle'); }, delay); })(g * A.DEAL_STEP_MS);
+    }
+}
 function _collectDealEls(includeTable){
     var items = [];
     if(includeTable){
@@ -495,11 +506,12 @@ function _collectDealEls(includeTable){
 }
 function animateDealTeam(){
     return new Promise(function(resolve){
-        sfx('dealing_middle', .25);
         renderHand(); [1,2,3].forEach(function(n){ renderSeat(n, V.counts[String(n)]||0); });
         V.deck = Math.max(0, (V.deck||0) - 12);
         renderDeck();
-        setTimeout(resolve, _flyDealEls(_collectDealEls(false)));
+        var items = _collectDealEls(false);
+        _dealSounds(items.length);
+        setTimeout(resolve, _flyDealEls(items));
     });
 }
 
@@ -549,7 +561,7 @@ function submitPlay(handIdx, tableIdxs){
     if(busy) return;
     busy = true; clearSelection();
     renderHand();  // drop selectable state while busy
-    setHint('Playing move…');
+    setHint('');
     post('/api/team/play', { hand_index: handIdx, table_indices: JSON.stringify(tableIdxs || []) })
         .then(function(d){
             if(d.error){ setHint(d.error); busy = false; V = d.view || V; renderAll(); return; }
@@ -601,7 +613,7 @@ document.getElementById('hand-cards').addEventListener('click', function(e){
     var el = e.target.closest('.hand-card');
     if(!el || busy || !V.your_turn) return;
     var idx = parseInt(el.dataset.handIndex, 10);
-    if(selIdx === idx){ clearSelection(); setHint('Your turn — tap a card to play it.'); return; }
+    if(selIdx === idx){ clearSelection(); setHint(''); return; }
     var caps = _capOpts(idx);
     if(caps.length === 0){ submitPlay(idx, []); return; }        // capture impossible → trail
     if(caps.length === 1){ submitPlay(idx, caps[0].table_indices); return; }  // forced → auto-play
