@@ -5,17 +5,16 @@ database file at the project root.  This module adds/migrates tables
 that engine/persistence.py doesn't know about.
 """
 
-import sqlite3
 import logging
-from pathlib import Path
+import sqlite3
+
+from engine.persistence import DB_PATH
 
 logger = logging.getLogger(__name__)
 
-# Re-use the same database file as the engine persistence layer.
-DB_PATH = Path(__file__).parent.parent / "chkobba_games.db"
-
 
 def _connect() -> sqlite3.Connection:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH, timeout=15.0)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 15000")
@@ -78,6 +77,10 @@ def init_models() -> None:
         WHERE player_number IS NULL
         """
     )
+
+    # The sync opens its own connection: release the write lock first, or it
+    # waits out the busy timeout and fails.
+    conn.commit()
 
     from models.guests import sync_all_guest_identities
 
@@ -163,6 +166,9 @@ def init_models() -> None:
     """)
 
     conn.commit()
+    # Versioned, additive migrations (player stats, …): see models/migrations.py.
+    from models.migrations import run_migrations
+    run_migrations(conn)
     conn.close()
     logger.info("Multiplayer tables initialised in %s", DB_PATH)
 

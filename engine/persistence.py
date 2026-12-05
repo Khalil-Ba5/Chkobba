@@ -1,7 +1,8 @@
 """Database persistence layer for Chkobba game history and saved sessions."""
 
-import sqlite3
 import json
+import os
+import sqlite3
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -9,11 +10,13 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-DB_PATH = Path(__file__).parent.parent / "chkobba_games.db"
+# Set CHKOBBA_DB_PATH to a file on a persistent volume in production.
+DB_PATH = Path(os.environ.get("CHKOBBA_DB_PATH") or Path(__file__).parent.parent / "chkobba_games.db")
 SCHEMA_VERSION = 2
 
 
 def _connect() -> sqlite3.Connection:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.execute("PRAGMA foreign_keys = ON")
     return conn

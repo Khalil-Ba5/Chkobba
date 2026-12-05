@@ -81,6 +81,7 @@
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 credentials: 'same-origin',
+                body: JSON.stringify({_csrf_token: getCSRF()}),
             }).then(function(r){ return r.json(); })
               .then(function(d){ window.location.replace(d.redirect || '/lobby'); })
               .catch(function(){ window.location.replace('/lobby'); });

@@ -1,0 +1,735 @@
+# Pro upgrade — report
+
+Branch: `pro-upgrade` (from `main`). One commit per part.
+
+## Summary
+
+**Done.** All six parts and the final check, one commit each on
+`pro-upgrade`. Game rules and scoring are unchanged. No user data was
+deleted. The only database change is the additive migration `0001`.
+
+1. **Turn timer:** online turns last 12 s, enforced by the server. On
+   timeout the lowest card is played. The timer turns red in the last 3 s.
+   The panel shows the last 2 moves.
+2. **One animation module for every mode:**
+   - played cards are no longer clipped by the table;
+   - the table always fits the screen;
+   - all cards use one ratio and are sharp.
+3. **Chkobba and 7aya moments, and sound:**
+   - Chkobba: about 1.2 s with banner, shake, particles and voice.
+   - 7aya: lift, flip and shine.
+   - One audio manager with volume and mute per player.
+   - Reduced motion is respected, and no effect blocks input more than 1.5 s.
+4. **Design:**
+   - design tokens in one file;
+   - a new top bar and home page;
+   - WCAG AA contrast: 0 failures in the audit.
+5. **Player stats:**
+   - stored in the database through a migration and recorded by the server
+     at game end, idempotently;
+   - leaving counts as a loss;
+   - bot and online games are counted separately;
+   - a profile page with match history.
+6. **Online robustness:**
+   - moves from an earlier turn are ignored;
+   - the same player in two tabs is handled ("Play here");
+   - older snapshots can no longer roll the table back;
+   - the player sees a reconnecting banner, and reconnecting is faster;
+   - error messages no longer expose internals, and bad payloads are
+     ignored.
+7. **Final step: two game-stopping bugs found and fixed.** Both existed
+   before this work.
+   - **Solo / bot room:** a quick player could freeze the game. If they
+     played while the computer's previous move was still animating, the
+     computer never moved again.
+   - **Online:** after the second round, "Next Round" stayed disabled
+     ("Starting…") for both players, so a match could not go past round 2
+     without a page reload.
+8. **After review (see the last section):**
+   - a new home page with three cards: Play online, Play with friends,
+     Practice vs bots;
+   - bots are labelled "Bot" in every game;
+   - a WhatsApp share and "Play a bot instead" in the waiting room;
+   - fixes for problems found while playing: a card showing early, the
+     opponent's card under the table, the page jumping, and the 2 vs 2
+     look and deal sound.
+
+**Left / known limits**
+- **Online 2 vs 2 does not exist yet.** On the home page, the 2v2 toggle
+  in Play online and Play with friends shows "coming soon" and disables the
+  button. Planned as the next step: 4-player matchmaking with a bot-fill
+  offer after 20 s, and private 4-seat rooms where the host can add bots
+  and swap teams.
+- No accounts: friends join as guests. The offer to create an account after
+  a game was skipped, by agreement.
+- An online player who drops during the 3 s start countdown is not replaced
+  by the bot and gets no "left" result. Their turns are still played by the
+  12 s clock. See Part 6, issue 10.
+- 2 vs 2 "Last moves" starts empty after a reload (Part 2).
+- The sounds are placeholders (synthesised stings and text-to-speech voice
+  lines). Replace them with real recordings, keeping the file names.
+- Test rows added to the real `chkobba_games.db` by one early test run are
+  still there; they were not deleted, per the rules (Part 5, "Incident").
+- Players-online counts per server process.
+
+**Risks**
+- The online fixes were tested on one server process only. Several workers
+  with Redis were not tested (the room data they use is shared, so they
+  should work).
+- Fast 3G was simulated by a local relay, not a real mobile network.
+- Audio output itself was never heard (headless browsers); playback calls and
+  volumes were checked instead.
+- The stats migration ran on a copy of the real database, never on the
+  production file itself.
+
+**Verification checklist** (each item was done; see the parts for details)
+- [x] `venv/Scripts/python -m pytest -q`: 100 passed.
+- [x] `ruff check --select E9,F ui engine models services tests tools`: clean.
+- [x] A full match to 11 through the real UI in each mode, with no stall,
+      each recorded once on the profile (Final step below):
+      solo, bot room, 2 vs 2, online with 2 browsers.
+- [x] Online with 2 browsers:
+      - Fast 3G: latency measured, and the timer stays in sync;
+      - refresh, a short cut and a cut over 30 s (bot replacement plus
+        L/W stats);
+      - two tabs, a double send, a stale move and garbage payloads.
+- [x] Screenshots at 1920×1080, 1366×768 and 390×844 for every part in
+      `screenshots/<part>/`: no page overflow, no cut cards, no console
+      errors.
+- [x] WCAG AA contrast audit: 0 failures.
+- [x] Migration: additive, runs once, and backfills (unit tests and a copy
+      of the real DB).
+
+## How to run and test (all parts)
+
+- Run: `venv\Scripts\python.exe ui\app.py` then open http://localhost:5000
+- Tests: `venv\Scripts\python -m pytest -q`
+- Lint: `venv\Scripts\python -m ruff check --select E9,F ui engine models services tests`
+  (ruff was installed into the venv for this work; it is not in requirements.txt
+  because production does not need it.)
+- Screenshots: `screenshots/<part>/<screen>_<width>x<height>.png`, taken with
+  headless Microsoft Edge driven over the DevTools protocol (no Node.js on this
+  machine, so no Playwright). Each shot also records horizontal/vertical page
+  scroll, table cards cut off by the felt, hand cards off screen and console
+  errors; all were 0 / none unless a part says otherwise.
+
+## Part 0 — Baseline
+
+- All earlier uncommitted work on `main` (2v2 page, side panels, picture cards,
+  turn clock, capture picker…) was committed as the first commit of the branch,
+  so every later commit only holds that part's changes.
+- Lint baseline: 13 pyflakes findings (unused imports/variables) — removed.
+  Nothing used them.
+
+## Part 1 — Quick fixes ✅
+
+**What changed**
+- Turn clock (online 1v1): 30 s → **12 s** (`TURN_SECONDS`, still overridable by
+  the env var). The server owns the deadline (stored in the room blob) and acts
+  when it passes; clients only display it. Grace period 3 s → 2 s (covers the
+  deal/capture animation before the clock is visible).
+- On timeout the server plays the player's **lowest-value card**
+  (`timeout_move()` in `ui/app.py`). Capturing stays mandatory, so if that card
+  can capture, it captures (most cards if there are several options).
+  Previously it used the medium bot.
+- Countdown turns **red and pulses in the last 3 seconds**, for both players
+  (before: dark red at 8 s, own turn only).
+- "Last moves" panel: only the **2 most recent moves, newest first**. It is
+  also filled again after a page refresh (from the last action of each side),
+  where before it started empty.
+
+**Files**: `ui/app.py`, `ui/sockets.py`, `ui/templates/play.html`,
+`ui/static/js/side-panels.js`, `ui/static/style.css`, `tests/test_web.py`.
+
+**Decisions**
+- The clock exists only in online 1v1, as before. Games against bots (solo,
+  bot rooms, 2v2) have no clock: nobody waits on the human there.
+- Tie between several captures of the lowest card: take the most cards. Rules
+  are unchanged (the move is always one of the legal moves).
+
+**Verified**: 3 new tests (lowest card played on timeout, capture still made,
+12 s total) + all 63 tests pass; lint clean; screenshots of online 1v1 (two
+browsers), solo and a bot room at 3 sizes, no scroll or cut-off cards.
+
+**Not verified**: the red state was checked in code and CSS, not caught on a
+screenshot (it lasts 3 s).
+
+**How to test**: open an online room in two browsers, do nothing for 12 s:
+the countdown goes red at 3 s, then your lowest card is played for you.
+
+## Part 2 — Cards, table, animation consistency ✅
+
+**What changed**
+- **One animation module** (`ui/static/js/chkobba-anim.js`, `window.ChkAnim`)
+  now owns deal, play, capture, collect-to-pile and the Chkobba timing for all
+  modes. Moved into it: the opening deal (`animateOpeningDeal`, was copied in
+  solo and online pages), the deal loop (`dealItems`, was a separate copy in
+  2v2), the Chkobba duration (`CHKOBBA_MS`). Removed dead duplicates
+  (old particle / "CHKOBBA" text / tak-sound code in `index.html` and
+  `play.html`). Durations and easing are the module's constants everywhere.
+- **Played card partly hidden — root cause**: the table (`.felt`) has
+  `overflow:hidden` *and* a 3D transform. The new table card was animated
+  inside it, so during its flight it was clipped by the felt edge and painted
+  under the hand / side seats. **Fix**: the flight is done by a copy of the card
+  attached to `<body>` (`z-index:999`, `pointer-events:none`); the real card is
+  shown at its final place when the copy lands (`_flyIn`). A probe that samples
+  every frame during plays (all modes, 3 sizes) found clipped/covered played
+  cards before the fix and none after.
+- **Table fits the viewport**: `ChkAnim.fitTable()` measures the real cards and
+  shrinks them (×0.96 steps, min 34 px) until every card is inside the felt and
+  clear of the deck; re-run on resize. Tested with 10 and 12 cards on the table
+  in solo, 2v2 and bot rooms at the 3 sizes: no overlap, no deck collision, no
+  cut-off, no scrollbar.
+- **Cards**: one fixed ratio everywhere (`--card-h: calc(var(--card-w)*1.42)`,
+  replacing 16 hard-coded heights). Clear states: hover lift (mouse only),
+  selected, and disabled (dimmed) for hand cards that can't be played now. The
+  hover gap under a lifted card is still clickable, so the click area follows
+  the visible card. Less random rotation on table cards (±2.5°).
+- **Sharpness**: pips/ranks are text, backs are SVG, court pictures are
+  400×568 images (3×+ their largest display size), so no blur at any size.
+
+**Files**: `ui/static/js/chkobba-anim.js`, `ui/static/style.css`,
+`ui/templates/index.html`, `ui/templates/play.html`, `ui/templates/team.html`.
+
+**Decisions**
+- The per-page *game flow* code (what happens after a server update, in which
+  order) stays in each page; it only calls the shared animation functions.
+  Merging the flows would mean rewriting three working state machines for no
+  visible gain.
+
+**Verified**: 63 tests, lint clean; screenshots in `screenshots/part2`
+(online with two browsers, solo mid-round, 2v2, bot room × 3 sizes): scroll 0,
+cut-off 0, hand off-screen 0, no console errors; full-table and per-frame
+overlap probes as above.
+
+**Not verified / known**: in 2v2 the "Last moves" list starts empty after a
+page reload (the 2v2 state has no last-move field); unchanged from before.
+
+**How to test**: play a card in any mode at a small window size: it flies
+above everything and lands fully visible. Resize the window during a round:
+the table cards shrink/grow and never overflow the table.
+
+## Part 3 — Chkobba and 7aya moments ✅
+
+**What changed**
+- **Chkobba** (~1.2 s, shared `chkobbaAnimation` in `chkobba-anim.js`, used by
+  solo, bot rooms, online and 2v2): big gold "CHKOBBA!" banner that pops
+  (scale 0.35 → 1.16 → 1) with a glow halo, the table glows and shakes lightly
+  (340 ms, added on top of its 3D tilt), gold particles, the `chkobba` sting and
+  then the voice line. After 380 ms the swept cards fly to the pile while the
+  banner is still up; the banner fades out at 1.2 s. Before: 800 ms of text
+  *then* the cards, so the moment is now shorter and reads as one sequence.
+- **7aya** (7 of dinari captured, by anyone, in any mode): inside the normal
+  capture flight the 7♦ lifts and grows, turns over once (its back shows
+  mid-turn, then the face), a gold shine sweeps across it, "7aya!" appears
+  above it, with its own sting (`haya`) and voice line (`haya_voice`). It runs
+  within the capture's own time, so it adds no wait.
+- **Audio manager** `ui/static/js/audio.js` (`window.ChkAudio`), the only path
+  for game sounds: preloads every effect, reuses at most 3 players per sound,
+  drops a repeat of the same sound within its gap (60–800 ms) and cuts a voice
+  line when a new one starts. Volume and mute are saved per player in
+  `localStorage` under `chk_audio:<guest id>` (the old shared `chk_sound`
+  on/off is read once as the starting value and still written for old pages).
+  Mute buttons: home (existing button + slider, now the player's volume), 2v2
+  (existing), and a new one in the online/bot-room top bar. Any element with
+  `data-audio-toggle` works as a mute button.
+- **Sounds** in `ui/static/assets/sounds/`: `card_play.mp3`, `capture.mp3`,
+  `deal.mp3`, `deal_start.mp3`, `tap.mp3` (the existing recordings, renamed),
+  and new placeholders `chkobba.mp3`, `chkobba_voice.mp3`, `haya.mp3`,
+  `haya_voice.mp3`. The voice placeholders are Windows text-to-speech; the
+  stings are synthesised. `tools/make_placeholder_sounds.py` rebuilds them.
+  Swap in real recordings by keeping the file names.
+- Per-page copies of the sound helpers (solo, online) were removed; old
+  `_chkAudio(kind)` calls still work through a small shim.
+
+**Files**: `ui/static/js/audio.js` (new), `ui/static/js/chkobba-anim.js`,
+`ui/static/style.css`, `ui/templates/partials/sound_urls.html`,
+`ui/templates/partials/hud_play.html`, `ui/templates/partials/hud_index.html`,
+`ui/templates/index.html`, `ui/templates/play.html`, `ui/templates/team.html`,
+`ui/static/assets/sounds/*` (new), `tools/make_placeholder_sounds.py` (new);
+removed `ui/static/sounds/cards/*`, `ui/static/sounds/tak.wav`,
+`ui/static/sounds/generate.py` (moved/replaced). Background ambience files are
+unchanged.
+
+**Decisions**
+- `/assets/sounds` lives under Flask's static folder
+  (`ui/static/assets/sounds`, served at `/static/assets/sounds/…`) instead of a
+  new route: same caching and versioned URLs as every other asset.
+- "Per user" = per player identity the app already has (guest id), stored in
+  the browser. No DB column: it is a device preference and needs no migration.
+- 7aya plays for both sides' captures (it is a key point either way).
+- Input: the Chkobba wait before the sweep went from 800 ms to 380 ms; the
+  whole Chkobba capture (wait + flight) is ~1.4 s, under the 1.5 s limit. The
+  7aya effect adds 0 ms. Effects are client-only and never touch game state or
+  socket events, so online games cannot desync because of them.
+- `prefers-reduced-motion`: no scale/shake/particles/flip; the banner and
+  "7aya!" label show still, sounds play, and the sweep starts after 120 ms.
+
+**Verified** (headless Edge, `Audio.play` hooked to log what plays):
+- Order and timing: `chkobba` 0 ms, `chkobba_voice` 126 ms, sweep starts
+  381 ms, `haya` 565 ms, `haya_voice` 682 ms, `capture` ~1.3 s. All effect
+  elements are removed afterwards (0 left in the DOM).
+- Same sound requested twice at once → played once.
+- Volume 0.5 + mute saved under `chk_audio:<guest id>` and still set after a
+  reload; muted → nothing plays.
+- Reduced motion: sweep after 126 ms, sounds still play, no console errors.
+- Frame captures: `screenshots/part3/chkobba_*` and `haya_*` (effect frozen
+  mid-way) at 3 sizes; game screens (online, solo, 2v2, bot) at 3 sizes with no
+  scroll/cut-off and no console errors. 63 tests pass, lint clean.
+
+**Not verified**: actual audio output (headless runs muted; playback calls and
+volumes were checked instead); haptics (no device).
+
+**How to test**: in solo, capture all table cards → banner, shake, sting and
+voice, cards sweep to your pile. Capture the 7♦ → it lifts, turns, shines,
+"7aya!". Toggle the speaker button, reload: the setting stays. Turn on
+"reduce motion" in the OS: same moments without movement.
+
+## Part 4 — Professional visual design ✅
+
+**What changed**
+- **Design tokens** in one file, `ui/static/css/tokens.css`, loaded first on
+  every page: colours (surfaces, felt, card, brand, text, states, as hex and
+  as `r,g,b` for alpha), fonts and a type scale, a 4 px spacing scale, radii,
+  shadows, motion, layout sizes and z-index layers. The old variable names in
+  `style.css` (`--gold`, `--bg`, `--text`, …) now point at tokens, so older
+  rules follow them.
+- **Hard-coded values replaced** in `style.css` by a scripted pass, about 380
+  in all: every gold/cream `rgba()`, the brand/text/background hex colours,
+  font families and single-value radii. Brown panels became the green "ink"
+  surface. About 92 hex values remain on purpose: card artwork details,
+  gradient stops and one-off state colours that are not part of the palette.
+- **Look**: deep green-black surfaces with gold accents around the existing
+  green felt and wood table; Cinzel for display, Inter for UI. The Tunisian
+  touch is a new, original eight-point-star (zellige-style) tile
+  (`ui/static/img/pattern-zellige.svg`), used very faintly: a band under the
+  top bar, behind the home hero, and in a corner of each mode card.
+- **Top bar** on every page (home, solo, online, bot room, 2v2, lobby,
+  history): logo mark + wordmark on the left; on the right the sound button,
+  then the player's avatar, name, **level and W/L** and the menu. Fixed 56 px
+  height, 40 px touch targets. On phones the wordmark and the name/stats text
+  hide, leaving the logo, the buttons and the avatar. 2v2 now has the same
+  brand and player menu.
+- **Home page**: one gold **Play now** button (starts a game against the
+  computer straight away, first to 11), "Resume" when a game is saved, a live
+  **players-online** count (refreshed every 30 s), four **mode cards** (Online
+  1v1 with quick match and a lobby link, Play a friend, Vs computer with the
+  full setup panel, 2 vs 2), a **stats summary** (level and progress bar,
+  games, win rate, streak, best streak) and the **5 most recent games**
+  (result, opponent, mode, score, date).
+- **Accessibility (WCAG AA)**: faint text colours (`rgba(…, .35–.6)`, 43
+  rules) moved to the muted/subtle text tokens; avatar colours darkened so
+  white initials are ≥ 5:1; result badges and the empty-table hint fixed.
+
+**Files**: `ui/static/css/tokens.css` (new), `ui/static/img/pattern-zellige.svg`
+(new), `ui/static/style.css`, `ui/templates/index.html`,
+`ui/templates/team.html`, `ui/templates/history.html`, `ui/templates/lobby.html`,
+`ui/templates/play.html`, `ui/templates/partials/hud_brand.html`,
+`ui/templates/partials/hud_user_menu.html`, `ui/app.py` (template helpers
+`me_stats()`, `players_online()`, route `/api/online`), `ui/sockets.py`
+(presence), `services/stats.py` (new), `services/presence.py` (new),
+`services/names.py` (avatar palette).
+
+**Decisions**
+- **Play now = an instant game against the computer.** It always starts at
+  once; online quick match can wait for an opponent, so it is a mode card.
+- **Level**: 10 XP per game + 20 per win; level n starts at 25·(n−1)² XP.
+  It is a display of experience only; it does not affect play.
+- Stats in this part are computed from the existing match table; Part 5 moves
+  them to their own table with a migration (the template helper stays).
+- "Players online" counts distinct players with an open socket in this server
+  process (with several workers it would count per worker).
+- The wood around the table stays: it is the existing table art; the new
+  palette is applied to everything around it.
+
+**Verified**
+- Contrast audit in the browser on every screen at 3 sizes (each visible text
+  element against its real background, incl. the wood/felt): **0 failures**
+  (51–60 text elements per desktop screen). Before the fixes: 5 failures.
+- Screenshots `screenshots/part4/` (home with 6 seeded games, solo, 2v2, bot
+  room, online, lobby, history × 3 sizes): game screens have no scroll or
+  cut-off; home scrolls vertically by design; no console errors.
+- 63 tests pass, lint clean.
+
+**Not verified**: the AA audit approximates the wood texture by its average
+colour; text over the photo itself (only the side labels) was checked by eye.
+
+**How to test**: open `/`: Play now starts a game; the mode cards open quick
+match, the invite dialog, the bot setup and 2v2. Play a game to the end: the
+top bar's level/W–L and the home stats and recent games update.
+
+## Part 5 — Player stats ✅
+
+**What changed**
+- **Migration system** `models/migrations.py`: ordered, additive migrations
+  recorded in a new `schema_migrations` table, each in one transaction, run at
+  start-up from `init_models()`. They only add; nothing is ever dropped or
+  deleted. A second start applies nothing.
+- **Migration 0001_player_stats** adds:
+  - `player_matches`: one row per player per game: date (`ended_at`), mode,
+    category (`online` / `bot`), opponents, own and opponent score, result
+    W/L/D, `abandoned` (this player left), `forfeit_win` (won because the
+    opponent left), duration in seconds. Unique on (player, match key).
+  - `player_stats`: running totals per player and category: games, wins,
+    losses, draws, current streak, best streak.
+  - It backfills both from the existing `mp_matches` log, which is left as
+    it was. Older games have no duration, so it shows "–".
+- **Recording is server-side, at game end only** (`services/stats.py`,
+  `record_game`). It writes the history row and the totals in one transaction
+  and is idempotent, so a repeated end event never counts twice.
+  - **Online 1v1** match over: both players, category `online`.
+  - **Solo / bot room** match over: the human, category `bot`.
+  - **2v2** match over: the human's team result, category `bot`.
+  - **Abandon = loss for the leaver**:
+    - Online: the reconnect window (30 s) expires. The leaver gets L (left),
+      the other player W (forfeit). The rest of that game is against the
+      bot and is not counted again.
+    - Solo: "Leave"/"Restart", or starting a new game over one in progress.
+    - 2v2: "Quit", or starting a new match over one in progress.
+- **Bot games are tracked separately from online games** (two categories);
+  the overall figures add them up, and the overall streak follows all games
+  in time order.
+- **Profile page** `/profile`:
+  - Header: avatar, name, player number, level and XP bar, overall games,
+    win rate, current and best streak.
+  - Two cards, **Online** and **Vs bots**, each with played, won, lost, win
+    rate, streak and best, plus a win-rate bar.
+  - **Match history**: date, mode, opponents, score, result (with "left" /
+    "forfeit" tags), duration. Filter: All / Online / Vs bots.
+  - "Profile & stats" is in the player menu. `/history` now redirects to the
+    profile. The old history template is removed; its data is all on the
+    profile.
+- Home page and top bar now read from these tables.
+
+**Files**: `models/migrations.py` (new), `models/db.py`, `services/stats.py`,
+`ui/app.py`, `ui/sockets.py`, `ui/templates/profile.html` (new),
+`ui/templates/history.html` (removed), `ui/templates/index.html`,
+`ui/templates/partials/hud_user_menu.html`, `ui/static/style.css`,
+`tests/test_stats.py` (new), `tests/test_web.py`, `tests/conftest.py` (new).
+
+**Decisions**
+- Win rate is a whole percent with halves rounded up (1 of 8 → 13 %); 0 % with
+  no games. Draws count as games and break a streak.
+- When an online opponent leaves, the player who stayed gets a forfeit **win**
+  (the online game is over for stats), not a loss for the leaver only.
+- Leaving a *bot room* page (`/play/…`) without quitting keeps the game alive
+  in the server's store, so it is not an abandonment. Solo, 2v2 and online
+  have explicit or timed exits and are covered.
+- The old `mp_matches` log is still written (friend head-to-head uses it);
+  stats come from the new tables only.
+
+**Verified**
+- 16 unit tests (`tests/test_stats.py`): win rate (incl. 0 games and
+  rounding), streaks (current/best, loss at the end, draws, order), totals,
+  level, the migration (backfill numbers, old table untouched, runs once,
+  works on an empty DB), and a guard that tests never use the real database.
+- 9 integration tests (`StatsTests` in `tests/test_web.py`):
+  - an online match counts once for both players, only in `online`;
+  - recording the same match again changes nothing;
+  - an online leaver (the real 30 s timeout task, with sleep patched) gets L
+    and the other player W, and the rest of the game is not counted;
+  - solo leave and starting over count as abandon losses;
+  - a home visit with no game records nothing;
+  - a finished solo match, 2v2 quit and finish (recorded once) all count;
+  - the profile renders, its filter works, and `/history` redirects.
+- The migration on a **copy** of the real database: 13 `mp_matches` and 172
+  guests unchanged; 29 history rows and 23 totals backfilled; a second run
+  does nothing.
+- 89 tests pass, lint clean. Screenshots `screenshots/part5/`: profile and home
+  with seeded games at 3 sizes, contrast audit 0 failures.
+
+**Incident found and fixed while testing.** The new `tests/test_stats.py`
+was collected before `tests/test_web.py`. Importing it loaded
+`engine.persistence` first, so one full test run (2026-12-05, 00:55–00:59
+UTC) used the real `chkobba_games.db` instead of a temporary one.
+- That run added test data only: 72 guests with random ids and player
+  numbers, 7 solo `matches`, 1 `mp_matches` row (id 13) and their stats rows.
+  It also applied migration 0001 to that file, which the app would have done
+  on its next start anyway.
+- No existing row was changed or deleted.
+- Fix: `tests/conftest.py` sets a temporary database before any test module
+  loads, and a test now fails if the suite ever points at the real file. The
+  next full run left the file's modification time unchanged.
+- Following the "never delete user data" rule, nothing was removed. To look
+  at those rows:
+  `SELECT * FROM guests WHERE created_at BETWEEN '2026-12-05T00:55' AND '2026-12-05T01:00';`
+  (similarly `matches.created_at` between `2026-12-05T01:55` and `01:59`
+  local time, `mp_matches.id = 13`, `player_matches.ended_at` in the UTC
+  window).
+
+**How to test**: play a game to the end (any mode) and open *Profile & stats*
+from the player menu: the game is in the history and in the right card.
+Start a solo game and press Leave: a loss tagged "left" appears. In an online
+game, close one browser for 30 s: that player gets a loss, the other a win.
+
+## Part 6 — Online audit ✅
+
+**How it was tested**
+- Two real browsers (headless Edge, separate profiles = two players) against
+  the dev server. Player B goes through a local TCP relay
+  (`scratchpad/ui/online_audit.py`). The relay can:
+  - add DevTools "Fast 3G" conditions: 562 ms round trip, 180 KB/s down,
+    84 KB/s up;
+  - cut every connection (forced disconnect) and accept new ones again.
+- Latency = time from the mover's `play_card` emit to the *other* page
+  receiving `card_played`, `cards_captured` or `state_snapshot`. "Own ack" is
+  the same for the mover's own page.
+- 7 new socket tests (`OnlineRobustnessTests` in `tests/test_web.py`).
+
+**Measured**
+
+| | other page, median / max | own ack, median / max |
+|---|---|---|
+| Direct (localhost) | 19 / 38 ms | 48 / 70 ms |
+| B on Fast 3G | 311–373 / 552 ms | 626–712 / 1 448 ms |
+
+- **Timer sync.** With B on Fast 3G both pages showed the same second
+  (10 s / 10 s). Earlier there was 1 s of drift; the client gets the
+  remaining time, not a wall-clock deadline. The idle player's card was
+  played for them after 12.8 s, which includes the server's grace and the
+  page animation, and the last 3 s were red.
+- **Refresh** mid-game: same hand, table and turn after the reload.
+- **Short cut** of B (12.7 s):
+  - A sees the "waiting to reconnect… 27s" banner;
+  - B now sees its own "Connection lost — reconnecting…" banner;
+  - B came back in 2.8 s (was 6.1 s) with the same state, and the next moves
+    took 13–24 ms.
+- **Long cut** of B (40 s, more than the 30 s window):
+  - B's seat was given to the bot and the game went on for A;
+  - stats: B (the leaver) got L "left", A got W "forfeit".
+- **Two tabs, same player.** The older tab shows "Open in another tab —
+  Play here", and closing the newer tab no longer pauses or forfeits the
+  game. Pressing "Play here" took the game back and moves worked.
+- **Double send** of the same move: applied once. **Stale move** (old turn
+  key on a later turn): ignored, state resent. **Out-of-turn** move: rejected.
+  **Garbage payloads** (strings, numbers, lists, bad room ids, bad cards):
+  no change and no server error.
+
+**Issues found, most severe first, and what was done**
+
+1. **High — late or repeated move could land on the player's next turn.**
+   - On a slow link, a retried or delayed `play_card` arriving after the
+     opponent's reply was checked only against the *current* hand. If that
+     card was still in hand it was played as the new turn's move, a move
+     the player never chose for that turn.
+   - Fix: each 1v1 turn has a key (round, move count, seat, phase) that is
+     now sent to the page with the clock. The page sends it back with
+     `play_card` and `cut_choice`; a different key is ignored and the
+     current state is resent.
+   - Pages that send no key are not checked, so older pages keep working.
+2. **High — the same player in two tabs.**
+   - Both tabs could play.
+   - Closing one tab started the 30 s disconnect window, then a bot
+     replacement and a recorded loss, even though the player was still at
+     the table in the other tab.
+   - Fix: the tab that joins last owns the seat. The older tab is told
+     (`session_moved`), leaves the room's broadcasts, and is refused if it
+     acts. Its disconnect no longer counts, because the seat points at the
+     new socket.
+   - Its page shows "Open in another tab" with a **Play here** button that
+     takes the game back.
+   - This also fixes a refresh whose old socket disconnects late: that no
+     longer pauses the game.
+3. **Medium — an older snapshot could roll the table back.** A
+   `state_snapshot` that arrived after newer events was still applied. The
+   page now drops snapshots older than the last event it has; the counter
+   resets on reconnect, so resyncs still work.
+4. **Medium — the player whose connection dropped got no message.** Only a
+   small dot changed while their moves were silently dropped. There is now a
+   "Connection lost — reconnecting…" banner.
+5. **Medium — slow reconnect.** Socket.IO's default backoff took 6.1 s to
+   come back after a 12.7 s cut. Retries now start at 0.5 s and are capped
+   at 2 s; measured 2.8 s.
+6. **Low — internal error text sent to players.** A card not in hand
+   returned `Invalid card data: <python exception>`. It is now "That move is
+   no longer possible", plus the current state; details go to the log.
+   Captures that are not on the table are now rejected; before, they were
+   dropped from the move before validation.
+7. **Low — malformed payloads.** A non-object payload or a non-string
+   `room_id` raised inside socket handlers. Every handler now treats
+   anything but an object as empty, and room ids must be short strings.
+8. **Note, not changed — `flash()` in socket handlers.** These calls in the
+   shared move code have no effect over sockets. They are harmless and left
+   as they are.
+
+9. **Low, found during screenshots and fixed — the turn clock showed above
+   the "Open in another tab" screen.** The clock's layer is higher than
+   modals. The screen now uses the top layer. `tabs_first_tab.png` was taken
+   before this fix.
+10. **Low — left open: a drop during the 3 s start countdown.** The
+    30 s reconnect window starts only once the game is running. A player
+    who drops during the countdown still has their turns played for them
+    by the 12 s clock and can rejoin at any time. But if they never come
+    back they are not replaced by the bot, and no "left" result is
+    recorded. Changing the match-start flow this late seemed riskier than
+    this case.
+
+**Checked and already correct, so not changed**
+- Every move is validated on the server:
+  - the seat comes from the room, not from the client;
+  - phase, turn, the card in hand and an exact legal-move match are all
+    checked;
+  - mandatory captures stay enforced.
+- Delta events are deduplicated by sequence number.
+- The reconnect window cancels its timeout task.
+- The turn clock stops while a player is away and restarts on return.
+
+**Files**: `ui/sockets.py`, `ui/app.py` (turn key in `turn_view`),
+`ui/static/js/socket-client.js`, `ui/templates/play.html`,
+`ui/static/style.css`, `tests/test_web.py`.
+
+**Not verified**
+- Real mobile networks. Fast 3G was simulated by the relay, which adds
+  delay and caps bandwidth but drops no packets.
+- Several server workers with Redis. The tab check uses the socket id stored
+  in the room, which works across workers, but only one worker was run.
+- Screenshots (`screenshots/part6/`): the online table, profile and home at
+  1920×1080, 1366×768 and 390×844. No page overflow, no cut cards and no
+  console errors. Also:
+  - `disc_B_own_banner.png`: the player's own connection banner;
+  - `disc_A_view.png`: the opponent's waiting banner;
+  - `tabs_first_tab.png` and `tabs_play_here.png`: the two-tab handover;
+  - `disc_long_A.png` and `disc_long_B.png`: after the bot replacement.
+- Test tooling: headless runs that hit an outer timeout never ran their
+  cleanup, and 75 headless Edge instances piled up and slowed the machine.
+  They were killed (only headless instances with a debugging port). The
+  audit script now has its own watchdog.
+- Two tabs in a desktop browser with a visible window. Headless Edge
+  throttles a hidden tab hard: its socket was dropped and reconnected while
+  in the background. The handover still worked.
+- The tab rule covers 1v1 only. Solo, bot rooms and 2v2 have no opponent
+  to wrong, so they are left as they were.
+
+**How to test**
+1. Open an online game in two browsers.
+2. Open the same game in a second tab of one browser: the first tab shows
+   "Play here". Close the second tab and press Play here: the game goes on.
+3. Turn off the network on one side (DevTools → Offline) for a few seconds:
+   "Connection lost — reconnecting…", then the same state. For more than
+   30 s, the bot takes the seat and the profile shows L "left" / W
+   "forfeit".
+4. `venv/Scripts/python -m pytest tests/test_web.py -k OnlineRobustness`
+
+## Final step — full games in every mode ✅
+
+**How**
+- `scratchpad/ui/fullgames.py` plays a whole match to 11 through the real
+  pages, as a player would:
+  - choose the cut;
+  - tap a card, capturing a same-rank card when there is one;
+  - pick a capture when asked;
+  - press "Next Round";
+  - stop at the match-over screen.
+- Online uses two browsers (two players). Afterwards it reads each player's
+  profile history.
+
+**Results** (after the two fixes below)
+
+| Mode | Rounds | Time | Result | On the profile |
+|---|---|---|---|---|
+| Solo (Play now) | 4 | 3:24 | 6–12 | ✓ once |
+| Bot room | 3 | 2:30 | 5–11 | ✓ once |
+| 2 vs 2 | 6 | 5:47 | 9–12 | ✓ once |
+| Online, 2 browsers | 4 | 16:02 | 6–13 / 13–6 | ✓ once each, L for one and W for the other |
+
+- No page showed a console error.
+- Online is slow only because the script plays each browser in turn: many
+  turns ran out the 12 s clock and the server played them.
+- End screens: `screenshots/final/full_<mode>_<n>.png`.
+
+**Bugs found and fixed.** Both existed before this branch, and both stopped
+a game for good.
+
+1. **Solo and bot rooms froze when the player was quick.**
+   - After committing its move, the computer's turn still runs for about
+     0.3–1.3 s, sending animation events. During that time it is already
+     the player's turn.
+   - A card played then asked for the next computer turn while the
+     previous one was still running. That request was dropped without a
+     log line, so the computer never moved again.
+   - Seen once: round 4 of a solo match, "Bot is thinking…" for 15
+     minutes.
+   - Fix: a request that arrives during a run is remembered, and the
+     computer's turn runs once more (`solo_bot_pipeline` in
+     `ui/sockets.py`).
+   - Test: `BotPipelineTests`. It fails on the old code and passes now.
+2. **Online matches stopped after round 2.**
+   - "Next Round" disables itself and shows "Starting…" when pressed. It
+     was never re-enabled, so at the end of round 2 neither player could
+     ask for round 3.
+   - Fix: the button is reset each time the round-over panel opens
+     (`applyRoundOverPanel` in `ui/templates/play.html`).
+   - Verified by the 4-round online match above.
+
+**Files**: `ui/sockets.py`, `ui/templates/play.html`, `tests/test_web.py`.
+
+**Final checks**: 98 tests pass; lint clean.
+
+## After review — fixes and the new home page ✅
+
+**Fixes from playing the game** (each checked by the user):
+- **A played card showed on the table before its flight landed.** The
+  landing spot is now hidden until the flight ends (`_hideLanding` in
+  `chkobba-anim.js`).
+- **The opponent's card slid under the table when zoomed.** The opponent's
+  zone now sits above the table (`.opp-zone` z-index).
+- **The page moved up and down during play.** The hint line under the table
+  keeps its height when it is empty.
+- **2 vs 2 looked different from the other modes.** It now uses the same
+  seats, glow, avatars and team colours (tokens `--color-team-ally` and
+  `--color-team-opp`). The opponents' pile sits on their side, not next to
+  your partner.
+- **2 vs 2 deal sound** covered only part of the deal, then played twice.
+  Short deal clips now play back to back for exactly as long as the deal.
+
+**New home page: three ways to play** (`ui/templates/index.html`,
+`ui/static/style.css`). The old four-card layout and the "Play now" button
+were removed.
+
+| Card | Choices | Button |
+|---|---|---|
+| **Play online** (gold, first) | 1v1 / 2v2 | **Find a game**: matchmaking. Link: "Browse open tables" (the lobby). |
+| **Play with friends** | 1v1 / 2v2 | **Create room**: a private room with a share link. |
+| **Practice vs bots** | 1v1 / 2v2, Easy / Medium / Hard | **Start**: 1v1 is you against a bot; 2v2 is you and a bot partner against two bots. |
+
+- **Options** (a small link under the cards): target score (11, 21, 31) and
+  who plays first in practice 1v1. Defaults: 11 points, alternate.
+- **Choices are remembered per player** in the browser (key
+  `chk_home:<guest id>`): the toggle of each card, the difficulty and the
+  options. Defaults: 1v1, Medium.
+- **Online 2v2 is not built yet.** Choosing 2v2 in Play online or Play
+  with friends shows "coming soon" and disables the button. 2v2 practice
+  works.
+- **Mobile:** the cards stack, Play online first.
+- Pressing Back after starting a game frees the buttons again (they no
+  longer stay on "Dealing…").
+
+**Waiting room** (`ui/templates/play.html`):
+- A **WhatsApp** button next to Copy. It opens WhatsApp with "Play Chkobba
+  with me: <link>".
+- **Play a bot instead:** closes the room and starts a bot game with the
+  same target score.
+- Copy no longer loses its icon after showing "Copied!".
+- Kept on purpose: friends opening the link still tap **Join** once. Link
+  previews (WhatsApp fetches every shared link) must not take the seat.
+
+**Bots are always labelled.** A "Bot" tag sits next to the bot's name in
+solo, in bot rooms and on the three bot seats in 2 vs 2. Bot games still
+count only in the "Vs bots" stats, never in online stats (unchanged from
+Part 5).
+
+**Screenshots:** `screenshots/home3/`
+- `home_*`: defaults;
+- `home_opts_*`: Options open, 2v2 chosen in Play online and in Practice;
+- `waiting_*`, `team_*` and `solo_1920x1080`: the waiting room and the Bot
+  tags.
+
+All at 1920×1080, 1366×768 and 390×844, with no page overflow and no
+console errors.
+
+**Tests:** 100 pass, including two new ones:
+- the home page has the three cards in order, and both practice forms
+  start a game;
+- bots are tagged in solo and in 2 vs 2.
+
+Lint is clean.

@@ -1,10 +1,12 @@
 {# Same layout as reception: brand + account menu (plus lobby link on play). #}
+{% from 'partials/icons.html' import icon %}
 <header class="hud">
     {% include 'partials/hud_brand.html' %}
     <div class="hud-spacer"></div>
     <nav class="hud-nav">
         <span class="conn-dot" title="Connection status" aria-hidden="true"></span>
         <span id="conn-status-text" class="sr-only" aria-live="polite"></span>
+        <button class="hud-icon-btn" data-audio-toggle aria-label="Sound" title="Mute sounds">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
         <a href="{{ url_for('lobby') }}" class="hud-btn">Lobby</a>
         {% include 'partials/hud_user_menu.html' %}
     </nav>

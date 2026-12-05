@@ -4,10 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Chkobba</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='4' fill='%23faf6ed' stroke='%23cfc4b0'/%3E%3Ctext x='16' y='24' text-anchor='middle' font-size='22' fill='%23c1272d'%3E%E2%99%A6%3C/text%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='%231c1008' stroke='%23d4af37' stroke-width='2'/%3E%3Cpath d='M16 5l2.6 3.8L16 12.6l-2.6-3.8z' fill='%23c1272d'/%3E%3Ctext x='16' y='25.5' font-family='Georgia,serif' font-size='14' font-weight='bold' fill='%23d4af37' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Caveat:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
     <link rel="stylesheet" href="{{ static_url('style.css') }}">
     {# Inline so first paint cannot show dealt cards before external CSS loads (FOUC). #}
     <style>
@@ -16,12 +17,17 @@
     html.chk-opp-first-boot #bot-cards { visibility: hidden !important; }
     </style>
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <!-- Socket.IO client (Phase 3) — pinned CDN, no bundler required -->
-    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js" crossorigin="anonymous" integrity="sha384-2huaZvOR9iDzHqslqwpR87isEmrfxqyWOF7hr7BY6KG0+hVKLoEXMPUJw3ynWuhO"></script>
+    <!-- Socket.IO client v4.7.5 — self-hosted (no CDN dependency) -->
+    <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
     <script src="{{ static_url('js/socket-client.js') }}"></script>
+    <script src="{{ static_url('js/chkobba-anim.js') }}"></script>
+    <script src="{{ static_url('js/capture-picker.js') }}"></script>
+    <script src="{{ static_url('js/side-panels.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
 </head>
-<body{% if not show_start_screen %} class="session-game"{% endif %}>
+<body class="{% if not show_start_screen %}session-game table-3d{% endif %}">
+{% from 'partials/icons.html' import icon %}
+
 {% from 'partials/player_avatar.html' import player_avatar %}
 <div id="syncing-dot" aria-hidden="true"></div>
 
@@ -38,95 +44,158 @@
 
 <!-- ════════════════ LANDING ════════════════ -->
 {% if show_start_screen %}
-<main class="landing">
-    <div class="landing-glow"></div>
-    <div class="landing-content">
-
-        <header class="landing-header">
-            <h1 class="landing-title">Chkobba</h1>
-            <p class="landing-sub">Tunisian Card Game</p>
-        </header>
-
-        <div class="landing-preview" aria-hidden="true">
-            <div class="prev-card red-suit" style="--r:-8deg;--y:-4px" aria-hidden="true">7♦</div>
-            <div class="prev-card"          style="--r:-3deg;--y: 2px" aria-hidden="true">A♠</div>
-            <div class="prev-card red-suit" style="--r: 4deg;--y:-2px" aria-hidden="true">K♥</div>
-            <div class="prev-card"          style="--r: 9deg;--y: 5px" aria-hidden="true">Q♣</div>
-        </div>
-
-        <!-- Player identity — always visible on landing -->
-        <div class="landing-identity">
-            <span id="landing-player-avatar" class="human-avatar-slot">
-                {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}
-            </span>
-            <span class="landing-player-name">{{ display_name }}</span>
-            <button class="landing-name-edit" id="open-name-modal" title="Change name" aria-label="Change display name">✏</button>
-        </div>
-
-        <!-- Multiplayer entry points -->
-        <div class="landing-mp-row">
-            <button id="landing-quickmatch-btn" class="btn-mp btn-mp-secondary" title="Find a random opponent">
-                ⚔ Quick Match — 1v1
-            </button>
-            <button id="landing-invite-btn" class="btn-mp btn-mp-secondary" title="Invite a friend with a link">
-                🔗 Play with a Friend
-            </button>
-            <a href="{{ url_for('lobby') }}" class="btn-mp btn-mp-ghost" title="Browse open games">
-                🏛 Public Lobby
-            </a>
-        </div>
-
-        <div class="landing-divider"><span>Solo</span></div>
-
-        <div class="landing-box">
+<main class="home">
+    {% set st = me_stats() %}
+    <section class="home-hero">
+        <div class="hero-copy">
+            <p class="eyebrow">Tunisian card game</p>
+            <h1 class="home-title">Chkobba</h1>
+            <p class="hero-lead">Capture cards, sweep the table, take the 7aya.</p>
             {% if has_saved_session %}
-            <form action="{{ url_for('resume') }}" method="post" class="inl landing-resume">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <button class="btn-resume">⟳ &nbsp;Resume Last Game</button>
-            </form>
-            <div class="divider"><span>or start new</span></div>
+            <div class="hero-actions">
+                <form action="{{ url_for('resume') }}" method="post" class="inl">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn-ghost">⟳ Resume last game</button>
+                </form>
+            </div>
             {% endif %}
+            <p class="online-pill" aria-live="polite"><span class="online-dot" aria-hidden="true"></span><b id="online-count">{{ players_online() }}</b>&nbsp;<span id="online-label">{{ 'player' if players_online() == 1 else 'players' }} online</span></p>
+        </div>
+        <div class="landing-preview hero-cards" aria-hidden="true">
+            <div class="prev-card red-suit" style="--r:-16deg;--y: 8px">7♦</div>
+            <div class="prev-card"          style="--r:-5deg;--y:-2px">A♠</div>
+            <div class="prev-card red-suit" style="--r: 5deg;--y:-2px">K♥</div>
+            <div class="prev-card"          style="--r: 16deg;--y: 8px">Q♣</div>
+        </div>
+    </section>
 
-            <form action="{{ url_for('start') }}" method="post">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <p class="landing-label">Play to</p>
-                <div class="target-opts">
+    {# Three ways to play. Choices (1v1/2v2, difficulty, options) are remembered
+       per player in this browser; see the script at the end of this page. #}
+    <section class="play-modes" aria-label="Game modes" id="play-modes">
+        <article class="play-card play-card-primary" data-card="online">
+            <header class="play-card-head">
+                <span class="mode-icon" aria-hidden="true">{{ icon('zap', 22) }}</span>
+                <h2>Play online</h2>
+            </header>
+            <p class="play-card-lead">A random opponent, live, 12 seconds a turn.</p>
+            <div class="seg seg-toggle" role="group" aria-label="Table size">
+                <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
+                <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">2v2</button>
+            </div>
+            <p class="play-card-soon" hidden>Online 2 vs 2 is coming soon. Practise it against bots for now.</p>
+            <button type="button" class="btn-play-card btn-gold" id="find-game-btn">Find a game</button>
+            <a href="{{ url_for('lobby') }}" class="play-card-link">Browse open tables</a>
+        </article>
+
+        <article class="play-card" data-card="friends">
+            <header class="play-card-head">
+                <span class="mode-icon" aria-hidden="true">{{ icon('link', 22) }}</span>
+                <h2>Play with friends</h2>
+            </header>
+            <p class="play-card-lead">A private table and a link to share. Friends join as guests, no signup.</p>
+            <div class="seg seg-toggle" role="group" aria-label="Table size">
+                <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
+                <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">2v2</button>
+            </div>
+            <p class="play-card-soon" hidden>Private 2 vs 2 tables are coming soon.</p>
+            <button type="button" class="btn-play-card" id="create-room-btn">Create room</button>
+        </article>
+
+        <article class="play-card" data-card="practice">
+            <header class="play-card-head">
+                <span class="mode-icon" aria-hidden="true">{{ icon('robot', 22) }}</span>
+                <h2>Practice vs bots</h2>
+            </header>
+            <p class="play-card-lead" data-lead-1v1="You against a bot." data-lead-2v2="You and a bot partner against two bots.">You against a bot.</p>
+            <div class="seg seg-toggle" role="group" aria-label="Table size">
+                <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
+                <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">2v2</button>
+            </div>
+            <div class="seg seg-diff" role="group" aria-label="Bot difficulty">
+                <button type="button" class="seg-btn" data-diff="easy" aria-pressed="false">Easy</button>
+                <button type="button" class="seg-btn" data-diff="medium" aria-pressed="true">Medium</button>
+                <button type="button" class="seg-btn" data-diff="hard" aria-pressed="false">Hard</button>
+            </div>
+            <button type="button" class="btn-play-card" id="practice-start-btn">Start</button>
+            <p class="play-card-note">Bot games count in your "Vs bots" stats, never online.</p>
+        </article>
+    </section>
+
+    <div class="play-options">
+        <button type="button" class="play-options-link" id="play-options-btn" aria-expanded="false" aria-controls="play-options">Options</button>
+        <div class="play-options-panel panel" id="play-options" hidden>
+            <fieldset>
+                <legend>Play to</legend>
+                <div class="seg" role="group" aria-label="Target score">
                     {% for score in target_scores %}
-                    <label class="target-opt">
-                        <input type="radio" name="target_score" value="{{ score }}" {% if loop.first %}checked{% endif %}>
-                        <span class="opt-val">{{ score }}</span>
-                        <span class="opt-pts">pts</span>
-                    </label>
+                    <button type="button" class="seg-btn" data-target="{{ score }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ score }} pts</button>
                     {% endfor %}
                 </div>
-                <p class="landing-label">First to play</p>
-                <div class="target-opts opener-opts">
-                    <label class="target-opt">
-                        <input type="radio" name="opening_mode" value="alternate" checked>
-                        <span class="opt-val">⇄</span>
-                        <span class="opt-pts">alternate</span>
-                    </label>
-                    <label class="target-opt">
-                        <input type="radio" name="opening_mode" value="human">
-                        <span class="opt-val">🙂</span>
-                        <span class="opt-pts">you</span>
-                    </label>
-                    <label class="target-opt">
-                        <input type="radio" name="opening_mode" value="bot">
-                        <span class="opt-val">🤖</span>
-                        <span class="opt-pts">bot</span>
-                    </label>
-                    <label class="target-opt">
-                        <input type="radio" name="opening_mode" value="random">
-                        <span class="opt-val">🎲</span>
-                        <span class="opt-pts">random</span>
-                    </label>
+            </fieldset>
+            <fieldset>
+                <legend>First to play <small>(practice 1v1)</small></legend>
+                <div class="seg" role="group" aria-label="First to play">
+                    <button type="button" class="seg-btn" data-opener="alternate" aria-pressed="true">Alternate</button>
+                    <button type="button" class="seg-btn" data-opener="human" aria-pressed="false">You</button>
+                    <button type="button" class="seg-btn" data-opener="bot" aria-pressed="false">Bot</button>
+                    <button type="button" class="seg-btn" data-opener="random" aria-pressed="false">Random</button>
                 </div>
-                <button class="btn-deal">Deal Cards</button>
-            </form>
+            </fieldset>
         </div>
-
     </div>
+
+    {# Practice starts post these (server routes /start and /team/start). #}
+    <form action="{{ url_for('start') }}" method="post" id="solo-form" hidden>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="target_score" value="11">
+        <input type="hidden" name="opening_mode" value="alternate">
+        <input type="hidden" name="bot_difficulty" value="medium">
+    </form>
+    <form action="{{ url_for('team_start') }}" method="post" id="team-form" hidden>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="target_score" value="11">
+        <input type="hidden" name="bot_difficulty" value="medium">
+    </form>
+
+    <section class="home-lower">
+        <div class="panel stats-panel">
+            <div class="panel-head">
+                <span id="landing-player-avatar" class="human-avatar-slot">
+                    {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}
+                </span>
+                <div class="who">
+                    <span class="landing-player-name">{{ display_name }}</span>
+                    <button class="landing-name-edit" id="open-name-modal" title="Change name" aria-label="Change display name">{{ icon('edit', 13) }}</button>
+                    <span class="lvl-line">Level {{ st.level }}</span>
+                </div>
+            </div>
+            <div class="lvl-bar" role="progressbar" aria-label="Progress to level {{ st.level + 1 }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
+            <dl class="stat-grid">
+                <div><dt>Games</dt><dd>{{ st.games }}</dd></div>
+                <div><dt>Win rate</dt><dd>{{ st.win_rate }}%</dd></div>
+                <div><dt>Streak</dt><dd>{{ st.streak }}</dd></div>
+                <div><dt>Best streak</dt><dd>{{ st.best_streak }}</dd></div>
+            </dl>
+            <a href="{{ url_for('profile') }}" class="mode-link">Profile and full history</a>
+        </div>
+        <div class="panel recent-panel">
+            <h2 class="panel-title">Recent games</h2>
+            {% if st.recent %}
+            <ul class="recent-list">
+                {% for g in st.recent %}
+                <li>
+                    <span class="res res-{{ g.result }}" aria-label="{{ {'W':'Won','L':'Lost','D':'Draw'}[g.result] }}">{{ g.result }}</span>
+                    <span class="rg-main"><b>{{ g.opponents }}</b><small>{{ g.mode_label }}{% if g.forfeit %} · forfeit{% endif %}</small></span>
+                    <span class="rg-score">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</span>
+                    <time class="rg-date" datetime="{{ g.date }}">{{ g.date }}</time>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="empty-note">No games yet. Your finished games will show up here.</p>
+            {% endif %}
+        </div>
+    </section>
 </main>
 
 {% else %}
@@ -154,6 +223,7 @@
                     <span class="zone-name opp-name">
                         <span class="bot-mood" title="Bot mood">{{ bot_mood }}</span>
                         <span class="zone-display-name">{{ bot_name }}</span>
+                        <span class="bot-tag">Bot</span>
                     </span>
                     <span class="zone-stats"><span class="chk-star">{{ bot_chkobbas }}✦</span></span>
                     <span class="zone-status">
@@ -189,7 +259,6 @@
 
     <!-- ── Felt Table (only table cards) ── -->
     <div class="felt">
-        <span class="felt-label">Table</span>
         <div class="felt-logo" aria-hidden="true"></div>
         <div class="felt-cards" id="table-cards">
             {% if opp_first_js_deal|default(false) %}
@@ -225,12 +294,11 @@
             {% endif %}
         </div>
         <div class="deck-badge" aria-label="{{ deck_remaining }} cards in deck">
-            {% if deck_remaining > 0 %}
-            {% set deck_layers = 5 if deck_remaining >= 20 else (4 if deck_remaining >= 12 else (3 if deck_remaining >= 6 else (2 if deck_remaining >= 2 else 1))) %}
-            <div class="deck-stack" aria-hidden="true" data-layers="{{ deck_layers }}">
+            {# Always present: JS shows and fills it once a deck exists. #}
+            {% set deck_layers = 5 if deck_remaining >= 20 else (4 if deck_remaining >= 12 else (3 if deck_remaining >= 6 else (2 if deck_remaining >= 2 else (1 if deck_remaining > 0 else 0)))) %}
+            <div class="deck-stack" aria-hidden="true" data-layers="{{ deck_layers }}"{% if not deck_remaining %} style="display:none"{% endif %}>
                 {% for _ in range(deck_layers) %}<div class="card card-back pile-card"></div>{% endfor %}
             </div>
-            {% endif %}
             <span class="deck-count">{{ deck_remaining }}</span>
         </div>
     </div>
@@ -298,6 +366,10 @@
 <!-- ── Last-move window: most recent play shown with real card faces ── -->
 <div class="last-move-window" id="last-move-window" style="display:none" aria-live="polite"></div>
 
+{% set sp_chat = false %}
+{% set sp_them = bot_name|default('Bot') %}
+{% include 'partials/side_panels.html' %}
+
 </div><!-- /game-shell -->
 
 <!-- ── Debug ── -->
@@ -329,34 +401,7 @@
         <div class="nb-title">Scoring! — Chkobba</div>
         <div class="nb-subtitle">round results</div>
 
-        <div class="nb-columns">
-            <span>You</span>
-            <span class="nb-opp-col">
-                {% if bot_avatar_url %}{{ player_avatar('', '', bot_avatar_url, false, 'avatar-hs') }}{% endif %}
-                {{ bot_name }}
-            </span>
-        </div>
-
-        {% for row in round_breakdown %}
-        <div class="nb-row">
-            <span class="nb-label">{{ row.label }}</span>
-            <span class="nb-score{% if row.you == 0 %} zero{% endif %}">
-                {{- '+' + row.you|string if row.you > 0 else ('—' if row.you == 0 else row.you|string) -}}
-            </span>
-            <span class="nb-score nb-score-right{% if row.bot == 0 %} zero{% endif %}">
-                {{- '+' + row.bot|string if row.bot > 0 else ('—' if row.bot == 0 else row.bot|string) -}}
-            </span>
-        </div>
-        {% endfor %}
-
-        <div class="nb-divider"></div>
-
-        <div class="nb-total-row">
-            <span class="nb-total-label">Total</span>
-            <span class="nb-total-score">{{ final_points[0] }}</span>
-            <span class="nb-total-score nb-total-right">{{ final_points[1] }}</span>
-        </div>
-
+        {% include 'partials/scorecard_body.html' %}
         <p class="nb-match">Match running total: {{ match_scores[0] }} – {{ match_scores[1] }}</p>
 
         <div class="nb-continue">
@@ -367,25 +412,32 @@
 </div>
 {% endif %}
 
-<!-- ════ Match Over Modal ════ -->
+<!-- ════ Match Over: the same notebook page as a round ════ -->
 {% if match_over %}
-<div class="overlay active">
-    <div class="modal">
+<div class="notebook-overlay" id="match-over-modal">
+    <div class="notebook-card">
         {% if match_winner == 0 %}
-            <div class="modal-icon">🏆</div>
-            <h2 class="modal-title winner">You Win!</h2>
+            <div class="nb-badge win">{{ icon('trophy', 40) }}</div>
+            <div class="nb-title">You Win!</div>
+            <script>window.addEventListener('load', function(){ if(window.ChkAnim) window.ChkAnim.matchWinCelebration(); });</script>
         {% elif match_winner == 1 %}
-            <div class="modal-icon">🤖</div>
-            <h2 class="modal-title loser">Bot Wins</h2>
+            <div class="nb-badge">{{ icon('robot', 40) }}</div>
+            <div class="nb-title">{{ bot_name }} Wins</div>
         {% else %}
-            <div class="modal-icon">🤝</div>
-            <h2 class="modal-title">It's a Tie</h2>
+            <div class="nb-badge">{{ icon('tie', 40) }}</div>
+            <div class="nb-title">It's a Tie</div>
         {% endif %}
-        <p class="modal-final">{{ match_scores[0] }} – {{ match_scores[1] }}</p>
-        <form action="{{ url_for('restart') }}" method="post" class="inl">
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-            <button class="btn-deal">Play Again</button>
-        </form>
+        <div class="nb-subtitle">match over</div>
+        {% if round_breakdown %}
+        {% include 'partials/scorecard_body.html' %}
+        {% endif %}
+        <p class="nb-final">Final score <b>{{ match_scores[0] }} – {{ match_scores[1] }}</b></p>
+        <div class="nb-continue">
+            <form action="{{ url_for('restart') }}" method="post" class="inl">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <button class="btn-stamp">Play Again</button>
+            </form>
+        </div>
     </div>
 </div>
 {% endif %}
@@ -439,20 +491,10 @@
 
 {% endif %}{# /show_start_screen else #}
 
-<!-- ════ Card enhancer: "7♦" → real corner layout ════ -->
+<!-- ════ Card enhancer: "7♦" → real corner layout (shared ChkAnim.enhance) ════ -->
 <script>
 (function(){
-function enhance(el){
-    if(el.querySelector('.c-tl')) return; // already enhanced
-    var t=el.textContent.trim();
-    if(!t||el.classList.contains('card-back')||el.classList.contains('table-slot-empty'))return;
-    var suit=t.slice(-1),rank=t.slice(0,-1);
-    if(!rank)return;
-    el.innerHTML='<span class="c-tl">'+rank+'<br>'+suit+'</span>'
-               +'<span class="c-ctr">'+suit+'</span>'
-               +'<span class="c-br">'+rank+'<br>'+suit+'</span>';
-}
-    document.querySelectorAll('.card:not(.card-back):not(.table-slot-empty), .prev-card').forEach(enhance);
+    document.querySelectorAll('.card:not(.card-back):not(.table-slot-empty), .prev-card').forEach(window.ChkAnim.enhance);
 })();
 </script>
 
@@ -472,125 +514,11 @@ function enhance(el){
 })();
 </script>
 
-<!-- ════ Chkobba sweep animation ════ -->
+<!-- ════ Chkobba celebration ════ -->
 <script>
 (function(){
-    var GOLD_COLORS = ['#d4af37','#f0d060','#ffe94d','#c9972a','#ffd700'];
-
-    function spawnParticles(cx, cy){
-        for(var i = 0; i < 32; i++){
-            (function(){
-                var p = document.createElement('div');
-                p.className = 'chk-particle';
-                var size = 3 + Math.random() * 7;
-                var angle = Math.random() * Math.PI * 2;
-                var speed = 55 + Math.random() * 130;
-                var vx = Math.cos(angle) * speed;
-                var vy = Math.sin(angle) * speed - 55; // slight upward bias
-                var col = GOLD_COLORS[Math.floor(Math.random() * GOLD_COLORS.length)];
-                var dur = 400 + Math.random() * 400;
-                p.style.cssText = 'width:'+size+'px;height:'+size+'px;background:'+col+';';
-                document.body.appendChild(p);
-                var start = null;
-                function step(t){
-                    if(!start) start = t;
-                    var dt = t - start;
-                    if(dt >= dur){ if(p.parentNode) p.parentNode.removeChild(p); return; }
-                    var f = dt / dur;
-                    var x = cx + vx * (dt/1000);
-                    var y = cy + vy * (dt/1000) + 0.5 * 320 * (dt/1000) * (dt/1000);
-                    p.style.left = x + 'px'; p.style.top = y + 'px';
-                    p.style.opacity = 1 - f;
-                    requestAnimationFrame(step);
-                }
-                requestAnimationFrame(step);
-            })();
-        }
-    }
-
-    function showChkobbaText(cx, cy){
-        var el = document.createElement('div');
-        el.className = 'chkobba-text';
-        el.textContent = 'CHKOBBA!';
-        el.style.left = cx + 'px';
-        el.style.top  = cy + 'px';
-        document.body.appendChild(el);
-        requestAnimationFrame(function(){
-            requestAnimationFrame(function(){
-                el.style.transition = 'transform 200ms cubic-bezier(.2,1.5,.4,1)';
-                el.style.transform  = 'translate(-50%,-50%) scale(1)';
-                setTimeout(function(){
-                    el.style.transition = 'opacity 300ms ease';
-                    el.style.opacity = '0';
-                    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 310);
-                }, 300); // hold 300 ms then fade
-            });
-        });
-    }
-
-    function playTakSound(){
-        try{var a=_chkAudio('tak',0.5);if(a)a.play().catch(function(){});}catch(e){}
-    }
-    window.playCardPlaySound = function(){
-        try{var a=_chkAudio('play',0.4);if(a)a.play().catch(function(){});}catch(e){}
-    };
-    window.playCardCaptureSound = function(){
-        try{var a=_chkAudio('capture',0.35);if(a)a.play().catch(function(){});}catch(e){}
-    };
-    var _deferredAudios = [];
-    function _flushDeferred(){
-        document.removeEventListener('click', _flushDeferred);
-        document.removeEventListener('touchstart', _flushDeferred);
-        document.removeEventListener('keydown', _flushDeferred);
-        _deferredAudios.forEach(function(a){ a.play().catch(function(){}); });
-        _deferredAudios = [];
-    }
-    document.addEventListener('click', _flushDeferred);
-    document.addEventListener('touchstart', _flushDeferred);
-    document.addEventListener('keydown', _flushDeferred);
-
-    window.playCardDealStartSound = function(){
-        try{
-            var count = 0, max = 2;
-            var a = _chkAudio('dealing_middle', 0.25);
-            if(!a) return;
-            a.onerror = function(){};
-            a.onended = function(){
-                if(++count < max){ a.currentTime = 0; a.play().catch(function(){}); }
-            };
-            a.play().catch(function(){ _deferredAudios.push(a); });
-        }catch(e){}
-    };
-    window.playCardDealMiddleSound = function(){
-        try{var a=_chkAudio('dealing_middle',0.25);if(a)a.play().catch(function(){});}catch(e){}
-    };
-    window.playCardFlipSound = function(){
-        try{var a=_chkAudio('play',0.3);if(a)a.play().catch(function(){});}catch(e){}
-    };
-
-    window.chkobbaAnimation = function(centerEl, onComplete){
-        // centerEl can be a DOM element or a plain {left,top,width,height} rect
-        var r = (typeof centerEl.getBoundingClientRect === 'function')
-                ? centerEl.getBoundingClientRect()
-                : centerEl;
-        var cx = r.left + r.width  / 2;
-        var cy = r.top  + r.height / 2;
-
-        // 1. Felt glow
-        var felt = document.querySelector('.felt');
-        if(felt){
-            felt.classList.add('chkobba-flash');
-            setTimeout(function(){ felt.classList.remove('chkobba-flash'); }, 500);
-        }
-        // 2. Particles
-        spawnParticles(cx, cy);
-        // 3. Text
-        showChkobbaText(cx, cy);
-        // 4. Sound
-        playTakSound();
-        // 5. Done after ~0.8 s
-        setTimeout(onComplete, 800);
-    };
+    // Card sounds: window.playCard*Sound come from static/js/audio.js.
+    window.chkobbaAnimation = window.ChkAnim.chkobbaAnimation;
 })();
 </script>
 
@@ -601,14 +529,38 @@ function enhance(el){
 (function(){
 'use strict';
 
-var EASE = 'cubic-bezier(0.22,1,0.36,1)';
-// ── Single tempo knob (mirror of play.html) ─────────────────────────────────
-// All card motion is derived from one speed factor so deal, bot flip and the
-// capture sweep keep a consistent rhythm (deal used to run ~3x faster).
-var ANIM_SPEED = 1.0;
-var DEAL_ANIM_MULT = 1.7 / ANIM_SPEED;
-function dealMs(x){ return Math.max(32, Math.round(x / DEAL_ANIM_MULT)); }
-function animMs(x){ return Math.max(16, Math.round(x / ANIM_SPEED)); }
+/* ── Shared animation core — single source in static/js/chkobba-anim.js ── */
+var _CA = window.ChkAnim;
+var EASE = _CA.EASE, ANIM_SPEED = _CA.ANIM_SPEED, DEAL_ANIM_MULT = _CA.DEAL_ANIM_MULT,
+    dealMs = _CA.dealMs, animMs = _CA.animMs,
+    CAPTURE_FLY_BASE_MS = _CA.CAPTURE_FLY_BASE_MS,
+    CAPTURE_FLY_PER_EXTRA_MS = _CA.CAPTURE_FLY_PER_EXTRA_MS,
+    CAPTURE_FLY_MIN_MS = _CA.CAPTURE_FLY_MIN_MS,
+    CAPTURE_SYNC_PAD_MS = _CA.CAPTURE_SYNC_PAD_MS,
+    OPP_CAPTURE_REVEAL_MS = _CA.OPP_CAPTURE_REVEAL_MS,
+    BOT_REVEAL_FLIP_MS = _CA.BOT_REVEAL_FLIP_MS,
+    BOT_REVEAL_SETTLE_MS = _CA.BOT_REVEAL_SETTLE_MS,
+    BOT_REVEAL_WATCHDOG_MS = _CA.BOT_REVEAL_WATCHDOG_MS,
+    BOT_POST_REVEAL_CAPTURE_MS = _CA.BOT_POST_REVEAL_CAPTURE_MS,
+    BOT_CHKOBBA_PRE_ANIM_MS = _CA.BOT_CHKOBBA_PRE_ANIM_MS,
+    TABLE_COLUMN_PRIORITIES = _CA.TABLE_COLUMN_PRIORITIES,
+    TABLE_INITIAL_COLUMNS = _CA.TABLE_INITIAL_COLUMNS;
+var isRed = _CA.isRed, rectObj = _CA.rectObj, enhance = _CA.enhance,
+    _cardStrOnEl = _CA.cardStrOnEl, _hashStr = _CA.hashStr,
+    _snapshotFlyRects = _CA.snapshotFlyRects,
+    _columnFillPriority = _CA.columnFillPriority,
+    _ensureSlotObjects = _CA.ensureSlotObjects,
+    _firstEmptySlotByPriority = _CA.firstEmptySlotByPriority,
+    _columnVisualOrder = _CA.columnVisualOrder,
+    buildHand = _CA.buildHand, buildTable = _CA.buildTable,
+    _slotHtml = _CA.slotHtml, _flyClass = _CA.flyClass,
+    buildBotHand = _CA.buildBotHand, buildCapPile = _CA.buildCapPile,
+    buildRoundEndTableFromSweepCards = _CA.buildRoundEndTableFromSweepCards,
+    takeSnap = _CA.takeSnap, scatterAndFlip = _CA.scatterAndFlip,
+    getDeckFlyOrigin = _CA.getDeckFlyOrigin, pileFlyDurationMs = _CA.pileFlyDurationMs,
+    flyToPile = _CA.flyToPile, animateRoundEndSweep = _CA.animateRoundEndSweep,
+    flyFromDeckToEl = _CA.flyFromDeckToEl, animateDeal = _CA.animateDeal;
+
 var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).getAttribute('content') || '';
 var _busy  = false;
 var _state = null; // authoritative game-state cache; kept in sync with every server response
@@ -694,9 +646,6 @@ function _syncGameDom(st, human, snap){
 }
 var _prevAwaitingCutChoice = false;
 var _pendingBotSnap = null;
-// Card string last given the cardAppear animation — prevents re-animating the
-// same just-played table card on every subsequent table re-render.
-var _lastAppearedCard = null;
 var _deferredSocketCapture = null;
 var _botCaptureFlyDone = false;
 var _botCaptureFlyStarted = false;
@@ -756,43 +705,8 @@ function _useSocket(){
     return !!(window.Game && window.Game.socket && window.Game.socket.connected);
 }
 
-var CAPTURE_FLY_BASE_MS = animMs(560);
-var CAPTURE_FLY_PER_EXTRA_MS = animMs(90);
-var CAPTURE_FLY_MIN_MS = animMs(480);
-var CAPTURE_SYNC_PAD_MS = 80;
-
 // ── Client-side state prediction ─────────────────────────────────────────
-// Mirrors _place_card_in_slots() in app.py — column fill priority [3,1,2,1,3].
-var TABLE_COLUMN_PRIORITIES = [3, 1, 2, 1, 3];
-var TABLE_INITIAL_COLUMNS = 5;
 
-function _columnFillPriority(j){
-    return j < TABLE_COLUMN_PRIORITIES.length ? TABLE_COLUMN_PRIORITIES[j] : (10 + j);
-}
-function _ensureSlotObjects(slots, idx){
-    while(slots.length <= idx) slots.push({card:null, table_index:null});
-}
-function _firstEmptySlotByPriority(slots){
-    var numCols = Math.max(TABLE_INITIAL_COLUMNS, Math.ceil(slots.length / 2));
-    var candidates = [];
-    for(var j=0; j<numCols; j++){
-        var pri = _columnFillPriority(j);
-        for(var half=0; half<2; half++){
-            var idx = 2*j + half;
-            _ensureSlotObjects(slots, idx);
-            if(slots[idx].card === null){
-                candidates.push({pri:pri, col:j, half:half, idx:idx});
-            }
-        }
-    }
-    if(!candidates.length) return null;
-    candidates.sort(function(a,b){
-        if(a.pri !== b.pri) return a.pri - b.pri;
-        if(a.col !== b.col) return a.col - b.col;
-        return a.half - b.half;
-    });
-    return candidates[0].idx;
-}
 function _placeOptimistic(slots, card){
     var idx = _firstEmptySlotByPriority(slots);
     if(idx === null){
@@ -955,335 +869,35 @@ function _captureOptsForHand(handIdx, handEl){
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────
-function isRed(card){ return card && (card.indexOf('♥')>=0 || card.indexOf('♦')>=0); }
-function rectObj(r){ return {left:r.left, top:r.top, width:r.width, height:r.height}; }
 
 // Deck stack can be hidden or not laid out yet — avoid (0,0) top-left fly origin.
-function getDeckFlyOrigin(){
-    var deck=document.querySelector('.deck-stack');
-    if(deck){
-        var dr=deck.getBoundingClientRect();
-        if(dr.width>8 && dr.height>8)
-            return {x:dr.left+dr.width/2, y:dr.top+dr.height/2};
-    }
-    var felt=document.querySelector('.felt-cards')||document.querySelector('.felt')||document.querySelector('.board');
-    if(felt){
-        var fr=felt.getBoundingClientRect();
-        if(fr.width>8 && fr.height>8)
-            return {x:fr.right-Math.min(64,fr.width*0.1), y:fr.top+Math.min(80,fr.height*0.14)};
-    }
-    var w=window.innerWidth, h=window.innerHeight;
-    return {x:w*0.86, y:h*0.26};
-}
 
 /** Visible fly duration when several cards move together (captures). */
-function pileFlyDurationMs(base, n){
-    base = base || CAPTURE_FLY_BASE_MS;
-    n = n || 0;
-    if(n <= 1) return Math.max(base, CAPTURE_FLY_MIN_MS);
-    return Math.max(base, base + 160 + (n - 1) * CAPTURE_FLY_PER_EXTRA_MS, CAPTURE_FLY_MIN_MS);
-}
 
 // Animate captured cards from the table to a capture pile (human or bot)
-function flyToPile(elements, targetSelector, duration, rects){
-    var n = elements && elements.length ? elements.length : 0;
-    if(duration == null || duration === undefined) duration = pileFlyDurationMs(CAPTURE_FLY_BASE_MS, n);
-    if(!elements || !elements.length) return;
 
-    elements.forEach(function(el, i){
-        var r = (rects && rects[i]) ? rects[i] : null;
-        if(!r || r.width < 2 || r.height < 2){
-            try { r = rectObj(el.getBoundingClientRect()); } catch(e) { return; }
-        }
-        if(r.width < 2 || r.height < 2) return;
 
-        var clone = el.cloneNode(true);
-        clone.style.position = 'fixed';
-        clone.style.left = r.left + 'px';
-        clone.style.top = r.top + 'px';
-        clone.style.width = r.width + 'px';
-        clone.style.height = r.height + 'px';
-        clone.style.margin = '0';
-        clone.style.zIndex = '999';
-        clone.style.transition = 'transform ' + duration + 'ms cubic-bezier(.2, .8, .2, 1), opacity ' + duration + 'ms ease';
-        clone.style.pointerEvents = 'none';
-        // Strip classes whose CSS animations (e.g. botAppear on .bot-capture-card)
-        // would override the inline fly transform and pin the clone in place.
-        clone.classList.remove('capture-flash', 'chkobba-glow', 'fly-from-human', 'fly-from-bot', 'bot-capture-card');
-        clone.style.animation = 'none';
-        document.body.appendChild(clone);
 
-        if(el.parentNode){
-            el.style.visibility = 'hidden';
-            el.style.opacity = '0';
-        }
-
-        requestAnimationFrame(function(){
-            requestAnimationFrame(function(){
-                var target = document.querySelector(targetSelector);
-                if(!target){ if(clone.parentNode) clone.parentNode.removeChild(clone); return; }
-                var tr = target.getBoundingClientRect();
-                var tx = tr.left + tr.width / 2;
-                var ty = tr.top + tr.height / 2;
-                var dx = tx - (r.left + r.width / 2);
-                var dy = ty - (r.top + r.height / 2);
-                clone.style.transform = 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px) scale(0.6) rotate(15deg)';
-                clone.style.opacity = '0.3';
-            });
-        });
-
-        setTimeout(function(){
-            if(clone.parentNode) clone.parentNode.removeChild(clone);
-        }, duration + 50);
-    });
-}
-
-function _cardStrOnEl(el){
-    if(!el) return '';
-    return (el.dataset.cardStr || el.getAttribute('data-card-str') || el.textContent || '').trim();
-}
-
-function _snapshotFlyRects(elements){
-    return elements.map(function(el){
-        try { return rectObj(el.getBoundingClientRect()); }
-        catch(e) { return { left: 0, top: 0, width: 0, height: 0 }; }
-    });
-}
-
-function animateRoundEndSweep(sweep, onDone){
-    if(!sweep || !sweep.cards || !sweep.cards.length){ if(onDone) onDone(); return; }
-    var target = sweep.to_human_side ? '#player-cap' : '#bot-cap';
-    var els = Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
-    if(!els.length){ if(onDone) onDone(); return; }
-    var dur = Math.max(dealMs(520), 720);
-    var stag = Math.max(dealMs(110), 100);
-    els.forEach(function(el, i){
-        setTimeout(function(){ flyToPile([el], target, dur); }, i * stag);
-    });
-    setTimeout(function(){ if(onDone) onDone(); }, Math.max(0, (els.length - 1) * stag) + dur + 200);
-}
 
 // ── Deal animation: cards fly one-by-one from the deck to each hand ────────
-function animateDeal(st, onDone, includeTableCards){
-    requestAnimationFrame(function(){
-        requestAnimationFrame(function(){
-            var o = getDeckFlyOrigin();
-            var deckX = o.x, deckY = o.y;
-
-            var botCards = Array.from(document.querySelectorAll('#bot-cards .card:not(.bot-capture-card)'));
-            var humanCards = Array.from(document.querySelectorAll('#hand-cards .card'));
-            var botPendingCard = document.querySelector('#bot-cards .bot-capture-card');
-
-            var seq = [];
-            if(includeTableCards){
-                var tableCards = Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
-                tableCards.forEach(function(el){ seq.push({el: el, isBot: false}); });
-            }
-            var maxLen = Math.max(botCards.length, humanCards.length);
-            for(var i=0; i<maxLen; i++){
-                if(botCards[i]) seq.push({el: botCards[i], isBot: true});
-                if(humanCards[i]) seq.push({el: humanCards[i], isBot: false});
-            }
-            if(botPendingCard) seq.push({el: botPendingCard, isBot: true, isPending: true});
-            if(botPendingCard) botPendingCard.style.visibility = 'hidden';
-            if(!seq.length){
-                document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty), #hand-cards .hand-card, #bot-cards .card:not(.bot-capture-card)').forEach(function(c){ c.style.visibility = ''; });
-                if(onDone) onDone();
-                return;
-            }
-
-            seq.forEach(function(item){ item.el.style.visibility = 'hidden'; });
-
-            seq.forEach(function(item, idx){
-                setTimeout(function(){
-                    var r = item.el.getBoundingClientRect();
-                    var clone = document.createElement('div');
-                    clone.className = 'card card-back';
-                    clone.style.position = 'fixed';
-                    clone.style.left = (deckX - r.width/2) + 'px';
-                    clone.style.top = (deckY - r.height/2) + 'px';
-                    clone.style.width = r.width + 'px';
-                    clone.style.height = r.height + 'px';
-                    clone.style.margin = '0';
-                    clone.style.zIndex = '999';
-                    clone.style.transition = 'transform ' + dealMs(500) + 'ms cubic-bezier(.25, .85, .35, 1)';
-                    clone.style.pointerEvents = 'none';
-                    clone.style.opacity = '1';
-                    clone.style.boxShadow = '0 6px 18px rgba(0,0,0,.5)';
-                    document.body.appendChild(clone);
-
-                    var tx = (r.left + r.width/2) - deckX;
-                    var ty = (r.top + r.height/2) - deckY;
-                    var rot = item.isBot ? -8 : 8;
-
-                    requestAnimationFrame(function(){
-                        requestAnimationFrame(function(){
-                            clone.style.transform = 'translate(' + tx.toFixed(1) + 'px, ' + ty.toFixed(1) + 'px) rotate(' + rot + 'deg)';
-                        });
-                    });
-
-                    setTimeout(function(){
-                        if(clone.parentNode) clone.parentNode.removeChild(clone);
-                        item.el.style.visibility = item.isPending ? 'hidden' : 'visible';
-                    }, dealMs(500) + 40);
-                }, idx * dealMs(250));
-            });
-            var lastEnd = seq.length ? (seq.length - 1) * dealMs(250) + dealMs(500) + 120 : 0;
-            setTimeout(function(){
-                if(onDone) onDone();
-            }, lastEnd);
-        });
-    });
-}
 
 // Fly a face-down card from the deck stack to *el* (target hidden until clone lands).
-function flyFromDeckToEl(el, delayMs, opts){
-    opts = opts || {};
-    var dur = opts.dur != null ? opts.dur : dealMs(520);
-    var rot = opts.rot != null ? opts.rot : 0;
-    setTimeout(function(){
-        if(!el || !el.parentNode) return;
-        var o = getDeckFlyOrigin();
-        var deckX = o.x, deckY = o.y;
-        var r = el.getBoundingClientRect();
-        el.style.visibility = 'hidden';
-        var clone = document.createElement('div');
-        clone.className = 'card card-back';
-        clone.style.cssText = 'position:fixed;left:'+(deckX-r.width/2)+'px;top:'+(deckY-r.height/2)+'px;width:'+r.width+'px;height:'+r.height+'px;margin:0;z-index:1000;transition:transform '+dur+'ms cubic-bezier(.25,.85,.35,1);pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.5);';
-        document.body.appendChild(clone);
-        var tx = (r.left + r.width/2) - deckX;
-        var ty = (r.top + r.height/2) - deckY;
-        requestAnimationFrame(function(){
-            requestAnimationFrame(function(){
-                clone.style.transform = 'translate('+tx.toFixed(1)+'px,'+ty.toFixed(1)+'px) rotate('+rot+'deg)';
-            });
-        });
-        setTimeout(function(){
-            if(clone.parentNode) clone.parentNode.removeChild(clone);
-            el.style.visibility = 'visible';
-        }, dur + 40);
-    }, delayMs || 0);
-}
 
-// After opening cut: human chose keep (viewer is cutter) — cut in hand, then 2 to hand, 3 to opp, 4 to table.
-// Human chose discard — cut on table, then 3 to table, 3 to hand, 3 to bot.
-// *cutStr* is the card the cutter saw (for discard path: which table slot appeared first).
+// Opening deal: shared, identical in every mode (static/js/chkobba-anim.js).
 function animateOpeningDealSequenced(st, kind, cutStr, onDone){
-    window.playCardDealStartSound();
-    var DUR = dealMs(520);
-    var STAG = dealMs(260);
-    var GAP = dealMs(160);
-    var humanCards = Array.from(document.querySelectorAll('#hand-cards .hand-card'));
-    var botCards = Array.from(document.querySelectorAll('#bot-cards .card:not(.bot-capture-card)'));
-    var tableCards = Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
-    function hideAll(els){ els.forEach(function(e){ if(e) e.style.visibility = 'hidden'; }); }
-    function showEl(e){ if(e) e.style.visibility = 'visible'; }
-    var lastEnd = 0;
-    function plan(el, startT, opts){
-        flyFromDeckToEl(el, startT, opts);
-        lastEnd = Math.max(lastEnd, startT + DUR + 80);
-    }
-    if(kind === 'keep_cutter'){
-        hideAll(humanCards.concat(botCards).concat(tableCards));
-        showEl(humanCards[0]);
-        lastEnd = GAP + 120;
-        var t = GAP;
-        plan(humanCards[1], t, {rot: 8, dur: DUR});
-        t += STAG + DUR;
-        plan(humanCards[2], t, {rot: 8, dur: DUR});
-        t += STAG + DUR + GAP;
-        for(var bi = 0; bi < 3; bi++){
-            plan(botCards[bi], t, {rot: -8, dur: DUR});
-            t += STAG + DUR;
-        }
-        t += GAP;
-        for(var ti = 0; ti < tableCards.length; ti++){
-            plan(tableCards[ti], t, {rot: (ti % 2 ? 6 : -6), dur: DUR});
-            t += STAG + DUR;
-        }
-    } else if(kind === 'discard_cutter'){
-        hideAll(humanCards.concat(botCards).concat(tableCards));
-        var cutT = null;
-        for(var ci = 0; ci < tableCards.length; ci++){
-            if(tableCards[ci] && cutStr && tableCards[ci].dataset.cardStr === cutStr){ cutT = tableCards[ci]; break; }
-        }
-        if(cutT) showEl(cutT);
-        else if(tableCards[0]){ showEl(tableCards[0]); cutT = tableCards[0]; }
-        lastEnd = GAP + 120;
-        var otherT = tableCards.filter(function(c){ return c !== cutT; });
-        var t2 = GAP;
-        for(var oi = 0; oi < otherT.length; oi++){
-            plan(otherT[oi], t2, {rot: (oi % 2 ? 5 : -5), dur: DUR});
-            t2 += STAG + DUR;
-        }
-        t2 += GAP;
-        for(var hi = 0; hi < humanCards.length; hi++){
-            plan(humanCards[hi], t2, {rot: 8, dur: DUR});
-            t2 += STAG + DUR;
-        }
-        t2 += GAP;
-        for(var bj = 0; bj < botCards.length; bj++){
-            plan(botCards[bj], t2, {rot: -8, dur: DUR});
-            t2 += STAG + DUR;
-        }
-    }
-    if(lastEnd <= 0 && onDone) onDone();
-    else if(onDone) setTimeout(onDone, lastEnd);
+    return window.ChkAnim.animateOpeningDeal(kind, cutStr, onDone);
 }
 
 // ── Mid-round draw: animate cards from deck to hand by DOM index ────────
 /** @returns {number} ms until the last card lands (0 if nothing animated). */
 function animateDrawCards(selector, indices){
-    if(!indices || !indices.length) return 0;
-    var o = getDeckFlyOrigin();
-    var deckX = o.x, deckY = o.y;
-    var lastEnd = 0;
-
-    var cards = document.querySelectorAll(selector);
-    indices.forEach(function(idx, order){
-        var cardEl = cards[idx];
-        if(!cardEl || cardEl.classList.contains('zone-empty')) return;
-        cardEl.style.visibility = 'hidden';
-        var r = cardEl.getBoundingClientRect();
-
-        var clone = document.createElement('div');
-        clone.className = 'card card-back';
-        clone.style.cssText = 'position:fixed;left:'+(deckX-r.width/2)+'px;top:'+(deckY-r.height/2)+'px;width:'+r.width+'px;height:'+r.height+'px;margin:0;z-index:999;transition:transform '+dealMs(500)+'ms cubic-bezier(.25,.85,.35,1);pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.5);';
-        document.body.appendChild(clone);
-
-        var tx = (r.left + r.width/2) - deckX;
-        var ty = (r.top + r.height/2) - deckY;
-        var landAt = dealMs(550) + order * dealMs(120) + 40;
-        lastEnd = Math.max(lastEnd, landAt);
-
-        setTimeout(function(){
-            requestAnimationFrame(function(){
-                requestAnimationFrame(function(){
-                    clone.style.transform = 'translate('+tx.toFixed(1)+'px,'+ty.toFixed(1)+'px)';
-                });
-            });
-        }, order * dealMs(120));
-
-        setTimeout(function(){
-            if(clone.parentNode) clone.parentNode.removeChild(clone);
-            cardEl.style.visibility = 'visible';
-        }, landAt);
-    });
-    return lastEnd + 80;
+    return window.ChkAnim.drawCards(selector, indices);
 }
 
 // ── Shared bot capture animation (SocketIO + AJAX) ────────────────────────
 var _botCaptureTimer = null;
 var _botAnimating = false;
-var OPP_CAPTURE_REVEAL_MS = animMs(320);
-var CHKOBBA_ANIM_MS = 700;
-/** Bot pending card 3D flip (BOT_REVEAL_FLIP_MS must match CSS --flip-ms). */
-var BOT_REVEAL_FLIP_MS = animMs(300);
-var BOT_REVEAL_SETTLE_MS = 40;
-var BOT_REVEAL_WATCHDOG_MS = animMs(160);
-/** Pause after bot flip before capture fly / Chkobba. */
-var BOT_POST_REVEAL_CAPTURE_MS = animMs(360);
-var BOT_CHKOBBA_PRE_ANIM_MS = animMs(440);
+var CHKOBBA_ANIM_MS = window.ChkAnim.CHKOBBA_MS;
 
 function _finishBotCaptureSync(force){
     _botAnimating = false;
@@ -1434,11 +1048,40 @@ function _tryResumeBotRevealFromHud(st){
     resumeBotPendingAfterZoneAnim(st);
 }
 
+/** Make *bc* stand for *card*; a different card must be flipped afresh. */
+function _setBotPendingCard(bc, card){
+    if(!bc || !card || bc.getAttribute('data-pending-card') === card) return;
+    bc.setAttribute('data-pending-card', card);
+    bc.textContent = '';
+    bc.classList.remove('red-suit');
+    bc.classList.add('card-back');
+    delete bc.dataset.cardStr;
+    bc.dataset.revealed = '0';
+}
+
+/** A bot play-to-table that was already flipped is finished once it commits:
+    the table rebuild flies it in from where it sits. Re-stashing it would flip
+    it a second time and strand that copy in the bot's hand. */
+function _settleShownBotTrail(prevState){
+    if(!prevState || prevState.pending_bot_is_capture) return false;
+    var bc = document.querySelector('.bot-capture-card');
+    if(!bc || bc.dataset.revealed !== '1') return false;
+    if(bc.getAttribute('data-pending-card') !== prevState.pending_bot_played_card) return false;
+    _pendingBotSnap = takeSnap(bc, true);
+    _pendingPlayStash = null;
+    _botCaptureIntentStash = null;
+    _botRevealPipelineActive = false;
+    return true;
+}
+
 function _ensureBotPendingCardDom(st){
     st = _playStateForBotAnim(st);
     if(!st || !st.pending_bot_played_card) return document.querySelector('.bot-capture-card');
     var bc = document.querySelector('.bot-capture-card');
-    if(bc) return bc;
+    if(bc){
+        if(!_botCaptureFlyStarted) _setBotPendingCard(bc, st.pending_bot_played_card);
+        return bc;
+    }
     var bcZone = document.getElementById('bot-cards');
     if(!bcZone) return null;
     // buildBotHand subtracts 1 for the pending card, assuming bot_hand_count still
@@ -1547,7 +1190,6 @@ function animateBotCapture(st){
         var rects = _snapshotFlyRects(flyEls);
         var flyMs = pileFlyDurationMs(CAPTURE_FLY_BASE_MS, flyEls.length);
         function doAjaxFly(){
-            window.playCardCaptureSound();
             flyEls.forEach(function(e){ e.classList.add('capture-flash'); });
             flyToPile(flyEls, '#bot-cap', flyMs, rects);
             _botCaptureTimer = setTimeout(function(){
@@ -1677,7 +1319,6 @@ function runSocketCaptureFly(data){
 
     if(isMine){
         if(!_pendingCaptureEls || !_pendingCaptureEls.length) return;
-        window.playCardCaptureSound();
         var flyEls = _pendingCaptureEls.slice();
         var flyRects = (_pendingCaptureRects || []).slice();
         if(_pendingCaptureHandEl && _pendingCaptureHandRect){
@@ -1707,6 +1348,16 @@ function runSocketCaptureFly(data){
     }
 
     var bc = document.querySelector('.bot-capture-card');
+    var current = (_state && _state.has_pending_bot && _state.pending_bot_played_card) ||
+        (bc && bc.getAttribute('data-pending-card'));
+    if(current && data.played_card && data.played_card !== current) return;   // an earlier move
+    if(bc && bc.dataset.revealed !== '1' && !_botRevealPipelineActive){
+        // Nothing is flipping it: do so now, then run this capture.
+        _deferredSocketCapture = data;
+        _botRevealPipelineActive = true;
+        revealBotPendingCard(data.played_card, flushDeferredSocketCapture);
+        return;
+    }
     if(!bc || bc.dataset.revealed !== '1'){
         // Card not revealed yet — park the capture; the reveal's completion path
         // re-drives it. (A faster watchdog recovers if that ever fails.)
@@ -1721,7 +1372,6 @@ function runSocketCaptureFly(data){
 
     _botAnimating = true;
     _botCaptureFlyStarted = true;
-    window.playCardCaptureSound();
     var captureData = mergeBotCaptureEvent(data, _stashForBotCapture(_state));
 
     function doFly(){
@@ -1778,17 +1428,6 @@ function updateTurnAnnounce(st, human){
     }
 }
 
-function enhance(el){
-    if(el.querySelector('.c-tl')) return; // already enhanced
-    var t=el.textContent.trim();
-    if(!t||el.classList.contains('card-back')||el.classList.contains('table-slot-empty'))return;
-    var suit=t.slice(-1), rank=t.slice(0,-1);
-    if(!rank)return;
-    el.dataset.cardStr = t;
-    el.innerHTML='<span class="c-tl">'+rank+'<br>'+suit+'</span>'
-               +'<span class="c-ctr">'+suit+'</span>'
-               +'<span class="c-br">'+rank+'<br>'+suit+'</span>';
-}
 
 // ── API ───────────────────────────────────────────────────────────────────
 function apiPost(url, data){
@@ -1824,6 +1463,7 @@ function _lmwScheduleHide(el){
     }, 2500);
 }
 function renderLastMoveWindow(st){
+    if(window.ChkPanels.init()) window.ChkPanels.solo(st);
     var el = document.getElementById('last-move-window');
     if(!el || !st) return;
     if(st.round_over || st.match_over){
@@ -1869,98 +1509,21 @@ function renderLastMoveWindow(st){
 }
 
 // ── HTML builders ─────────────────────────────────────────────────────────
-function buildHand(cards, canSelect){
-    if(!cards||!cards.length) return '<span class="zone-empty">No cards</span>';
-    var sel = canSelect ? ' selectable' : '';
-    return cards.map(function(c,i){
-        return '<div class="card hand-card'+sel+(isRed(c)?' red-suit':'')+
-               '" data-hand-index="'+i+'" data-card-str="'+c+'">'+c+'</div>';
-    }).join('');
-}
 
 // Left-to-right column order (column 2 = visual center).
-function _columnVisualOrder(j){
-    return j;
-}
 
 // Build table HTML: five columns left→right; empty slots → spacer
-function _flyClass(cardStr, lastCard, lastBy){
-    if(!cardStr || cardStr!==lastCard) return '';
-    return lastBy==='bot'?' fly-from-bot':' fly-from-human';
-}
-function _slotHtml(slot, sel, lastCard, lastBy){
-    if(!slot || !slot.card) return '<div class="card-spacer"></div>';
-    var fly=_flyClass(slot.card, lastCard, lastBy);
-    var ti=(slot.table_index!=null)?slot.table_index:'';
-    return '<div class="card table-card'+(isRed(slot.card)?' red-suit':'')+' selectable'+fly+
-          '" data-table-index="'+ti+'" data-card-str="'+slot.card+'">'+slot.card+'</div>';
-}
 
-function buildTable(slots, sel, lastCard, lastBy){
-    if(!slots) return '<p class="felt-empty">No cards on the table</p>';
-    var hasSome = slots.some(function(s){return s && s.card;});
-    if(!hasSome) return '<p class="felt-empty">No cards on the table</p>';
-    var html='';
-    for(var i=0; i<slots.length; i+=2){
-        var colIdx = Math.floor(i/2);
-        var hasCol = (slots[i] && slots[i].card) || (slots[i+1] && slots[i+1].card);
-        if(colIdx < TABLE_INITIAL_COLUMNS || hasCol){
-            html+='<div class="table-col" style="order:'+_columnVisualOrder(colIdx)+'">';
-            html+=_slotHtml(slots[i], sel, lastCard, lastBy);
-            html+=_slotHtml(slots[i+1], sel, lastCard, lastBy);
-            html+='</div>';
-        }
-    }
-    return html;
-}
 
 /** Table DOM for round-end sweep when server snapshot has already cleared table_cards. */
-function buildRoundEndTableFromSweepCards(cards){
-    if(!cards || !cards.length) return '<p class="felt-empty">No cards on the table</p>';
-    var html = '';
-    for(var i = 0; i < cards.length; i += 2){
-        var c0 = cards[i], c1 = cards[i + 1];
-        html += '<div class="table-col">';
-        if(c0){
-            html += '<div class="card table-card'+(isRed(c0)?' red-suit':'')+'" data-table-index="" data-card-str="'+c0+'">'+c0+'</div>';
-        } else {
-            html += '<div class="card table-slot-empty" aria-hidden="true"></div>';
-        }
-        if(c1){
-            html += '<div class="card table-card'+(isRed(c1)?' red-suit':'')+'" data-table-index="" data-card-str="'+c1+'">'+c1+'</div>';
-        } else {
-            html += '<div class="card table-slot-empty" aria-hidden="true"></div>';
-        }
-        html += '</div>';
-    }
-    return html;
-}
 
-function buildCapPile(count){
-    if(!count) return '';
-    var layers=count>=20?5:count>=12?4:count>=5?3:count>=2?2:1;
-    var h='';
-    for(var i=0;i<layers;i++) h+='<div class="card card-back pile-card"></div>';
-    h+='<span class="cap-count">'+count+'</span>';
-    return h;
-}
 
-function buildBotHand(count, hasPending, pendingCard){
-    var h='';
-    // When showing the pending played card, subtract 1 from hidden backs so total
-    // visual card count stays equal to the bot's actual hand size (not count+1).
-    var hiddenCount = (hasPending && pendingCard) ? Math.max(0, count - 1) : count;
-    for(var i=0;i<hiddenCount;i++) h+='<div class="card card-back"></div>';
-    if(hasPending&&pendingCard)
-        h+='<div class="card bot-capture-card card-back" data-pending-card="'+pendingCard+'" data-revealed="0"></div>';
-    if(!hiddenCount&&!hasPending) h+='<span class="zone-empty">No cards</span>';
-    return h;
-}
 
 /** Flip bot pending card from back → face (socket + deal paths). */
 function revealBotPendingCard(cardStr, onDone){
     var bc = document.querySelector('.bot-capture-card');
     var pending = cardStr || (bc && bc.getAttribute('data-pending-card'));
+    _setBotPendingCard(bc, pending);
     if(!bc || !pending){
         _botRevealPipelineActive = false;
         if(onDone) onDone();
@@ -2156,6 +1719,8 @@ function scheduleBotCaptureAfterReveal(st, retry){
         var stash = _stashForBotCapture(live || st);
         var data = _deferredSocketCapture;
         _deferredSocketCapture = null;
+        if(data && stash && stash.pending_bot_played_card &&
+           data.played_card !== stash.pending_bot_played_card) data = null;   // an earlier move
         if(data) data = mergeBotCaptureEvent(data, stash);
         else if(stash && (stash.pending_bot_is_capture || _botCaptureTableStash)) {
             data = captureEventFromState(stash);
@@ -2198,105 +1763,14 @@ function afterBotPendingRevealed(st){
 }
 
 // ── Deterministic hash: same card string → same scatter position ────────
-function _hashStr(s){
-    var h=0;
-    for(var i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0;}
-    return Math.abs(h);
-}
 
 // ── Reorder columns center-out when > 3 (only after a full re-deal — see schedule…) ───────
 // No-op stub (centering removed for stability)
 function scheduleTableColumnAdjustAfterDeal(st){}
 
 // ── Scatter + FLIP on the table container ─────────────────────────────────
-function scatterAndFlip(container, snap){
-    var cards=Array.from(container.querySelectorAll('.table-card'));
-    cards.forEach(function(c){
-        if(c.classList.contains('table-slot-empty')) return;
-        // Use card string hash for deterministic positions (no random jumps)
-        var cs=c.dataset.cardStr||'';
-        var h=_hashStr(cs);
-        var idx=Array.from(c.parentNode.children).indexOf(c);
-        var top=(idx%2===0);
-        var yb=top?-6:6;
-        c.style.setProperty('--rx',((h%15)-7).toFixed(1)+'deg');
-        c.style.setProperty('--tx',((Math.floor(h/17)%19)-9).toFixed(1)+'px');
-        c.style.setProperty('--ty',(yb+((Math.floor(h/31)%9)-4)).toFixed(1)+'px');
-    });
-
-    if(!snap){
-        var appearCard=container.querySelector('.fly-from-human,.fly-from-bot');
-        // Only play the appear animation when this card genuinely just landed —
-        // not on every table re-render (which made an unchanged card "refresh").
-        if(appearCard){
-            var _acs=appearCard.dataset.cardStr||'';
-            if(_acs && _acs!==_lastAppearedCard){
-                appearCard.style.animation='cardAppear .25s ease';
-                _lastAppearedCard=_acs;
-            }
-        }
-        return;
-    }
-    var newCard=container.querySelector('.fly-from-human,.fly-from-bot');
-    var fromBot=newCard&&newCard.classList.contains('fly-from-bot');
-    if(newCard){
-        newCard.classList.remove('fly-from-human','fly-from-bot');
-        // Mark this card as already animated so a later null-snap re-render
-        // doesn't replay its appear animation (the "refresh" flicker).
-        if(newCard.dataset.cardStr) _lastAppearedCard=newCard.dataset.cardStr;
-    }
-    var fromRect=fromBot?snap.bot:snap.played;
-    var toAnim=[];
-
-    cards.forEach(function(c){
-        if(c.classList.contains('table-slot-empty')) return;
-        var isNew=(c===newCard);
-        var old=isNew?fromRect:(snap.table&&snap.table[c.dataset.cardStr]);
-        if(!old) return;
-        var nr=c.getBoundingClientRect();
-        var dx=(old.left+old.width/2)-(nr.left+nr.width/2);
-        var dy=(old.top+old.height/2)-(nr.top+nr.height/2);
-        if(!isNew&&Math.abs(dx)<1.5&&Math.abs(dy)<1.5) return;
-        var rx=c.style.getPropertyValue('--rx')||'0deg';
-        var tx=c.style.getPropertyValue('--tx')||'0px';
-        var ty=c.style.getPropertyValue('--ty')||'0px';
-        c.style.animation='none'; c.style.transition='none';
-        c.style.zIndex=isNew?'50':'20';
-        c.style.transform='rotate('+rx+') translate('+tx+','+ty+')'+
-                          ' translate('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px)'+
-                          (isNew?' scale(1.05)':'');
-        toAnim.push({el:c,isNew:isNew});
-    });
-
-    if(!toAnim.length) return;
-    requestAnimationFrame(function(){
-        requestAnimationFrame(function(){
-            toAnim.forEach(function(it){
-                it.el.style.transition='transform 400ms '+EASE+(it.isNew?', box-shadow 400ms ease':'');
-                it.el.style.transform='';
-                if(it.isNew) it.el.style.boxShadow='0 18px 36px rgba(0,0,0,.55)';
-                setTimeout(function(){
-                    it.el.style.zIndex=''; it.el.style.transition=''; it.el.style.animation='';
-                    if(it.isNew) it.el.style.boxShadow='';
-                }, 420);
-            });
-        });
-    });
-}
 
 // ── Snapshot card positions ───────────────────────────────────────────────
-function takeSnap(fromEl, isBot){
-    var snap={played:null, bot:null, table:{}};
-    if(fromEl){
-        var r=rectObj(fromEl.getBoundingClientRect());
-        if(isBot) snap.bot=r; else snap.played=r;
-    }
-    var tc=document.getElementById('table-cards');
-    if(tc) tc.querySelectorAll('.table-card:not(.table-slot-empty)').forEach(function(el){
-        var cs=el.dataset.cardStr; if(cs) snap.table[cs]=rectObj(el.getBoundingClientRect());
-    });
-    return snap;
-}
 
 function _escapeCutHtml(s){
     var d=document.createElement('div'); d.textContent=s||''; return d.innerHTML;
@@ -2344,9 +1818,15 @@ function bindCutChoiceButtons(){
 }
 
 // ── Apply full JSON state to the DOM ─────────────────────────────────────
+var _roundEndWaits = 0;
 function applyState(st, snap, prevState){
     try {
     if(!st||st.show_start_screen){ window.location.reload(); return; }
+    if((st.round_over || st.match_over) && (_botAnimating || _botCaptureFlyPending) && _roundEndWaits < 30){
+        _roundEndWaits++;
+        setTimeout(function(){ applyState(st, snap); }, 150);
+        return;
+    }
     // Round over: wait 1s so the final table is visible, then sweep → scorecard
     if(st.match_over){ window.location.reload(); return; }
     if(st.round_over){
@@ -2396,10 +1876,12 @@ function applyState(st, snap, prevState){
         return;
     }
 
-    // Detect bot move committed: was pending, now done (use prevState — setState already updated _state).
+    // A play-to-table already flipped needs nothing more once it commits.
+    var settled = !st.has_pending_bot && _settleShownBotTrail(prevState);
+    // Detect bot move committed (the socket client has already updated _state).
     if(!_botMoveCommitted && !st.has_pending_bot && prevState && prevState.has_pending_bot){
         _botMoveCommitted = true;
-        _augmentBotAnimStashFromPrev(prevState);
+        if(!settled) _augmentBotAnimStashFromPrev(prevState);
     }
 
     // Bot hand re-dealt (opening / mid-round refill) → the previous bot move is
@@ -2809,8 +2291,8 @@ function playCard(handIdx, tableIdxs, fromEl, capEls, isCapture, isChkobba){
                     var felt=document.querySelector('.felt-cards')||document.querySelector('.felt');
                     setTimeout(function(){window.chkobbaAnimation(felt,function(){});},200);
                 } else {
-                    if(fromEl && fromEl.parentNode) fromEl.parentNode.removeChild(fromEl);
-                    /* capture fly driven by cards_captured event */
+                    if(fromEl) fromEl.classList.add('is-played');
+                    /* capture fly (driven by cards_captured) lifts it from here */
                 }
             } else {
                 window.playCardPlaySound();
@@ -2856,7 +2338,7 @@ function playCard(handIdx, tableIdxs, fromEl, capEls, isCapture, isChkobba){
             }, 200);
         } else {
             // Capture flash (800 ms) → optimistic state → server confirm
-            window.playCardCaptureSound();
+            window.playCardPlaySound();   // light pickup tick; impact sound fires at the pile
             if(capEls) capEls.forEach(function(e){e.classList.add('capture-flash');});
             var flyEls = capEls ? Array.from(capEls) : [];
             if(fromEl) flyEls.push(fromEl);
@@ -2941,6 +2423,7 @@ var _selHand=null, _selHandEl=null, _selTable=new Set(), _valid=false, _inputWir
 
 function _clearSelectionUI(){
     _selHand=null; _selHandEl=null; _selTable.clear(); _valid=false;
+    window.ChkCapture.hide();
     document.querySelectorAll('#hand-cards .card.selectable').forEach(function(c){
         c.classList.remove('selected'); c.style.opacity=''; c.style.pointerEvents='';
     });
@@ -2984,7 +2467,7 @@ function attachListeners(_captureMapIgnored){
         _selHand=null; _selHandEl=null; _selTable.clear(); _valid=false;
         if(hIn) hIn.value=''; if(tIn) tIn.value='';
         if(playBtn) playBtn.disabled=true;
-        clearHL(); tip('');
+        clearHL(); window.ChkCapture.hide(); tip('');
     }
     function sync(){
         if(hIn) hIn.value=_selHand!=null?_selHand:'';
@@ -3009,7 +2492,8 @@ function attachListeners(_captureMapIgnored){
         var arr=Array.from(_selTable);
         _valid=Boolean(findMatch(_selHand,arr)); sync();
         if(_valid) tip(arr.length===0?'Playing to the table…':'Valid capture — tap a highlighted card or Play');
-        else      tip(arr.length===0?'Tap a table card to capture':'Invalid selection — try again');
+        else      tip(arr.length===0?'Choose what to take':'Now tap the rest of that group');
+        window.ChkCapture.narrow(arr);
     }
     function submitMove(){
         if(!_valid||_selHand===null) return;
@@ -3034,7 +2518,28 @@ function attachListeners(_captureMapIgnored){
             playCard(parseInt(idx,10),[],card,null,false,false);
             return;
         }
-        highlight(opts); tip('Tap a table card to capture'); refresh();
+        if(opts.length===1){
+            // Single forced capture → play immediately (unified with 2v2:
+            // capture is mandatory, so one option means zero real choice).
+            opts[0].table_indices.forEach(function(ti){ _selTable.add(ti); });
+            document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').forEach(function(c){
+                if(_selTable.has(parseInt(c.dataset.tableIndex,10))) c.classList.add('selected');
+            });
+            _valid=true; sync(); tip('Playing move…');
+            submitMove();
+            return;
+        }
+        highlight(opts);
+        window.ChkCapture.show(opts, function(o){
+            if(!_canHumanPlay()) return;
+            _selTable=new Set(o.table_indices);
+            document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').forEach(function(c){
+                c.classList.toggle('selected',_selTable.has(parseInt(c.dataset.tableIndex,10)));
+            });
+            _valid=true; sync(); tip('Playing move…');
+            submitMove();
+        });
+        refresh();
     });
     if(tc) tc.addEventListener('click',function(e){
         if(!_canHumanPlay()) return;
@@ -3047,7 +2552,7 @@ function attachListeners(_captureMapIgnored){
         else{_selTable.add(idx);card.classList.add('selected');}
         refresh();
         if(_valid){
-            tip('Playing move…');
+            window.ChkCapture.hide(); tip('Playing move…');
             submitMove();
         }
     });
@@ -3103,7 +2608,7 @@ function attachListeners(_captureMapIgnored){
         })();
         (function(){
             var _hc=document.getElementById('hand-cards'), _bc=document.getElementById('bot-cards');
-            if(_hc) _hc.querySelectorAll('.hand-card').forEach(enhance);
+            if(_hc){ _hc.querySelectorAll('.hand-card').forEach(enhance); _CA.fanHand(_hc); }
             if(_bc) _bc.querySelectorAll('.card').forEach(enhance);
         })();
     }
@@ -3291,7 +2796,8 @@ document.addEventListener('DOMContentLoaded', function(){
     var audios     = [];   // loop Audio elements
     var fxAudios   = [];   // one-shot Audio elements
     var timers     = [];   // all active setTimeout ids
-    var enabled    = localStorage.getItem('chk_sound') !== 'off';
+    // Mute and volume are the player's saved audio settings (static/js/audio.js).
+    var enabled    = !window.ChkAudio.isMuted();
     var initialized = false;
 
     // ── Init ─────────────────────────────────────────────────────────
@@ -3371,7 +2877,7 @@ document.addEventListener('DOMContentLoaded', function(){
     // ── Toggle ───────────────────────────────────────────────────────
     function setEnabled(on){
         enabled = on;
-        localStorage.setItem('chk_sound', on ? 'on' : 'off');
+        window.ChkAudio.setMuted(!on);
         var btn = document.getElementById('sound-btn');
         if(btn) btn.title = on ? 'Mute background sounds' : 'Enable background sounds';
         var slider = document.getElementById('sound-slider');
@@ -3381,7 +2887,9 @@ document.addEventListener('DOMContentLoaded', function(){
     }
 
     // ── Volume ───────────────────────────────────────────────────────
+    // v is the player's volume (0..1, 0.8 by default); ambience sits well under it.
     function setVolume(v){
+        v = v * DEFAULT_VOL / 0.8;
         // Scale each sound relative to its desired default volume
         audios.forEach(function(a, i){
             a.volume = Math.min(v / DEFAULT_VOL * SOUNDS[i].vol, LOOP_MAX);
@@ -3393,7 +2901,7 @@ document.addEventListener('DOMContentLoaded', function(){
 
     function updateSoundIcon(){
         var btn = document.getElementById('sound-btn');
-        if(btn) btn.textContent = enabled ? '🔊' : '🔇';
+        if(btn) btn.classList.toggle('is-muted', !enabled);
     }
 
     // ── Wire UI ──────────────────────────────────────────────────────
@@ -3411,7 +2919,12 @@ document.addEventListener('DOMContentLoaded', function(){
         }
         if(slider){
             slider.disabled = !enabled;
-            slider.addEventListener('input', function(){ setVolume(parseFloat(this.value)); });
+            slider.value = window.ChkAudio.settings().volume;
+            setVolume(parseFloat(slider.value));
+            slider.addEventListener('input', function(){
+                window.ChkAudio.setVolume(parseFloat(this.value));
+                setVolume(parseFloat(this.value));
+            });
         }
         if(toastBtn){
             var toastsOn = localStorage.getItem('chk_toasts') !== 'off';
@@ -3456,28 +2969,121 @@ document.addEventListener('DOMContentLoaded', function(){
         }).then(function(r){ return r.json(); });
     }
 
-    // ── Quick Match ────────────────────────────────────────────────────────
-    var qmBtn = document.getElementById('landing-quickmatch-btn');
-    if(qmBtn){
-        qmBtn.addEventListener('click', function(){
-            qmBtn.disabled = true;
-            qmBtn.textContent = 'Searching\u2026';
-            doPost('/api/rooms/quickmatch', {target_score: 11})
+    // ── The three play cards ────────────────────────────────────────────────
+    // Choices are remembered per player (guest id) in this browser.
+    var modes = document.getElementById('play-modes');
+    if(modes){
+        var gid = {{ (session.get('guest_id') or '')|tojson }};
+        var KEY = 'chk_home:' + gid;
+        var DEF = { online: '1v1', friends: '1v1', practice: '1v1', diff: 'medium', target: '11', opener: 'alternate' };
+        var pref = Object.assign({}, DEF);
+        try{ Object.assign(pref, JSON.parse(localStorage.getItem(KEY) || '{}')); }catch(_e){}
+        function save(){ try{ localStorage.setItem(KEY, JSON.stringify(pref)); }catch(_e){} }
+
+        function press(group, attr, value){
+            group.querySelectorAll('.seg-btn').forEach(function(b){
+                b.setAttribute('aria-pressed', b.getAttribute(attr) === String(value) ? 'true' : 'false');
+            });
+        }
+        function wireSeg(group, attr, key, after){
+            if(!group) return;
+            if(!group.querySelector('.seg-btn[' + attr + '="' + pref[key] + '"]')) pref[key] = DEF[key];
+            press(group, attr, pref[key]);
+            group.addEventListener('click', function(e){
+                var b = e.target.closest('.seg-btn'); if(!b) return;
+                pref[key] = b.getAttribute(attr); press(group, attr, pref[key]); save();
+                if(after) after();
+            });
+        }
+
+        // Online 2v2 does not exist yet: the toggle shows a note and disables the action.
+        function sizeCard(name, btn){
+            var card = modes.querySelector('[data-card="' + name + '"]');
+            function apply(){
+                var two = pref[name] === '2v2';
+                var soon = card.querySelector('.play-card-soon');
+                var lead = card.querySelector('.play-card-lead[data-lead-1v1]');
+                if(soon) soon.hidden = !two;
+                if(lead) lead.textContent = lead.getAttribute('data-lead-' + pref[name]);
+                if(btn && name !== 'practice') btn.disabled = two;
+            }
+            wireSeg(card.querySelector('.seg-toggle'), 'data-size', name, apply);
+            apply();
+        }
+
+        var findBtn = document.getElementById('find-game-btn');
+        var roomBtn = document.getElementById('create-room-btn');
+        var startBtn = document.getElementById('practice-start-btn');
+        sizeCard('online', findBtn);
+        sizeCard('friends', roomBtn);
+        sizeCard('practice', startBtn);
+        wireSeg(modes.querySelector('.seg-diff'), 'data-diff', 'diff');
+        var opts = document.getElementById('play-options');
+        wireSeg(opts.querySelector('[aria-label="Target score"]'), 'data-target', 'target');
+        wireSeg(opts.querySelector('[aria-label="First to play"]'), 'data-opener', 'opener');
+        save();
+
+        var optBtn = document.getElementById('play-options-btn');
+        optBtn.addEventListener('click', function(){
+            opts.hidden = !opts.hidden;
+            optBtn.setAttribute('aria-expanded', opts.hidden ? 'false' : 'true');
+        });
+
+        function busy(btn, label){ btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = label; }
+        function idle(btn){ btn.disabled = false; btn.textContent = btn.dataset.label || btn.textContent; }
+
+        // Play online 1v1: matchmaking (the waiting screen handles the queue).
+        findBtn.addEventListener('click', function(){
+            busy(findBtn, 'Searching\u2026');
+            doPost('/api/rooms/quickmatch', {target_score: +pref.target})
             .then(function(d){
                 if(d.room_id) window.location.href = '/play/' + d.room_id;
-                else{ qmBtn.disabled=false; qmBtn.textContent='⚔ Quick Match — 1v1'; alert(d.error||'Error'); }
-            })
-            .catch(function(){ qmBtn.disabled=false; qmBtn.textContent='⚔ Quick Match — 1v1'; });
+                else{ idle(findBtn); alert(d.error || 'Could not find a game.'); }
+            }).catch(function(){ idle(findBtn); });
+        });
+
+        // Play with friends 1v1: a private room; its waiting screen has the link
+        // (copy, WhatsApp) and the host's options.
+        roomBtn.addEventListener('click', function(){
+            busy(roomBtn, 'Creating\u2026');
+            doPost('/api/rooms/invite', {target_score: +pref.target})
+            .then(function(d){
+                if(d.room_id) window.location.href = '/play/' + d.room_id;
+                else{ idle(roomBtn); alert(d.error || 'Could not create a room.'); }
+            }).catch(function(){ idle(roomBtn); });
+        });
+
+        // Practice: 1v1 (solo) or 2v2 (you + bot partner vs two bots).
+        startBtn.addEventListener('click', function(){
+            var f = document.getElementById(pref.practice === '2v2' ? 'team-form' : 'solo-form');
+            f.target_score.value = pref.target;
+            f.bot_difficulty.value = pref.diff;
+            if(f.opening_mode) f.opening_mode.value = pref.opener;
+            busy(startBtn, 'Dealing\u2026');
+            f.submit();
+        });
+
+        // Back from a game restores the page from cache: free the buttons again.
+        window.addEventListener('pageshow', function(e){
+            if(!e.persisted) return;
+            [findBtn, roomBtn, startBtn].forEach(function(b){ if(b.dataset.label) idle(b); });
+            if(pref.online === '2v2') findBtn.disabled = true;
+            if(pref.friends === '2v2') roomBtn.disabled = true;
         });
     }
 
-    // ── Invite a Friend (modal: friends list + link) ───────────────────────
-    var invBtn = document.getElementById('landing-invite-btn');
-    if(invBtn){
-        invBtn.addEventListener('click', function(){
-            if (window.openInviteFriendModal) window.openInviteFriendModal();
-        });
+    // ── Players online: refresh every 30 s ─────────────────────────────────
+    var onlineEl = document.getElementById('online-count');
+    if(onlineEl){
+        setInterval(function(){
+            fetch('/api/online').then(function(r){ return r.json(); }).then(function(d){
+                onlineEl.textContent = d.online;
+                var l = document.getElementById('online-label');
+                if(l) l.textContent = (d.online === 1 ? 'player' : 'players') + ' online';
+            }).catch(function(){});
+        }, 30000);
     }
+
 })();
 </script>
 

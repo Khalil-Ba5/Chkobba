@@ -16,12 +16,14 @@ except ImportError:
 
 import os
 import sys
+import json
 import logging
 import hmac
 import secrets
 import random
 from datetime import timedelta
 from pathlib import Path
+from contextlib import contextmanager
 from functools import wraps
 from enum import Enum
 from time import time
@@ -32,6 +34,7 @@ sys.path.insert(0, str(project_root))
 
 from flask import Flask, render_template, redirect, url_for, flash, request, session, jsonify
 from flask_socketio import SocketIO
+from itsdangerous import BadSignature, URLSafeSerializer
 
 from engine.game_state import (
     GameState,
@@ -40,20 +43,58 @@ from engine.game_state import (
     Suit,
     Rank,
     PlayerState,
-    create_initial_state,
+    create_team_initial_state,
     tunisian_barmila_points,
     full_deck,
     apply_opening_deal_from_cut,
     choose_opening_cut_index,
     OPENING_CUT_MARGIN,
 )
-from engine.heuristic_bot import get_heuristic_move
+from engine.heuristic_bot import get_heuristic_move, get_greedy_move
+from engine.pimc_bot import get_pimc_move
+
+
+BOT_DIFFICULTIES = ("easy", "medium", "hard")
+
+
+# 1v1 turn clock: seconds a player has to act before the server acts for them
+# (0 turns the clock off).  The grace covers deal and capture animations.
+TURN_SECONDS = int(os.environ.get("TURN_SECONDS", "12"))
+TURN_GRACE_SECONDS = 2
+
+
+def timeout_move(state):
+    """The move made for a player whose time ran out: their lowest-value card.
+
+    Capturing stays mandatory, so the move is one of the legal moves for that
+    card; when it can take several groups, the one taking the most cards wins
+    (then the first listed, so the choice is always the same)."""
+    moves = state.legal_moves()
+    low = min(m.played_card.value for m in moves)
+    options = [m for m in moves if m.played_card.value == low]
+    return max(options, key=lambda m: len(m.captured_cards))
+
+
+def _choose_bot_move(state, difficulty: str | None = None):
+    """Pick the bot's move. Defaults to the PIMC search bot; configurable per-game
+    (difficulty) or via env (CHKOBBA_BOT=heuristic to fall back). Falls back to the
+    heuristic on any unexpected error so a game never stalls."""
+    engine = os.environ.get("CHKOBBA_BOT", "pimc").lower()
+    if engine == "heuristic":
+        return get_heuristic_move(state, verbose=app.config["DEBUG_MODE"])
+    if difficulty not in BOT_DIFFICULTIES:
+        difficulty = os.environ.get("CHKOBBA_BOT_DIFFICULTY", "hard").lower()
+        if difficulty not in BOT_DIFFICULTIES:
+            difficulty = "hard"
+    try:
+        return get_pimc_move(state, difficulty=difficulty)
+    except Exception:
+        logger.exception("PIMC bot failed; falling back to heuristic")
+        return get_heuristic_move(state)
 from engine.utils import card_to_str
 from engine.persistence import (
     save_match,
     init_database,
-    get_match_history,
-    get_statistics,
 )
 
 from services.game_store import GameStore, get_game_store
@@ -144,11 +185,11 @@ BOT_DEFAULT_NAME: str = BOT_NAMES[0]  # change index to pick a different persona
 
 # Commentary lines shown as toasts on notable game events (Tunisian dialect).
 _COMMENTARY: dict[str, str] = {
-    "human_chkobba":    "Mabrouk! 🎉",
-    "bot_chkobba":      "Aâlach hakka? 🤔",
-    "player_wins_round": "Yezzi! 💪",
-    "bot_wins_round":   "Aâlach hakka? 🤔",
-    "close_call":       "Chouf chouf 👀",
+    "chkobba_mine":   "Mabrouk! 🎉",
+    "chkobba_theirs": "Aâlach hakka? 🤔",
+    "round_won":      "Yezzi! 💪",
+    "round_lost":     "Aâlach hakka? 🤔",
+    "close_call":     "Chouf chouf 👀",
 }
 
 app = Flask(
@@ -157,17 +198,42 @@ app = Flask(
     static_folder=str(Path(__file__).parent / "static"),
 )
 
-# Production: set SECRET_KEY in the Render dashboard (or .env locally). Do not use the dev default online.
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "chkobba-dev-key")
+# Render sets RENDER=true; used to disable debug toggles and unsafe defaults in production.
+IS_PRODUCTION = os.environ.get("RENDER", "").lower() == "true"
+# Local development only: enables the reloader, the debugger and ?debug=1.
+FLASK_DEBUG = os.environ.get("FLASK_DEBUG", "0").lower() in ("1", "true", "yes")
+
+
+def _load_secret_key() -> str:
+    """SECRET_KEY from the environment; locally, a random key kept in .secret_key."""
+    key = os.environ.get("SECRET_KEY")
+    if key:
+        return key
+    if IS_PRODUCTION:
+        raise RuntimeError("SECRET_KEY must be set in production")
+    path = project_root / ".secret_key"
+    if path.is_file() and path.read_text().strip():
+        return path.read_text().strip()
+    key = secrets.token_hex(32)
+    path.write_text(key)
+    return key
+
+
+app.config["SECRET_KEY"] = _load_secret_key()
 app.config["DEBUG"] = False
 app.config["DEBUG_MODE"] = False
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=365)
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = IS_PRODUCTION
 
-GUEST_ID_COOKIE = "chk_guest_id"
+# guest_id is public (other players see it), so it never proves identity on its
+# own: restoring a profile needs a token signed with SECRET_KEY.
+GUEST_TOKEN_COOKIE = "chk_guest_token"
+LEGACY_GUEST_ID_COOKIE = "chk_guest_id"
 GUEST_ID_COOKIE_MAX_AGE = 365 * 24 * 60 * 60
 
-# Render sets RENDER=true; used to disable debug toggles and unsafe defaults in production.
-IS_PRODUCTION = os.environ.get("RENDER", "").lower() == "true"
+# Room statuses in which the board (not the waiting screen) is shown.
+IN_GAME_STATUSES = ("active", "round_over", "match_over")
 
 
 def solo_debug_bot_starts_first() -> bool:
@@ -195,7 +261,11 @@ socketio = SocketIO(
     app,
     async_mode=_ASYNC_MODE,
     message_queue=REDIS_URL,   # None → in-process only (fine for 1 worker)
-    cors_allowed_origins="*",
+    # None = same origin only.  Comma-separate extra origins in CHKOBBA_CORS_ORIGINS.
+    cors_allowed_origins=(
+        os.environ["CHKOBBA_CORS_ORIGINS"].split(",")
+        if os.environ.get("CHKOBBA_CORS_ORIGINS") else None
+    ),
     logger=False,
     engineio_logger=False,
 )
@@ -239,6 +309,24 @@ def _hydrate_guest_profile_from_db(guest_id: str) -> None:
     _resolve_guest_avatar_key(guest_id)
 
 
+def _restore_serializer() -> URLSafeSerializer:
+    return URLSafeSerializer(app.config["SECRET_KEY"], salt="chk-guest-restore")
+
+
+def _make_restore_token(guest_id: str) -> str:
+    return _restore_serializer().dumps(guest_id)
+
+
+def _guest_id_from_restore_token(token: str | None) -> str | None:
+    if not token:
+        return None
+    try:
+        guest_id = _restore_serializer().loads(token)
+    except BadSignature:
+        return None
+    return guest_id if isinstance(guest_id, str) else None
+
+
 @app.before_request
 def _ensure_guest_session() -> None:
     """Give every browser a persistent guest identity (UUID in session cookie).
@@ -246,11 +334,13 @@ def _ensure_guest_session() -> None:
     Profile is stored in SQLite and restored via a long-lived guest-id cookie
     when the Flask session expires.
     """
+    if request.endpoint == "static":
+        return
     session.permanent = True
     guest_id = session.get("guest_id")
 
     if not guest_id:
-        restored = request.cookies.get(GUEST_ID_COOKIE)
+        restored = _guest_id_from_restore_token(request.cookies.get(GUEST_TOKEN_COOKIE))
         if restored and _get_guest(restored):
             guest_id = restored
             session["guest_id"] = guest_id
@@ -270,18 +360,22 @@ def _ensure_guest_session() -> None:
 
 
 @app.after_request
-def _persist_guest_id_cookie(response):
-    """Mirror guest_id in a long-lived cookie so profile survives session expiry."""
+def _persist_guest_cookie(response):
+    """Keep a signed long-lived cookie so the profile survives session expiry."""
+    if request.endpoint == "static":
+        return response
     guest_id = session.get("guest_id")
     if guest_id:
         response.set_cookie(
-            GUEST_ID_COOKIE,
-            guest_id,
+            GUEST_TOKEN_COOKIE,
+            _make_restore_token(guest_id),
             max_age=GUEST_ID_COOKIE_MAX_AGE,
             samesite="Lax",
             secure=IS_PRODUCTION,
-            httponly=False,
+            httponly=True,
         )
+    if LEGACY_GUEST_ID_COOKIE in request.cookies:
+        response.delete_cookie(LEGACY_GUEST_ID_COOKIE)
     return response
 
 
@@ -307,8 +401,61 @@ def generate_csrf_token():
     return session['_csrf_token']
 
 
+def _session_restore_token() -> str:
+    guest_id = session.get("guest_id")
+    return _make_restore_token(guest_id) if guest_id else ""
+
+
+def _json_csrf_ok(data: dict) -> bool:
+    token = session.get("_csrf_token")
+    return bool(token) and hmac.compare_digest(token, str(data.get("_csrf_token", "")))
+
+
+def _safe_int(value: object, default: int) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _room_seat(blob: dict, room_id: str) -> int | None:
+    """Seat the current session holds in this room, or None if it holds none."""
+    guest_id = session.get("guest_id", "")
+    for p in blob.get("players", []):
+        if guest_id and p.get("guest_id") == guest_id and not p.get("is_bot"):
+            return p.get("seat", 0)
+    # A solo game started from the home page is also owned through the session.
+    if (
+        blob.get("mode") == "solo"
+        and blob.get("bot_replacement_seat") is None
+        and session.get("solo_room_id") == room_id
+    ):
+        return 0
+    return None
+
+
+def _was_replaced(blob: dict, guest_id: str) -> bool:
+    return bool(guest_id) and any(
+        p.get("replaced_guest_id") == guest_id for p in blob.get("players", [])
+    )
+
+
 app.jinja_env.globals['csrf_token'] = generate_csrf_token
+app.jinja_env.globals['restore_token'] = _session_restore_token
 app.jinja_env.filters['avatar_color_filter'] = avatar_color
+
+# In-match reactions.  Players pick from this list only (no free text at the
+# table), so the server accepts an id and both pages render the text.
+QUICK_CHAT_EMOJIS = {
+    "clap": "👏", "laugh": "😂", "wow": "😮",
+    "sweat": "😅", "cool": "😎", "fire": "🔥",
+}
+QUICK_CHAT_PHRASES = {
+    "salam": "Salam!", "ya3tik": "Ya3tik essa7a", "mabrouk": "Mabrouk!",
+    "fisa3": "Fisa3, fisa3!", "malich": "Ma3lich", "gg": "Good game",
+}
+app.jinja_env.globals["QUICK_CHAT_EMOJIS"] = QUICK_CHAT_EMOJIS
+app.jinja_env.globals["QUICK_CHAT_PHRASES"] = QUICK_CHAT_PHRASES
 
 
 def _static_url(filename: str) -> str:
@@ -335,6 +482,31 @@ def _static_url(filename: str) -> str:
 
 
 app.jinja_env.globals["static_url"] = _static_url
+
+
+@app.context_processor
+def _inject_player_summary():
+    """me_stats(): the signed-in player's record for the top bar and home page.
+    Computed at most once per request, and only by templates that ask."""
+    from flask import g
+
+    def me_stats():
+        if "me_stats" not in g:
+            from services.stats import summary
+            g.me_stats = summary(session.get("guest_id", ""))
+        return g.me_stats
+
+    def players_online():
+        from services.presence import online_count
+        return online_count()
+
+    return {"me_stats": me_stats, "players_online": players_online}
+
+
+@app.route("/api/online")
+def api_online():
+    from services.presence import online_count
+    return jsonify({"online": online_count()})
 
 
 def _bot_avatar_url(display_name: str) -> str | None:
@@ -690,6 +862,81 @@ TABLE_INITIAL_COLUMNS = 5
 TABLE_INITIAL_SLOT_COUNT = TABLE_INITIAL_COLUMNS * 2
 
 
+# ── Standalone table-slot placement ─────────────────────────────────────────
+# Shared by GameManager (via its methods) and TeamGame: lay table cards into a
+# five-column, two-row grid whose slot positions stay stable across captures so
+# the felt never re-sorts. Mirrors the JS in chkobba-anim.js.
+def _tslot_first_empty(slots: list) -> int | None:
+    num_cols = max(TABLE_INITIAL_COLUMNS, (len(slots) + 1) // 2)
+    candidates: list[tuple[int, int, int, int]] = []
+    for j in range(num_cols):
+        pri = TABLE_COLUMN_PRIORITIES[j] if j < len(TABLE_COLUMN_PRIORITIES) else 10 + j
+        for half in (0, 1):
+            idx = 2 * j + half
+            while idx >= len(slots):
+                slots.append(None)
+            if slots[idx] is None:
+                candidates.append((pri, j, half, idx))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda t: (t[0], t[1], t[2]))
+    return candidates[0][3]
+
+
+def _tslot_place(slots: list, card) -> int:
+    idx = _tslot_first_empty(slots)
+    if idx is None:
+        slots.extend([None, None])
+        idx = len(slots) - 2
+    slots[idx] = card
+    return idx
+
+
+def _tslot_remove(slots: list, card) -> None:
+    for i, s in enumerate(slots):
+        if s == card:
+            slots[i] = None
+            return
+
+
+def _tslot_populate(cards: list) -> list:
+    slots: list = [None] * TABLE_INITIAL_SLOT_COUNT
+    for c in cards:
+        _tslot_place(slots, c)
+    return slots
+
+
+def _tslot_sync_after_move(slots: list, move: "Move", table_cards: list) -> list:
+    if move.is_capture:
+        for c in move.captured_cards:
+            _tslot_remove(slots, c)
+    else:
+        _tslot_place(slots, move.played_card)
+    slot_cards = [c for c in slots if c is not None]
+    if sorted(map(str, slot_cards)) != sorted(map(str, table_cards)):
+        return _tslot_populate(list(table_cards))
+    return slots
+
+
+def _tslot_view(slots: list, table_cards: list) -> list:
+    """[{card, table_index}] — table_index is the position in state.table_cards
+    (for move validation); None-carrying slots keep column layout stable."""
+    slot_table_index: list[int | None] = [None] * len(slots)
+    used: set[int] = set()
+    for ti, tcard in enumerate(table_cards):
+        for si, scard in enumerate(slots):
+            if si in used or scard != tcard:
+                continue
+            slot_table_index[si] = ti
+            used.add(si)
+            break
+    return [
+        {"card": card_to_str(c) if c is not None else None,
+         "table_index": slot_table_index[i]}
+        for i, c in enumerate(slots)
+    ]
+
+
 # ---------------------------------------------------------------------------
 # In-memory game state
 # ---------------------------------------------------------------------------
@@ -754,11 +1001,16 @@ class GameManager:
         # Solo opener policy: "alternate" (you open round 1, then alternate),
         # "human" (you always), "bot" (bot always), "random" (per round).
         self.opening_mode: str = "alternate"
+        # PIMC bot strength: "easy" | "medium" | "hard".
+        self.bot_difficulty: str = "hard"
 
         # UI messaging
         self.messages: list[str] = []
-        # Commentary toast to show on next page render (consumed once)
+        # Event behind the next commentary toast, and the seat that caused it.
         self.pending_commentary: str | None = None
+        self.commentary_seat: int = 0
+        # 1v1: seat that opened round 1; rounds alternate from there.
+        self.first_opener: int = 0
         # Per-round score breakdown for the notebook scorecard
         self.round_breakdown: list[dict] = []
         self.restart(clear_saved=False)
@@ -891,6 +1143,7 @@ class GameManager:
         self.match_start_time = time()
         self.round_history = []
         self._clear_move_state()
+        self.first_opener = starting_seat
 
         self._setup_opening_cut(starting_seat, random.Random())
         if self.mode == "solo" and solo_debug_bot_starts_first():
@@ -918,6 +1171,8 @@ class GameManager:
         """
         if self.mode == "solo" and solo_debug_bot_starts_first():
             return self.bot_id
+        if self.mode == "1v1" or self.bot_replacement_seat is not None:
+            return (self.first_opener + round_index) % 2
         mode = getattr(self, "opening_mode", "alternate")
         if mode == "human":
             return self.human_id
@@ -1009,6 +1264,8 @@ class GameManager:
             "round_breakdown": self.round_breakdown,
             "mode": self.mode,
             "opening_mode": self.opening_mode,
+            "first_opener": self.first_opener,
+            "bot_difficulty": self.bot_difficulty,
             "human_id": self.human_id,
             "bot_id": self.bot_id,
             "bot_replacement_seat": self.bot_replacement_seat,
@@ -1096,7 +1353,52 @@ class GameManager:
             if _val is not None:
                 blob[_key] = _val
 
+        turn = self._turn_record(existing)
+        if turn:
+            blob["turn"] = turn
+
         self._store.set(self.room_id, blob, ttl_seconds)
+        if turn:
+            from ui.sockets import ensure_turn_watch
+
+            ensure_turn_watch(self.room_id)
+
+    def _turn_record(self, existing: dict | None) -> dict | None:
+        """Whose 1v1 turn is running and when it expires (None: no clock).
+
+        The deadline is kept while the turn is unchanged, so repeated saves
+        never hand out extra time.  The clock stops while a player is away.
+        """
+        if (
+            self.mode != "1v1"
+            or TURN_SECONDS <= 0
+            or self.state is None
+            or self.phase not in (GamePhase.PLAYING_HUMAN, GamePhase.CUT_DECISION)
+            or (existing or {}).get("disconnect")
+        ):
+            return None
+        seat = self.state.current_player
+        key = f"{len(self.round_history)}:{len(self.state.move_history)}:{seat}:{self.phase.value}"
+        old = (existing or {}).get("turn")
+        if old and old.get("key") == key:
+            return old
+        return {"key": key, "seat": seat, "deadline": time() + TURN_SECONDS + TURN_GRACE_SECONDS}
+
+    def turn_view(self, viewer_seat: int, blob: dict | None = None) -> dict | None:
+        """The running turn clock from *viewer_seat*'s point of view."""
+        if blob is None:
+            blob = self._store.get(self.room_id) if self._store else None
+        turn = (blob or {}).get("turn")
+        if self.mode != "1v1" or not turn:
+            return None
+        return {
+            "mine": turn["seat"] == viewer_seat,
+            # May exceed "total" during the grace period; the page holds at total.
+            "remaining": round(max(0.0, turn["deadline"] - time()), 1),
+            "total": TURN_SECONDS,
+            # Sent back with a move, so a late packet cannot land on a later turn.
+            "key": turn["key"],
+        }
 
     def _restore_from_game_data(self, data: dict) -> None:
         """Overwrite this manager's state from a serialised 'game' dict."""
@@ -1146,6 +1448,8 @@ class GameManager:
         self.round_breakdown = data.get("round_breakdown", [])
         self.mode = data.get("mode", "solo")
         self.opening_mode = data.get("opening_mode", "alternate")
+        self.first_opener = data.get("first_opener", 0)
+        self.bot_difficulty = data.get("bot_difficulty", "hard")
         self.human_id = data.get("human_id", 0)
         self.bot_id = data.get("bot_id", 1)
         self.bot_replacement_seat = data.get("bot_replacement_seat", None)
@@ -1185,11 +1489,14 @@ class GameManager:
         target_score: int,
         store: GameStore,
         opening_mode: str = "alternate",
+        bot_difficulty: str = "hard",
     ) -> "GameManager":
         """Create a fresh single-player game, persist it, return the manager."""
         manager = cls(room_id=room_id, store=store)
         if opening_mode in ("alternate", "human", "bot", "random"):
             manager.opening_mode = opening_mode
+        if bot_difficulty in BOT_DIFFICULTIES:
+            manager.bot_difficulty = bot_difficulty
         opener = manager._solo_round_opener(0)
         manager.start_game(target_score, starting_seat=opener)
         return manager
@@ -1213,6 +1520,22 @@ class GameManager:
         manager.start_game(target_score, starting_seat=starting_seat)
         return manager
 
+    def _hand_seat_to_bot(self, seat: int) -> None:
+        """Mark the seat as the bot's in the room blob, so its former owner loses access."""
+        blob = self._store.get(self.room_id) if self._store else None
+        if not blob:
+            return
+        for p in blob.get("players", []):
+            if p.get("seat") == seat:
+                p.update(
+                    replaced_guest_id=p.get("guest_id"), guest_id="bot",
+                    display_name=BOT_DEFAULT_NAME, is_bot=True, connected=True, sid=None,
+                )
+                p.pop("avatar_key", None)
+                p.pop("avatar_url", None)
+        blob["bot_replacement_seat"] = seat
+        self._store.set(self.room_id, blob)
+
     def replace_with_bot(self, disconnected_seat: int) -> None:
         """Replace a disconnected player's seat with the bot AI.
 
@@ -1224,6 +1547,7 @@ class GameManager:
         self.mode = "solo"
         self.bot_id = disconnected_seat
         self.human_id = 1 - disconnected_seat
+        self._hand_seat_to_bot(disconnected_seat)
 
         # If it is currently the replaced player's turn, prime the pending bot
         # turn so solo_bot_pipeline can compute and commit in the background.
@@ -1274,29 +1598,47 @@ class GameManager:
                 return "😏"  # smug
         return "😐"  # default focused
 
-    def _queue_commentary(self, event: str) -> None:
-        """Stage a commentary toast for the next page render."""
-        msg = _COMMENTARY.get(event)
-        if msg:
-            self.pending_commentary = msg
+    def _queue_commentary(self, event: str, seat: int = 0) -> None:
+        """Stage a commentary toast; *seat* is who scored or won."""
+        self.pending_commentary = event
+        self.commentary_seat = seat
 
-    def _consume_commentary(self) -> str | None:
-        """Return and clear the pending commentary (so it shows only once)."""
-        msg = self.pending_commentary
-        self.pending_commentary = None
-        return msg
+    def _commentary_for(self, viewer_seat: int) -> str | None:
+        event = self.pending_commentary
+        if event is None:
+            return None
+        mine = viewer_seat == self.commentary_seat
+        if event == "chkobba":
+            event = "chkobba_mine" if mine else "chkobba_theirs"
+        elif event == "round":
+            event = "round_won" if mine else "round_lost"
+        return _COMMENTARY.get(event)
+
+    def _record_move_text(self, seat: int, move: Move) -> None:
+        """last_human_* holds seat 0's latest move and last_bot_* seat 1's."""
+        if seat == 0:
+            self.last_human_move = describe_move(move)
+        else:
+            self.last_bot_move = describe_move(move)
+
+    def _record_move_action(self, seat: int, move: Move) -> None:
+        if seat == 0:
+            self.last_human_action = move_action(move)
+        else:
+            self.last_bot_action = move_action(move)
 
     def _compute_round_breakdown(self) -> list[dict]:
         """Build the per-category scoring rows for the notebook scorecard."""
         if self.state is None:
             return []
-        p0 = self.state.players[self.human_id]  # You
-        p1 = self.state.players[self.bot_id]    # Bot
+        # "you" = seat 0 and "bot" = seat 1; view_data() flips them for seat 1.
+        p0, p1 = self.state.players[0], self.state.players[1]
         rows: list[dict] = []
 
         c0, c1 = len(p0.captured_cards), len(p1.captured_cards)
         rows.append({
             "label": f"Most cards  ({c0} vs {c1})",
+            "label_swapped": f"Most cards  ({c1} vs {c0})",
             "you": 1 if c0 > c1 else 0,
             "bot": 1 if c1 > c0 else 0,
         })
@@ -1305,6 +1647,7 @@ class GameManager:
         den1 = sum(1 for c in p1.captured_cards if c.suit == Suit.DENARI)
         rows.append({
             "label": f"Denari ♦  ({den0} vs {den1})",
+            "label_swapped": f"Denari ♦  ({den1} vs {den0})",
             "you": 1 if den0 > den1 else 0,
             "bot": 1 if den1 > den0 else 0,
         })
@@ -1529,14 +1872,14 @@ class GameManager:
         # Slot placement: seat 0 → 'human' (bottom row), seat 1 → 'bot' (top row).
         slot_side = 'human' if acting_seat == 0 else 'bot'
 
-        self.last_human_move = describe_move(move)
-        self.last_human_action = move_action(move)
+        self._record_move_text(acting_seat, move)
+        self._record_move_action(acting_seat, move)
         before_chk = self.state.players[acting_seat].chkobbas
         self.state.apply_move(move)
         if self.state.players[acting_seat].chkobbas > before_chk:
-            self._queue_commentary("human_chkobba")
+            self._queue_commentary("chkobba", acting_seat)
         self._sync_table_slots_after_move(move, slot_side)
-        self.messages.append(f"Seat {acting_seat} {self.last_human_move}.")
+        self.messages.append(f"Seat {acting_seat} {describe_move(move)}.")
 
         # Track played table card for animation
         if not move.is_capture:
@@ -1575,9 +1918,9 @@ class GameManager:
             self.messages.append("Unexpected turn state.")
             return False
 
-        move = get_heuristic_move(self.state, verbose=app.config["DEBUG_MODE"])
+        move = _choose_bot_move(self.state, getattr(self, "bot_difficulty", "hard"))
         self.pending_bot_move = move
-        self.last_bot_move = describe_move(move)
+        self._record_move_text(self.bot_id, move)
         self.pending_bot_played_card = card_to_str(move.played_card)
         self.pending_bot_is_capture = move.is_capture
         self.pending_bot_is_chkobba = (
@@ -1601,14 +1944,16 @@ class GameManager:
 
         if not self.pending_bot_move.is_capture:
             self.last_played_card = card_to_str(self.pending_bot_move.played_card)
-            self.last_played_by = "bot"
+            self.last_played_by = "human" if self.bot_id == 0 else "bot"
         before_chk = self.state.players[self.bot_id].chkobbas
-        self.last_bot_action = move_action(self.pending_bot_move)
+        self._record_move_action(self.bot_id, self.pending_bot_move)
         self.state.apply_move(self.pending_bot_move)
         if self.state.players[self.bot_id].chkobbas > before_chk:
-            self._queue_commentary("bot_chkobba")
-        self._sync_table_slots_after_move(self.pending_bot_move, 'bot')
-        self.messages.append(f"Bot {self.last_bot_move}.")
+            self._queue_commentary("chkobba", self.bot_id)
+        self._sync_table_slots_after_move(
+            self.pending_bot_move, 'human' if self.bot_id == 0 else 'bot'
+        )
+        self.messages.append(f"Bot {describe_move(self.pending_bot_move)}.")
         self.pending_bot_move = None
         self.pending_bot_captured_indices = []
         self.pending_bot_played_card = None
@@ -1637,10 +1982,8 @@ class GameManager:
             diff = abs(round_points[0] - round_points[1])
             if diff <= 1:
                 self._queue_commentary("close_call")
-            elif round_points[0] > round_points[1]:
-                self._queue_commentary("player_wins_round")
             else:
-                self._queue_commentary("bot_wins_round")
+                self._queue_commentary("round", 0 if round_points[0] > round_points[1] else 1)
         
         # Track round for persistence
         self.round_history.append((round_points[0], round_points[1]))
@@ -1667,21 +2010,15 @@ class GameManager:
                 self.match_scores,
             )
 
-        # Check if match is over
-        if match_points_capped:
+        # A tie at or above the target is played off with another round.
+        if match_points_capped and self.match_scores[0] != self.match_scores[1]:
             self.phase = GamePhase.MATCH_OVER
-            if self.match_scores[0] > self.match_scores[1]:
-                self.match_winner = 0
-                logger.info("Match over. Human wins %d-%d", self.match_scores[0], self.match_scores[1])
-            elif self.match_scores[1] > self.match_scores[0]:
-                self.match_winner = 1
-                logger.info("Match over. Bot wins %d-%d", self.match_scores[1], self.match_scores[0])
-            else:
-                self.match_winner = None  # Tie
-                logger.info("Match over. Tie %d-%d", self.match_scores[0], self.match_scores[1])
-            
+            self.match_winner = 0 if self.match_scores[0] > self.match_scores[1] else 1
+            logger.info("Match over. Seat %d wins %s", self.match_winner, self.match_scores)
+
             # Save match to database
             self._persist_match()
+            self._record_stats_match_over()
             # Persist final state so the user sees the match-over screen
             # after a page reload; admin cleanup removes it after TTL.
             self.save()
@@ -1709,6 +2046,76 @@ class GameManager:
                         break
         return guest_id, display_name
 
+    # ── Player stats (services/stats.py): recorded here, at the end only ──
+    def _match_key(self) -> str:
+        return f"{self.room_id}:{int(self.match_start_time or 0)}"
+
+    def _seat_players(self) -> dict[int, dict]:
+        blob = self._store.get(self.room_id) if (self._store and self.room_id) else None
+        return {int(p.get("seat", i)): p for i, p in enumerate((blob or {}).get("players", []))}
+
+    def _result_for(self, seat: int) -> str:
+        if self.match_winner is None:
+            return "D"
+        return "W" if self.match_winner == seat else "L"
+
+    def _record_stats_match_over(self) -> None:
+        """A match just ended normally: record it for every human in it."""
+        from services.stats import record_game
+        try:
+            dur = int(time() - self.match_start_time) if self.match_start_time else None
+            sc = list(self.match_scores)
+            seats = self._seat_players()
+            if self.mode == "1v1":
+                for seat in (0, 1):
+                    me, opp = seats.get(seat) or {}, seats.get(1 - seat) or {}
+                    record_game(me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
+                                category="online", opponents=[opp.get("display_name") or "Opponent"],
+                                my_score=sc[seat], opp_score=sc[1 - seat],
+                                result=self._result_for(seat), duration_s=dur)
+            elif self.mode == "solo" and self.bot_replacement_seat is None:
+                # (A game whose opponent left was already recorded when they left.)
+                gid, _name = self._guest_identity_for_persist()
+                bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
+                record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
+                            opponents=[bot], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
+                            result=self._result_for(self.human_id), duration_s=dur)
+        except Exception:
+            logger.exception("stats: match-over record failed  room=%.8s", self.room_id)
+
+    def in_progress(self) -> bool:
+        return (self.state is not None and self.match_start_time is not None
+                and self.phase not in (GamePhase.MENU, GamePhase.MATCH_OVER))
+
+    def record_abandon(self, leaver_seat: int) -> None:
+        """A player left a game in progress: a loss for them. In online 1v1 the
+        player who stayed gets the win (forfeit); the rest of their game is
+        against the bot and is not counted again."""
+        if not self.in_progress():
+            return
+        from services.stats import record_game
+        try:
+            dur = int(time() - self.match_start_time)
+            sc = list(self.match_scores)
+            seats = self._seat_players()
+            if self.mode == "1v1":
+                for seat in (0, 1):
+                    me, opp = seats.get(seat) or {}, seats.get(1 - seat) or {}
+                    left = seat == leaver_seat
+                    record_game(me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
+                                category="online", opponents=[opp.get("display_name") or "Opponent"],
+                                my_score=sc[seat], opp_score=sc[1 - seat],
+                                result="L" if left else "W", duration_s=dur,
+                                abandoned=left, forfeit_win=not left)
+            elif self.mode == "solo" and self.bot_replacement_seat is None and leaver_seat == self.human_id:
+                gid, _name = self._guest_identity_for_persist()
+                bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
+                record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
+                            opponents=[bot], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
+                            result="L", duration_s=dur, abandoned=True)
+        except Exception:
+            logger.exception("stats: abandon record failed  room=%.8s", self.room_id)
+
     def _persist_match(self) -> None:
         """Save the completed match to the database."""
         if self.match_start_time is None or self.target_score is None:
@@ -1717,13 +2124,14 @@ class GameManager:
 
         try:
             duration = int(time() - self.match_start_time)
+            me, other = self.human_id, self.bot_id
             save_match(
                 target_score=self.target_score,
-                human_score=self.match_scores[0],
-                bot_score=self.match_scores[1],
-                winner=self.match_winner,
+                human_score=self.match_scores[me],
+                bot_score=self.match_scores[other],
+                winner=None if self.match_winner is None else int(self.match_winner != me),
                 duration_seconds=duration,
-                round_scores=self.round_history,
+                round_scores=[(r[me], r[other]) for r in self.round_history],
             )
             logger.info("Match persisted to database")
         except Exception as e:
@@ -1737,14 +2145,17 @@ class GameManager:
         from models.db import record_match
 
         if self.mode == "solo":
-            players_for_db = [
-                {"guest_id": guest_id, "display_name": display_name, "seat": 0},
-                {"guest_id": "bot", "display_name": BOT_DEFAULT_NAME, "seat": 1},
-            ]
+            players_for_db = sorted(
+                [
+                    {"guest_id": guest_id, "display_name": display_name, "seat": self.human_id},
+                    {"guest_id": "bot", "display_name": BOT_DEFAULT_NAME, "seat": self.bot_id},
+                ],
+                key=lambda p: p["seat"],
+            )
             winner_guest_id: str | None
-            if self.match_winner == 0:
+            if self.match_winner == self.human_id:
                 winner_guest_id = guest_id
-            elif self.match_winner == 1:
+            elif self.match_winner == self.bot_id:
                 winner_guest_id = "bot"
             else:
                 winner_guest_id = None
@@ -1826,7 +2237,7 @@ class GameManager:
             "last_bot_action": self.last_bot_action,
             "final_points": self.final_points,
             "round_breakdown": self.round_breakdown,
-            "commentary_toast": self._consume_commentary(),
+            "commentary_toast": self._commentary_for(viewer_seat),
             "deck_remaining": len(self.state.deck),
             "round_moves_played": 0,
             "room_id": self.room_id,
@@ -1836,16 +2247,42 @@ class GameManager:
             "round_end_sweep": None,
         }
 
-    def view_data(self, viewer_seat: int = 0) -> dict:
+    @staticmethod
+    def _from_seat(view: dict, viewer_seat: int) -> dict:
+        """Re-orient seat-ordered fields so "you" is always the viewer."""
+        view["match_scores"] = list(view["match_scores"])
+        if viewer_seat != 1:
+            return view
+        view["match_scores"].reverse()
+        if view.get("final_points"):
+            view["final_points"] = list(view["final_points"])[::-1]
+        if view.get("match_winner") is not None:
+            view["match_winner"] = 1 - view["match_winner"]
+        view["round_breakdown"] = [
+            {**row, "label": row.get("label_swapped", row["label"]),
+             "you": row["bot"], "bot": row["you"]}
+            for row in view.get("round_breakdown") or []
+        ]
+        for mine, theirs in (("last_human_move", "last_bot_move"),
+                             ("last_human_action", "last_bot_action")):
+            view[mine], view[theirs] = view.get(theirs), view.get(mine)
+        side = {"human": "bot", "bot": "human"}
+        view["last_played_by"] = side.get(view.get("last_played_by"), view.get("last_played_by"))
+        return view
+
+    def view_data(self, viewer_seat: int | None = None) -> dict:
         """Build a dict for the Jinja template / SocketIO state snapshot.
 
-        *viewer_seat* (0 or 1) controls the perspective:
-          0 → player 0's hand is shown as "human_hand" (default, solo mode)
+        *viewer_seat* (0 or 1) controls the perspective and defaults to the
+        human's seat (seat 1 after seat 0 was replaced by the bot):
+          0 → player 0's hand is shown as "human_hand"
           1 → player 1's hand is shown as "human_hand" (multiplayer player 1)
         The "bot" fields always represent the *opponent* from the viewer's POV.
         """
-        debug = app.config["DEBUG_MODE"]
         is_solo = (self.mode == "solo")
+        debug = app.config["DEBUG_MODE"] and is_solo  # debug data reveals the other hand
+        if viewer_seat is None:
+            viewer_seat = self.human_id
 
         # Start screen (no active game yet)
         if self.state is None:
@@ -1862,12 +2299,17 @@ class GameManager:
             }
 
         if self.phase == GamePhase.CUT_DECISION and self.opening_cut_index is not None:
-            return self._view_data_cut_phase(viewer_seat, debug, is_solo)
+            cut_view = self._from_seat(
+                self._view_data_cut_phase(viewer_seat, debug, is_solo), viewer_seat
+            )
+            cut_view["turn"] = self.turn_view(viewer_seat)
+            return cut_view
 
         my_id  = viewer_seat
         opp_id = 1 - viewer_seat
 
-        # One-shot: leftover table cards swept to last capturer (for client animation).
+        # Leftover table cards swept to the last capturer (for client animation).
+        # Not persisted, so it only appears in views built right after the final move.
         round_end_sweep_view: dict | None = None
         if self.state.round_end_sweep is not None:
             recv_seat, swept = self.state.round_end_sweep
@@ -1876,7 +2318,6 @@ class GameManager:
                 "to_human_side": recv_seat == my_id,
                 "cards": [card_to_str(c) for c in swept],
             }
-            self.state.round_end_sweep = None
 
         human = self.state.players[my_id]
         opp   = self.state.players[opp_id]
@@ -1964,17 +2405,7 @@ class GameManager:
             and len(self.state.move_history) == 0
         )
 
-        # last_played_by is stored in absolute seat terms (seat 0 -> "human",
-        # seat 1 -> "bot").  In multiplayer, seat 1's UI is mirrored by
-        # view_data(), so we remap this flag to viewer-relative terms.
-        last_played_by_view = self.last_played_by
-        if not is_solo and viewer_seat == 1:
-            if self.last_played_by == "human":
-                last_played_by_view = "bot"
-            elif self.last_played_by == "bot":
-                last_played_by_view = "human"
-
-        return {
+        view = {
             "show_start_screen": False,
             "debug": debug,
             "debug_data": debug_data,
@@ -1993,7 +2424,7 @@ class GameManager:
             "pending_bot_is_capture": pending_bot_is_capture,
             "pending_bot_is_chkobba": pending_bot_is_chkobba,
             "last_played_card": self.last_played_card,
-            "last_played_by": last_played_by_view,
+            "last_played_by": self.last_played_by,
 
             # Table
             "table_cards": [card_to_str(c) for c in self.state.table_cards],
@@ -2040,7 +2471,7 @@ class GameManager:
             "round_breakdown": self.round_breakdown,
 
             # Commentary toast (consumed once per page render)
-            "commentary_toast": self._consume_commentary(),
+            "commentary_toast": self._commentary_for(viewer_seat),
 
             # Meta
             "deck_remaining": len(self.state.deck),
@@ -2058,7 +2489,9 @@ class GameManager:
             "is_opening_cutter": False,
             "game_active": True,
             "round_end_sweep": round_end_sweep_view,
+            "turn": self.turn_view(viewer_seat, room_blob),
         }
+        return self._from_seat(view, viewer_seat)
 
 
 def schedule_solo_bot_pipeline(room_id: str) -> None:
@@ -2100,13 +2533,62 @@ def _get_manager() -> GameManager:
     return GameManager(room_id="__no_room__", store=app.game_store)
 
 
+@contextmanager
+def _locked_solo_manager():
+    """Load this session's solo game and hold its room lock while changing it."""
+    room_id = session.get("solo_room_id")
+    if not room_id:
+        yield _get_manager()
+        return
+    with app.game_store.room_lock(room_id):
+        yield _get_manager()
+
+
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
 
+# Dev-only visual-review helpers (404 in production): start a ready-to-play
+# game for this session so a headless browser can screenshot the board.
+@app.route("/dev/shot")
+def _dev_shot():
+    if IS_PRODUCTION:
+        return "", 404
+    _ensure_guest_session()
+    from models.guests import mark_profile_setup_done
+    mark_profile_setup_done(session.get("guest_id", ""))
+    mgr = GameManager.create(_get_solo_room_id(), 11, app.game_store)
+    if mgr.state is not None:  # skip the cut ceremony → fully dealt board
+        mgr.commit_opening_cut_choice(keep_cut=True, acting_seat=mgr.state.current_player)
+    return redirect(url_for("index"))
+
+
+@app.route("/dev/shothome")
+def _dev_shot_home():
+    if IS_PRODUCTION:
+        return "", 404
+    _ensure_guest_session()
+    from models.guests import mark_profile_setup_done
+    mark_profile_setup_done(session.get("guest_id", ""))
+    session.pop("solo_room_id", None)   # fresh start screen
+    return redirect(url_for("index"))
+
+
+@app.route("/dev/shot2v2")
+def _dev_shot_team():
+    if IS_PRODUCTION:
+        return "", 404
+    _ensure_guest_session()
+    from models.guests import mark_profile_setup_done
+    mark_profile_setup_done(session.get("guest_id", ""))
+    TeamGame.create(_team_room_id(), 11, "easy")
+    return redirect(url_for("team_page"))
+
+
+
 @app.route("/")
 def index():
-    if not IS_PRODUCTION:
+    if FLASK_DEBUG and not IS_PRODUCTION:
         # Local only: toggle debug panel via ?debug=1 or ?debug=0
         debug_param = request.args.get("debug")
         if debug_param == "1":
@@ -2114,20 +2596,16 @@ def index():
         elif debug_param == "0":
             app.config["DEBUG_MODE"] = False
 
-    manager = _get_manager()
     # ?next_round=1 triggers auto-transition (used by "Next Round" button)
-    if (
-        request.args.get("next_round") == "1"
-        and manager.state is not None
-        and manager.phase == GamePhase.ROUND_OVER
-    ):
-        manager.next_round()
+    if request.args.get("next_round") == "1":
+        with _locked_solo_manager() as manager:
+            if manager.state is not None and manager.phase == GamePhase.ROUND_OVER:
+                manager.next_round()
+    manager = _get_manager()
     ctx = manager.view_data()
 
     _apply_guest_profile(ctx)
 
-    guest_id = session.get("guest_id", "")
-    from models.social import list_friend_ids
 
     ctx["friends"] = _friends_list_for_session()
 
@@ -2140,15 +2618,14 @@ def index():
 @app.route("/move/<int:move_index>", methods=["POST"])
 @csrf_protect
 def move(move_index: int):
-    manager = _get_manager()
-    manager._apply_human_move(move_index)
+    with _locked_solo_manager() as manager:
+        manager._apply_human_move(move_index)
     return redirect(url_for("index"))
 
 
 @app.route("/play_selected", methods=["POST"])
 @csrf_protect
 def play_selected():
-    manager = _get_manager()
     hand_index_str = request.form.get("hand_index", "")
     table_indices_str = request.form.get("table_indices", "")
 
@@ -2166,7 +2643,8 @@ def play_selected():
             flash("Invalid table selection.")
             return redirect(url_for("index"))
 
-    manager._apply_selected_move(hand_index, table_indices)
+    with _locked_solo_manager() as manager:
+        manager._apply_selected_move(hand_index, table_indices)
     return redirect(url_for("index"))
 
 
@@ -2180,8 +2658,15 @@ def start():
     opening_mode = request.form.get("opening_mode", "alternate")
     if opening_mode not in ("alternate", "human", "bot", "random"):
         opening_mode = "alternate"
+    bot_difficulty = request.form.get("bot_difficulty", "hard")
+    if bot_difficulty not in BOT_DIFFICULTIES:
+        bot_difficulty = "hard"
     room_id = _get_solo_room_id()          # creates/reuses session entry
-    GameManager.create(room_id, target_score, app.game_store, opening_mode=opening_mode)
+    _abandon_solo(room_id)                 # replacing a game in progress = leaving it
+    GameManager.create(
+        room_id, target_score, app.game_store,
+        opening_mode=opening_mode, bot_difficulty=bot_difficulty,
+    )
     return redirect(url_for("index"))
 
 
@@ -2197,8 +2682,8 @@ def resume():
 @app.route("/commit_bot", methods=["POST"])
 @csrf_protect
 def commit_bot():
-    manager = _get_manager()
-    manager.commit_bot_move()
+    with _locked_solo_manager() as manager:
+        manager.commit_bot_move()
     return redirect(url_for("index"))
 
 
@@ -2210,7 +2695,6 @@ def commit_bot():
 @csrf_protect
 def api_play():
     """Process a human move and return JSON immediately (bot AI runs in background)."""
-    manager = _get_manager()
     hand_index_str  = request.form.get("hand_index", "")
     table_indices_str = request.form.get("table_indices", "")
 
@@ -2226,8 +2710,9 @@ def api_play():
         except (ValueError, TypeError):
             return jsonify({"error": "Invalid table selection"}), 400
 
-    manager._apply_selected_move(hand_index, table_indices)
-    return jsonify(manager.view_data())
+    with _locked_solo_manager() as manager:
+        manager._apply_selected_move(hand_index, table_indices)
+        return jsonify(manager.view_data())
 
 
 @app.route("/api/bot_status")
@@ -2250,43 +2735,17 @@ def api_bot_status():
 @csrf_protect
 def api_bot_move():
     """Commit the pending bot move (HTTP path). Never runs heuristic AI here."""
-    manager = _get_manager()
-    room_id = manager.room_id
-    if not room_id or room_id == "__no_room__":
-        return jsonify(manager.view_data())
-
-    store = app.game_store
-    store.acquire_room(room_id)
-    try:
-        manager = GameManager.load(room_id, store)
-    except RoomNotFoundError:
-        return jsonify({"error": "Room not found"}), 404
-    finally:
-        store.release_room(room_id)
-
-    if manager.pending_bot_move is None:
-        # Pipeline may have already committed (socket path) or still computing.
-        return jsonify(manager.view_data())
-
-    store.acquire_room(room_id)
-    try:
-        manager = GameManager.load(room_id, store)
+    with _locked_solo_manager() as manager:
+        # The socket pipeline may already have committed, or still be computing.
         if manager.pending_bot_move is not None:
             manager.commit_bot_move()
-    except RoomNotFoundError:
-        return jsonify({"error": "Room not found"}), 404
-    finally:
-        store.release_room(room_id)
-    return jsonify(manager.view_data())
+        return jsonify(manager.view_data())
 
 
 @app.route("/api/cut_choice", methods=["POST"])
 @csrf_protect
 def api_cut_choice():
     """Solo: cutter commits keep (Path A) or discard to table (Path B)."""
-    manager = _get_manager()
-    if manager.state is None:
-        return jsonify({"error": "No game"}), 400
     keep_raw = (request.form.get("keep") or "").strip().lower()
     if keep_raw in ("1", "true", "yes", "keep"):
         keep_cut = True
@@ -2294,10 +2753,12 @@ def api_cut_choice():
         keep_cut = False
     else:
         return jsonify({"error": "Invalid keep (use true or false)"}), 400
-    ok = manager.commit_opening_cut_choice(keep_cut, acting_seat=manager.human_id)
-    if not ok:
-        return jsonify({"error": "Cannot apply cut choice"}), 400
-    return jsonify(manager.view_data())
+    with _locked_solo_manager() as manager:
+        if manager.state is None:
+            return jsonify({"error": "No game"}), 400
+        if not manager.commit_opening_cut_choice(keep_cut, acting_seat=manager.human_id):
+            return jsonify({"error": "Cannot apply cut choice"}), 400
+        return jsonify(manager.view_data())
 
 
 @app.route("/api/profile/name", methods=["POST"])
@@ -2314,7 +2775,7 @@ def api_update_name():
     if not name:
         return jsonify({"error": "Name cannot be empty"}), 400
     if not is_clean(name):
-        return jsonify({"error": "Name contains inappropriate words"}), 400
+        return jsonify({"error": "Name contains disallowed words or characters"}), 400
 
     guest_id = session.get("guest_id")
     if not guest_id:
@@ -2361,11 +2822,13 @@ def api_update_name():
 
 @app.route("/api/session/restore", methods=["POST"])
 def api_session_restore():
-    """Re-attach a previous guest_id (e.g. from localStorage after cookies cleared)."""
+    """Re-attach a previous guest from its signed token (kept in localStorage)."""
     data = request.get_json(force=True, silent=True) or {}
-    guest_id = (data.get("guest_id") or "").strip()
-    if not guest_id or len(guest_id) > 64:
-        return jsonify({"error": "Invalid guest id"}), 400
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "Invalid CSRF token"}), 403
+    guest_id = _guest_id_from_restore_token(str(data.get("token") or ""))
+    if not guest_id:
+        return jsonify({"error": "Invalid restore token"}), 403
     guest = _get_guest(guest_id)
     if not guest:
         return jsonify({"error": "Guest not found"}), 404
@@ -2519,7 +2982,7 @@ def api_friends_respond():
         return jsonify({"error": "Invalid CSRF token"}), 403
 
     viewer_id = session.get("guest_id", "")
-    request_id = int(data.get("request_id") or 0)
+    request_id = _safe_int(data.get("request_id"), 0)
     accept = bool(data.get("accept"))
 
     if not viewer_id or not request_id:
@@ -2609,7 +3072,7 @@ def api_friends_play_invite():
     viewer_id = session.get("guest_id", "")
     friend_id = (data.get("guest_id") or "").strip()
     display_name = session.get("display_name", "Guest")
-    target_score = int(data.get("target_score", 11))
+    target_score = _safe_int(data.get("target_score"), 11)
     if target_score not in MP_TARGET_SCORES:
         target_score = 11
 
@@ -2685,18 +3148,17 @@ def api_friends_play_invite_respond():
         )
         return jsonify({"ok": True, "accept": False})
 
-    blob = app.game_store.get(room_id)
-    if blob is None:
-        inv["status"] = "expired"
-        return jsonify({"error": "Room expired"}), 404
-
     display_name = session.get("display_name", "Guest")
-
-    seat = _join_mp_room_player(room_id, blob, viewer_id, display_name)
-    if seat is None:
-        return jsonify({"error": "Room is full"}), 403
-    blob["visibility"] = "private_matched"
-    app.game_store.set(room_id, blob)
+    with app.game_store.room_lock(room_id):
+        blob = app.game_store.get(room_id)
+        if blob is None:
+            inv["status"] = "expired"
+            return jsonify({"error": "Room expired"}), 404
+        seat = _join_mp_room_player(room_id, blob, viewer_id, display_name)
+        if seat is None:
+            return jsonify({"error": "Room is full"}), 403
+        blob["visibility"] = "private_matched"
+        app.game_store.set(room_id, blob)
     inv["status"] = "accepted"
 
     _emit_friend_event(
@@ -2739,9 +3201,9 @@ def api_friends_remove():
 @app.route("/next_round", methods=["POST"])
 @csrf_protect
 def next_round():
-    manager = _get_manager()
-    if manager.phase == GamePhase.ROUND_OVER:
-        manager.next_round()
+    with _locked_solo_manager() as manager:
+        if manager.phase == GamePhase.ROUND_OVER:
+            manager.next_round()
     return redirect(url_for("index"))
 
 
@@ -2832,14 +3294,17 @@ def _join_mp_room_player(
     guest_id: str,
     display_name: str,
 ) -> int | None:
-    """Add a human player to a waiting 1v1 room. Returns seat or None if full."""
+    """Add a human player to a waiting 1v1 room. Returns seat or None if full.
+
+    Call while holding the room lock, with a blob read under that lock.
+    """
     from datetime import datetime, timezone
 
-    if len(blob.get("players", [])) >= 2:
-        return None
     for p in blob.get("players", []):
         if p.get("guest_id") == guest_id:
             return p["seat"]
+    if len(blob.get("players", [])) >= 2:
+        return None
 
     my_seat = len(blob["players"])
     presence = _player_presence_fields(guest_id)
@@ -2892,26 +3357,16 @@ def api_join_room(room_id: str):
 
     guest_id = session.get("guest_id", "")
     display_name = session.get("display_name", "Guest")
-    blob = app.game_store.get(room_id)
-    if blob is None or blob.get("mode") != "1v1":
-        return jsonify({"error": "Room not found"}), 404
-    if blob.get("status") not in ("waiting", "starting"):
-        return jsonify({"error": "Game already started"}), 400
-
-    for p in blob.get("players", []):
-        if p.get("guest_id") == guest_id:
-            return jsonify({
-                "ok": True,
-                "seat": p["seat"],
-                "play_url": url_for("play_room", room_id=room_id),
-            })
-
-    if len(blob.get("players", [])) >= 2:
-        return jsonify({"error": "Room is full"}), 403
-
-    seat = _join_mp_room_player(room_id, blob, guest_id, display_name)
+    with app.game_store.room_lock(room_id):
+        blob = app.game_store.get(room_id)
+        if blob is None or blob.get("mode") != "1v1":
+            return jsonify({"error": "Room not found"}), 404
+        seated = any(p.get("guest_id") == guest_id for p in blob.get("players", []))
+        if not seated and blob.get("status") not in ("waiting", "starting"):
+            return jsonify({"error": "Game already started"}), 400
+        seat = _join_mp_room_player(room_id, blob, guest_id, display_name)
     if seat is None:
-        return jsonify({"error": "Could not join room"}), 400
+        return jsonify({"error": "Room is full"}), 403
 
     return jsonify({
         "ok": True,
@@ -2920,12 +3375,28 @@ def api_join_room(room_id: str):
     })
 
 
+def _load_play_view(room_id: str, seat: int) -> dict:
+    """View for the play page, first handling ?next_round=1 (round-over button)."""
+    with app.game_store.room_lock(room_id):
+        manager = GameManager.load(room_id, app.game_store)
+        advanced = (
+            request.args.get("next_round") == "1" and manager.phase == GamePhase.ROUND_OVER
+        )
+        if advanced:
+            manager.next_round()
+        view = manager.view_data(viewer_seat=seat)
+    if advanced:
+        from ui.sockets import broadcast_round_start
+
+        broadcast_round_start(manager)
+    return view
+
+
 @app.route("/play/<room_id>")
 def play_room(room_id: str):
     """Multiplayer game room — show join gate or waiting screen; seats need explicit join."""
     _ensure_guest_session()
     guest_id = session.get("guest_id", "")
-    display_name = session.get("display_name", "Guest")
 
     blob = app.game_store.get(room_id)
     profile = _guest_profile_kwargs()
@@ -2950,15 +3421,33 @@ def play_room(room_id: str):
             ),
         )
 
-    # Solo bot room: skip seat-claiming logic — the human is always seat 0.
+    # Solo bot room, including a 1v1 whose absent player was replaced by the bot.
     if blob.get("mode") == "solo":
-        game_active = blob.get("status") == "active"
+        my_seat = _room_seat(blob, room_id)
+        if my_seat is None:
+            return render_template(
+                "play.html",
+                **_merge_template_ctx(
+                    {
+                        "room_not_found": False,
+                        "room_full": True,
+                        "was_replaced": _was_replaced(blob, guest_id),
+                        "blob": blob,
+                        "my_seat": 0,
+                        "game_active": False,
+                        "invite_url": None,
+                    },
+                    profile,
+                    _empty_game_ctx(),
+                ),
+            )
+        game_active = blob.get("status") in IN_GAME_STATUSES
         game_ctx: dict = {}
         if game_active:
             try:
-                mgr = GameManager.load(room_id, app.game_store)
-                game_ctx = mgr.view_data(viewer_seat=0)
+                game_ctx = _load_play_view(room_id, my_seat)
             except Exception:
+                logger.exception("Failed to load room %.8s", room_id)
                 game_active = False
                 game_ctx = _empty_game_ctx()
         else:
@@ -2977,7 +3466,7 @@ def play_room(room_id: str):
                     "blob": blob,
                     "room_id": room_id,
                     "game_mode": "solo",
-                    "my_seat": 0,
+                    "my_seat": my_seat,
                     "game_active": game_active,
                     "invite_url": None,
                 },
@@ -3036,16 +3525,13 @@ def play_room(room_id: str):
             ),
         )
 
-    game_active = blob.get("status") == "active"
+    game_active = blob.get("status") in IN_GAME_STATUSES
     game_ctx: dict = {}
     if game_active:
         try:
-            mgr = GameManager.load(room_id, app.game_store)
-            # ?next_round=1 auto-transitions from ROUND_OVER to next round
-            if request.args.get("next_round") == "1" and mgr.phase == GamePhase.ROUND_OVER:
-                mgr.next_round()
-            game_ctx = mgr.view_data(viewer_seat=my_seat)
+            game_ctx = _load_play_view(room_id, my_seat)
         except Exception:
+            logger.exception("Failed to load room %.8s", room_id)
             game_active = False
             game_ctx = _empty_game_ctx()
     else:
@@ -3162,7 +3648,7 @@ def api_quickmatch():
 
     guest_id     = session.get("guest_id", "")
     display_name = session.get("display_name", "Guest")
-    target_score = int(data.get("target_score", 11))
+    target_score = _safe_int(data.get("target_score"), 11)
     if target_score not in MP_TARGET_SCORES:
         target_score = 11
 
@@ -3173,7 +3659,7 @@ def api_quickmatch():
     if opponent:
         room_id = opponent["room_id"]
         blob = app.game_store.get(room_id)
-        if blob is None:
+        if blob is None or blob.get("status") != "waiting" or len(blob.get("players", [])) >= 2:
             # Their room expired — treat as no opponent and queue ourselves.
             opponent = None
         else:
@@ -3260,7 +3746,7 @@ def api_create_invite():
 
     guest_id     = session.get("guest_id", "")
     display_name = session.get("display_name", "Guest")
-    target_score = int(data.get("target_score", 11))
+    target_score = _safe_int(data.get("target_score"), 11)
     if target_score not in MP_TARGET_SCORES:
         target_score = 11
 
@@ -3281,7 +3767,7 @@ def api_create_public_room():
 
     guest_id     = session.get("guest_id", "")
     display_name = session.get("display_name", "Guest")
-    target_score = int(data.get("target_score", 11))
+    target_score = _safe_int(data.get("target_score"), 11)
     if target_score not in MP_TARGET_SCORES:
         target_score = 11
 
@@ -3318,7 +3804,9 @@ def api_create_bot_room():
     display_name = session.get("display_name", "Guest")
 
     data         = request.get_json(force=True, silent=True) or {}
-    target_score = int(data.get("target_score", 11))
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "Invalid CSRF token"}), 403
+    target_score = _safe_int(data.get("target_score"), 11)
     if target_score not in MP_TARGET_SCORES:
         target_score = 11
 
@@ -3348,16 +3836,25 @@ def api_create_bot_room():
 
 @app.route("/history")
 def history():
-    """Show the current user's last 20 matches."""
+    """The match history now lives on the profile page."""
+    return redirect(url_for("profile") + "#history")
+
+
+@app.route("/profile")
+def profile():
+    """The player's own stats (overall, online, vs bots) and match history."""
     _ensure_guest_session()
-    from models.db import get_user_matches
+    from services.stats import history as stats_history, summary
     guest_id = session.get("guest_id", "")
-    profile = _guest_profile_kwargs()
-    matches = get_user_matches(guest_id, limit=20)
+    filt = request.args.get("filter", "all")
+    if filt not in ("all", "online", "bot"):
+        filt = "all"
     return render_template(
-        "history.html",
-        matches=matches,
-        **profile,
+        "profile.html",
+        st=summary(guest_id),
+        games=stats_history(guest_id, limit=100, category=None if filt == "all" else filt),
+        filter=filt,
+        **_guest_profile_kwargs(),
     )
 
 
@@ -3365,6 +3862,8 @@ def history():
 def api_cancel_room(room_id: str):
     """Room creator cancels a waiting (or starting) room."""
     _ensure_guest_session()
+    if not _json_csrf_ok(request.get_json(force=True, silent=True) or {}):
+        return jsonify({"error": "Invalid CSRF token"}), 403
     guest_id = session.get("guest_id", "")
     blob = app.game_store.get(room_id)
     if blob is None:
@@ -3391,8 +3890,21 @@ def api_solo_leave():
         return jsonify({"error": "Invalid CSRF token"}), 403
     room_id = session.pop("solo_room_id", None)
     if room_id:
+        _abandon_solo(room_id)
         app.game_store.delete(room_id)
     return jsonify({"ok": True, "redirect": url_for("index")})
+
+
+def _abandon_solo(room_id: str) -> None:
+    """Leaving a solo game before it ends counts as a loss (stats only)."""
+    if not room_id or app.game_store.get(room_id) is None:
+        return
+    try:
+        m = GameManager.load(room_id, app.game_store)
+        if m is not None and m.mode == "solo":
+            m.record_abandon(m.human_id)
+    except Exception:
+        logger.exception("stats: solo abandon failed  room=%.8s", room_id)
 
 
 @app.route("/restart", methods=["POST"])
@@ -3400,6 +3912,7 @@ def api_solo_leave():
 def restart():
     room_id = session.pop("solo_room_id", None)
     if room_id:
+        _abandon_solo(room_id)
         app.game_store.delete(room_id)
     return redirect(url_for("index"))
 
@@ -3443,6 +3956,427 @@ def admin_cleanup():
     return jsonify({"deleted": len(deleted), "room_ids": deleted})
 
 
+# ═══════════════════════════════════════════════════════════════════════════
+# 2 vs 2 TEAM MODE — you + a bot partner (seats 0 & 2) vs two bots (1 & 3).
+#
+# Deliberately lean: no cut ceremony, no sockets. The client plays a card via
+# one POST; the server applies it, lets every bot play until it is the human's
+# turn again, and returns the moves as an ordered *event script* the client
+# animates. Same Chkobba rules; scoring pools captures by team (seat % 2).
+# ═══════════════════════════════════════════════════════════════════════════
+
+TEAM_SEAT_NAMES = {0: "You", 1: "Salah", 2: "Sahbi", 3: "Karim"}  # 2 = partner
+TEAM_TTL_SECONDS = 86400
+
+
+def _team_room_id() -> str:
+    rid = session.get("team_room_id")
+    if not rid:
+        rid = "team_" + secrets.token_hex(12)
+        session["team_room_id"] = rid
+    return rid
+
+
+class TeamGame:
+    """Match state for one 2v2 session (human always seat 0)."""
+
+    def __init__(self, room_id: str):
+        self.room_id = room_id
+        self.state: GameState | None = None
+        self.target: int = 11
+        self.difficulty: str = "medium"
+        self.match_scores: list[int] = [0, 0]   # [your team, their team]
+        self.opener: int = 0
+        self.round_over: bool = False
+        self.round_points_last: list[int] | None = None
+        self.match_over: bool = False
+        self.match_winner: int | None = None
+        # Unified with solo/1v1: stable felt slots + last-move tracking.
+        self.table_slots: list = []
+        self.last_played_card: str | None = None
+        self.last_played_by: int | None = None       # seat that made the last play
+        self.last_action: dict | None = None         # {seat, played, captured, chkobba}
+        self.moves_played: int = 0                   # moves this round (0 = fresh deal)
+        self.owner: str = ""                         # guest id of the human (stats)
+        self.started_at: float | None = None
+        self.recorded: bool = False
+
+    # ── persistence ──────────────────────────────────────────────────────
+    def _blob(self) -> dict:
+        st = self.state
+        return {
+            "kind": "team2v2",
+            "target": self.target,
+            "difficulty": self.difficulty,
+            "match_scores": self.match_scores,
+            "opener": self.opener,
+            "round_over": self.round_over,
+            "round_points_last": self.round_points_last,
+            "match_over": self.match_over,
+            "match_winner": self.match_winner,
+            "last_played_card": self.last_played_card,
+            "last_played_by": self.last_played_by,
+            "last_action": self.last_action,
+            "moves_played": self.moves_played,
+            "owner": self.owner,
+            "started_at": self.started_at,
+            "recorded": self.recorded,
+            "table_slots": [card_to_data(c) if c is not None else None for c in self.table_slots],
+            "state": None if st is None else {
+                "players": [
+                    {"hand": [card_to_data(c) for c in p.hand],
+                     "captured": [card_to_data(c) for c in p.captured_cards],
+                     "chkobbas": p.chkobbas}
+                    for p in st.players
+                ],
+                "table": [card_to_data(c) for c in st.table_cards],
+                "deck": [card_to_data(c) for c in st.deck],
+                "current": st.current_player,
+                "last_capturer": st.last_capturer,
+            },
+        }
+
+    def save(self) -> None:
+        app.game_store.set(self.room_id, self._blob(), ttl_seconds=TEAM_TTL_SECONDS)
+
+    @classmethod
+    def load(cls, room_id: str) -> "TeamGame | None":
+        blob = app.game_store.get(room_id)
+        if not blob or blob.get("kind") != "team2v2":
+            return None
+        g = cls(room_id)
+        g.target = blob.get("target", 11)
+        g.difficulty = blob.get("difficulty", "medium")
+        g.match_scores = list(blob.get("match_scores", [0, 0]))
+        g.opener = blob.get("opener", 0)
+        g.round_over = blob.get("round_over", False)
+        g.round_points_last = blob.get("round_points_last")
+        g.match_over = blob.get("match_over", False)
+        g.match_winner = blob.get("match_winner")
+        g.last_played_card = blob.get("last_played_card")
+        g.last_played_by = blob.get("last_played_by")
+        g.last_action = blob.get("last_action")
+        g.moves_played = blob.get("moves_played", 0)
+        g.owner = blob.get("owner", "")
+        g.started_at = blob.get("started_at")
+        g.recorded = blob.get("recorded", False)
+        g.table_slots = [card_from_data(c) if c is not None else None
+                         for c in blob.get("table_slots", [])]
+        sd = blob.get("state")
+        if sd:
+            players = []
+            for i, p in enumerate(sd["players"]):
+                ps = PlayerState(player_id=i)
+                ps.hand = [card_from_data(c) for c in p["hand"]]
+                ps.captured_cards = [card_from_data(c) for c in p["captured"]]
+                ps.chkobbas = p["chkobbas"]
+                players.append(ps)
+            g.state = GameState(
+                players=players,
+                table_cards=[card_from_data(c) for c in sd["table"]],
+                deck=[card_from_data(c) for c in sd["deck"]],
+                current_player=sd["current"],
+                last_capturer=sd.get("last_capturer"),
+            )
+            # Rebuild slots if missing / out of sync with the table.
+            slot_cards = [c for c in g.table_slots if c is not None]
+            if sorted(map(str, slot_cards)) != sorted(map(str, g.state.table_cards)):
+                g.table_slots = _tslot_populate(list(g.state.table_cards))
+        return g
+
+    @classmethod
+    def create(cls, room_id: str, target: int, difficulty: str) -> "TeamGame":
+        g = cls(room_id)
+        g.target = target
+        g.difficulty = difficulty if difficulty in BOT_DIFFICULTIES else "medium"
+        g.state = create_team_initial_state(opener=g.opener)
+        g.table_slots = _tslot_populate(list(g.state.table_cards))
+        g.owner = session.get("guest_id", "")
+        g.started_at = time()
+        g.save()
+        return g
+
+    def record_stats(self, result: str, abandoned: bool = False) -> None:
+        """Once per match: the human's team result, in the 'bot' category."""
+        if self.recorded or not self.owner:
+            return
+        from services.stats import record_game
+        record_game(self.owner, match_key=f"{self.room_id}:{int(self.started_at or 0)}", mode="2v2",
+                    category="bot", opponents=[TEAM_SEAT_NAMES[1], TEAM_SEAT_NAMES[3]],
+                    my_score=self.match_scores[0], opp_score=self.match_scores[1], result=result,
+                    duration_s=int(time() - self.started_at) if self.started_at else None,
+                    abandoned=abandoned)
+        self.recorded = True
+
+    # ── play ─────────────────────────────────────────────────────────────
+    def _bot_move(self) -> Move:
+        try:
+            return get_pimc_move(self.state, difficulty=self.difficulty)
+        except Exception:
+            logger.exception("Team PIMC failed; greedy fallback")
+            return get_greedy_move(self.state)
+
+    def _apply_and_event(self, move: Move) -> dict:
+        st = self.state
+        seat = st.current_player
+        chk_before = st.players[seat].chkobbas
+        hands_before = sum(len(p.hand) for p in st.players)
+        captured_strs = [card_to_str(c) for c in move.captured_cards]
+
+        st.apply_move(move)
+        self.table_slots = _tslot_sync_after_move(self.table_slots, move, st.table_cards)
+        self.moves_played += 1
+
+        is_chkobba = st.players[seat].chkobbas > chk_before
+        self.last_played_card = card_to_str(move.played_card)
+        self.last_played_by = seat
+        self.last_action = {
+            "seat": seat, "played": card_to_str(move.played_card),
+            "captured": captured_strs, "chkobba": is_chkobba,
+        }
+
+        dealt = sum(len(p.hand) for p in st.players) > hands_before - 1
+        event = {
+            "seat": seat,
+            "played": card_to_str(move.played_card),
+            "captured": captured_strs,
+            "chkobba": is_chkobba,
+            "table_slots": _tslot_view(self.table_slots, st.table_cards),
+            "your_hand": [card_to_str(c) for c in st.players[0].hand],
+            "counts": {str(i): len(st.players[i].hand) for i in (1, 2, 3)},
+            "dealt": dealt,
+            "last_action": self.last_action,
+        }
+        if st.is_round_over:
+            self._finish_round()
+        return event
+
+    def run_bots(self) -> list[dict]:
+        """Let bots play until it is the human's turn again (or round over)."""
+        events = []
+        while (self.state is not None and not self.round_over
+               and self.state.current_player != 0):
+            events.append(self._apply_and_event(self._bot_move()))
+        return events
+
+    def play_human(self, hand_index: int, table_indices: list[int]):
+        """Apply the human's move. *table_indices* index into state.table_cards
+        (the ids exposed via table_slots). Returns (events, error)."""
+        st = self.state
+        if st is None or self.round_over or self.match_over:
+            return None, "No active round"
+        if st.current_player != 0:
+            return None, "Not your turn"
+        hand = st.players[0].hand
+        if not (0 <= hand_index < len(hand)):
+            return None, "Invalid card"
+        try:
+            captured = [st.table_cards[i] for i in table_indices]
+        except (IndexError, TypeError):
+            return None, "Invalid capture selection"
+        chosen = hand[hand_index]
+        want = sorted(map(str, captured))
+        target = None
+        for m in st.legal_moves():
+            if m.played_card == chosen and sorted(map(str, m.captured_cards)) == want:
+                target = m
+                break
+        if target is None:
+            return None, "Illegal move"
+        events = [self._apply_and_event(target)]
+        events.extend(self.run_bots())
+        self.save()
+        return events, None
+
+    def _finish_round(self) -> None:
+        pts = self.state.team_round_points()
+        self.round_points_last = pts
+        self.match_scores[0] += pts[0]
+        self.match_scores[1] += pts[1]
+        self.round_over = True
+        hi = max(self.match_scores)
+        if hi >= self.target and self.match_scores[0] != self.match_scores[1]:
+            self.match_over = True
+            self.match_winner = 0 if self.match_scores[0] > self.match_scores[1] else 1
+            self.record_stats("W" if self.match_winner == 0 else "L")
+
+    def next_round(self) -> tuple[dict, list[dict]]:
+        """Start the next round. Returns (view_before_bots, events) so the client
+        can render the fresh deal first and then animate any bot opening moves."""
+        if self.match_over:
+            return self.view(), []
+        self.opener = (self.opener + 1) % 4
+        self.round_over = False
+        self.round_points_last = None
+        self.last_played_card = None
+        self.last_played_by = None
+        self.last_action = None
+        self.moves_played = 0
+        self.state = create_team_initial_state(opener=self.opener)
+        self.table_slots = _tslot_populate(list(self.state.table_cards))
+        view_pre = self.view()
+        events = self.run_bots()   # a bot may open the round
+        self.save()
+        return view_pre, events
+
+    # ── view ─────────────────────────────────────────────────────────────
+    def _capture_map(self) -> dict:
+        """Same shape as solo: {hand_index: [{table_indices, is_capture}, …]}."""
+        st = self.state
+        if st is None or st.current_player != 0:
+            return {}
+        out: dict = {}
+        for move in st.legal_moves():
+            hand_idx, table_idxs = _move_to_indices(st, move, 0)
+            out.setdefault(hand_idx, []).append({
+                "table_indices": table_idxs,
+                "is_capture": move.is_capture,
+            })
+        return out
+
+    def _team_breakdown(self) -> list[dict]:
+        st = self.state
+        pools: list[list[Card]] = [[], []]
+        chk = [0, 0]
+        for p in st.players:
+            pools[p.player_id % 2].extend(p.captured_cards)
+            chk[p.player_id % 2] += p.chkobbas
+        den = [sum(1 for c in pool if c.suit == Suit.DENARI) for pool in pools]
+        sb = Card(Suit.DENARI, Rank.SEVEN)
+        b = tunisian_barmila_points(pools[0], pools[1])
+        rows = [
+            {"label": "Chkobbas", "us": chk[0], "them": chk[1]},
+            {"label": "Most cards (%d–%d)" % (len(pools[0]), len(pools[1])),
+             "us": 1 if len(pools[0]) > len(pools[1]) else 0,
+             "them": 1 if len(pools[1]) > len(pools[0]) else 0},
+            {"label": "Most denari (%d–%d)" % (den[0], den[1]),
+             "us": 1 if den[0] > den[1] else 0, "them": 1 if den[1] > den[0] else 0},
+            {"label": "7 of Denari",
+             "us": 1 if sb in pools[0] else 0, "them": 1 if sb in pools[1] else 0},
+            {"label": "Barmila", "us": b[0], "them": b[1]},
+        ]
+        return rows
+
+    def view(self) -> dict:
+        st = self.state
+        if st is None:
+            return {"active": False}
+        team_captured = [0, 0]
+        team_chk = [0, 0]
+        for p in st.players:
+            team_captured[p.player_id % 2] += len(p.captured_cards)
+            team_chk[p.player_id % 2] += p.chkobbas
+        return {
+            "active": True,
+            "hand": [card_to_str(c) for c in st.players[0].hand],
+            "table_slots": _tslot_view(self.table_slots, st.table_cards),
+            "counts": {str(i): len(st.players[i].hand) for i in (1, 2, 3)},
+            "team_captured": team_captured,
+            "team_chkobbas": team_chk,
+            "deck": len(st.deck),
+            "your_turn": (st.current_player == 0 and not self.round_over
+                          and not self.match_over),
+            "current_seat": st.current_player,
+            "moves_played": self.moves_played,
+            "capture_map": self._capture_map(),
+            "last_played_card": self.last_played_card,
+            "last_played_by": self.last_played_by,
+            "last_action": self.last_action,
+            "match_scores": self.match_scores,
+            "target": self.target,
+            "difficulty": self.difficulty,
+            "round_over": self.round_over,
+            "round_points": self.round_points_last,
+            "round_breakdown": self._team_breakdown() if self.round_over else [],
+            "match_over": self.match_over,
+            "match_winner": self.match_winner,
+            "names": TEAM_SEAT_NAMES,
+        }
+
+
+@app.route("/team")
+def team_page():
+    _ensure_guest_session()
+    game = TeamGame.load(session.get("team_room_id", "")) if session.get("team_room_id") else None
+    profile = _guest_profile_kwargs()
+    return render_template(
+        "team.html",
+        team_view=(game.view() if game else {"active": False}),
+        target_scores=TARGET_SCORES,
+        **profile,
+    )
+
+
+@app.route("/team/start", methods=["POST"])
+@csrf_protect
+def team_start():
+    _ensure_guest_session()
+    target = request.form.get("target_score", type=int)
+    if target not in TARGET_SCORES:
+        target = 11
+    difficulty = request.form.get("bot_difficulty", "medium")
+    old = TeamGame.load(session.get("team_room_id", "")) if session.get("team_room_id") else None
+    if old is not None and old.state is not None and not old.match_over:
+        old.record_stats("L", abandoned=True)          # replacing a match in progress = leaving it
+    TeamGame.create(_team_room_id(), target, difficulty)
+    return redirect(url_for("team_page"))
+
+
+@app.route("/team/restart", methods=["POST"])
+@csrf_protect
+def team_restart():
+    rid = session.pop("team_room_id", None)
+    if rid:
+        game = TeamGame.load(rid)
+        if game is not None and game.state is not None and not game.match_over:
+            game.record_stats("L", abandoned=True)      # quitting a match = a loss
+        app.game_store.delete(rid)
+    return redirect(url_for("team_page"))
+
+
+@app.route("/api/team/play", methods=["POST"])
+@csrf_protect
+def api_team_play():
+    with app.game_store.room_lock(session.get("team_room_id", "")):
+        return _team_play()
+
+
+def _team_play():
+    game = TeamGame.load(session.get("team_room_id", "")) if session.get("team_room_id") else None
+    if game is None:
+        return jsonify({"error": "No active game"}), 404
+    hand_index = request.form.get("hand_index", type=int)
+    try:
+        table_indices = json.loads(request.form.get("table_indices", "[]"))
+        assert isinstance(table_indices, list)
+        table_indices = [int(i) for i in table_indices]
+    except Exception:
+        return jsonify({"error": "Bad capture payload"}), 400
+    if hand_index is None:
+        return jsonify({"error": "Missing card"}), 400
+    events, err = game.play_human(hand_index, table_indices)
+    if err:
+        return jsonify({"error": err, "view": game.view()}), 400
+    return jsonify({"events": events, "view": game.view()})
+
+
+@app.route("/api/team/next_round", methods=["POST"])
+@csrf_protect
+def api_team_next_round():
+    with app.game_store.room_lock(session.get("team_room_id", "")):
+        return _team_next_round()
+
+
+def _team_next_round():
+    game = TeamGame.load(session.get("team_room_id", "")) if session.get("team_room_id") else None
+    if game is None:
+        return jsonify({"error": "No active game"}), 404
+    if not game.round_over or game.match_over:
+        return jsonify({"error": "Round is not over"}), 400
+    view_pre, events = game.next_round()
+    return jsonify({"view_pre": view_pre, "events": events, "view": game.view()})
+
+
 # ---------------------------------------------------------------------------
 # Register SocketIO event handlers.
 # Must come AFTER all symbols in this module are defined (sockets.py imports
@@ -3467,6 +4401,6 @@ if __name__ == "__main__":
     # Local development:  python ui/app.py
     # Production:         gunicorn -k eventlet -w 1 --bind 0.0.0.0:$PORT ui.app:app
     _port = int(os.environ.get("PORT", "5000"))
-    _debug = os.environ.get("FLASK_DEBUG", "1").lower() in ("1", "true", "yes")
+    _host = os.environ.get("HOST", "0.0.0.0")
     print("Chkobba Web UI — http://127.0.0.1:%s  (async_mode=%s)" % (_port, _ASYNC_MODE))
-    socketio.run(app, host="0.0.0.0", port=_port, debug=_debug, use_reloader=_debug)
+    socketio.run(app, host=_host, port=_port, debug=FLASK_DEBUG, use_reloader=FLASK_DEBUG)

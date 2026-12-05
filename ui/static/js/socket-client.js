@@ -46,7 +46,9 @@
     init: function (roomId, mySeat) {
       this.roomId  = roomId;
       this.mySeat  = mySeat;
-      this.socket  = io({ transports: ['websocket', 'polling'] });
+      // Retry quickly after a drop (default backoff grows to 5 s).
+      this.socket  = io({ transports: ['websocket', 'polling'],
+                          reconnectionDelay: 500, reconnectionDelayMax: 2000 });
       this._wireUp();
     },
 
@@ -60,11 +62,18 @@
         hasConnected = true;
 
         self._setStatus('connected');
+        if (self._moved) return;            // another tab has the game; wait for "Play here"
         self.socket.emit('game_join', { room_id: self.roomId });
       });
 
       this.socket.on('disconnect', function () {
         self._setStatus('disconnected');
+      });
+
+      // The same player opened this game in another tab, which now has it.
+      this.socket.on('session_moved', function () {
+        self._moved = true;
+        self._showMoved();
       });
 
       // socket.io v4 fires 'reconnect' on the Manager, not the Socket.
@@ -77,6 +86,8 @@
       this.socket.on('state_snapshot', function (data) {
         var eng = window._gameEngine;
         if (!eng) return;
+        // An older snapshot arriving after newer events would roll the table back.
+        if (data && data.seq && data.seq < self.lastSeq) return;
         try {
 
         // Save the previous state BEFORE overwriting it, so applyState can
@@ -135,7 +146,7 @@
       var deltaEvents = [
         'card_played', 'cards_captured', 'score_updated', 'turn_changed',
         'hand_dealt', 'hand_dealt_private', 'round_over', 'match_over',
-        'bot_thinking',
+        'bot_thinking', 'turn_timeout', 'turn_timer', 'quick_chat',
         // Multiplayer room events
         'game_start', 'room_player_joined', 'match_starting',
         'waiting_state', 'room_closed', 'chat_message',
@@ -175,11 +186,53 @@
       this.socket.emit('play_card', {
         room_id:  this.roomId,
         card:     card,
-        captures: captures || []
+        captures: captures || [],
+        turn_key: this.turnKey || undefined   // 1v1: the turn this move was made in
       });
     },
 
+    turnKey: null,
+
+    _showMoved: function () {
+      var self = this;
+      var el = document.getElementById('session-moved');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'session-moved';
+        el.className = 'session-moved';
+        el.setAttribute('role', 'alertdialog');
+        el.setAttribute('aria-labelledby', 'session-moved-title');
+        el.innerHTML = '<div class="session-moved-card">' +
+          '<h2 id="session-moved-title">Open in another tab</h2>' +
+          '<p>This game is being played in another tab or window.</p>' +
+          '<button type="button" class="btn-primary">Play here</button></div>';
+        el.querySelector('button').addEventListener('click', function () {
+          self._moved = false;
+          el.classList.remove('show');
+          self.lastSeq = 0;
+          if (self.socket && self.socket.connected)
+            self.socket.emit('game_join', { room_id: self.roomId });
+        });
+        document.body.appendChild(el);
+      }
+      el.classList.add('show');
+      var b = el.querySelector('button');
+      if (b) b.focus();
+    },
+
     _setStatus: function (status) {
+      // A banner for the player's own connection (the opponent's has its own).
+      var bar = document.getElementById('conn-banner');
+      if (!bar && status !== 'connected') {
+        bar = document.createElement('div');
+        bar.id = 'conn-banner';
+        bar.className = 'conn-banner';
+        bar.setAttribute('role', 'status');
+        bar.textContent = 'Connection lost — reconnecting…';
+        document.body.appendChild(bar);
+      }
+      if (bar) bar.classList.toggle('show', status !== 'connected');
+
       var dot = document.querySelector('.conn-dot');
       if (dot) dot.className = 'conn-dot ' + status;
       var label = document.getElementById('conn-status-text');

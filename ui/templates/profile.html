@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Chkobba — {{ display_name }}</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='%2313231b' stroke='%23d8b54a' stroke-width='2'/%3E%3Cpath d='M16 5l2.6 3.8L16 12.6l-2.6-3.8z' fill='%23c1272d'/%3E%3Ctext x='16' y='25.5' font-family='Georgia,serif' font-size='14' font-weight='bold' fill='%23d8b54a' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ static_url('style.css') }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
+    {% include 'partials/sound_urls.html' %}
+</head>
+<body>
+{% from 'partials/icons.html' import icon %}
+{% from 'partials/player_avatar.html' import player_avatar %}
+<header class="hud">
+    {% include 'partials/hud_brand.html' %}
+    <div class="hud-spacer"></div>
+    <nav class="hud-nav">
+        <button class="hud-icon-btn" data-audio-toggle aria-label="Sound" title="Mute sounds">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
+        <a href="{{ url_for('lobby') }}" class="hud-btn">Lobby</a>
+        {% include 'partials/hud_user_menu.html' %}
+    </nav>
+</header>
+
+<main class="profile">
+    <section class="profile-head panel">
+        <span id="landing-player-avatar" class="human-avatar-slot profile-avatar">
+            {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}
+        </span>
+        <div class="profile-id">
+            <h1><span class="landing-player-name">{{ display_name }}</span>
+                <button class="landing-name-edit" id="open-name-modal" title="Change name" aria-label="Change display name">{{ icon('edit', 14) }}</button></h1>
+            <p class="profile-sub">{% if player_id_label %}{{ player_id_label }} · {% endif %}Level {{ st.level }} · {{ st.xp }} XP</p>
+            <div class="lvl-bar" role="progressbar" aria-label="Progress to level {{ st.level + 1 }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
+        </div>
+        <dl class="stat-grid profile-overall">
+            <div><dt>Games</dt><dd>{{ st.games }}</dd></div>
+            <div><dt>Win rate</dt><dd>{{ st.win_rate }}%</dd></div>
+            <div><dt>Streak</dt><dd>{{ st.current_streak }}</dd></div>
+            <div><dt>Best streak</dt><dd>{{ st.best_streak }}</dd></div>
+        </dl>
+    </section>
+
+    <section class="profile-split" aria-label="Stats by kind of opponent">
+        {% for key, title, note in [('online', 'Online', 'Against people'), ('bot', 'Vs bots', 'Solo, bot rooms and 2 vs 2')] %}
+        {% set c = st[key] %}
+        <div class="panel split-card">
+            <h2 class="panel-title">{{ title }} <small>{{ note }}</small></h2>
+            <dl class="split-grid">
+                <div><dt>Played</dt><dd>{{ c.games }}</dd></div>
+                <div><dt>Won</dt><dd class="good">{{ c.wins }}</dd></div>
+                <div><dt>Lost</dt><dd class="bad">{{ c.losses }}</dd></div>
+                <div><dt>Win rate</dt><dd>{{ c.win_rate }}%</dd></div>
+                <div><dt>Streak</dt><dd>{{ c.current_streak }}</dd></div>
+                <div><dt>Best</dt><dd>{{ c.best_streak }}</dd></div>
+            </dl>
+            <div class="wr-bar" aria-hidden="true"><span style="width:{{ c.win_rate }}%"></span></div>
+        </div>
+        {% endfor %}
+    </section>
+
+    <section class="panel" id="history" aria-label="Match history">
+        <div class="history-bar">
+            <h2 class="panel-title">Match history</h2>
+            <nav class="seg" aria-label="Filter">
+                {% for f, label in [('all', 'All'), ('online', 'Online'), ('bot', 'Vs bots')] %}
+                <a href="{{ url_for('profile', filter=f) }}#history" class="seg-btn{% if filter == f %} on{% endif %}" {% if filter == f %}aria-current="true"{% endif %}>{{ label }}</a>
+                {% endfor %}
+            </nav>
+        </div>
+        {% if games %}
+        <div class="table-wrap">
+        <table class="match-table">
+            <thead><tr><th>Date</th><th>Mode</th><th>Opponents</th><th class="num">Score</th><th>Result</th><th class="num">Duration</th></tr></thead>
+            <tbody>
+            {% for g in games %}
+            <tr>
+                <td class="dim"><time datetime="{{ g.ended_at }}">{{ g.date }}</time></td>
+                <td>{{ g.mode_label }}</td>
+                <td class="opp">{{ g.opponents }}</td>
+                <td class="num">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</td>
+                <td><span class="res res-{{ g.result }}">{{ {'W':'Won','L':'Lost','D':'Draw'}[g.result] }}</span>
+                    {% if g.abandoned %}<small class="tag">left</small>{% elif g.forfeit %}<small class="tag">forfeit</small>{% endif %}</td>
+                <td class="num dim">{{ g.duration }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <p class="empty-note">No games here yet. <a class="inline-link" href="{{ url_for('index') }}">Play one</a>.</p>
+        {% endif %}
+    </section>
+</main>
+{% include 'partials/name_modal.html' %}
+{% include 'partials/friends_hub_modal.html' %}
+{% include 'partials/friend_social.html' %}
+{% include 'partials/guest_persist.html' %}
+</body>
+</html>

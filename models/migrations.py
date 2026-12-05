@@ -1,0 +1,136 @@
+"""Ordered, additive schema migrations.
+
+Each migration runs once, inside one transaction, and is recorded in
+``schema_migrations``. Migrations only add tables, columns, indexes or rows:
+they never drop or delete player data. Add new ones at the end of MIGRATIONS
+with the next number; never edit one that has shipped.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import sqlite3
+from datetime import datetime, timezone
+
+logger = logging.getLogger(__name__)
+
+
+def _m0001_player_stats(cur: sqlite3.Cursor) -> None:
+    """Per-player match history and running totals, split online / vs bots."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS player_matches (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            guest_id    TEXT    NOT NULL,
+            match_key   TEXT    NOT NULL,          -- room id + match start; one row per player per match
+            mode        TEXT    NOT NULL,          -- '1v1' | 'solo' | '2v2'
+            category    TEXT    NOT NULL CHECK (category IN ('online', 'bot')),
+            opponents   TEXT    NOT NULL DEFAULT '[]',   -- JSON list of display names
+            my_score    INTEGER,
+            opp_score   INTEGER,
+            result      TEXT    NOT NULL CHECK (result IN ('W', 'L', 'D')),
+            abandoned   INTEGER NOT NULL DEFAULT 0,      -- 1: this player left (counted as a loss)
+            forfeit_win INTEGER NOT NULL DEFAULT 0,      -- 1: won because the opponent left
+            duration_s  INTEGER,
+            ended_at    TEXT    NOT NULL,
+            UNIQUE (guest_id, match_key)
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_player_matches_guest ON player_matches(guest_id, ended_at DESC)")
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS player_stats (
+            guest_id       TEXT    NOT NULL,
+            category       TEXT    NOT NULL CHECK (category IN ('online', 'bot')),
+            games          INTEGER NOT NULL DEFAULT 0,
+            wins           INTEGER NOT NULL DEFAULT 0,
+            losses         INTEGER NOT NULL DEFAULT 0,
+            draws          INTEGER NOT NULL DEFAULT 0,
+            current_streak INTEGER NOT NULL DEFAULT 0,
+            best_streak    INTEGER NOT NULL DEFAULT 0,
+            updated_at     TEXT    NOT NULL,
+            PRIMARY KEY (guest_id, category)
+        )
+    """)
+
+    # Backfill from the existing match log (mp_matches is left untouched).
+    has_mp = cur.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='mp_matches'").fetchone()
+    if not has_mp:
+        return
+    from services.stats import apply_result
+    totals: dict[tuple[str, str], dict] = {}
+    rows = cur.execute(
+        "SELECT room_id, mode, players_json, scores_json, winner, was_forfeit, ended_at "
+        "FROM mp_matches ORDER BY id").fetchall()
+    for room_id, mode, players_json, scores_json, winner, was_forfeit, ended_at in rows:
+        try:
+            players = json.loads(players_json or "[]")
+            scores = json.loads(scores_json or "[]")
+        except ValueError:
+            continue
+        category = "online" if mode == "1v1" else "bot"
+        for p in players:
+            gid = p.get("guest_id") or ""
+            if not gid or gid == "bot":
+                continue
+            seat = int(p.get("seat") or 0)
+            result = "D" if winner is None else ("W" if winner == gid else "L")
+            others = [q.get("display_name") or "?" for q in players if q.get("guest_id") != gid]
+            cur.execute(
+                "INSERT OR IGNORE INTO player_matches (guest_id, match_key, mode, category, opponents, "
+                "my_score, opp_score, result, abandoned, forfeit_win, duration_s, ended_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, ?)",
+                (gid, "mp:" + room_id, mode, category, json.dumps(others),
+                 scores[seat % 2] if len(scores) > 1 else None,
+                 scores[(seat + 1) % 2] if len(scores) > 1 else None,
+                 result, 1 if (was_forfeit and result == "W") else 0,
+                 ended_at or datetime.now(timezone.utc).isoformat()))
+            if cur.rowcount:
+                key = (gid, category)
+                totals[key] = apply_result(totals.get(key), result)
+    now = datetime.now(timezone.utc).isoformat()
+    for (gid, category), t in totals.items():
+        cur.execute(
+            "INSERT OR REPLACE INTO player_stats (guest_id, category, games, wins, losses, draws, "
+            "current_streak, best_streak, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (gid, category, t["games"], t["wins"], t["losses"], t["draws"],
+             t["current_streak"], t["best_streak"], now))
+    logger.info("migration 0001: backfilled %d matches for %d player/category pairs", len(rows), len(totals))
+
+
+MIGRATIONS = [
+    ("0001_player_stats", _m0001_player_stats),
+]
+
+
+def run_migrations(conn: sqlite3.Connection) -> list[str]:
+    """Apply every migration not yet recorded. Returns the ids applied now."""
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS schema_migrations (
+            id         TEXT PRIMARY KEY,
+            applied_at TEXT NOT NULL
+        )
+    """)
+    conn.commit()
+    done = {r[0] for r in conn.execute("SELECT id FROM schema_migrations")}
+    applied = []
+    for mid, fn in MIGRATIONS:
+        if mid in done:
+            continue
+        cur = conn.cursor()
+        try:
+            cur.execute("BEGIN IMMEDIATE")
+            # Another process may have applied it while we waited for the lock.
+            if cur.execute("SELECT 1 FROM schema_migrations WHERE id = ?", (mid,)).fetchone():
+                conn.rollback()
+                continue
+            fn(cur)
+            cur.execute("INSERT INTO schema_migrations (id, applied_at) VALUES (?, ?)",
+                        (mid, datetime.now(timezone.utc).isoformat()))
+            conn.commit()
+            applied.append(mid)
+            logger.info("migration applied: %s", mid)
+        except Exception:
+            conn.rollback()
+            logger.exception("migration failed: %s", mid)
+            raise
+    return applied

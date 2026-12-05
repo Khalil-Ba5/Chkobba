@@ -34,7 +34,8 @@ import logging
 import os
 import threading
 from abc import ABC, abstractmethod
-from typing import Optional
+from contextlib import nullcontext
+from typing import ContextManager, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -67,15 +68,9 @@ class GameStore(ABC):
     def exists(self, room_id: str) -> bool:
         """Return True if the room is in the store."""
 
-    # ── Optional: per-room locking for safe load-modify-save cycles ────
-    # The base implementation is a no-op; memory backend overrides.
-    room_locks: dict[str, threading.Lock] = {}
-
-    def acquire_room(self, room_id: str) -> None:
-        """Acquire the per-room lock (reentrant).  No-op by default."""
-
-    def release_room(self, room_id: str) -> None:
-        """Release the per-room lock.  No-op by default."""
+    def room_lock(self, room_id: str) -> ContextManager:
+        """Lock to hold around a load-modify-save cycle.  Do not nest."""
+        return nullcontext()
 
 
 # ---------------------------------------------------------------------------
@@ -92,16 +87,11 @@ class MemoryGameStore(GameStore):
     def __init__(self) -> None:
         self._store: dict[str, dict] = {}
         self._lock = threading.Lock()
-        self.room_locks: dict[str, threading.Lock] = {}
+        self._room_locks: dict[str, threading.Lock] = {}
 
-    def acquire_room(self, room_id: str) -> None:
-        lock = self.room_locks.setdefault(room_id, threading.Lock())
-        lock.acquire()
-
-    def release_room(self, room_id: str) -> None:
-        lock = self.room_locks.get(room_id)
-        if lock:
-            lock.release()
+    def room_lock(self, room_id: str) -> ContextManager:
+        with self._lock:
+            return self._room_locks.setdefault(room_id, threading.Lock())
 
     def get(self, room_id: str) -> Optional[dict]:
         with self._lock:
@@ -144,6 +134,10 @@ class RedisGameStore(GameStore):
 
     def _key(self, room_id: str) -> str:
         return f"{_KEY_PREFIX}{room_id}"
+
+    def room_lock(self, room_id: str) -> ContextManager:
+        # Distinct prefix so list_active() never mistakes a lock for a room.
+        return self._r.lock(f"lock:{room_id}", timeout=15, blocking_timeout=15)
 
     def get(self, room_id: str) -> Optional[dict]:
         raw = self._r.get(self._key(room_id))

@@ -4,10 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Chkobba — 1v1</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='4' fill='%23faf6ed' stroke='%23cfc4b0'/%3E%3Ctext x='16' y='24' text-anchor='middle' font-size='22' fill='%23c1272d'%3E%E2%99%A6%3C/text%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='%231c1008' stroke='%23d4af37' stroke-width='2'/%3E%3Cpath d='M16 5l2.6 3.8L16 12.6l-2.6-3.8z' fill='%23c1272d'/%3E%3Ctext x='16' y='25.5' font-family='Georgia,serif' font-size='14' font-weight='bold' fill='%23d4af37' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Caveat:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
     <link rel="stylesheet" href="{{ static_url('style.css') }}">
     <style>
     html.chk-opp-first-boot #table-cards,
@@ -15,11 +16,17 @@
     html.chk-opp-first-boot #bot-cards { visibility: hidden !important; }
     </style>
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js" crossorigin="anonymous" integrity="sha384-2huaZvOR9iDzHqslqwpR87isEmrfxqyWOF7hr7BY6KG0+hVKLoEXMPUJw3ynWuhO"></script>
+    <!-- Socket.IO client v4.7.5 — self-hosted (no CDN dependency) -->
+    <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
     <script src="{{ static_url('js/socket-client.js') }}"></script>
+    <script src="{{ static_url('js/chkobba-anim.js') }}"></script>
+    <script src="{{ static_url('js/capture-picker.js') }}"></script>
+    <script src="{{ static_url('js/side-panels.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
 </head>
-<body{% if not room_not_found and not room_full %} class="session-game"{% endif %}>
+<body class="{% if not room_not_found and not room_full %}session-game table-3d{% endif %}">
+{% from 'partials/icons.html' import icon %}
+
 {% from 'partials/player_avatar.html' import player_avatar %}
 <div id="syncing-dot" aria-hidden="true"></div>
 
@@ -29,7 +36,7 @@
 {% if room_not_found %}
 <main class="play-room-full">
     <div class="room-full-box">
-        <div class="room-full-icon">🔍</div>
+        <div class="room-full-icon">{{ icon('search', 42) }}</div>
         <h2 class="room-full-title">Room Not Found</h2>
         <p class="room-full-sub">This game room doesn't exist or has already expired.</p>
         <div class="room-full-actions">
@@ -43,9 +50,14 @@
 {% elif room_full %}
 <main class="play-room-full">
     <div class="room-full-box">
-        <div class="room-full-icon">🚫</div>
+        <div class="room-full-icon">{{ icon('ban', 42) }}</div>
+        {% if was_replaced|default(false) %}
+        <h2 class="room-full-title">You were replaced</h2>
+        <p class="room-full-sub">The match continued without you after the reconnect window expired.</p>
+        {% else %}
         <h2 class="room-full-title">This game is full</h2>
         <p class="room-full-sub">Two players are already in this room.</p>
+        {% endif %}
         <div class="room-full-actions">
             <a href="{{ url_for('index') }}" class="btn-deal" style="text-decoration:none">Quick Match instead?</a>
             <a href="{{ url_for('lobby') }}" class="btn-deal btn-secondary" style="text-decoration:none">View Lobby</a>
@@ -57,7 +69,7 @@
 {% elif awaiting_join|default(false) %}
 <main class="play-room-full play-join-gate">
     <div class="room-full-box">
-        <div class="room-full-icon">🎴</div>
+        <div class="room-full-icon">{{ icon('users', 42) }}</div>
         <h2 class="room-full-title">Join this game?</h2>
         <p class="room-full-sub">
             <strong>{{ invite_creator_name|e }}</strong> invited you to a private Chkobba match.
@@ -129,7 +141,7 @@
 <!-- ════════════════ DISCONNECTION BANNER ════════════════ -->
 <div id="disc-banner" class="disc-banner hidden" role="alert" aria-live="assertive">
     <div class="disc-banner-inner">
-        <span class="disc-icon">⚠️</span>
+        <span class="disc-icon">{{ icon('warning', 16) }}</span>
         <span id="disc-msg" class="disc-msg">Opponent disconnected</span>
         <span id="disc-timer" class="disc-timer">30s</span>
     </div>
@@ -138,7 +150,7 @@
 <!-- ════════════════ YOU WERE REPLACED OVERLAY ════════════════ -->
 <div id="replaced-overlay" class="countdown-overlay hidden">
     <div class="countdown-box" style="max-width:380px">
-        <div class="room-full-icon">😔</div>
+        <div class="room-full-icon">{{ icon('frown', 42) }}</div>
         <h2 class="room-full-title" style="margin:.75rem 0 .5rem">You were replaced</h2>
         <p class="room-full-sub">The match continued without you after the reconnect window expired.</p>
         <div class="room-full-actions" style="margin-top:1.5rem">
@@ -233,7 +245,9 @@
             <p class="waiting-invite-label">{% if friends|default([])|length > 0 %}Or share a link:{% else %}Share this link to invite a friend:{% endif %}</p>
             <div class="waiting-invite-row">
                 <input id="invite-url-input" class="waiting-invite-url" type="text" readonly value="{{ invite_url }}">
-                <button id="copy-invite-btn" class="btn-copy-invite" title="Copy link">📋 Copy</button>
+                <button id="copy-invite-btn" class="btn-copy-invite" title="Copy link">{{ icon('copy', 14, 'ic-inline') }}Copy</button>
+                <a id="whatsapp-invite-btn" class="btn-copy-invite btn-whatsapp" target="_blank" rel="noopener"
+                   href="https://wa.me/?text={{ ('Play Chkobba with me: ' ~ invite_url)|urlencode }}">WhatsApp</a>
             </div>
             {% endif %}
         </div>
@@ -260,6 +274,7 @@
         </div>
 
         <div class="waiting-actions">
+            <button id="bot-instead-btn" class="btn-copy-invite">Play a bot instead</button>
             <button id="cancel-room-btn" class="btn-waiting-cancel">Cancel room</button>
         </div>
 
@@ -274,6 +289,12 @@
 <div class="game-shell">
 <div class="table-status-bar" id="table-status-bar">
     {% include 'partials/table_match_scores.html' %}
+    {% if game_mode == '1v1' %}
+    <div id="turn-timer" class="turn-timer idle">
+        <span id="turn-timer-label"></span>
+        <span class="turn-timer-track" aria-hidden="true"><span id="turn-timer-fill"></span></span>
+    </div>
+    {% endif %}
     <p id="selection-hint" class="selection-hint" aria-live="polite">{% if awaiting_cut_choice|default(false) %}{% if is_opening_cutter|default(false) %}Choose: keep the cut card in hand or place it on the table.{% else %}Waiting for the dealer to finish the cut…{% endif %}{% elif opp_first_js_deal|default(false) %}Dealing cards…{% elif not round_over and not has_pending_bot and not human_is_current %}Opponent is thinking…{% endif %}</p>
 </div>
 <div class="board{% if game_active %}{% if human_is_current and not round_over and not has_pending_bot %} player-active{% elif not round_over and not has_pending_bot %} bot-active{% elif has_pending_bot %} bot-active{% endif %}{% endif %}" role="application" aria-label="Chkobba table">
@@ -305,6 +326,7 @@
                         <span class="conn-dot conn-dot-opp" id="opp-conn-dot" title="Opponent connection"></span>
                         <span class="bot-mood" title="Opponent mood">{{ bot_mood }}</span>
                         <span class="zone-display-name">{{ bot_name }}</span>
+                        {% if game_mode != '1v1' %}<span class="bot-tag">Bot</span>{% endif %}
                     </span>
                     <span class="zone-stats"><span class="chk-star">{{ bot_chkobbas }}✦</span></span>
                     <span class="zone-status">
@@ -340,7 +362,6 @@
 
     <!-- ── Felt Table ── -->
     <div class="felt">
-        <span class="felt-label">Table</span>
         <div class="felt-logo" aria-hidden="true"></div>
         <div class="felt-cards" id="table-cards">
             {% if opp_first_js_deal|default(false) %}
@@ -376,12 +397,11 @@
             {% endif %}
         </div>
         <div class="deck-badge" aria-label="{{ deck_remaining }} cards in deck">
-            {% if deck_remaining > 0 %}
-            {% set deck_layers = 5 if deck_remaining >= 20 else (4 if deck_remaining >= 12 else (3 if deck_remaining >= 6 else (2 if deck_remaining >= 2 else 1))) %}
-            <div class="deck-stack" aria-hidden="true" data-layers="{{ deck_layers }}">
+            {# Always present: JS shows and fills it once a deck exists. #}
+            {% set deck_layers = 5 if deck_remaining >= 20 else (4 if deck_remaining >= 12 else (3 if deck_remaining >= 6 else (2 if deck_remaining >= 2 else (1 if deck_remaining > 0 else 0)))) %}
+            <div class="deck-stack" aria-hidden="true" data-layers="{{ deck_layers }}"{% if not deck_remaining %} style="display:none"{% endif %}>
                 {% for _ in range(deck_layers) %}<div class="card card-back pile-card"></div>{% endfor %}
             </div>
-            {% endif %}
             <span class="deck-count">{{ deck_remaining }}</span>
         </div>
     </div>
@@ -463,30 +483,7 @@
     <div class="notebook-card">
         <div class="nb-title">Scoring! — Chkobba</div>
         <div class="nb-subtitle">round results</div>
-        <div class="nb-columns">
-            <span>You</span>
-            <span class="nb-opp-col">
-                {% if bot_avatar_url %}{{ player_avatar('', '', bot_avatar_url, false, 'avatar-hs') }}{% endif %}
-                {{ bot_name }}
-            </span>
-        </div>
-        {% for row in round_breakdown %}
-        <div class="nb-row">
-            <span class="nb-label">{{ row.label }}</span>
-            <span class="nb-score{% if row.you == 0 %} zero{% endif %}">
-                {{- '+' + row.you|string if row.you > 0 else ('—' if row.you == 0 else row.you|string) -}}
-            </span>
-            <span class="nb-score nb-score-right{% if row.bot == 0 %} zero{% endif %}">
-                {{- '+' + row.bot|string if row.bot > 0 else ('—' if row.bot == 0 else row.bot|string) -}}
-            </span>
-        </div>
-        {% endfor %}
-        <div class="nb-divider"></div>
-        <div class="nb-total-row">
-            <span class="nb-total-label">Total</span>
-            <span class="nb-total-score">{{ final_points[0] }}</span>
-            <span class="nb-total-score nb-total-right">{{ final_points[1] }}</span>
-        </div>
+        {% include 'partials/scorecard_body.html' %}
         <p class="nb-match">Match running total: {{ match_scores[0] }} – {{ match_scores[1] }}</p>
         <div class="nb-continue">
             <!-- In multiplayer, next_round is triggered via SocketIO when server is ready -->
@@ -496,25 +493,30 @@
 </div>
 {% endif %}
 
-<!-- ── Match Over ── -->
+<!-- ── Match Over: the same notebook page as a round ── -->
 {% if match_over %}
-<div class="overlay active" id="match-over-modal">
-    <div class="modal">
+<div class="notebook-overlay" id="match-over-modal">
+    <div class="notebook-card">
         {% if match_winner == 0 %}
-            <div class="modal-icon">🏆</div>
-            <h2 class="modal-title winner">You Win!</h2>
+            <div class="nb-badge win">{{ icon('trophy', 40) }}</div>
+            <div class="nb-title">You Win!</div>
+            <script>window.addEventListener('load', function(){ if(window.ChkAnim) window.ChkAnim.matchWinCelebration(); });</script>
         {% elif match_winner == 1 %}
-            <div class="modal-icon">😏</div>
-            <h2 class="modal-title loser">{{ bot_name }} Wins</h2>
+            <div class="nb-badge">{{ icon('frown', 40) }}</div>
+            <div class="nb-title">{{ bot_name }} Wins</div>
         {% else %}
-            <div class="modal-icon">🤝</div>
-            <h2 class="modal-title">It's a Tie</h2>
+            <div class="nb-badge">{{ icon('tie', 40) }}</div>
+            <div class="nb-title">It's a Tie</div>
         {% endif %}
-        <p class="modal-final">{{ match_scores[0] }} – {{ match_scores[1] }}</p>
-        <div class="modal-actions">
-            <a href="{{ url_for('lobby') }}" class="btn-deal" style="text-decoration:none">Back to Lobby</a>
+        <div class="nb-subtitle">match over</div>
+        {% if round_breakdown %}
+        {% include 'partials/scorecard_body.html' %}
+        {% endif %}
+        <p class="nb-final">Final score <b>{{ match_scores[0] }} – {{ match_scores[1] }}</b></p>
+        <div class="nb-continue">
+            <a href="{{ url_for('lobby') }}" class="btn-stamp">Back to Lobby</a>
             {% if game_mode == "1v1" %}
-            <button id="rematch-btn" class="btn-deal btn-rematch">Rematch?</button>
+            <button id="rematch-btn" class="btn-stamp btn-rematch">Rematch?</button>
             {% endif %}
         </div>
         <!-- Rematch status messages (hidden by default) -->
@@ -525,7 +527,7 @@
 <!-- Incoming rematch offer overlay (hidden until received) -->
 <div id="rematch-offer-overlay" class="overlay" style="display:none">
     <div class="modal">
-        <div class="modal-icon">🔄</div>
+        <div class="modal-icon ic-gold">{{ icon('swap', 42) }}</div>
         <h2 class="modal-title" id="rematch-from-name">Rematch offered!</h2>
         <p id="rematch-offer-msg" class="modal-final" style="font-size:.95rem">Play again?</p>
         <div class="modal-actions">
@@ -536,18 +538,32 @@
 </div>
 {% endif %}
 
-<!-- ── Round-over prompt (shown via JS when state_snapshot has round_over=true) ── -->
-<div id="round-over-prompt" class="overlay" style="display:none">
-    <div class="modal">
-        <div class="modal-icon">🏁</div>
-        <h2 class="modal-title">Round Over</h2>
-        <p class="modal-final" id="rop-scores">—</p>
-        <div class="modal-actions">
-            <button id="rop-next-btn" class="btn-deal">Next Round →</button>
+<!-- ── Round over without a reload (filled from state_snapshot) ── -->
+<div id="round-over-prompt" class="notebook-overlay" style="display:none">
+    <div class="notebook-card">
+        <div class="nb-title">Scoring! — Chkobba</div>
+        <div class="nb-subtitle">round results</div>
+        <div class="nb-columns">
+            <span>You</span>
+            <span class="nb-opp-col" id="rop-opp">{{ bot_name|default('Opponent') }}</span>
+        </div>
+        <div id="rop-rows"></div>
+        <div class="nb-divider"></div>
+        <div class="nb-total-row">
+            <span class="nb-total-label">Round total</span>
+            <span class="nb-total-score" id="rop-you">0</span>
+            <span class="nb-total-score nb-total-right" id="rop-them">0</span>
+        </div>
+        <p class="nb-match">Match running total: <span id="rop-scores">—</span></p>
+        <div class="nb-continue">
+            <button id="rop-next-btn" class="btn-stamp">Next Round →</button>
         </div>
     </div>
 </div>
 
+{% set sp_chat = game_mode == '1v1' %}
+{% set sp_them = 'Opponent' if sp_chat else bot_name|default('Bot') %}
+{% include 'partials/side_panels.html' %}
 </div><!-- /game-board-wrap -->
 
 <!-- ════ Data + Scripts ════ -->
@@ -555,6 +571,7 @@
 <script type="application/json" id="page-state">{{ {
     "show_start_screen":            false,
     "has_pending_bot":              has_pending_bot,
+    "turn":                         turn|default(none),
     "opp_first_js_deal":            opp_first_js_deal|default(false),
     "human_is_current":             human_is_current,
     "capture_map":                  capture_map,
@@ -583,6 +600,8 @@
     "opponent_avatar_initial":      opponent_avatar_initial|default(none),
     "last_played_card":             last_played_card,
     "last_played_by":               last_played_by,
+    "last_human_action":            last_human_action|default(none),
+    "last_bot_action":              last_bot_action|default(none),
     "room_id":                      blob.room_id,
     "my_seat":                      my_seat,
     "game_mode":                    game_mode,
@@ -592,7 +611,7 @@
     "avatar_color":                 avatar_color,
     "avatar_key":                   avatar_key|default(none),
     "human_avatar_url":             human_avatar_url|default(none),
-    "target_score":                 target_score|default(blob.target_score_mp|default(11)),
+    "target_score":                 target_score or blob.target_score_mp or 11,
     "game_active":                  game_active,
     "awaiting_cut_choice":          awaiting_cut_choice|default(false),
     "cut_card":                     cut_card|default(none),
@@ -602,21 +621,10 @@
 
 {% endif %}{# /room_full else #}
 
-<!-- ════ Card enhancer ════ -->
+<!-- ════ Card enhancer (shared ChkAnim.enhance — pip faces) ════ -->
 <script>
 (function(){
-    function enhance(el){
-        if(el.querySelector('.c-tl')) return; // already enhanced
-        var t=el.textContent.trim();
-        if(!t||el.classList.contains('card-back')||el.classList.contains('table-slot-empty'))return;
-        var suit=t.slice(-1),rank=t.slice(0,-1);
-        if(!rank)return;
-        el.dataset.cardStr = t;
-        el.innerHTML='<span class="c-tl">'+rank+'<br>'+suit+'</span>'
-                    +'<span class="c-ctr">'+suit+'</span>'
-                    +'<span class="c-br">'+rank+'<br>'+suit+'</span>';
-    }
-    document.querySelectorAll('.card:not(.card-back):not(.table-slot-empty)').forEach(enhance);
+    document.querySelectorAll('.card:not(.card-back):not(.table-slot-empty)').forEach(window.ChkAnim.enhance);
 })();
 </script>
 
@@ -636,93 +644,11 @@
 })();
 </script>
 
-<!-- ════ Chkobba sweep animation ════ -->
+<!-- ════ Chkobba celebration ════ -->
 <script>
 (function(){
-    var GOLD_COLORS=['#d4af37','#f0d060','#ffe94d','#c9972a','#ffd700'];
-    function spawnParticles(cx,cy){
-        for(var i=0;i<32;i++){(function(){
-            var p=document.createElement('div'); p.className='chk-particle';
-            var size=3+Math.random()*7, angle=Math.random()*Math.PI*2;
-            var speed=55+Math.random()*130, vx=Math.cos(angle)*speed, vy=Math.sin(angle)*speed-55;
-            var col=GOLD_COLORS[Math.floor(Math.random()*GOLD_COLORS.length)];
-            var dur=400+Math.random()*400;
-            p.style.cssText='width:'+size+'px;height:'+size+'px;background:'+col+';';
-            document.body.appendChild(p);
-            var start=null;
-            function step(t){
-                if(!start) start=t;
-                var dt=t-start;
-                if(dt>=dur){if(p.parentNode)p.parentNode.removeChild(p);return;}
-                var f=dt/dur;
-                p.style.left=(cx+vx*(dt/1000))+'px';
-                p.style.top=(cy+vy*(dt/1000)+0.5*320*(dt/1000)*(dt/1000))+'px';
-                p.style.opacity=1-f;
-                requestAnimationFrame(step);
-            }
-            requestAnimationFrame(step);
-        })();}
-    }
-    function showChkobbaText(cx,cy){
-        var el=document.createElement('div'); el.className='chkobba-text';
-        el.textContent='CHKOBBA!'; el.style.left=cx+'px'; el.style.top=cy+'px';
-        document.body.appendChild(el);
-        requestAnimationFrame(function(){
-            el.style.transition='transform 200ms cubic-bezier(.2,1.5,.4,1)';
-            el.style.transform='translate(-50%,-50%) scale(1)';
-                setTimeout(function(){
-                    el.style.transition='opacity 300ms ease'; el.style.opacity='0';
-                    setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},310);
-                },300);
-        });
-    }
-    function playTakSound(){
-        try{var a=_chkAudio('tak',0.5);if(a)a.play().catch(function(){});}catch(e){}
-    }
-    window.playCardPlaySound = function(){
-        try{var a=_chkAudio('play',0.4);if(a)a.play().catch(function(){});}catch(e){}
-    };
-    window.playCardCaptureSound = function(){
-        try{var a=_chkAudio('capture',0.35);if(a)a.play().catch(function(){});}catch(e){}
-    };
-    var _deferredAudios = [];
-    function _flushDeferred(){
-        document.removeEventListener('click', _flushDeferred);
-        document.removeEventListener('touchstart', _flushDeferred);
-        document.removeEventListener('keydown', _flushDeferred);
-        _deferredAudios.forEach(function(a){ a.play().catch(function(){}); });
-        _deferredAudios = [];
-    }
-    document.addEventListener('click', _flushDeferred);
-    document.addEventListener('touchstart', _flushDeferred);
-    document.addEventListener('keydown', _flushDeferred);
-
-    window.playCardDealStartSound = function(){
-        try{
-            var count = 0, max = 2;
-            var a = _chkAudio('dealing_middle', 0.25);
-            if(!a) return;
-            a.onerror = function(){};
-            a.onended = function(){
-                if(++count < max){ a.currentTime = 0; a.play().catch(function(){}); }
-            };
-            a.play().catch(function(){ _deferredAudios.push(a); });
-        }catch(e){}
-    };
-    window.playCardDealMiddleSound = function(){
-        try{var a=_chkAudio('dealing_middle',0.25);if(a)a.play().catch(function(){});}catch(e){}
-    };
-    window.playCardFlipSound = function(){
-        try{var a=_chkAudio('play',0.3);if(a)a.play().catch(function(){});}catch(e){}
-    };
-    window.chkobbaAnimation=function(centerEl,onComplete){
-        var r=(typeof centerEl.getBoundingClientRect==='function')?centerEl.getBoundingClientRect():centerEl;
-        var cx=r.left+r.width/2, cy=r.top+r.height/2;
-        var felt=document.querySelector('.felt');
-        if(felt){felt.classList.add('chkobba-flash');setTimeout(function(){felt.classList.remove('chkobba-flash');},500);}
-        spawnParticles(cx,cy); showChkobbaText(cx,cy); playTakSound();
-        setTimeout(onComplete,800);
-    };
+    // Card sounds: window.playCard*Sound come from static/js/audio.js.
+    window.chkobbaAnimation=window.ChkAnim.chkobbaAnimation;
 })();
 </script>
 
@@ -731,19 +657,42 @@
 (function(){
 'use strict';
 
-var EASE='cubic-bezier(0.22,1,0.36,1)';
-// ── Single tempo knob ───────────────────────────────────────────────────────
-// All card motion (deal, bot flip, capture sweep) is derived from one speed
-// factor so the table keeps a consistent rhythm. Higher = snappier overall.
-// The deal used to run ~3x faster than the bot's turn, which read as two
-// different speeds; tempos are now within ~1.5x of each other.
-var ANIM_SPEED=1.0;
-var DEAL_ANIM_MULT=1.7/ANIM_SPEED;
-function dealMs(x){ return Math.max(32, Math.round(x/DEAL_ANIM_MULT)); }
-function animMs(x){ return Math.max(16, Math.round(x/ANIM_SPEED)); }
+/* ── Shared animation core — single source in static/js/chkobba-anim.js ── */
+var _CA = window.ChkAnim;
+var EASE = _CA.EASE, ANIM_SPEED = _CA.ANIM_SPEED, DEAL_ANIM_MULT = _CA.DEAL_ANIM_MULT,
+    dealMs = _CA.dealMs, animMs = _CA.animMs,
+    CAPTURE_FLY_BASE_MS = _CA.CAPTURE_FLY_BASE_MS,
+    CAPTURE_FLY_PER_EXTRA_MS = _CA.CAPTURE_FLY_PER_EXTRA_MS,
+    CAPTURE_FLY_MIN_MS = _CA.CAPTURE_FLY_MIN_MS,
+    CAPTURE_SYNC_PAD_MS = _CA.CAPTURE_SYNC_PAD_MS,
+    OPP_CAPTURE_REVEAL_MS = _CA.OPP_CAPTURE_REVEAL_MS,
+    BOT_REVEAL_FLIP_MS = _CA.BOT_REVEAL_FLIP_MS,
+    BOT_REVEAL_SETTLE_MS = _CA.BOT_REVEAL_SETTLE_MS,
+    BOT_REVEAL_WATCHDOG_MS = _CA.BOT_REVEAL_WATCHDOG_MS,
+    BOT_POST_REVEAL_CAPTURE_MS = _CA.BOT_POST_REVEAL_CAPTURE_MS,
+    BOT_CHKOBBA_PRE_ANIM_MS = _CA.BOT_CHKOBBA_PRE_ANIM_MS,
+    TABLE_COLUMN_PRIORITIES = _CA.TABLE_COLUMN_PRIORITIES,
+    TABLE_INITIAL_COLUMNS = _CA.TABLE_INITIAL_COLUMNS;
+var isRed = _CA.isRed, rectObj = _CA.rectObj, enhance = _CA.enhance,
+    _cardStrOnEl = _CA.cardStrOnEl, _hashStr = _CA.hashStr,
+    _snapshotFlyRects = _CA.snapshotFlyRects,
+    _columnFillPriority = _CA.columnFillPriority,
+    _ensureSlotObjects = _CA.ensureSlotObjects,
+    _firstEmptySlotByPriority = _CA.firstEmptySlotByPriority,
+    _columnVisualOrder = _CA.columnVisualOrder,
+    buildHand = _CA.buildHand, buildTable = _CA.buildTable,
+    _slotHtml = _CA.slotHtml, _flyClass = _CA.flyClass,
+    buildBotHand = _CA.buildBotHand, buildCapPile = _CA.buildCapPile,
+    buildRoundEndTableFromSweepCards = _CA.buildRoundEndTableFromSweepCards,
+    takeSnap = _CA.takeSnap, scatterAndFlip = _CA.scatterAndFlip,
+    getDeckFlyOrigin = _CA.getDeckFlyOrigin, pileFlyDurationMs = _CA.pileFlyDurationMs,
+    flyToPile = _CA.flyToPile, animateRoundEndSweep = _CA.animateRoundEndSweep,
+    flyFromDeckToEl = _CA.flyFromDeckToEl, animateDeal = _CA.animateDeal;
+
 var CSRF=(document.querySelector('meta[name="csrf-token"]')||{}).getAttribute('content')||'';
 function oppPlayingMsg(n){ return (n||'Opponent')+' is playing…'; }
 function oppThinkMsg(n){ return (n||'Opponent')+' is thinking…'; }
+window.oppThinkMsg=oppThinkMsg;   // also used by the socket handlers below
 var _busy=false;
 var _state=null;
 var _pendingCaptureEls=null;
@@ -827,9 +776,6 @@ function _syncGameDom(st,human,snap){
 }
 var _lastSeenCutCard=null;
 var _pendingBotSnap=null;
-// Card string last given the cardAppear animation — prevents re-animating the
-// same just-played table card on every subsequent table re-render.
-var _lastAppearedCard=null;
 var _deferredSocketCapture=null;
 var _botCaptureFlyDone=false;
 var _botCaptureFlyStarted=false;
@@ -907,6 +853,7 @@ function _clearOppRevealOverlay(){
 }
 
 function _deferSnapshotDom(){
+    if(_oppMove) return true;
     if(_isDealing||_botAnimating) return true;
     if(_oppRevealInFlight()) return true;
     if(_botCaptureFlyStarted) return true;
@@ -942,52 +889,8 @@ function _useSocket(){
     return !!(window.Game && window.Game.socket && window.Game.socket.connected);
 }
 
-// Capture sweep — derived from the shared tempo (animMs) so it stays in step
-// with the deal/flip. Base lowered from 680→560 to narrow the deal-vs-capture
-// gap that made the two read as different speeds.
-var CAPTURE_FLY_BASE_MS = animMs(560);
-var CAPTURE_FLY_PER_EXTRA_MS = animMs(90);
-var CAPTURE_FLY_MIN_MS = animMs(480);
-var CAPTURE_SYNC_PAD_MS = 80;            // sync buffer, not motion — left fixed
-var OPP_CAPTURE_REVEAL_MS = animMs(320);
-// Bot reveal flip: BOT_REVEAL_FLIP_MS must match the CSS --flip-ms transition.
-var BOT_REVEAL_FLIP_MS = animMs(300);
-var BOT_REVEAL_SETTLE_MS = 40;           // tiny buffer before the card settles
-var BOT_REVEAL_WATCHDOG_MS = animMs(160);// extra safety after flip completes
-var BOT_POST_REVEAL_CAPTURE_MS = animMs(360);
-var BOT_CHKOBBA_PRE_ANIM_MS = animMs(440);
 
-// Mirrors _place_card_in_slots() in app.py — column fill priority [3,1,2,1,3].
-var TABLE_COLUMN_PRIORITIES = [3, 1, 2, 1, 3];
-var TABLE_INITIAL_COLUMNS = 5;
 
-function _columnFillPriority(j){
-    return j < TABLE_COLUMN_PRIORITIES.length ? TABLE_COLUMN_PRIORITIES[j] : (10 + j);
-}
-function _ensureSlotObjects(slots, idx){
-    while(slots.length <= idx) slots.push({card:null, table_index:null});
-}
-function _firstEmptySlotByPriority(slots){
-    var numCols = Math.max(TABLE_INITIAL_COLUMNS, Math.ceil(slots.length / 2));
-    var candidates = [];
-    for(var j=0; j<numCols; j++){
-        var pri = _columnFillPriority(j);
-        for(var half=0; half<2; half++){
-            var idx = 2*j + half;
-            _ensureSlotObjects(slots, idx);
-            if(slots[idx].card === null){
-                candidates.push({pri:pri, col:j, half:half, idx:idx});
-            }
-        }
-    }
-    if(!candidates.length) return null;
-    candidates.sort(function(a,b){
-        if(a.pri !== b.pri) return a.pri - b.pri;
-        if(a.col !== b.col) return a.col - b.col;
-        return a.half - b.half;
-    });
-    return candidates[0].idx;
-}
 function _placeOptimistic(slots,card){
     var idx = _firstEmptySlotByPriority(slots);
     if(idx === null){
@@ -1134,45 +1037,10 @@ function _captureOptsForHand(handIdx, handEl){
     return map[idx] || map[String(idx)] || [];
 }
 
-function isRed(card){return card&&(card.indexOf('♥')>=0||card.indexOf('♦')>=0);}
 
 // Deck stack can be hidden or not laid out yet — avoid (0,0) top-left fly origin.
-function getDeckFlyOrigin(){
-    var deck=document.querySelector('.deck-stack');
-    if(deck){
-        var dr=deck.getBoundingClientRect();
-        if(dr.width>8 && dr.height>8)
-            return {x:dr.left+dr.width/2, y:dr.top+dr.height/2};
-    }
-    var felt=document.querySelector('.felt-cards')||document.querySelector('.felt')||document.querySelector('.board');
-    if(felt){
-        var fr=felt.getBoundingClientRect();
-        if(fr.width>8 && fr.height>8)
-            return {x:fr.right-Math.min(64,fr.width*0.1), y:fr.top+Math.min(80,fr.height*0.14)};
-    }
-    var w=window.innerWidth, h=window.innerHeight;
-    return {x:w*0.86, y:h*0.26};
-}
 
-function pileFlyDurationMs(base, n){
-    base = base || CAPTURE_FLY_BASE_MS;
-    n = n || 0;
-    if(n <= 1) return Math.max(base, CAPTURE_FLY_MIN_MS);
-    return Math.max(base, base + 160 + (n - 1) * CAPTURE_FLY_PER_EXTRA_MS, CAPTURE_FLY_MIN_MS);
-}
-function rectObj(r){return{left:r.left,top:r.top,width:r.width,height:r.height};}
 
-function enhance(el){
-    if(el.querySelector('.c-tl')) return; // already enhanced
-    var t=el.textContent.trim();
-    if(!t||el.classList.contains('card-back')||el.classList.contains('table-slot-empty'))return;
-    var suit=t.slice(-1),rank=t.slice(0,-1);
-    if(!rank)return;
-    el.dataset.cardStr = t;
-    el.innerHTML='<span class="c-tl">'+rank+'<br>'+suit+'</span>'
-               +'<span class="c-ctr">'+suit+'</span>'
-               +'<span class="c-br">'+rank+'<br>'+suit+'</span>';
-}
 
 function apiPost(url,data){
     if(_busy) return Promise.reject('busy');
@@ -1185,92 +1053,16 @@ function apiPost(url,data){
         .finally(function(){_busy=false;hideSync();});
 }
 
-function buildHand(cards, canSelect){
-    if(!cards||!cards.length) return '<span class="zone-empty">No cards</span>';
-    var sel=canSelect?' selectable':'';
-    return cards.map(function(c,i){
-        return '<div class="card hand-card'+sel+(isRed(c)?' red-suit':'')+
-               '" data-hand-index="'+i+'" data-card-str="'+c+'">'+c+'</div>';
-    }).join('');
-}
 
-function _columnVisualOrder(j){
-    return j;
-}
 
-function _flyClass(cardStr,lastCard,lastBy){
-    if(!cardStr||cardStr!==lastCard) return '';
-    return lastBy==='bot'?' fly-from-bot':' fly-from-human';
-}
-function _slotHtml(slot,sel,lastCard,lastBy){
-    if(!slot||!slot.card) return '<div class="card-spacer"></div>';
-    var fly=_flyClass(slot.card,lastCard,lastBy);
-    var ti=(slot.table_index!=null)?slot.table_index:'';
-    return '<div class="card table-card'+(isRed(slot.card)?' red-suit':'')+' selectable'+fly+
-          '" data-table-index="'+ti+'" data-card-str="'+slot.card+'">'+slot.card+'</div>';
-}
-function buildTable(slots,sel,lastCard,lastBy){
-    if(!slots) return '<p class="felt-empty">No cards on the table</p>';
-    var hasSome=slots.some(function(s){return s&&s.card;});
-    if(!hasSome) return '<p class="felt-empty">No cards on the table</p>';
-    var html='';
-    for(var i=0; i<slots.length; i+=2){
-        var colIdx = Math.floor(i/2);
-        var hasCol = (slots[i]&&slots[i].card) || (slots[i+1]&&slots[i+1].card);
-        if(colIdx < TABLE_INITIAL_COLUMNS || hasCol){
-            html+='<div class="table-col" style="order:'+_columnVisualOrder(colIdx)+'">';
-            html+=_slotHtml(slots[i],sel,lastCard,lastBy);
-            html+=_slotHtml(slots[i+1],sel,lastCard,lastBy);
-            html+='</div>';
-        }
-    }
-    return html;
-}
 
-function buildRoundEndTableFromSweepCards(cards){
-    if(!cards||!cards.length) return '<p class="felt-empty">No cards on the table</p>';
-    var html='';
-    for(var i=0;i<cards.length;i+=2){
-        var c0=cards[i], c1=cards[i+1];
-        html+='<div class="table-col">';
-        if(c0){
-            html+='<div class="card table-card'+(isRed(c0)?' red-suit':'')+'" data-table-index="" data-card-str="'+c0+'">'+c0+'</div>';
-        } else {
-            html+='<div class="card table-slot-empty" aria-hidden="true"></div>';
-        }
-        if(c1){
-            html+='<div class="card table-card'+(isRed(c1)?' red-suit':'')+'" data-table-index="" data-card-str="'+c1+'">'+c1+'</div>';
-        } else {
-            html+='<div class="card table-slot-empty" aria-hidden="true"></div>';
-        }
-        html+='</div>';
-    }
-    return html;
-}
 
-function buildCapPile(count){
-    if(!count) return '';
-    var layers=count>=20?5:count>=12?4:count>=5?3:count>=2?2:1;
-    var h='';
-    for(var i=0;i<layers;i++) h+='<div class="card card-back pile-card"></div>';
-    h+='<span class="cap-count">'+count+'</span>';
-    return h;
-}
 
-function buildBotHand(count,hasPending,pendingCard){
-    var h='';
-    var hiddenCount = count;
-    if(hasPending&&pendingCard) hiddenCount = Math.max(0, count - 1);
-    for(var i=0;i<hiddenCount;i++) h+='<div class="card card-back"></div>';
-    if(hasPending&&pendingCard)
-        h+='<div class="card bot-capture-card card-back" data-pending-card="'+pendingCard+'" data-revealed="0"></div>';
-    if(!hiddenCount&&!hasPending) h+='<span class="zone-empty">No cards</span>';
-    return h;
-}
 
 function revealBotPendingCard(cardStr, onDone){
     var bc=document.querySelector('.bot-capture-card');
     var pending=cardStr||(bc&&bc.getAttribute('data-pending-card'));
+    _setBotPendingCard(bc, pending);
     if(!bc||!pending){
         _botRevealPipelineActive=false;
         if(onDone) onDone();
@@ -1464,6 +1256,8 @@ function scheduleBotCaptureAfterReveal(st, retry){
         var stash=_stashForBotCapture(live||st);
         var data=_deferredSocketCapture;
         _deferredSocketCapture=null;
+        if(data && stash && stash.pending_bot_played_card &&
+           data.played_card !== stash.pending_bot_played_card) data = null;   // an earlier move
         if(data) data=mergeBotCaptureEvent(data,stash);
         else if(stash&&(stash.pending_bot_is_capture||_botCaptureTableStash)){
             data=captureEventFromState(stash);
@@ -1506,168 +1300,43 @@ function afterBotPendingRevealed(st){
 }
 
 // ── Deterministic hash: same card string → same scatter position ────────
-function _hashStr(s){
-    var h=0;
-    for(var i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0;}
-    return Math.abs(h);
-}
 
 // ── Reorder columns center-out when > 3 (only after full re-deal — schedule…) ───────
 function scheduleTableColumnAdjustAfterDeal(st){}
 
-function scatterAndFlip(container,snap){
-    var cards=Array.from(container.querySelectorAll('.table-card'));
-    cards.forEach(function(c){
-        if(c.classList.contains('table-slot-empty')) return;
-        var cs=c.dataset.cardStr||'';
-        var h=_hashStr(cs);
-        var idx=Array.from(c.parentNode.children).indexOf(c);
-        var top=(idx%2===0);
-        var yb=top?-6:6;
-        c.style.setProperty('--rx',((h%15)-7).toFixed(1)+'deg');
-        c.style.setProperty('--tx',((Math.floor(h/17)%19)-9).toFixed(1)+'px');
-        c.style.setProperty('--ty',(yb+((Math.floor(h/31)%9)-4)).toFixed(1)+'px');
-    });
-    if(!snap){
-        var appearCard=container.querySelector('.fly-from-human,.fly-from-bot');
-        // Only play the appear animation when this card genuinely just landed —
-        // not on every table re-render (which made an unchanged card "refresh").
-        if(appearCard){
-            var _acs=appearCard.dataset.cardStr||'';
-            if(_acs && _acs!==_lastAppearedCard){
-                appearCard.style.animation='cardAppear .25s ease';
-                _lastAppearedCard=_acs;
-            }
-        }
-        return;
-    }
-    var newCard=container.querySelector('.fly-from-human,.fly-from-bot');
-    var fromBot=newCard&&newCard.classList.contains('fly-from-bot');
-    if(newCard){
-        newCard.classList.remove('fly-from-human','fly-from-bot');
-        if(newCard.dataset.cardStr) _lastAppearedCard=newCard.dataset.cardStr;
-    }
-    var fromRect=fromBot?snap.bot:snap.played;
-    var toAnim=[];
-    cards.forEach(function(c){
-        if(c.classList.contains('table-slot-empty')) return;
-        var isNew=(c===newCard);
-        var old=isNew?fromRect:(snap.table&&snap.table[c.dataset.cardStr]);
-        if(!old) return;
-        var nr=c.getBoundingClientRect();
-        var dx=(old.left+old.width/2)-(nr.left+nr.width/2);
-        var dy=(old.top+old.height/2)-(nr.top+nr.height/2);
-        if(!isNew&&Math.abs(dx)<1.5&&Math.abs(dy)<1.5) return;
-        var rx=c.style.getPropertyValue('--rx')||'0deg';
-        var tx=c.style.getPropertyValue('--tx')||'0px';
-        var ty=c.style.getPropertyValue('--ty')||'0px';
-        c.style.animation='none'; c.style.transition='none';
-        c.style.zIndex=isNew?'50':'20';
-        c.style.transform='rotate('+rx+') translate('+tx+','+ty+')'+
-                          ' translate('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px)'+
-                          (isNew?' scale(1.05)':'');
-        toAnim.push({el:c,isNew:isNew});
-    });
-    if(!toAnim.length) return;
-    requestAnimationFrame(function(){
-        requestAnimationFrame(function(){
-            toAnim.forEach(function(it){
-                it.el.style.transition='transform 400ms '+EASE+(it.isNew?', box-shadow 400ms ease':'');
-                it.el.style.transform='';
-                if(it.isNew) it.el.style.boxShadow='0 18px 36px rgba(0,0,0,.55)';
-                setTimeout(function(){
-                    it.el.style.zIndex='';it.el.style.transition='';it.el.style.animation='';
-                    if(it.isNew) it.el.style.boxShadow='';
-                },420);
-            });
-        });
-    });
-}
 
 // Animate captured cards from table to a capture pile (human or bot)
-function flyToPile(elements, targetSelector, duration, rects){
-    var n = elements && elements.length ? elements.length : 0;
-    if(duration == null || duration === undefined) duration = pileFlyDurationMs(CAPTURE_FLY_BASE_MS, n);
-    if(!elements || !elements.length) return;
 
-    elements.forEach(function(el, i){
-        var r = (rects && rects[i]) ? rects[i] : null;
-        if(!r || r.width < 2 || r.height < 2){
-            try { r = rectObj(el.getBoundingClientRect()); } catch(e) { return; }
-        }
-        if(r.width < 2 || r.height < 2) return;
 
-        var clone = el.cloneNode(true);
-        clone.style.position = 'fixed';
-        clone.style.left = r.left + 'px';
-        clone.style.top = r.top + 'px';
-        clone.style.width = r.width + 'px';
-        clone.style.height = r.height + 'px';
-        clone.style.margin = '0';
-        clone.style.zIndex = '999';
-        clone.style.transition = 'transform ' + duration + 'ms cubic-bezier(.2, .8, .2, 1), opacity ' + duration + 'ms ease';
-        clone.style.pointerEvents = 'none';
-        // Strip classes whose CSS animations (e.g. botAppear on .bot-capture-card)
-        // would override the inline fly transform and pin the clone in place.
-        clone.classList.remove('capture-flash', 'chkobba-glow', 'fly-from-human', 'fly-from-bot', 'bot-capture-card');
-        clone.style.animation = 'none';
-        document.body.appendChild(clone);
 
-        if(el.parentNode){
-            el.style.visibility = 'hidden';
-            el.style.opacity = '0';
-        }
-
-        requestAnimationFrame(function(){
-            requestAnimationFrame(function(){
-                var target = document.querySelector(targetSelector);
-                if(!target){ if(clone.parentNode) clone.parentNode.removeChild(clone); return; }
-                var tr = target.getBoundingClientRect();
-                var tx = tr.left + tr.width / 2;
-                var ty = tr.top + tr.height / 2;
-                var dx = tx - (r.left + r.width / 2);
-                var dy = ty - (r.top + r.height / 2);
-                clone.style.transform = 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px) scale(0.6) rotate(15deg)';
-                clone.style.opacity = '0.3';
-            });
-        });
-
-        setTimeout(function(){
-            if(clone.parentNode) clone.parentNode.removeChild(clone);
-        }, duration + 50);
-    });
-}
-
-function _cardStrOnEl(el){
-    if(!el) return '';
-    return (el.dataset.cardStr || el.getAttribute('data-card-str') || el.textContent || '').trim();
-}
-
-function _snapshotFlyRects(elements){
-    return elements.map(function(el){
-        try { return rectObj(el.getBoundingClientRect()); }
-        catch(e) { return { left: 0, top: 0, width: 0, height: 0 }; }
-    });
-}
-
-function animateRoundEndSweep(sweep, onDone){
-    if(!sweep || !sweep.cards || !sweep.cards.length){ if(onDone) onDone(); return; }
-    var target=sweep.to_human_side ? '#player-cap' : '#bot-cap';
-    var els=Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
-    if(!els.length){ if(onDone) onDone(); return; }
-    var dur=Math.max(dealMs(520), 720);
-    var stag=Math.max(dealMs(110), 100);
-    els.forEach(function(el,i){
-        setTimeout(function(){ flyToPile([el], target, dur); }, i*stag);
-    });
-    setTimeout(function(){ if(onDone) onDone(); }, Math.max(0,(els.length-1)*stag)+dur+200);
-}
 
 function applyRoundOverPanel(st){
     var rop=document.getElementById('round-over-prompt');
     var ropScores=document.getElementById('rop-scores');
     if(rop) rop.style.display='flex';
+    // The button disables itself ("Starting\u2026") when pressed; without this reset
+    // a 1v1 match stuck after its second round (no page reload between rounds).
+    var ropNext=document.getElementById('rop-next-btn');
+    if(ropNext){ ropNext.disabled=false; ropNext.textContent='Next Round \u2192'; }
     if(ropScores) ropScores.textContent=(st.match_scores||['?','?']).join(' \u2013 ');
+    var ropRows=document.getElementById('rop-rows');
+    if(ropRows){
+        ropRows.textContent='';
+        (st.round_breakdown||[]).forEach(function(r){
+            var row=document.createElement('div'); row.className='nb-row';
+            [['nb-label',r.label],['nb-score',r.you],['nb-score nb-score-right',r.bot]].forEach(function(c,i){
+                var cell=document.createElement('span');
+                cell.className=c[0]+(i&&!c[1]?' zero':'');
+                cell.textContent=i?(c[1]>0?'+'+c[1]:(c[1]?c[1]:'\u2014')):c[1];
+                row.appendChild(cell);
+            });
+            ropRows.appendChild(row);
+        });
+        var fp=st.final_points||[0,0];
+        document.getElementById('rop-you').textContent=fp[0];
+        document.getElementById('rop-them').textContent=fp[1];
+        if(st.bot_name) document.getElementById('rop-opp').textContent=st.bot_name;
+    }
     var pCap=document.getElementById('player-cap');
     var bCap=document.getElementById('bot-cap');
     if(pCap) pCap.innerHTML=buildCapPile(st.human_captured_count);
@@ -1677,211 +1346,22 @@ function applyRoundOverPanel(st){
 }
 
 // ── Deal animation: cards fly one-by-one from the deck to each hand ────────
-function animateDeal(st, onDone, includeTableCards){
-    requestAnimationFrame(function(){
-        requestAnimationFrame(function(){
-            var o=getDeckFlyOrigin();
-            var deckX=o.x, deckY=o.y;
 
-            var botCards=Array.from(document.querySelectorAll('#bot-cards .card:not(.bot-capture-card)'));
-            var humanCards=Array.from(document.querySelectorAll('#hand-cards .card'));
-            var botPendingCard=document.querySelector('#bot-cards .bot-capture-card');
 
-            var seq=[];
-            if(includeTableCards){
-                var tableCards=Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
-                tableCards.forEach(function(el){ seq.push({el: el, isBot: false}); });
-            }
-            var maxLen=Math.max(botCards.length, humanCards.length);
-            for(var i=0; i<maxLen; i++){
-                if(botCards[i]) seq.push({el: botCards[i], isBot: true});
-                if(humanCards[i]) seq.push({el: humanCards[i], isBot: false});
-            }
-            if(botPendingCard) seq.push({el: botPendingCard, isBot: true, isPending: true});
-            if(!seq.length){
-                document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty), #hand-cards .hand-card, #bot-cards .card:not(.bot-capture-card)').forEach(function(c){ c.style.visibility = ''; });
-                if(onDone) onDone();
-                return;
-            }
-            if(botPendingCard) botPendingCard.style.visibility='hidden';
-
-            seq.forEach(function(item){ item.el.style.visibility='hidden'; });
-
-            seq.forEach(function(item, idx){
-                setTimeout(function(){
-                    var r=item.el.getBoundingClientRect();
-                    var clone=document.createElement('div');
-                    clone.className='card card-back';
-                    clone.style.position='fixed';
-                    clone.style.left=(deckX - r.width/2)+'px';
-                    clone.style.top=(deckY - r.height/2)+'px';
-                    clone.style.width=r.width+'px';
-                    clone.style.height=r.height+'px';
-                    clone.style.margin='0';
-                    clone.style.zIndex='999';
-                    clone.style.transition='transform '+dealMs(500)+'ms cubic-bezier(.25, .85, .35, 1)';
-                    clone.style.pointerEvents='none';
-                    clone.style.opacity='1';
-                    clone.style.boxShadow='0 6px 18px rgba(0,0,0,.5)';
-                    document.body.appendChild(clone);
-
-                    var tx=(r.left+r.width/2)-deckX;
-                    var ty=(r.top+r.height/2)-deckY;
-                    var rot=item.isBot?-8:8;
-
-                    requestAnimationFrame(function(){
-                        requestAnimationFrame(function(){
-                            clone.style.transform='translate('+tx.toFixed(1)+'px,'+ty.toFixed(1)+'px) rotate('+rot+'deg)';
-                        });
-                    });
-
-                    setTimeout(function(){
-                        if(clone.parentNode) clone.parentNode.removeChild(clone);
-                        item.el.style.visibility=item.isPending?'hidden':'visible';
-                    }, dealMs(500)+40);
-                }, idx * dealMs(250));
-            });
-            var lastEnd = seq.length ? (seq.length - 1) * dealMs(250) + dealMs(500) + 120 : 0;
-            setTimeout(function(){
-                if(onDone) onDone();
-            }, lastEnd);
-        });
-    });
-}
-
-function flyFromDeckToEl(el, delayMs, opts){
-    opts = opts || {};
-    var dur = opts.dur != null ? opts.dur : dealMs(520);
-    var rot = opts.rot != null ? opts.rot : 0;
-    setTimeout(function(){
-        if(!el || !el.parentNode) return;
-        var o = getDeckFlyOrigin();
-        var deckX = o.x, deckY = o.y;
-        var r=el.getBoundingClientRect();
-        el.style.visibility='hidden';
-        var clone=document.createElement('div');
-        clone.className='card card-back';
-        clone.style.cssText='position:fixed;left:'+(deckX-r.width/2)+'px;top:'+(deckY-r.height/2)+'px;width:'+r.width+'px;height:'+r.height+'px;margin:0;z-index:1000;transition:transform '+dur+'ms cubic-bezier(.25,.85,.35,1);pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.5);';
-        document.body.appendChild(clone);
-        var tx=(r.left+r.width/2)-deckX;
-        var ty=(r.top+r.height/2)-deckY;
-        requestAnimationFrame(function(){
-            requestAnimationFrame(function(){
-                clone.style.transform='translate('+tx.toFixed(1)+'px,'+ty.toFixed(1)+'px) rotate('+rot+'deg)';
-            });
-        });
-        setTimeout(function(){
-            if(clone.parentNode) clone.parentNode.removeChild(clone);
-            el.style.visibility='visible';
-        }, dur+40);
-    }, delayMs||0);
-}
-
+// Opening deal: shared, identical in every mode (static/js/chkobba-anim.js).
 function animateOpeningDealSequenced(st, kind, cutStr, onDone){
-    window.playCardDealStartSound();
-    var DUR=dealMs(520), STAG=dealMs(260), GAP=dealMs(160);
-    var humanCards=Array.from(document.querySelectorAll('#hand-cards .hand-card'));
-    var botCards=Array.from(document.querySelectorAll('#bot-cards .card:not(.bot-capture-card)'));
-    var tableCards=Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
-    function hideAll(els){ els.forEach(function(e){ if(e) e.style.visibility='hidden'; }); }
-    function showEl(e){ if(e) e.style.visibility='visible'; }
-    var lastEnd=0;
-    function plan(el, startT, opts){
-        flyFromDeckToEl(el, startT, opts);
-        lastEnd=Math.max(lastEnd, startT+DUR+80);
-    }
-    if(kind==='keep_cutter'){
-        hideAll(humanCards.concat(botCards).concat(tableCards));
-        showEl(humanCards[0]);
-        lastEnd=GAP+120;
-        var t=GAP;
-        plan(humanCards[1], t, {rot:8, dur:DUR});
-        t+=STAG+DUR;
-        plan(humanCards[2], t, {rot:8, dur:DUR});
-        t+=STAG+DUR+GAP;
-        for(var bi=0; bi<3; bi++){
-            plan(botCards[bi], t, {rot:-8, dur:DUR});
-            t+=STAG+DUR;
-        }
-        t+=GAP;
-        for(var ti=0; ti<tableCards.length; ti++){
-            plan(tableCards[ti], t, {rot:(ti%2?6:-6), dur:DUR});
-            t+=STAG+DUR;
-        }
-    } else if(kind==='discard_cutter'){
-        hideAll(humanCards.concat(botCards).concat(tableCards));
-        var cutT=null;
-        for(var ci=0; ci<tableCards.length; ci++){
-            if(tableCards[ci] && cutStr && tableCards[ci].dataset.cardStr===cutStr){ cutT=tableCards[ci]; break; }
-        }
-        if(cutT) showEl(cutT);
-        else if(tableCards[0]){ showEl(tableCards[0]); cutT=tableCards[0]; }
-        lastEnd=GAP+120;
-        var otherT=tableCards.filter(function(c){ return c!==cutT; });
-        var t2=GAP;
-        for(var oi=0; oi<otherT.length; oi++){
-            plan(otherT[oi], t2, {rot:(oi%2?5:-5), dur:DUR});
-            t2+=STAG+DUR;
-        }
-        t2+=GAP;
-        for(var hi=0; hi<humanCards.length; hi++){
-            plan(humanCards[hi], t2, {rot:8, dur:DUR});
-            t2+=STAG+DUR;
-        }
-        t2+=GAP;
-        for(var bj=0; bj<botCards.length; bj++){
-            plan(botCards[bj], t2, {rot:-8, dur:DUR});
-            t2+=STAG+DUR;
-        }
-    }
-    if(lastEnd<=0 && onDone) onDone();
-    else if(onDone) setTimeout(onDone, lastEnd);
+    return window.ChkAnim.animateOpeningDeal(kind, cutStr, onDone);
 }
 
 // ── Mid-round draw: animate cards from deck to hand by DOM index ────────
 function animateDrawCards(selector, indices){
-    if(!indices || !indices.length) return 0;
-    var o = getDeckFlyOrigin();
-    var deckX = o.x, deckY = o.y;
-    var lastEnd = 0;
-
-    var cards=document.querySelectorAll(selector);
-    indices.forEach(function(idx, order){
-        var cardEl=cards[idx];
-        if(!cardEl||cardEl.classList.contains('zone-empty')) return;
-        cardEl.style.visibility='hidden';
-        var r=cardEl.getBoundingClientRect();
-
-        var clone=document.createElement('div');
-        clone.className='card card-back';
-        clone.style.cssText='position:fixed;left:'+(deckX-r.width/2)+'px;top:'+(deckY-r.height/2)+'px;width:'+r.width+'px;height:'+r.height+'px;margin:0;z-index:999;transition:transform '+dealMs(500)+'ms cubic-bezier(.25,.85,.35,1);pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.5);';
-        document.body.appendChild(clone);
-
-        var tx=(r.left+r.width/2)-deckX;
-        var ty=(r.top+r.height/2)-deckY;
-        var landAt=dealMs(550)+order*dealMs(120)+40;
-        lastEnd=Math.max(lastEnd, landAt);
-
-        setTimeout(function(){
-            requestAnimationFrame(function(){
-                requestAnimationFrame(function(){
-                    clone.style.transform='translate('+tx.toFixed(1)+'px,'+ty.toFixed(1)+'px)';
-                });
-            });
-        }, order*dealMs(120));
-
-        setTimeout(function(){
-            if(clone.parentNode) clone.parentNode.removeChild(clone);
-            cardEl.style.visibility='visible';
-        }, landAt);
-    });
-    return lastEnd + 80;
+    return window.ChkAnim.drawCards(selector, indices);
 }
 
 // ── Shared bot capture animation (solo / bot replacement) ─────────────────
 var _botCaptureTimer = null;
 var _botAnimating = false;
-var CHKOBBA_ANIM_MS = 800;
+var CHKOBBA_ANIM_MS = window.ChkAnim.CHKOBBA_MS;
 
 function _finishBotCaptureSync(force){
     _botAnimating = false;
@@ -1964,11 +1444,40 @@ function _playStateForBotAnim(fallbackSt){
     return merged;
 }
 
+/** Make *bc* stand for *card*; a different card must be flipped afresh. */
+function _setBotPendingCard(bc, card){
+    if(!bc || !card || bc.getAttribute('data-pending-card') === card) return;
+    bc.setAttribute('data-pending-card', card);
+    bc.textContent = '';
+    bc.classList.remove('red-suit');
+    bc.classList.add('card-back');
+    delete bc.dataset.cardStr;
+    bc.dataset.revealed = '0';
+}
+
+/** A bot play-to-table that was already flipped is finished once it commits:
+    the table rebuild flies it in from where it sits. Re-stashing it would flip
+    it a second time and strand that copy in the bot's hand. */
+function _settleShownBotTrail(prevState){
+    if(!prevState || prevState.pending_bot_is_capture) return false;
+    var bc = document.querySelector('.bot-capture-card');
+    if(!bc || bc.dataset.revealed !== '1') return false;
+    if(bc.getAttribute('data-pending-card') !== prevState.pending_bot_played_card) return false;
+    _pendingBotSnap = takeSnap(bc, true);
+    _pendingPlayStash = null;
+    _botCaptureIntentStash = null;
+    _botRevealPipelineActive = false;
+    return true;
+}
+
 function _ensureBotPendingCardDom(st){
     st=_playStateForBotAnim(st);
     if(!st||!st.pending_bot_played_card) return document.querySelector('.bot-capture-card');
-    var bc=document.querySelector('.bot-capture-card');
-    if(bc) return bc;
+    var bc = document.querySelector('.bot-capture-card');
+    if(bc){
+        if(!_botCaptureFlyStarted) _setBotPendingCard(bc, st.pending_bot_played_card);
+        return bc;
+    }
     var bcZone=document.getElementById('bot-cards');
     if(!bcZone) return null;
     // buildBotHand subtracts 1 for the pending card, assuming bot_hand_count still
@@ -2075,7 +1584,6 @@ function animateBotCapture(st){
         var rects = _snapshotFlyRects(flyEls);
         var flyMs = pileFlyDurationMs(CAPTURE_FLY_BASE_MS, flyEls.length);
         function doAjaxFly(){
-            window.playCardCaptureSound();
             flyEls.forEach(function(e){ e.classList.add('capture-flash'); });
             flyToPile(flyEls, '#bot-cap', flyMs, rects);
             _botCaptureTimer = setTimeout(function(){
@@ -2202,7 +1710,6 @@ function runSocketCaptureFly(data){
 
     if(isMine){
         if(!_pendingCaptureEls || !_pendingCaptureEls.length) return;
-        window.playCardCaptureSound();
         var flyEls = _pendingCaptureEls.slice();
         var flyRects = (_pendingCaptureRects || []).slice();
         if(_pendingCaptureHandEl && _pendingCaptureHandRect){
@@ -2232,6 +1739,16 @@ function runSocketCaptureFly(data){
     }
 
     var bc = document.querySelector('.bot-capture-card');
+    var current = (_state && _state.has_pending_bot && _state.pending_bot_played_card) ||
+        (bc && bc.getAttribute('data-pending-card'));
+    if(current && data.played_card && data.played_card !== current) return;   // an earlier move
+    if(bc && bc.dataset.revealed !== '1' && !_botRevealPipelineActive){
+        // Nothing is flipping it: do so now, then run this capture.
+        _deferredSocketCapture = data;
+        _botRevealPipelineActive = true;
+        revealBotPendingCard(data.played_card, flushDeferredSocketCapture);
+        return;
+    }
     if(!bc || bc.dataset.revealed !== '1'){
         // Card not revealed yet — park the capture; the reveal's completion path
         // re-drives it. (A faster watchdog recovers if that ever fails.)
@@ -2246,7 +1763,6 @@ function runSocketCaptureFly(data){
 
     _botAnimating = true;
     _botCaptureFlyStarted = true;
-    window.playCardCaptureSound();
     var captureData = mergeBotCaptureEvent(data, _stashForBotCapture(_state));
 
     function doFly(){
@@ -2303,18 +1819,6 @@ function updateTurnAnnounce(st, human, oppName){
     }
 }
 
-function takeSnap(fromEl,isBot){
-    var snap={played:null,bot:null,table:{}};
-    if(fromEl){
-        var r=rectObj(fromEl.getBoundingClientRect());
-        if(isBot) snap.bot=r; else snap.played=r;
-    }
-    var tc=document.getElementById('table-cards');
-    if(tc) tc.querySelectorAll('.table-card:not(.table-slot-empty)').forEach(function(el){
-        var cs=el.dataset.cardStr; if(cs) snap.table[cs]=rectObj(el.getBoundingClientRect());
-    });
-    return snap;
-}
 
 function _escapeCutHtmlPlay(s){
     var d=document.createElement('div'); d.textContent=s||''; return d.innerHTML;
@@ -2344,7 +1848,7 @@ function updateCutOverlayPlay(st){
 function bindCutChoiceButtonsPlay(){
     function send(keep){
         if(window.Game&&window.Game.socket&&window.Game.socket.connected&&_state&&_state.room_id){
-            window.Game.socket.emit('cut_choice',{room_id:_state.room_id,keep:keep});
+            window.Game.socket.emit('cut_choice',{room_id:_state.room_id,keep:keep,turn_key:window.Game.turnKey||undefined});
             return;
         }
         var fd=new FormData();
@@ -2398,9 +1902,16 @@ function syncOpponentAvatarUI(st){
     if(tableOppName) tableOppName.textContent=name;
 }
 
+var _roundEndWaits = 0;
 function applyState(st,snap,prevStateOverride){
     try {
+    if(_oppMove) return;   // applied when the opponent's animation ends
     if(!st||st.show_start_screen){window.location.href='/';return;}
+    if((st.round_over || st.match_over) && (_botAnimating || _botCaptureFlyPending) && _roundEndWaits < 30){
+        _roundEndWaits++;
+        setTimeout(function(){ applyState(st, snap); }, 150);
+        return;
+    }
     if(st.match_over){window.location.reload();return;}
     // Hide round-over prompt if next round started
     if(!st.round_over){
@@ -2447,10 +1958,12 @@ function applyState(st,snap,prevStateOverride){
         return;
     }
 
-    // Detect bot move committed (prevStateOverride: socket setState already updated _state).
+    // A play-to-table already flipped needs nothing more once it commits.
+    var settled = !st.has_pending_bot && _settleShownBotTrail(prevStateOverride);
+    // Detect bot move committed (the socket client has already updated _state).
     if(!_botMoveCommitted && !st.has_pending_bot && prevStateOverride && prevStateOverride.has_pending_bot){
         _botMoveCommitted = true;
-        _augmentBotAnimStashFromPrev(prevStateOverride);
+        if(!settled) _augmentBotAnimStashFromPrev(prevStateOverride);
     }
 
     // Bot hand re-dealt (opening / mid-round refill) → previous bot move is over.
@@ -2782,49 +2295,107 @@ function applyState(st,snap,prevStateOverride){
     } catch(e) { console.warn('applyState', e); }
 }
 
-function animateOpponentReveal(playedCard){
-    var zone = document.querySelector('.opp-zone');
-    var host = document.getElementById('bot-cards');
-    if(!zone || !host || !playedCard) return;
+// ── 1v1 opponent move: flip at their hand, then play or capture ─────────
+// While this runs, snapshots are held back (they only update _state) so the
+// table still shows the cards being taken; the latest one is applied at the end.
+var _oppMove=false;
+function animateOpponentMove(data){
+    var before=_state;
+    var played=data && (data.played_card || data.card);
+    if(!before || !played || _oppMove) return;
+    _oppMove=true;
+    var isCapture=!!(data.captured && data.captured.length);
+    var temp=null, done=false, waited=0;
+    var watchdog=setTimeout(finish, 5000);
+    function finish(){
+        if(done) return;
+        done=true;
+        clearTimeout(watchdog);
+        if(temp && temp.parentNode) temp.parentNode.removeChild(temp);
+        _clearOppRevealOverlay();
+        _oppMove=false;
+        if(_state) applyState(_state,null);
+    }
+    function start(){
+        if(done) return;
+        // Let a deal or our own capture finish first.
+        if((_isDealing || _botAnimating) && waited<40){
+            waited++; setTimeout(start,80); return;
+        }
+        var tc=document.getElementById('table-cards');
+        var zone=document.querySelector('.opp-zone');
+        var host=document.getElementById('bot-cards');
+        if(!tc || !zone || !host){ finish(); return; }
+        if(waited){
+            tc.innerHTML=buildTable(before.table_slots,false,null,null);
+            tc.querySelectorAll('.table-card:not(.table-slot-empty)').forEach(enhance);
+            scatterAndFlip(tc,null);
+        }
+        var backs=host.querySelectorAll('.card-back');
+        var anchor=backs.length ? backs[backs.length-1] : host;
+        var ar=anchor.getBoundingClientRect(), zr=zone.getBoundingClientRect();
 
-    var anchor = host.querySelector('.card-back') || host;
-    var ar = anchor.getBoundingClientRect();
-    var zr = zone.getBoundingClientRect();
-
-    var reveal = document.createElement('div');
-    reveal.className = 'opp-reveal-card';
-    reveal.style.left = (ar.left - zr.left + ar.width / 2) + 'px';
-    reveal.style.top = (ar.top - zr.top + ar.height / 2) + 'px';
-    reveal.style.setProperty('--flip-ms', BOT_REVEAL_FLIP_MS + 'ms');
-
-    var inner = document.createElement('div');
-    inner.className = 'opp-reveal-inner';
-    var front = document.createElement('div');
-    front.className = 'card-back opp-reveal-face opp-reveal-front';
-    var back = document.createElement('div');
-    back.className = 'card opp-reveal-face opp-reveal-back' + (isRed(playedCard) ? ' red-suit' : '');
-    back.textContent = playedCard;
-    enhance(back);
-    inner.appendChild(front);
-    inner.appendChild(back);
-    reveal.appendChild(inner);
-    zone.appendChild(reveal);
-
-    // Begin at the small hand-card size and grow to full table size during the flip.
-    var fullW = reveal.offsetWidth || ar.width;
-    var startScale = (fullW > 0 && ar.width > 0) ? Math.min(1, ar.width / fullW) : 1;
-    inner.style.setProperty('--start-scale', startScale.toFixed(3));
-
-    // Flip from back to face in one motion.
-    requestAnimationFrame(function(){
-        window.playCardPlaySound();
-        reveal.classList.add('flipping');
-    });
-
-    // Cleanup shortly before authoritative snapshot lands.
-    setTimeout(function(){
-        if(reveal && reveal.parentNode) reveal.parentNode.removeChild(reveal);
-    }, BOT_REVEAL_FLIP_MS + BOT_REVEAL_SETTLE_MS + BOT_REVEAL_WATCHDOG_MS);
+        var reveal=document.createElement('div');
+        reveal.className='opp-reveal-card';
+        reveal.style.left=(ar.left-zr.left+ar.width/2)+'px';
+        reveal.style.top=(ar.top-zr.top+ar.height/2)+'px';
+        reveal.style.setProperty('--flip-ms', BOT_REVEAL_FLIP_MS+'ms');
+        var inner=document.createElement('div'); inner.className='opp-reveal-inner';
+        var front=document.createElement('div'); front.className='card-back opp-reveal-face opp-reveal-front';
+        var face=document.createElement('div');
+        face.className='card opp-reveal-face opp-reveal-back'+(isRed(played)?' red-suit':'');
+        face.textContent=played; enhance(face);
+        inner.appendChild(front); inner.appendChild(face); reveal.appendChild(inner);
+        zone.appendChild(reveal);
+        var fullW=reveal.offsetWidth || ar.width;
+        inner.style.setProperty('--start-scale', Math.min(1, ar.width/fullW || 1).toFixed(3));
+        if(backs.length) anchor.style.visibility='hidden';
+        requestAnimationFrame(function(){
+            requestAnimationFrame(function(){
+                window.playCardPlaySound();
+                reveal.classList.add('flipping');
+            });
+        });
+        setTimeout(function(){ move(reveal); }, BOT_REVEAL_FLIP_MS+OPP_CAPTURE_REVEAL_MS);
+    }
+    function move(reveal){
+        if(done) return;
+        var r=reveal.getBoundingClientRect();
+        temp=document.createElement('div');
+        temp.className='card'+(isRed(played)?' red-suit':'');
+        temp.textContent=played; enhance(temp);
+        temp.style.cssText='position:fixed;left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+
+            'px;height:'+r.height+'px;margin:0;z-index:998;';
+        document.body.appendChild(temp);
+        if(reveal.parentNode) reveal.parentNode.removeChild(reveal);
+        var tc=document.getElementById('table-cards');
+        if(isCapture){
+            var taken=Array.from(tc.querySelectorAll('.table-card:not(.table-slot-empty)')).filter(function(el){
+                return data.is_chkobba || data.captured.indexOf(_cardStrOnEl(el))>=0;
+            });
+            var fly=function(){
+                if(done) return;
+                var els=taken.concat([temp]);
+                var ms=pileFlyDurationMs(CAPTURE_FLY_BASE_MS, els.length);
+                flyToPile(els,'#bot-cap',ms,_snapshotFlyRects(els));
+                setTimeout(finish, ms+CAPTURE_SYNC_PAD_MS);
+            };
+            if(data.is_chkobba && window.chkobbaAnimation){
+                taken.forEach(function(e){ e.classList.add('chkobba-glow'); });
+                window.chkobbaAnimation(document.querySelector('.felt')||document.body, fly);
+            } else fly();
+        } else {
+            var snap=takeSnap(temp,true);
+            var slots=(before.table_slots||[]).map(function(x){ return {card:x.card, table_index:x.table_index}; });
+            _placeOptimistic(slots, played);
+            temp.parentNode.removeChild(temp);
+            tc.innerHTML=buildTable(slots,false,played,'bot');
+            tc.querySelectorAll('.table-card:not(.table-slot-empty)').forEach(enhance);
+            scatterAndFlip(tc,snap);
+            setTimeout(finish, window.ChkAnim.PLAY_MS+80);
+        }
+    }
+    start();
 }
 
 function scheduleBotTurn(st){
@@ -2833,7 +2404,7 @@ function scheduleBotTurn(st){
 }
 
 // ── playCard ──────────────────────────────────────────────────────────────
-function playCard(handIdx,tableIdxs,handEl,tableEls,isCapture,isChk){
+function playCard(handIdx,tableIdxs,handEl,tableEls,isCapture,isChk,fromServer){
     if(!_canHumanPlay()) return;
 
     var resolved = _resolveHandPlay(handIdx, handEl);
@@ -2886,20 +2457,20 @@ function playCard(handIdx,tableIdxs,handEl,tableEls,isCapture,isChk){
         var felt=document.querySelector('.felt');
         window.chkobbaAnimation(felt||document.body,function(){});
     } else if(isCapture && !_useSocket()){
-        window.playCardCaptureSound();
+        window.playCardPlaySound();   // pickup tick; impact fires at the pile
     } else if(!isCapture){
         window.playCardPlaySound();
     }
     if(window.Game&&window.Game.socket&&window.Game.socket.connected&&_state){
         var playedCard=window.cardStrToData(playedCardStr);
         _busy=true; showSync();
-        window.Game.playCard(playedCard,captureData);
+        if(!fromServer) window.Game.playCard(playedCard,captureData);
         if(isCapture){
             if(isChk){
                 /* busy cleared on state_snapshot */
             } else {
-                if(handEl && handEl.parentNode) handEl.parentNode.removeChild(handEl);
-                /* capture fly driven by cards_captured event */
+                if(handEl) handEl.classList.add('is-played');
+                /* capture fly (driven by cards_captured) lifts it from here */
             }
         } else {
             if(handEl && handEl.parentNode) handEl.parentNode.removeChild(handEl);
@@ -2911,11 +2482,31 @@ function playCard(handIdx,tableIdxs,handEl,tableEls,isCapture,isChk){
     applyState(pred,snap);
 }
 
+// ── autoPlay: the turn clock ran out and the server played for us ─────────
+function autoPlay(data){
+    _clearSelectionUI();
+    if(!_canHumanPlay()) return;   // the snapshot that follows repaints anyway
+    var handEl=Array.from(document.querySelectorAll('#hand-cards .hand-card')).filter(function(c){
+        return _cardStrFromHandEl(c)===data.card;
+    })[0];
+    if(!handEl) return;
+    var captured=data.captured||[];
+    var tableIdxs=(_state.table_slots||[]).filter(function(s){ return s && captured.indexOf(s.card)>=0; })
+        .map(function(s){ return s.table_index; });
+    var tableEls=Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)')).filter(function(c){
+        return tableIdxs.indexOf(parseInt(c.dataset.tableIndex,10))>=0;
+    });
+    tableEls.forEach(function(c){ c.classList.add('selected'); });
+    playCard(_resolveHandPlay(handEl.dataset.handIndex,handEl).index,tableIdxs,handEl,tableEls,
+             captured.length>0,!!data.is_chkobba,true);
+}
+
 // ── attachListeners (wired once; reads live _state.capture_map) ───────────
 var _selHand=null, _selHandEl=null, _selTable=new Set(), _valid=false, _inputWired=false;
 
 function _clearSelectionUI(){
     _selHand=null; _selHandEl=null; _selTable.clear(); _valid=false;
+    window.ChkCapture.hide();
     document.querySelectorAll('#hand-cards .card.selectable').forEach(function(c){
         c.classList.remove('selected'); c.style.opacity=''; c.style.pointerEvents='';
     });
@@ -2947,7 +2538,7 @@ function attachListeners(_captureMapIgnored){
     }
     function reset(){
         _selHand=null; _selHandEl=null; _selTable.clear(); _valid=false;
-        clearHL(); tip('');
+        clearHL(); window.ChkCapture.hide(); tip('');
     }
     function highlight(opts){
         var all=new Set();
@@ -2967,7 +2558,8 @@ function attachListeners(_captureMapIgnored){
         var arr=Array.from(_selTable);
         _valid=Boolean(findMatch(_selHand,arr));
         if(_valid) tip(arr.length===0?'Playing to the table…':'Valid capture — tap a highlighted card');
-        else      tip(arr.length===0?'Tap a table card to capture':'Invalid selection — try again');
+        else      tip(arr.length===0?'Choose what to take':'Now tap the rest of that group');
+        window.ChkCapture.narrow(arr);
     }
 
     var hc=document.getElementById('hand-cards');
@@ -2984,7 +2576,32 @@ function attachListeners(_captureMapIgnored){
             playCard(parseInt(idx,10),[],card,null,false,false);
             return;
         }
-        highlight(opts); tip('Tap a table card to capture'); refresh();
+        if(opts.length===1){
+            // Single forced capture → play immediately (unified with 2v2:
+            // capture is mandatory, so one option means zero real choice).
+            opts[0].table_indices.forEach(function(ti){ _selTable.add(ti); });
+            var selT=[];
+            document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').forEach(function(c){
+                if(_selTable.has(parseInt(c.dataset.tableIndex,10))){ c.classList.add('selected'); selT.push(c); }
+            });
+            var allNE=document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').length;
+            var isChk=selT.length>0&&selT.length===allNE;
+            _valid=true; tip('Playing move…');
+            playCard(parseInt(idx,10),Array.from(_selTable),card,selT,true,isChk);
+            return;
+        }
+        highlight(opts);
+        window.ChkCapture.show(opts, function(o){
+            if(!_canHumanPlay()) return;
+            _selTable=new Set(o.table_indices);
+            var selT=Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)')).filter(function(c){
+                var on=_selTable.has(parseInt(c.dataset.tableIndex,10)); c.classList.toggle('selected',on); return on;
+            });
+            var allNE=document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').length;
+            tip('Playing move…');
+            playCard(parseInt(_selHand,10),o.table_indices.slice(),_selHandEl,selT,true,selT.length===allNE);
+        });
+        refresh();
     });
     if(tc) tc.addEventListener('click',function(e){
         if(!_canHumanPlay()) return;
@@ -2997,7 +2614,7 @@ function attachListeners(_captureMapIgnored){
         else{_selTable.add(idx);card.classList.add('selected');}
         refresh();
         if(_valid){
-            tip('Playing move…');
+            window.ChkCapture.hide(); tip('Playing move…');
             var selT=Array.from(document.querySelectorAll('#table-cards .card.selectable')).filter(function(c){return c.classList.contains('selected');});
             var allNE=Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
             var isChk=selT.length>0&&selT.length===allNE.length;
@@ -3013,7 +2630,7 @@ function attachListeners(_captureMapIgnored){
     if(!ps||ps.round_over||ps.match_over) return;
 
     var wrap=document.getElementById('game-board-wrap');
-    if(wrap) wrap.classList.remove('hidden');
+    if(wrap && ps.game_active) wrap.classList.remove('hidden');
 
     var openDeal = ps.game_active && ps.human_hand && ps.human_hand.length > 0 && (ps.bot_hand_count || 0) > 0;
     var oppOpensFirstInit = (ps.opp_first_js_deal === true)
@@ -3048,7 +2665,7 @@ function attachListeners(_captureMapIgnored){
         })();
         (function(){
             var _hc=document.getElementById('hand-cards'), _bc=document.getElementById('bot-cards');
-            if(_hc) _hc.querySelectorAll('.hand-card').forEach(enhance);
+            if(_hc){ _hc.querySelectorAll('.hand-card').forEach(enhance); _CA.fanHand(_hc); }
             if(_bc) _bc.querySelectorAll('.card').forEach(enhance);
         })();
     }
@@ -3110,6 +2727,8 @@ window._gameEngine={
     clearPlayBusy:clearPlayBusy,
     runSocketCaptureFly:runSocketCaptureFly,
     queueBotCaptureEvent:queueBotCaptureEvent,
+    animateOpponentMove:animateOpponentMove,
+    autoPlay:autoPlay,
     isDealing:function(){ return _isDealing; },
     isBotAnimating:function(){ return _botAnimating; },
     isBotRevealPipelineActive:function(){ return _botRevealPipelineActive; },
@@ -3203,28 +2822,30 @@ document.addEventListener('DOMContentLoaded', function(){
         var slotEl = document.getElementById('wp-1');
         if(slotEl){
             slotEl.classList.remove('waiting-player-empty');
-            var avInner = data.avatar_url
-                ? '<img class="avatar-img avatar-lg" src="'+data.avatar_url+'" alt="">'
-                : '<span class="avatar-dot avatar-lg" style="background:'+(data.avatar_color||'#888')+'">'
-                  + (data.avatar_initial || '?') + '</span>';
+            var avInner = waitingAvatarHtml(data);
             var avHtml = (data.guest_id && ps.game_mode === '1v1')
-                ? '<button type="button" class="opp-profile-trigger" data-guest-id="'+data.guest_id+'" title="View player profile">'+avInner+'</button>'
+                ? '<button type="button" class="opp-profile-trigger" data-guest-id="'+escHtml(data.guest_id)+'" title="View player profile">'+avInner+'</button>'
                 : avInner;
             slotEl.innerHTML =
                 avHtml
-                + '<span class="waiting-player-name">'+(data.display_name||'Opponent')+'</span>'
+                + '<span class="waiting-player-name">'+escHtml(data.display_name||'Opponent')+'</span>'
                 + '<span class="waiting-badge joined">joined</span>';
         }
         var msg = document.getElementById('waiting-status-msg');
         if(msg) msg.textContent = 'Both players joined \u2014 starting game\u2026';
     });
 
+    function escHtml(s){
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
     function waitingAvatarHtml(data){
         if(data.avatar_url){
-            return '<img class="avatar-img avatar-lg" src="'+data.avatar_url+'" alt="">';
+            return '<img class="avatar-img avatar-lg" src="'+escHtml(data.avatar_url)+'" alt="">';
         }
-        return '<span class="avatar-dot avatar-lg" style="background:'+(data.avatar_color||'#888')+'">'
-            + (data.avatar_initial || '?') + '</span>';
+        return '<span class="avatar-dot avatar-lg" style="background:'+escHtml(data.avatar_color||'#888')+'">'
+            + escHtml(data.avatar_initial || '?') + '</span>';
     }
 
     function refreshWaitingSlot(seat, data){
@@ -3236,11 +2857,11 @@ document.addEventListener('DOMContentLoaded', function(){
         var avInner = waitingAvatarHtml(data);
         var isOpp = ps.game_mode === '1v1' && data.guest_id && data.guest_id !== ps.guest_id;
         var avHtml = isOpp
-            ? '<button type="button" class="opp-profile-trigger" data-guest-id="'+data.guest_id+'" title="View player profile">'+avInner+'</button>'
+            ? '<button type="button" class="opp-profile-trigger" data-guest-id="'+escHtml(data.guest_id)+'" title="View player profile">'+avInner+'</button>'
             : avInner;
         slotEl.innerHTML =
             avHtml
-            + '<span class="waiting-player-name">'+name+'</span>'
+            + '<span class="waiting-player-name">'+escHtml(name)+'</span>'
             + '<span class="waiting-badge joined">joined</span>';
     }
 
@@ -3344,8 +2965,29 @@ document.addEventListener('DOMContentLoaded', function(){
             fetch('/api/rooms/' + ps.room_id + '/cancel', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({_csrf_token: CSRF}),
             }).then(function(r){ return r.json(); })
               .then(function(d){ window.location.href = d.redirect || '/lobby'; })
+              .catch(function(){ window.location.href = '/lobby'; });
+        });
+    })();
+
+    // ── Nobody coming? Close this room and play a bot (a bot game, not online) ──
+    (function(){
+        var btn = document.getElementById('bot-instead-btn');
+        if(!btn) return;
+        function post(url, body){
+            return fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(Object.assign({_csrf_token: CSRF}, body || {}))})
+                .then(function(r){ return r.json(); });
+        }
+        btn.addEventListener('click', function(){
+            var ws = document.getElementById('waiting-screen');
+            btn.disabled = true;
+            btn.textContent = 'Starting…';
+            post('/api/rooms/' + ps.room_id + '/cancel')
+              .then(function(){ return post('/api/rooms/create-bot', {target_score: +(ws && ws.dataset.targetScore) || 11}); })
+              .then(function(d){ window.location.href = d.room_id ? '/play/' + d.room_id : '/lobby'; })
               .catch(function(){ window.location.href = '/lobby'; });
         });
     })();
@@ -3364,6 +3006,125 @@ document.addEventListener('DOMContentLoaded', function(){
         }, 1000);
     })();
 
+    // ── Side panels: this match, and table talk when a person is opposite ──
+    (function(){
+        var P = window.ChkPanels;
+        if(!P.init()) return;
+        var root = document.getElementById('side-panels');
+        var muteBtn = document.getElementById('qc-mute');
+        var muted = false;
+        try { muted = localStorage.getItem('chk_qc_muted') === '1'; } catch(e){}
+
+        function engineState(){
+            var engine = window._gameEngine;
+            return (engine && engine.getState) ? engine.getState() : null;
+        }
+        function oppName(){ var st = engineState(); return (st && st.bot_name) || 'Opponent'; }
+        function isMine(seat){
+            var st = engineState();
+            return seat === ((st && st.my_seat != null) ? st.my_seat : ps.my_seat);
+        }
+        function who(seat){ return isMine(seat) ? 'You' : oppName(); }
+
+        function stats(st){
+            if(!st || !st.match_scores) return;
+            P.stats({
+                scores: st.match_scores,
+                target: st.target_score || document.getElementById('waiting-screen').dataset.targetScore,
+                opp: st.bot_name || 'Opponent',
+                cards: [st.human_captured_count, st.bot_captured_count],
+                chkobbas: [st.human_chkobbas, st.bot_chkobbas]
+            });
+        }
+        stats(ps);
+        if(!ps.round_over) P.seed(ps, ps.bot_name || 'Opponent');
+        window.Game.socket.on('state_snapshot', function(data){ stats(data); setTimeout(P.place, 60); });
+
+        // A bot's card is still face down when its event arrives: list it after the reveal.
+        function report(d, action){
+            var mine = isMine(d.seat), st = engineState();
+            var wait = (!mine && st && st.game_mode !== '1v1') ? 1400 : 0;
+            var name = who(d.seat);
+            setTimeout(function(){ P.move(name, action, mine); }, wait);
+        }
+        window.Game.socket.on('card_played', function(d){ report(d, { played: d.card }); });
+        window.Game.socket.on('cards_captured', function(d){
+            report(d, { played: d.played_card, captured: d.captured, chkobba: d.is_chkobba });
+        });
+
+        if(!muteBtn) return;   // no talk against a bot
+        function paintMute(){
+            muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+            muteBtn.textContent = muted ? 'Opponent muted \u2014 tap to unmute' : 'Mute opponent';
+        }
+        paintMute();
+        muteBtn.addEventListener('click', function(){
+            muted = !muted;
+            try { localStorage.setItem('chk_qc_muted', muted ? '1' : '0'); } catch(e){}
+            paintMute();
+        });
+        root.addEventListener('click', function(e){
+            var item = e.target.closest('.qc-item');
+            if(!item || !window.Game.socket.connected) return;
+            window.Game.socket.emit('quick_chat', { room_id: ps.room_id, id: item.dataset.qc });
+            P.close();
+            // Matches the server's cooldown, so a tap is never silently lost.
+            var items = root.querySelectorAll('.qc-item');
+            items.forEach(function(b){ b.disabled = true; });
+            setTimeout(function(){ items.forEach(function(b){ b.disabled = false; }); }, 2600);
+        });
+        window.Game.on('quick_chat', function(data){
+            var mine = isMine(data.seat);
+            if(!mine && muted) return;
+            var source = root.querySelector('.qc-item[data-qc="' + data.id + '"]');
+            if(!source) return;
+            P.add('qc-log', who(data.seat), source.textContent.trim(), mine, source.classList.contains('qc-emoji'));
+        });
+    })();
+
+    // ── Turn clock (1v1) ─────────────────────────────────────────────────
+    var _turnIv = null;
+    function showTurnClock(turn){
+        var box = document.getElementById('turn-timer');
+        if(!box) return;
+        clearInterval(_turnIv);
+        window.Game.turnKey = turn ? (turn.key || null) : null;
+        if(!turn){ box.classList.add('idle'); return; }
+        var end = Date.now() + turn.remaining * 1000;
+        var label = document.getElementById('turn-timer-label');
+        var fill = document.getElementById('turn-timer-fill');
+        var engine = window._gameEngine;
+        var st = (engine && engine.getState) ? engine.getState() : null;
+        var who = turn.mine ? 'Your turn' : ((st && st.bot_name) || 'Opponent');
+        function tick(){
+            var left = Math.max(0, (end - Date.now()) / 1000);
+            label.textContent = who + ' \u00b7 ' + Math.ceil(Math.min(left, turn.total)) + 's';
+            fill.style.transform = 'scaleX(' + Math.min(1, left / turn.total) + ')';
+            box.classList.toggle('urgent', left <= 3);
+            if(left <= 0) clearInterval(_turnIv);
+        }
+        box.classList.toggle('mine', !!turn.mine);
+        box.classList.remove('idle');
+        tick();
+        _turnIv = setInterval(tick, 250);
+    }
+    showTurnClock(ps.turn);
+    window.Game.socket.on('state_snapshot', function(data){ showTurnClock(data && data.turn); });
+    window.Game.on('turn_timer', function(data){ showTurnClock(data && data.turn); });
+    window.Game.on('turn_timeout', function(data){
+        var engine = window._gameEngine;
+        var st = (engine && engine.getState) ? engine.getState() : null;
+        if(!st || !data) return;
+        showTurnClock(null);
+        var mine = data.seat === st.my_seat;
+        if(window.showCommentaryToast){
+            window.showCommentaryToast(mine
+                ? (data.kind === 'cut' ? 'Time\u2019s up \u2014 the cut was chosen for you' : 'Time\u2019s up \u2014 a card was played for you')
+                : (st.bot_name || 'Opponent') + ' ran out of time');
+        }
+        if(mine && data.kind === 'play') engine.autoPlay(data);
+    });
+
     // ── Opponent thinking hint ────────────────────────────────────────────
     window.Game.on('bot_thinking', function(){
         var engine = window._gameEngine;
@@ -3377,29 +3138,32 @@ document.addEventListener('DOMContentLoaded', function(){
 
     // ── Chkobba commentary ────────────────────────────────────────────────
     window.Game.on('card_played', function(data){
+        showTurnClock(null);
         var engine = window._gameEngine;
         var st = (engine && engine.getState) ? engine.getState() : null;
         if(!st || typeof data.seat !== 'number') return;
         if(data.seat === st.my_seat) return;
         if(st.game_mode === 'solo') return;
-        if(engine.isDealing && engine.isDealing()) return;
-        if(engine.isBotAnimating && engine.isBotAnimating()) return;
         if(engine.isBotRevealPipelineActive && engine.isBotRevealPipelineActive()) return;
         if(st.has_pending_bot) return;
         var host = document.getElementById('bot-cards');
         if(host && host.querySelector('.bot-capture-card')) return;
-        animateOpponentReveal(data.card || null);
+        engine.animateOpponentMove(data);
     });
 
     window.Game.on('cards_captured', function(data){
+        showTurnClock(null);
         var eng = window._gameEngine;
         if(!eng || !data || typeof data.seat !== 'number') return;
         var st = eng.getState ? eng.getState() : null;
         var mySeat = (st && st.my_seat != null) ? st.my_seat : 0;
         if(data.seat === mySeat){
             if(eng.runSocketCaptureFly) eng.runSocketCaptureFly(data);
+        } else if(st && st.game_mode !== 'solo' && !st.has_pending_bot &&
+                  !document.querySelector('.bot-capture-card')){
+            eng.animateOpponentMove(data);       // human opponent
         } else if(eng.queueBotCaptureEvent){
-            eng.queueBotCaptureEvent(data);
+            eng.queueBotCaptureEvent(data);      // bot: plays after its reveal
         }
     });
 
@@ -3412,6 +3176,7 @@ document.addEventListener('DOMContentLoaded', function(){
         var board   = document.querySelector('.board');
         var oppDot  = document.getElementById('opp-conn-dot');
         if(!banner) return;
+        showTurnClock(null);
 
         // Pause the game: disable card interactions.
         if(board)   board.classList.add('game-paused');
@@ -3567,12 +3332,12 @@ document.addEventListener('DOMContentLoaded', function(){
         copyBtn.addEventListener('click', function(){
             urlInput.select();
             navigator.clipboard.writeText(urlInput.value).catch(function(){});
-            copyBtn.textContent = '\u2713 Copied!';
+            var copyHtml = copyBtn.innerHTML; copyBtn.textContent = '\u2713 Copied!';
             copyBtn.style.background = 'rgba(46,160,67,.3)';
             copyBtn.style.borderColor = 'rgba(46,160,67,.5)';
             copyBtn.style.color = '#5ddc8a';
             setTimeout(function(){
-                copyBtn.textContent = '\uD83D\uDCCB Copy';
+                copyBtn.innerHTML = copyHtml;
                 copyBtn.style.background = '';
                 copyBtn.style.borderColor = '';
                 copyBtn.style.color = '';

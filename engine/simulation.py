@@ -4,10 +4,10 @@ from typing import List, Optional
 import random
 
 from engine.game_state import (
-    GameState, Move, Card, Suit, Rank,
-    create_initial_state
+    GameState, Move, create_initial_state
 )
 from engine.heuristic_bot import get_heuristic_move, get_greedy_move
+from engine.pimc_bot import get_pimc_move
 from engine.utils import card_to_str, format_hand, format_table
 
 HEURISTIC_AVAILABLE = True
@@ -88,6 +88,11 @@ def play_game(
             if not HEURISTIC_AVAILABLE:
                 raise ValueError("Greedy bot not available")
             return get_greedy_move
+
+        # PIMC bot, optionally with a difficulty suffix: "pimc", "pimc:hard", …
+        if player_type == "pimc" or player_type.startswith("pimc:"):
+            diff = player_type.split(":", 1)[1] if ":" in player_type else "medium"
+            return lambda s: get_pimc_move(s, difficulty=diff)
 
         raise ValueError(f"Unknown player type: {player_type}")
 

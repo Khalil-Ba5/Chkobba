@@ -18,6 +18,7 @@ Public surface
 from __future__ import annotations
 
 import hashlib
+import re
 
 
 def format_player_number(player_number: int) -> str:
@@ -46,13 +47,14 @@ def generate_display_name() -> str:
 # Avatar colour
 # ---------------------------------------------------------------------------
 
+# Every colour keeps white initials at 5:1 or better (WCAG AA).
 _AVATAR_PALETTE: list[str] = [
     "#c0392b",
-    "#d35400",
-    "#e6ac00",
-    "#27ae60",
-    "#16a085",
-    "#2980b9",
+    "#b34700",
+    "#8a6a00",
+    "#1e7d45",
+    "#0f7563",
+    "#236fa0",
     "#8e44ad",
     "#2c3e50",
 ]
@@ -75,6 +77,11 @@ _BLOCKED: frozenset[str] = frozenset({
 
 
 def is_clean(name: str) -> bool:
-    """Return True when *name* contains no blocked words (case-insensitive)."""
-    lower = name.lower()
-    return not any(w in lower for w in _BLOCKED)
+    """Return True when *name* is free of blocked words and HTML brackets.
+
+    Words are matched whole, so names like "Hassan" are allowed.
+    """
+    if "<" in name or ">" in name:
+        return False
+    words = re.findall(r"[a-z]+", name.lower())
+    return not any(w in _BLOCKED for w in words)

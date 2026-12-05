@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Chkobba — 2 vs 2</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='%231c1008' stroke='%23d4af37' stroke-width='2'/%3E%3Cpath d='M16 5l2.6 3.8L16 12.6l-2.6-3.8z' fill='%23c1272d'/%3E%3Ctext x='16' y='25.5' font-family='Georgia,serif' font-size='14' font-weight='bold' fill='%23d4af37' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ static_url('style.css') }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script src="{{ static_url('js/chkobba-anim.js') }}"></script>
+    <script src="{{ static_url('js/capture-picker.js') }}"></script>
+    <script src="{{ static_url('js/side-panels.js') }}"></script>
+    {% include 'partials/sound_urls.html' %}
+</head>
+<body class="session-game table-3d">
+{% from 'partials/icons.html' import icon %}
+{% from 'partials/player_avatar.html' import player_avatar %}
+
+
+<!-- ── Top bar ── -->
+<header class="hud team-bar">
+    {% include 'partials/hud_brand.html' %}
+    <span class="team-mode-tag">2 vs 2</span>
+    <div class="hud-spacer"></div>
+    {% if team_view.active %}
+    <div class="hud-scores team-scores">
+        <span class="hud-score you"><span class="hs-label">Us</span><span class="hs-val" id="score-us">{{ team_view.match_scores[0] }}</span></span>
+        <span class="hud-score bot"><span class="hs-label">Them</span><span class="hs-val" id="score-them">{{ team_view.match_scores[1] }}</span></span>
+        <span class="hud-score target"><span class="hs-label">to</span><span class="hs-val gold">{{ team_view.target }}</span></span>
+    </div>
+    <button class="hud-icon-btn" id="team-sound-btn" data-audio-toggle aria-label="Sound" title="Mute sounds">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
+    <form action="{{ url_for('team_restart') }}" method="post" class="inl">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button class="hud-btn" title="Abandon match and return to setup">Quit</button>
+    </form>
+    {% endif %}
+    {% include 'partials/hud_user_menu.html' %}
+</header>
+
+{% if not team_view.active %}
+<!-- ════════════════ SETUP SCREEN ════════════════ -->
+<main class="landing">
+    <div class="landing-glow"></div>
+    <div class="landing-content">
+        <div>
+            <h1 class="landing-title">2 vs 2</h1>
+            <p class="landing-sub">You &amp; Sahbi vs Salah &amp; Karim</p>
+        </div>
+        <div class="landing-box">
+            <form action="{{ url_for('team_start') }}" method="post">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <p class="landing-label">Play to</p>
+                <div class="target-opts">
+                    {% for score in target_scores %}
+                    <label class="target-opt">
+                        <input type="radio" name="target_score" value="{{ score }}" {% if loop.first %}checked{% endif %}>
+                        <span class="opt-val">{{ score }}</span>
+                        <span class="opt-pts">pts</span>
+                    </label>
+                    {% endfor %}
+                </div>
+                <p class="landing-label">Bot difficulty</p>
+                <div class="target-opts">
+                    <label class="target-opt"><input type="radio" name="bot_difficulty" value="easy"><span class="opt-val"><i class="diff-dot easy"></i></span><span class="opt-pts">easy</span></label>
+                    <label class="target-opt"><input type="radio" name="bot_difficulty" value="medium" checked><span class="opt-val"><i class="diff-dot medium"></i></span><span class="opt-pts">medium</span></label>
+                    <label class="target-opt"><input type="radio" name="bot_difficulty" value="hard"><span class="opt-val"><i class="diff-dot hard"></i></span><span class="opt-pts">hard</span></label>
+                </div>
+                <button class="btn-deal">Deal Cards</button>
+            </form>
+        </div>
+    </div>
+</main>
+
+{% else %}
+<!-- ════════════════ GAME BOARD ════════════════ -->
+<div class="board team-board" role="application" aria-label="Chkobba 2v2 table">
+    <div id="turn-announce" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <p class="selection-hint team-hint" id="team-hint" aria-live="polite"></p>
+
+    <!-- ── Partner across the table ── -->
+    <div class="team-row-top">
+        <div class="team-seat team-partner" id="seat-2" data-seat="2">
+            <div class="seat-head">
+                <span class="avatar-dot team-avatar ally" aria-hidden="true">S</span>
+                <span class="seat-titles">
+                    <span class="team-name team-ally">Sahbi</span>
+                    <span class="team-tag">your partner <span class="bot-tag">Bot</span></span>
+                </span>
+                <span class="seat-status" id="seat-status-2"></span>
+            </div>
+            <div class="seat-cards" id="seat-cards-2"></div>
+        </div>
+    </div>
+
+    <!-- ── Middle: left opponent | felt | right opponent ── -->
+    <div class="team-row-mid">
+        <div class="team-seat team-side team-side-left" id="seat-1" data-seat="1">
+            <span class="avatar-dot team-avatar opp" aria-hidden="true">S</span>
+            <span class="team-name team-opp">Salah</span> <span class="bot-tag">Bot</span>
+            <span class="seat-status" id="seat-status-1"></span>
+            <div class="seat-cards" id="seat-cards-1"></div>
+        </div>
+
+        <div class="felt team-felt">
+                <div class="felt-logo" aria-hidden="true"></div>
+            <div class="felt-cards" id="table-cards"></div>
+            <div class="deck-badge">
+                <div class="deck-stack" id="deck-stack" aria-hidden="true"></div>
+                <span class="deck-count" id="deck-count">0</span>
+            </div>
+        </div>
+
+        <div class="team-seat team-side team-side-right" id="seat-3" data-seat="3">
+            <span class="avatar-dot team-avatar opp" aria-hidden="true">K</span>
+            <span class="team-name team-opp">Karim</span> <span class="bot-tag">Bot</span>
+            <span class="seat-status" id="seat-status-3"></span>
+            <div class="seat-cards" id="seat-cards-3"></div>
+            <!-- Their captures, on the opponents' side of the table -->
+            <div class="cap-pile team-cap team-cap-them" id="team-cap-them" data-label="Them" title="Their captures"></div>
+        </div>
+    </div>
+
+    <!-- ── Your seat ── -->
+    <div class="zone player-zone team-you" id="seat-0">
+        <div class="zone-hand-row">
+            <div class="cap-pile team-cap" id="team-cap-us" data-label="Us" title="Our captures"></div>
+            <div class="zone-cards" id="hand-cards"></div>
+            <div class="zone-side zone-side-player">
+                <div class="zone-identity zone-identity-player">
+                    <div class="zone-avatar-inline human-avatar-slot">
+                        {{ player_avatar(avatar_initial|default('Y'), avatar_color|default('#1e7d45'), human_avatar_url|default(none), false, 'zone-avatar-sm') }}
+                    </div>
+                    <span class="zone-name player-name"><span>{{ display_name|default('You') }}</span></span>
+                    <span class="zone-status" id="your-status"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Last-move window (shared design with solo) -->
+<div class="last-move-window" id="last-move-window" style="display:none" aria-live="polite"></div>
+
+{% set sp_chat = false %}
+{% set sp_you = 'Us' %}
+{% set sp_them = 'Them' %}
+{% include 'partials/side_panels.html' %}
+
+<!-- ── Round over: the shared notebook scorecard ── -->
+<div class="notebook-overlay" id="team-round-over" style="display:none">
+    <div class="notebook-card">
+        <div class="nb-title">Scoring! — Chkobba</div>
+        <div class="nb-subtitle">round results · 2 vs 2</div>
+        <div class="nb-columns">
+            <span>Us</span>
+            <span class="nb-opp-col">Them</span>
+        </div>
+        <div id="team-breakdown"></div>
+        <div class="nb-divider"></div>
+        <div class="nb-total-row">
+            <span class="nb-total-label">Total</span>
+            <span class="nb-total-score" id="tro-us">0</span>
+            <span class="nb-total-score nb-total-right" id="tro-them">0</span>
+        </div>
+        <p class="nb-match" id="tro-match"></p>
+        <div class="nb-continue">
+            <button class="btn-stamp" id="team-next-round">Next Round →</button>
+        </div>
+    </div>
+</div>
+
+<!-- ── Match over: the same notebook page as a round ── -->
+<div class="notebook-overlay" id="team-match-over" style="display:none">
+    <div class="notebook-card">
+        <div class="nb-badge" id="tmo-icon"><span class="tmo-win">{{ icon('trophy', 40) }}</span><span class="tmo-lose">{{ icon('frown', 40) }}</span></div>
+        <div class="nb-title" id="tmo-title">Match Over</div>
+        <div class="nb-subtitle">match over · 2 vs 2</div>
+        <div class="nb-columns">
+            <span>Us</span>
+            <span class="nb-opp-col">Them</span>
+        </div>
+        <div id="tmo-breakdown"></div>
+        <div class="nb-divider"></div>
+        <div class="nb-total-row">
+            <span class="nb-total-label">Round total</span>
+            <span class="nb-total-score" id="tmo-us">0</span>
+            <span class="nb-total-score nb-total-right" id="tmo-them">0</span>
+        </div>
+        <p class="nb-final">Final score <b id="tmo-score">—</b></p>
+        <div class="nb-continue">
+            <form action="{{ url_for('team_restart') }}" method="post" class="inl">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <button class="btn-stamp">Play Again</button>
+            </form>
+            <a href="{{ url_for('index') }}" class="btn-stamp">Home</a>
+        </div>
+    </div>
+</div>
+
+<script type="application/json" id="team-state">{{ team_view | tojson | safe }}</script>
+<script>
+(function(){
+'use strict';
+var A = window.ChkAnim;
+var P = window.ChkPanels;
+P.init();
+var CSRF = (document.querySelector('meta[name="csrf-token"]')||{}).getAttribute('content')||'';
+var V = JSON.parse(document.getElementById('team-state').textContent);
+var busy = false;
+var selIdx = null, selSet = [];   // capture disambiguation state
+var PILE = { us: '#team-cap-us', them: '#team-cap-them' };
+var NAMES = V.names || {0:'You',1:'Salah',2:'Sahbi',3:'Karim'};
+
+/* All sounds go through the audio manager (static/js/audio.js): the
+   player's mute and volume apply, as in every mode. */
+function soundOn(){ return !window.ChkAudio.isMuted(); }
+function sfx(kind){ window.ChkAudio.play(window.ChkAudio.legacy(kind)); }
+
+/* ── Rendering (shared felt: stable column slots + FLIP, same as solo) ──── */
+// buildTable marks the just-played card as fly-from-bot; scatterAndFlip then
+// animates it from the snap position (we always snap the real source element,
+// so plays fly in from any of the four seats correctly).
+function renderTable(slots, sel, flyCard, snap){
+    var tc = document.getElementById('table-cards');
+    tc.innerHTML = A.buildTable(slots || [], sel, flyCard || null, flyCard ? 'bot' : null);
+    tc.querySelectorAll('.table-card:not(.table-slot-empty)').forEach(A.enhance);
+    if(!sel) tc.querySelectorAll('.table-card').forEach(function(c){ c.classList.remove('selectable'); });
+    A.scatterAndFlip(tc, snap || null);
+}
+
+/* ── Last-move window (shared design/CSS with solo) ────────────────────── */
+function _lmwCard(cardStr){
+    if(!cardStr || cardStr.length < 2) return '';
+    var suit = cardStr.slice(-1), rank = cardStr.slice(0, -1);
+    return '<div class="lmw-card'+(A.isRed(cardStr)?' red':'')+'">'+
+           '<span class="lmw-r">'+rank+'</span><span class="lmw-s">'+suit+'</span></div>';
+}
+var _lmwPrevKey = '', _lmwTimer = null;
+function renderLastMove(action){
+    var el = document.getElementById('last-move-window');
+    if(!el) return;
+    if(!action || !action.played || V.round_over || V.match_over){
+        if(_lmwTimer){ clearTimeout(_lmwTimer); _lmwTimer = null; }
+        el.style.display = 'none'; return;
+    }
+    // Only re-show on a genuinely new move (same dedup as solo).
+    var key = JSON.stringify(action);
+    if(key === _lmwPrevKey) return;
+    _lmwPrevKey = key;
+    var teamCls = (action.seat % 2 === 0) ? 'lmw-you' : 'lmw-bot';
+    var cap = (action.captured && action.captured.length)
+        ? '<div class="lmw-sep">captured</div><div class="lmw-cards lmw-cap">'+action.captured.map(_lmwCard).join('')+'</div>'
+        : '';
+    el.className = 'last-move-window ' + teamCls;
+    el.classList.remove('lmw-hide');
+    el.innerHTML = '<div class="lmw-head"><span class="lmw-who">'+(NAMES[action.seat]||'Player')+
+                   '</span> played</div><div class="lmw-cards">'+_lmwCard(action.played)+'</div>'+cap;
+    el.style.display = 'none';    // replay the pop-in
+    void el.offsetWidth;
+    el.style.display = '';
+    // Mobile: auto-hide after 2.5s so the corner stays clear (same as solo).
+    if(_lmwTimer){ clearTimeout(_lmwTimer); _lmwTimer = null; }
+    if(window.matchMedia && window.matchMedia('(max-width: 600px)').matches){
+        _lmwTimer = setTimeout(function(){
+            _lmwTimer = null;
+            el.classList.add('lmw-hide');
+            setTimeout(function(){
+                if(el.classList.contains('lmw-hide')){ el.style.display = 'none'; el.classList.remove('lmw-hide'); }
+            }, 320);
+        }, 2500);
+    }
+}
+function renderSeat(n, count){
+    var el = document.getElementById('seat-cards-'+n);
+    var h = '';
+    for(var i=0;i<count;i++) h += '<div class="card card-back"></div>';
+    el.innerHTML = h || '<span class="zone-empty">—</span>';
+}
+function renderPiles(){
+    var chk = V.team_chkobbas || [0, 0];
+    var us = document.getElementById('team-cap-us');
+    var them = document.getElementById('team-cap-them');
+    us.innerHTML = A.buildCapPile(V.team_captured[0]) +
+        (chk[0] ? '<span class="cap-chk">'+chk[0]+'✦</span>' : '');
+    them.innerHTML = A.buildCapPile(V.team_captured[1]) +
+        (chk[1] ? '<span class="cap-chk">'+chk[1]+'✦</span>' : '');
+    us.classList.toggle('has-cards', V.team_captured[0] > 0);
+    them.classList.toggle('has-cards', V.team_captured[1] > 0);
+    P.stats({ scores: V.match_scores, target: V.target,
+              cards: V.team_captured, chkobbas: chk });
+}
+function renderDeck(){
+    var n = V.deck || 0;
+    document.getElementById('deck-count').textContent = n;
+    var layers = n>=20?5:n>=12?4:n>=6?3:n>=2?2:n>=1?1:0;
+    var h=''; for(var i=0;i<layers;i++) h+='<div class="card card-back pile-card"></div>';
+    document.getElementById('deck-stack').innerHTML = h;
+}
+function renderHand(){
+    var hc = document.getElementById('hand-cards');
+    hc.innerHTML = A.buildHand(V.hand, V.your_turn && !busy);
+    hc.querySelectorAll('.hand-card').forEach(A.enhance);
+}
+function setHint(t){ document.getElementById('team-hint').textContent = t || ''; }
+function announce(t){ var el=document.getElementById('turn-announce'); if(el) el.textContent=t||''; }
+function setActiveSeat(seat, playing){
+    [0,1,2,3].forEach(function(n){
+        var el = document.getElementById('seat-'+n);
+        if(el) el.classList.toggle('seat-active', n === seat);
+        var st = document.getElementById('seat-status-'+n);
+        if(st) st.innerHTML = (n === seat && n !== 0)
+            ? '<span class="badge thinking">'+(playing ? 'Playing…' : 'Thinking…')+'</span>'
+            : '';
+    });
+    var ys = document.getElementById('your-status');
+    ys.innerHTML = (seat === 0 && V.your_turn && !busy) ? '<span class="badge your-turn-badge">Your turn</span>' : '';
+}
+function renderAll(){
+    renderHand();
+    renderTable(V.table_slots, V.your_turn && !busy, null, null);
+    [1,2,3].forEach(function(n){ renderSeat(n, V.counts[String(n)] || 0); });
+    renderPiles(); renderDeck();
+    renderLastMove(V.last_action);
+    document.getElementById('score-us').textContent = V.match_scores[0];
+    document.getElementById('score-them').textContent = V.match_scores[1];
+    setActiveSeat(V.current_seat);
+    if(V.match_over) showMatchOver();
+    else if(V.round_over) showRoundOver();
+    else if(V.your_turn){ setHint(''); announce('Your turn.'); }
+    else setHint((NAMES[V.current_seat]||'Bot') + ' is thinking…');
+}
+
+/* ── Bot reveal flip at a seat (reuses .opp-reveal-* CSS) ─────────────── */
+function revealAt(seatNo, cardStr){
+    return new Promise(function(resolve){
+        var zone = document.getElementById('seat-'+seatNo);
+        var anchor = zone.querySelector('.card-back') || zone;
+        var ar = anchor.getBoundingClientRect(), zr = zone.getBoundingClientRect();
+        zone.style.position = 'relative';
+        var reveal = document.createElement('div');
+        reveal.className = 'opp-reveal-card';
+        // Side seats: spill the flip toward the felt (never off-screen).
+        var cx, cy;
+        if(seatNo === 1){ cx = zr.width + 34; cy = ar.top - zr.top + ar.height/2; }
+        else if(seatNo === 3){ cx = -34; cy = ar.top - zr.top + ar.height/2; }
+        else { cx = ar.left - zr.left + ar.width/2; cy = ar.top - zr.top + ar.height/2 + 14; }
+        reveal.style.left = cx + 'px';
+        reveal.style.top  = cy + 'px';
+        reveal.style.setProperty('--flip-ms', A.BOT_REVEAL_FLIP_MS + 'ms');
+        var inner = document.createElement('div'); inner.className = 'opp-reveal-inner';
+        var front = document.createElement('div'); front.className = 'card-back opp-reveal-face opp-reveal-front';
+        var back  = document.createElement('div');
+        back.className = 'card opp-reveal-face opp-reveal-back' + (A.isRed(cardStr) ? ' red-suit' : '');
+        back.textContent = cardStr; A.enhance(back);
+        inner.appendChild(front); inner.appendChild(back); reveal.appendChild(inner); zone.appendChild(reveal);
+        var fullW = reveal.offsetWidth || ar.width;
+        inner.style.setProperty('--start-scale', Math.min(1, ar.width / fullW).toFixed(3));
+        requestAnimationFrame(function(){ sfx('play', .4); reveal.classList.add('flipping'); });
+        setTimeout(function(){ resolve(reveal); }, A.BOT_REVEAL_FLIP_MS + A.BOT_REVEAL_SETTLE_MS);
+    });
+}
+
+/* ── One event → animation (returns a promise) ────────────────────────── */
+function animateEvent(ev){
+    return new Promise(function(resolve){
+        var seat = ev.seat;
+        renderLastMove(ev.last_action);
+        setHint(seat === 0 ? '' : (NAMES[seat]||'Bot') + ' is playing…');
+        setActiveSeat(seat, true);
+        var isCapture = ev.captured && ev.captured.length;
+        var pileSel = (seat % 2 === 0) ? PILE.us : PILE.them;
+
+        // Sync authoritative post-move hand/seat counts, then continue.
+        function afterMove(){
+            V.hand = ev.your_hand; V.counts = ev.counts;
+            if(ev.dealt){
+                animateDealTeam().then(resolve);   // refills all four hands
+            } else {
+                [1,2,3].forEach(function(n){ renderSeat(n, V.counts[String(n)]||0); });
+                renderHand();
+                resolve();
+            }
+        }
+
+        function doCapture(sourceEl, sourceRect){
+            var tc = document.getElementById('table-cards');
+            var capEls = [];
+            ev.captured.forEach(function(cs){
+                tc.querySelectorAll('.table-card:not(.table-slot-empty)').forEach(function(el){
+                    if(A.cardStrOnEl(el) === cs && capEls.indexOf(el) < 0) capEls.push(el);
+                });
+            });
+            var temp = document.createElement('div');
+            temp.className = 'card' + (A.isRed(ev.played) ? ' red-suit' : '');
+            temp.textContent = ev.played; A.enhance(temp);
+            temp.style.cssText = 'position:fixed;left:'+sourceRect.left+'px;top:'+sourceRect.top+
+                'px;width:'+sourceRect.width+'px;height:'+sourceRect.height+'px;margin:0;z-index:998;';
+            document.body.appendChild(temp);
+            if(sourceEl && sourceEl.parentNode) sourceEl.parentNode.removeChild(sourceEl);
+
+            function fly(){
+                var flyEls = capEls.concat([temp]);
+                var rects = A.snapshotFlyRects(flyEls);
+                var flyMs = A.pileFlyDurationMs(A.CAPTURE_FLY_BASE_MS, flyEls.length);
+                A.flyToPile(flyEls, pileSel, flyMs, rects);
+                setTimeout(function(){
+                    if(temp.parentNode) temp.parentNode.removeChild(temp);
+                    renderTable(ev.table_slots, false, null, null);
+                    V.team_captured[seat % 2] += ev.captured.length + 1;
+                    if(ev.chkobba && V.team_chkobbas) V.team_chkobbas[seat % 2]++;
+                    renderPiles();
+                    afterMove();
+                }, flyMs + A.CAPTURE_SYNC_PAD_MS);
+            }
+
+            if(ev.chkobba){
+                // Same choreography as solo: gold glow on the swept cards, the
+                // full celebration (particles + banner + flash), then the fly.
+                capEls.forEach(function(el){ el.classList.add('chkobba-glow'); });
+                var felt = document.querySelector('.felt-cards') || document.querySelector('.felt');
+                setTimeout(function(){ A.chkobbaAnimation(felt || document.body, fly); }, 250);
+            } else {
+                capEls.forEach(function(el){ el.classList.add('capture-flash'); });
+                setTimeout(fly, A.OPP_CAPTURE_REVEAL_MS);
+            }
+        }
+
+        // Trail: snap the real source (any seat), rebuild slots, FLIP it in.
+        function doTrail(sourceEl){
+            var snap = A.takeSnap(sourceEl, true);
+            if(sourceEl && sourceEl.parentNode) sourceEl.parentNode.removeChild(sourceEl);
+            renderTable(ev.table_slots, false, ev.played, snap);
+            setTimeout(afterMove, A.PLAY_MS + 60);
+        }
+
+        if(seat === 0){
+            var hc = document.getElementById('hand-cards');
+            var el = null;
+            hc.querySelectorAll('.hand-card').forEach(function(c){ if(!el && A.cardStrOnEl(c) === ev.played) el = c; });
+            V.hand = V.hand.filter(function(c){ return c !== ev.played; });
+            sfx('play', .4);
+            if(isCapture){
+                var r = el ? el.getBoundingClientRect() : hc.getBoundingClientRect();
+                renderHand();
+                doCapture(el, r);
+            } else {
+                var snap0 = A.takeSnap(el, true);
+                renderHand();
+                renderTable(ev.table_slots, false, ev.played, snap0);
+                setTimeout(afterMove, A.PLAY_MS + 60);
+            }
+        } else {
+            revealAt(seat, ev.played).then(function(revealEl){
+                V.counts[String(seat)] = Math.max(0, (V.counts[String(seat)]||0) - 1);
+                renderSeat(seat, V.counts[String(seat)]);
+                var r = revealEl.getBoundingClientRect();
+                setTimeout(function(){
+                    if(isCapture) doCapture(revealEl, r);
+                    else doTrail(revealEl);
+                }, 220);
+            });
+        }
+    });
+}
+
+function animateEvents(events){
+    return events.reduce(function(p, ev){
+        return p.then(function(){ return animateEvent(ev); }).then(function(){
+            // Listed once the card has landed, so the list never spoils the reveal.
+            P.move(NAMES[ev.seat] || 'Bot', ev, ev.seat % 2 === 0);
+        });
+    }, Promise.resolve());
+}
+
+/* ── Deal animation for a fresh batch (all four seats) ────────────────── */
+// Same tempo/feel as the solo deal, ±8° by side.
+function _flyDealEls(items){ return A.dealItems(items); }   // shared deal (chkobba-anim.js)
+// The deal clip lasts ~0.65 s; a 12-card deal ~1.5 s. Play clips back to back
+// (not overlapping) so the sound lasts as long as the deal: one clip stopped
+// halfway, one per seat overlapped and sounded like twice the cards.
+var DEAL_CLIP_MS = 650;
+function _dealSounds(count){
+    if(!count) return;
+    var dur = (count - 1) * A.DEAL_STEP_MS + A.DEAL_FLY_MS;
+    var n = Math.max(1, Math.round(dur / DEAL_CLIP_MS));
+    for(var i = 0; i < n; i++){
+        (function(delay){ setTimeout(function(){ sfx('dealing_middle'); }, delay); })(Math.round(i * dur / n));
+    }
+}
+function _collectDealEls(includeTable){
+    var items = [];
+    if(includeTable){
+        document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').forEach(function(e){
+            items.push({ el: e, rot: 0 });
+        });
+    }
+    [1,2,3].forEach(function(n){
+        document.querySelectorAll('#seat-cards-'+n+' .card-back').forEach(function(e){
+            items.push({ el: e, rot: -8 });
+        });
+    });
+    document.querySelectorAll('#hand-cards .hand-card').forEach(function(e){
+        items.push({ el: e, rot: 8 });
+    });
+    return items;
+}
+function animateDealTeam(){
+    return new Promise(function(resolve){
+        renderHand(); [1,2,3].forEach(function(n){ renderSeat(n, V.counts[String(n)]||0); });
+        V.deck = Math.max(0, (V.deck||0) - 12);
+        renderDeck();
+        var items = _collectDealEls(false);
+        _dealSounds(items.length);
+        setTimeout(resolve, _flyDealEls(items));
+    });
+}
+
+/* ── Round / match panels (notebook scorecard, same design as solo) ────── */
+function _nbScore(v){
+    return v > 0 ? '+' + v : '—';
+}
+function showRoundOver(){
+    fillRound('team-breakdown', 'tro-us', 'tro-them');
+    document.getElementById('tro-match').textContent =
+        'Match running total: ' + V.match_scores[0] + ' – ' + V.match_scores[1];
+    document.getElementById('team-round-over').style.display = 'flex';
+}
+function fillRound(rowsId, usId, themId){
+    document.getElementById(rowsId).innerHTML = (V.round_breakdown||[]).map(function(r){
+        return '<div class="nb-row"><span class="nb-label">'+r.label+'</span>'+
+               '<span class="nb-score'+(r.us ? '' : ' zero')+'">'+_nbScore(r.us)+'</span>'+
+               '<span class="nb-score nb-score-right'+(r.them ? '' : ' zero')+'">'+_nbScore(r.them)+'</span></div>';
+    }).join('') || '';
+    var rp = V.round_points || [0,0];
+    document.getElementById(usId).textContent = rp[0];
+    document.getElementById(themId).textContent = rp[1];
+}
+var _celebrated = false;
+function showMatchOver(){
+    document.getElementById('team-round-over').style.display = 'none';
+    var win = V.match_winner === 0;
+    document.getElementById('team-match-over').classList.toggle('lose', !win);
+    document.getElementById('tmo-title').textContent = win ? 'Your team wins!' : 'Salah & Karim win';
+    document.getElementById('tmo-score').textContent = V.match_scores[0] + ' – ' + V.match_scores[1];
+    fillRound('tmo-breakdown', 'tmo-us', 'tmo-them');
+    document.getElementById('team-match-over').style.display = 'flex';
+    if(win && !_celebrated){ _celebrated = true; A.matchWinCelebration(); }
+}
+
+/* ── Networking ───────────────────────────────────────────────────────── */
+function post(url, fields){
+    var fd = new FormData();
+    fd.append('_csrf_token', CSRF);
+    for(var k in fields) fd.append(k, fields[k]);
+    return fetch(url, { method: 'POST', body: fd }).then(function(r){
+        return r.json().then(function(d){ if(!r.ok && !d.error) throw new Error('HTTP '+r.status); return d; });
+    });
+}
+
+function submitPlay(handIdx, tableIdxs){
+    if(busy) return;
+    busy = true; clearSelection();
+    renderHand();  // drop selectable state while busy
+    setHint('');
+    post('/api/team/play', { hand_index: handIdx, table_indices: JSON.stringify(tableIdxs || []) })
+        .then(function(d){
+            if(d.error){ setHint(d.error); busy = false; V = d.view || V; renderAll(); return; }
+            animateEvents(d.events).then(function(){
+                V = d.view; busy = false; renderAll();
+            });
+        })
+        .catch(function(){ setHint('Network error — try again.'); busy = false; renderAll(); });
+}
+
+document.getElementById('team-next-round').addEventListener('click', function(){
+    if(busy) return; busy = true;
+    post('/api/team/next_round', {}).then(function(d){
+        if(d.error){ busy = false; setHint(d.error); return; }
+        document.getElementById('team-round-over').style.display = 'none';
+        V = d.view_pre; renderAll();
+        animateDealTeamFresh().then(function(){
+            animateEvents(d.events).then(function(){ V = d.view; busy = false; renderAll(); });
+        });
+    }).catch(function(){ busy = false; });
+});
+
+// Fresh-round deal: table cards fly in too.
+function animateDealTeamFresh(){
+    return new Promise(function(resolve){
+        // Same short clips as the mid-round deal: the 4.6 s "deal_start" clip
+        // ran on for more than twice as long as this ~2 s deal.
+        var items = _collectDealEls(true);
+        _dealSounds(items.length);
+        setTimeout(resolve, _flyDealEls(items));
+    });
+}
+
+/* ── Input: same tap flow as solo (capture_map: {hand:[{table_indices,is_capture}]}) ── */
+function clearSelection(){
+    selIdx = null; selSet = [];
+    window.ChkCapture.hide();
+    document.querySelectorAll('#table-cards .table-card').forEach(function(el){
+        el.classList.remove('valid-capture', 'highlighted', 'selected');
+    });
+    document.querySelectorAll('#hand-cards .hand-card').forEach(function(el){
+        el.classList.remove('selected');
+    });
+}
+function _capOpts(idx){
+    var opts = (V.capture_map && V.capture_map[String(idx)]) || [];
+    return opts.filter(function(o){ return o.is_capture; });
+}
+function _sortJoin(a){ return a.slice().sort(function(x,y){ return x-y; }).join(','); }
+
+document.getElementById('hand-cards').addEventListener('click', function(e){
+    var el = e.target.closest('.hand-card');
+    if(!el || busy || !V.your_turn) return;
+    var idx = parseInt(el.dataset.handIndex, 10);
+    if(selIdx === idx){ clearSelection(); setHint(''); return; }
+    var caps = _capOpts(idx);
+    if(caps.length === 0){ submitPlay(idx, []); return; }        // capture impossible → trail
+    if(caps.length === 1){ submitPlay(idx, caps[0].table_indices); return; }  // forced → auto-play
+    // multiple capture sets: highlight and let the player choose which
+    clearSelection();
+    selIdx = idx; el.classList.add('selected');
+    var involved = {};
+    caps.forEach(function(o){ o.table_indices.forEach(function(ti){ involved[ti] = true; }); });
+    document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').forEach(function(t){
+        if(involved[parseInt(t.dataset.tableIndex, 10)]) t.classList.add('highlighted', 'valid-capture');
+    });
+    window.ChkCapture.show(caps, function(o){
+        if(!busy && V.your_turn) submitPlay(idx, o.table_indices);
+    });
+    setHint('Choose what to take.');
+});
+
+document.getElementById('table-cards').addEventListener('click', function(e){
+    var el = e.target.closest('.table-card');
+    if(!el || busy || selIdx === null) return;
+    if(!el.classList.contains('valid-capture')) return;
+    var ti = parseInt(el.dataset.tableIndex, 10);
+    var pos = selSet.indexOf(ti);
+    if(pos >= 0){ selSet.splice(pos, 1); el.classList.remove('selected'); }
+    else { selSet.push(ti); el.classList.add('selected'); }
+    window.ChkCapture.narrow(selSet);
+    var want = _sortJoin(selSet);
+    var caps = _capOpts(selIdx);
+    for(var i = 0; i < caps.length; i++){
+        if(_sortJoin(caps[i].table_indices) === want){ submitPlay(selIdx, caps[i].table_indices); return; }
+    }
+});
+
+/* ── Boot ─────────────────────────────────────────────────────────────── */
+// Fresh round (no moves yet) → animate the opening deal from the deck, same as
+// solo. The board builds and hides in one script task, so nothing flashes.
+if(V.moves_played === 0 && !V.round_over && !V.match_over){
+    busy = true;
+    renderAll();
+    animateDealTeamFresh().then(function(){
+        busy = false;
+        renderAll();
+    });
+} else {
+    renderAll();
+}
+})();
+</script>
+{% endif %}
+</body>
+</html>

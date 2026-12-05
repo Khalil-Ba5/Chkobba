@@ -1,0 +1,26 @@
+{# Columns, rows and total of a round, shared by the round and match scorecards. #}
+{% from 'partials/player_avatar.html' import player_avatar %}
+<div class="nb-columns">
+    <span>You</span>
+    <span class="nb-opp-col">
+        {% if bot_avatar_url %}{{ player_avatar('', '', bot_avatar_url, false, 'avatar-hs') }}{% endif %}
+        {{ bot_name }}
+    </span>
+</div>
+{% for row in round_breakdown %}
+<div class="nb-row">
+    <span class="nb-label">{{ row.label }}</span>
+    <span class="nb-score{% if row.you == 0 %} zero{% endif %}">
+        {{- '+' + row.you|string if row.you > 0 else ('—' if row.you == 0 else row.you|string) -}}
+    </span>
+    <span class="nb-score nb-score-right{% if row.bot == 0 %} zero{% endif %}">
+        {{- '+' + row.bot|string if row.bot > 0 else ('—' if row.bot == 0 else row.bot|string) -}}
+    </span>
+</div>
+{% endfor %}
+<div class="nb-divider"></div>
+<div class="nb-total-row">
+    <span class="nb-total-label">Round total</span>
+    <span class="nb-total-score">{{ final_points[0] if final_points else 0 }}</span>
+    <span class="nb-total-score nb-total-right">{{ final_points[1] if final_points else 0 }}</span>
+</div>
