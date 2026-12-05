@@ -663,7 +663,6 @@
   function _hayaCue(cx, cy) {
     _banner(window.ChkI18n.t('fx.haya'), 'fx-haya', cx, Math.max(40, cy), animMs(950));
     _sfx('haya');
-    setTimeout(function () { _sfx('haya_voice'); }, 90);
     haptic([15, 30, 15]);
   }
 
@@ -1129,7 +1128,6 @@
     if (!REDUCED_MOTION) _spawnParticles(cx, cy);
     _banner(window.ChkI18n.t('fx.chkobba'), 'fx-chkobba', cx, cy, CHKOBBA_TOTAL_MS);
     _sfx('chkobba');
-    setTimeout(function () { _sfx('chkobba_voice'); }, 120);
     haptic([25, 40, 25]);
     if (onComplete) setTimeout(onComplete, REDUCED_MOTION ? 120 : CHKOBBA_MS);
   }
