@@ -8,7 +8,9 @@ POST /__test/rig  {"room_id": "...", "hands": {"0": ["7♦", "3♣"], "1": [...]
     Moves the named cards into those hands and onto the table by swapping
     them with the cards there now, so the 40 cards stay the same set and every
     rule keeps working. Cards already captured cannot be moved. The table
-    becomes exactly the listed cards (the others go back to the deck). The
+    becomes exactly the listed cards (the others go back to the deck); the
+    deck keeps its size, so deals stay even (surplus cards go to the last
+    seat's captured pile, a shortfall comes back from a pile). The
     page then reloads (or emits request_resync) to see the new deal.
 """
 from __future__ import annotations
@@ -56,6 +58,7 @@ def rig_state(state, hands: dict[int, list[Card]], table: list[Card] | None) -> 
                 src[j], hand[i] = hand[i], src[j]
             else:
                 src.pop(j); hand.append(card)
+    deck_size = len(state.deck)
     if table is not None:
         for card in table:
             if card not in state.table_cards:
@@ -65,6 +68,14 @@ def rig_state(state, hands: dict[int, list[Card]], table: list[Card] | None) -> 
                 src.remove(card); state.table_cards.append(card)
         for card in [c for c in state.table_cards if c not in table]:
             state.table_cards.remove(card); state.deck.append(card)
+    # Deals give 3 cards each from the deck: a deck of another size would
+    # leave uneven hands at the end of the round. Park the surplus in a
+    # captured pile (or take cards back from one) to keep the size.
+    piles = [pl.captured_cards for pl in state.players]
+    while len(state.deck) > deck_size:
+        piles[-1].append(state.deck.pop())
+    while len(state.deck) < deck_size and any(piles):
+        state.deck.append(next(p for p in piles if p).pop())
 
 
 def register(app, game_manager_cls, store_getter) -> None:

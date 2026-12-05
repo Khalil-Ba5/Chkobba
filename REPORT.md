@@ -1,3 +1,156 @@
+# Card animations and online play: audit and fixes
+
+Branch `perf-robustness`. Numbers come from scripted runs on this machine
+(Windows 11, Chrome headless with the real GPU, local server). All test tools
+are listed in [How it was measured](#how-it-was-measured).
+
+<!-- SUMMARY -->
+
+## Decisions made without asking
+
+| Question | Decision |
+|---|---|
+| The spec names a `chkobba-game` and a `webapp-testing` skill. | Neither exists in this setup. The rules come from the engine code (`engine/`), which was not changed. The browser tests use a small Chrome DevTools Protocol harness (two or more real Chrome windows, CPU throttling, traces, screenshots). |
+| How to get a Chkobba or the 7aya on demand in browser tests. | A test-only route, `POST /__test/rig` ([ui/test_hooks.py](ui/test_hooks.py)). It is registered only when `CHKOBBA_TEST_HOOKS=1` and never in production (`RENDER=true`). It swaps cards between hands, table and deck, and keeps the 40 cards and the deck size, so deals stay even. |
+| "Online 2v2 rooms, 4 clients". | There are no online 2v2 rooms. 2v2 (`/team`) is one player with three bots over HTTP. The 2v2 page was audited for animations, but the network scenarios run on 1v1 rooms (2 clients). |
+| Load test against the deployed server. | Not done: it would load a shared production service. The load test runs locally. The deployed server is used only for a light latency sample. |
+| Server restart (scenario 8). | Games live in memory unless `REDIS_URL` is set. Production on Render has no persistent disk and no Redis, so a restart cannot keep a game whatever the code does. The page now ends the game cleanly with a clear message. With Redis (already supported) games survive. |
+| Only send what changed. | A 1v1 snapshot is about 2 KB. A delta protocol would save little and risk a lot. The snapshot stays the single source of truth; the fixes go into sequence numbers, duplicates and resyncs instead. |
+
+## Part 1: animation audit
+
+### Every card animation and where it lives
+
+All card motion is in one module, [ui/static/js/chkobba-anim.js](ui/static/js/chkobba-anim.js)
+(`window.ChkAnim`). Durations, easing and positions are constants there
+(`CAPTURE_TRAVEL_MS`, `PLAY_MS`, `DEAL_FLY_MS`, `BOT_REVEAL_FLIP_MS`, `CHKOBBA_TOTAL_MS`…).
+The pages only decide *when* to call them.
+
+| Animation | Shared function | Called from |
+|---|---|---|
+| Deal (new hand, opening deal, cut) | `animateDeal`, `animateOpeningDeal`, `dealItems`, `flyFromDeckToEl`, `drawCards`, `_landingFlip` | index.html (vs bot), play.html (online 1v1, friends room, bot room), team.html (`animateDealTeamFresh`) |
+| Play a card to the table, others make room | `scatterAndFlip` (FLIP), `_flyIn` | all three pages via `renderTable` / `applyState` |
+| Capture: card lands on its target, holds, both fly to the pile | `flyToPile` → `_captureFly` | all three pages (`runSocketCaptureFly`, team `animateEvent`) |
+| Chkobba (banner, felt flash, particles, sweep) | `chkobbaAnimation`, `_banner`, `_feltFlash` | all three pages |
+| 7aya (7♦ lifts, turns over, shine, label) | `_hayaFrames`, `_hayaCue` inside `_captureFly` | automatic in every capture of the 7♦ |
+| Opponent move (face-down card turns over, then plays or captures) | `revealCard`, `floatingCard` | index.html & play.html `revealBotPendingCard`; play.html `animateOpponentMove`; team.html `revealAt` / `animateEvent` |
+| End-of-round sweep (last capturer takes the table) | `animateRoundEndSweep` | index.html, play.html |
+| Hand closes the gap after a card leaves | `_watchHand` (FLIP) | all pages, automatic |
+
+**Duplicates found and removed (commit 2051eb8).** The opponent's card
+reveal existed in three versions: one in each page, with different
+flip sizes and hold times. In 2v2 a capture also waited an extra
+`OPP_CAPTURE_REVEAL_MS`. Now there is one `revealCard` + `floatingCard`, and
+online 1v1 and 2v2 use the same hold (`BOT_POST_REVEAL_CAPTURE_MS`) and the
+same Chkobba lead-in (`BOT_CHKOBBA_PRE_ANIM_MS`) as the bot game.
+
+### Baseline (before any change)
+
+Each run plays 16 turns per mode at each viewport and CPU setting. It rigs a
+Chkobba and a 7aya, and records every frame (requestAnimationFrame), the Long
+Tasks API and Long Animation Frames, plus a Chrome performance trace (saved
+as `.json.gz`). "Dropped" = frames missed against 60 fps while a card
+animation runs. "Steady" leaves out the first occurrence of each animation
+type, which pays one-time costs (GPU shader compiles, first layout).
+
+**All animations** (first occurrences included):
+
+| viewport | CPU | animations | mean fps | mean dropped | frames >100 ms | long tasks |
+|---|---|---|---|---|---|---|
+| 1920x1080 | 1x | 119 | 56.1 | 6.5% | 12 | 2 |
+| 1920x1080 | 4x | 137 | 53.1 | 11.5% | 20 | 47 |
+| 390x844 | 1x | 121 | 58.7 | 2.2% | 7 | 2 |
+| 390x844 | 4x | 134 | 52.2 | 13.0% | 24 | 37 |
+
+**Steady** (first occurrence of each animation type left out):
+
+| viewport | CPU | animations | mean fps | mean dropped | frames >100 ms | long tasks |
+|---|---|---|---|---|---|---|
+| 1920x1080 | 1x | 104 | 59.8 | 0.3% | 1 | 0 |
+| 1920x1080 | 4x | 121 | 57.5 | 4.1% | 5 | 19 |
+| 390x844 | 1x | 106 | 59.8 | 0.4% | 3 | 0 |
+| 390x844 | 4x | 120 | 56.7 | 5.5% | 10 | 22 |
+
+What this shows:
+
+- At 1x CPU, a repeated animation already ran at about 60 fps. The drops came from first occurrences: the first deal, reveal or Chkobba stalled for 200–900 ms. The trace shows those stalls on the GPU process (first-use shader and layer setup), not in page script.
+- At 4x CPU, 4–6 % of frames dropped even when steady, with 19–22 long tasks. The profile puts most of the cost in style, layout and paint during motion. The causes: animated `box-shadow` and `filter`, glow keyframes on the cards themselves, `fitTable` and the side panels measuring the layout on every state change, and the hand observer measuring inside the mutation callback.
+- An opponent's move at 4x was the worst case: 9 long tasks (749 ms) in online 1v1 at 1080p.
+
+<details><summary>Per animation (baseline)</summary>
+
+| mode | viewport | CPU | animation | n | fps | dropped | p95 frame ms | worst ms | frames >100 ms | long tasks |
+|---|---|---|---|---|---|---|---|---|---|---|
+| online | 1920x1080 | 1x | deal | 2 | 35.5 | 40.9% | 49.9 | 900 | 4 | 0 (0 ms) |
+| online | 1920x1080 | 1x | play | 6 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| online | 1920x1080 | 1x | capture | 3 | 58.9 | 1.9% | 16.8 | 83 | 0 | 0 (0 ms) |
+| online | 1920x1080 | 1x | opponent | 5 | 59.9 | 0.1% | 16.8 | 33 | 0 | 0 (0 ms) |
+| online | 1920x1080 | 4x | deal | 1 | 27.3 | 54.5% | 50.1 | 417 | 1 | 2 (391 ms) |
+| online | 1920x1080 | 4x | play | 5 | 56.7 | 5.4% | 16.8 | 67 | 0 | 2 (124 ms) |
+| online | 1920x1080 | 4x | capture | 2 | 54.0 | 10.0% | 16.8 | 150 | 1 | 0 (0 ms) |
+| online | 1920x1080 | 4x | 7aya | 1 | 52.4 | 12.6% | 33.4 | 50 | 0 | 0 (0 ms) |
+| online | 1920x1080 | 4x | opponent | 5 | 52.5 | 12.6% | 16.9 | 683 | 6 | 9 (749 ms) |
+| online | 390x844 | 1x | deal | 2 | 48.1 | 19.8% | 17.0 | 617 | 2 | 1 (53 ms) |
+| online | 390x844 | 1x | play | 5 | 60.0 | 0.0% | 16.8 | 17 | 0 | 0 (0 ms) |
+| online | 390x844 | 1x | capture | 4 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| online | 390x844 | 1x | opponent | 4 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| online | 390x844 | 4x | deal | 1 | 34.9 | 41.8% | 16.9 | 600 | 1 | 1 (588 ms) |
+| online | 390x844 | 4x | play | 3 | 55.2 | 8.0% | 16.8 | 67 | 0 | 2 (131 ms) |
+| online | 390x844 | 4x | capture | 2 | 54.3 | 9.5% | 16.8 | 117 | 2 | 1 (102 ms) |
+| online | 390x844 | 4x | opponent | 5 | 51.0 | 15.0% | 33.4 | 233 | 4 | 8 (746 ms) |
+| solo | 1920x1080 | 1x | deal | 2 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 1x | play | 4 | 41.7 | 30.6% | 33.2 | 633 | 1 | 1 (70 ms) |
+| solo | 1920x1080 | 1x | capture | 2 | 60.0 | 0.0% | 17.1 | 17 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 1x | chkobba | 3 | 59.9 | 0.2% | 17.1 | 33 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 1x | opponent | 3 | 60.1 | 0.0% | 16.8 | 17 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 4x | deal | 1 | 57.6 | 4.1% | 17.0 | 50 | 0 | 1 (59 ms) |
+| solo | 1920x1080 | 4x | play | 2 | 57.2 | 4.6% | 16.8 | 66 | 0 | 1 (58 ms) |
+| solo | 1920x1080 | 4x | capture | 1 | 56.4 | 6.0% | 16.8 | 50 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 4x | chkobba | 2 | 51.1 | 14.9% | 33.4 | 200 | 1 | 11 (757 ms) |
+| solo | 1920x1080 | 4x | opponent | 2 | 51.2 | 14.8% | 33.5 | 117 | 1 | 2 (152 ms) |
+| solo | 390x844 | 1x | deal | 1 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| solo | 390x844 | 1x | play | 2 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| solo | 390x844 | 1x | capture | 1 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| solo | 390x844 | 1x | chkobba | 3 | 60.0 | 0.0% | 16.9 | 17 | 0 | 0 (0 ms) |
+| solo | 390x844 | 1x | opponent | 11 | 59.9 | 0.1% | 17.0 | 35 | 0 | 0 (0 ms) |
+| solo | 390x844 | 4x | deal | 3 | 54.1 | 9.8% | 16.8 | 233 | 2 | 2 (251 ms) |
+| solo | 390x844 | 4x | play | 2 | 24.6 | 59.0% | 33.3 | 633 | 2 | 3 (349 ms) |
+| solo | 390x844 | 4x | chkobba | 2 | 56.8 | 5.4% | 16.8 | 100 | 1 | 1 (63 ms) |
+| solo | 390x844 | 4x | opponent | 2 | 52.8 | 12.1% | 33.2 | 67 | 0 | 2 (137 ms) |
+| team | 1920x1080 | 1x | deal | 5 | 52.0 | 13.3% | 16.9 | 700 | 3 | 1 (81 ms) |
+| team | 1920x1080 | 1x | play | 7 | 59.6 | 0.7% | 16.9 | 50 | 0 | 0 (0 ms) |
+| team | 1920x1080 | 1x | capture | 23 | 59.9 | 0.1% | 16.9 | 33 | 0 | 0 (0 ms) |
+| team | 1920x1080 | 1x | chkobba | 3 | 59.8 | 0.3% | 17 | 33 | 0 | 0 (0 ms) |
+| team | 1920x1080 | 1x | 7aya | 2 | 55.4 | 7.7% | 16.9 | 200 | 2 | 0 (0 ms) |
+| team | 1920x1080 | 1x | opponent | 49 | 59.4 | 1.0% | 16.9 | 216 | 2 | 0 (0 ms) |
+| team | 1920x1080 | 4x | deal | 6 | 50.8 | 15.3% | 17.1 | 333 | 7 | 8 (772 ms) |
+| team | 1920x1080 | 4x | play | 30 | 59.4 | 1.1% | 16.8 | 50 | 0 | 0 (0 ms) |
+| team | 1920x1080 | 4x | capture | 23 | 59.2 | 1.3% | 16.8 | 67 | 0 | 1 (50 ms) |
+| team | 1920x1080 | 4x | chkobba | 6 | 57.6 | 4.1% | 16.8 | 67 | 0 | 1 (57 ms) |
+| team | 1920x1080 | 4x | 7aya | 1 | 49.5 | 17.5% | 33.3 | 183 | 1 | 1 (144 ms) |
+| team | 1920x1080 | 4x | opponent | 49 | 57.0 | 5.0% | 16.9 | 167 | 2 | 8 (598 ms) |
+| team | 390x844 | 1x | deal | 5 | 52.8 | 12.1% | 17.1 | 500 | 4 | 1 (92 ms) |
+| team | 390x844 | 1x | play | 6 | 60.0 | 0.0% | 16.9 | 17 | 0 | 0 (0 ms) |
+| team | 390x844 | 1x | capture | 20 | 60.0 | 0.1% | 17.0 | 33 | 0 | 0 (0 ms) |
+| team | 390x844 | 1x | chkobba | 4 | 59.9 | 0.2% | 16.9 | 33 | 0 | 0 (0 ms) |
+| team | 390x844 | 1x | 7aya | 2 | 60.0 | 0.0% | 17.1 | 18 | 0 | 0 (0 ms) |
+| team | 390x844 | 1x | opponent | 51 | 59.6 | 0.7% | 17.1 | 200 | 1 | 0 (0 ms) |
+| team | 390x844 | 4x | deal | 6 | 53.5 | 10.8% | 16.8 | 383 | 6 | 4 (538 ms) |
+| team | 390x844 | 4x | play | 30 | 59.4 | 1.0% | 16.8 | 50 | 0 | 0 (0 ms) |
+| team | 390x844 | 4x | capture | 27 | 59.1 | 1.6% | 16.8 | 175 | 1 | 4 (274 ms) |
+| team | 390x844 | 4x | chkobba | 1 | 60.0 | 0.0% | 16.8 | 17 | 0 | 0 (0 ms) |
+| team | 390x844 | 4x | 7aya | 2 | 58.9 | 1.8% | 16.8 | 50 | 0 | 0 (0 ms) |
+| team | 390x844 | 4x | opponent | 48 | 56.5 | 5.9% | 16.8 | 276 | 5 | 9 (863 ms) |
+
+</details>
+
+
+<!-- NEW-END -->
+
+---
+
+*The reports of earlier work follow, unchanged.*
+
 # Pro upgrade — report
 
 Branch: `pro-upgrade` (from `main`). One commit per part.
