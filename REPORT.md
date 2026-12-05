@@ -767,6 +767,9 @@ Lint is clean.
   - the profile chip shows only the avatar and the level, so it no longer
     overflows;
   - the name is kept for screen readers.
+- **Equal cards:** three equal columns (stacked below 760 px). Play online
+  stands out only by its gold border, gold icon and gold button (no glow or
+  tinted background).
 - Spelling: "Practice" everywhere.
 - Screenshots: `screenshots/home3/home_*`, `home_opts_*` (Practice settings
   and the ⓘ tip open), `lobby_*`, `profile_*`.
