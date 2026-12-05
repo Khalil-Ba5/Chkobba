@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr"{% if opp_first_js_deal|default(false) or (game_active|default(false) and (round_moves_played|default(1)) == 0 and human_hand and (bot_hand_count|default(0)) > 0 and not round_over and not match_over and not awaiting_cut_choice|default(false)) %} class="chk-opp-first-boot"{% endif %}>
+<html lang="{{ lang }}" dir="{{ text_dir }}"{% if opp_first_js_deal|default(false) or (game_active|default(false) and (round_moves_played|default(1)) == 0 and human_hand and (bot_hand_count|default(0)) > 0 and not round_over and not match_over and not awaiting_cut_choice|default(false)) %} class="chk-opp-first-boot"{% endif %}>
 <head>
     <meta charset="UTF-8">
+    {% include 'partials/i18n_head.html' %}
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Chkobba</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='%231c1008' stroke='%23d4af37' stroke-width='2'/%3E%3Cpath d='M16 5l2.6 3.8L16 12.6l-2.6-3.8z' fill='%23c1272d'/%3E%3Ctext x='16' y='25.5' font-family='Georgia,serif' font-size='14' font-weight='bold' fill='%23d4af37' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
@@ -37,7 +38,7 @@
 {% with msgs = get_flashed_messages() %}
 {% if msgs %}
 <div class="flashes">
-    {% for m in msgs %}<div class="flash">{{ m }}</div>{% endfor %}
+    {% for m in msgs %}<div class="flash">{{ _('errors.' ~ m) }}</div>{% endfor %}
 </div>
 {% endif %}
 {% endwith %}
@@ -235,7 +236,7 @@
     {% include 'partials/table_match_scores.html' %}
     <p id="selection-hint" class="selection-hint" aria-live="polite">{% if awaiting_cut_choice|default(false) %}{% if is_opening_cutter|default(false) %}Choose: keep the cut card in hand or place it on the table.{% else %}Waiting for the dealer to finish the cut…{% endif %}{% elif opp_first_js_deal|default(false) %}Dealing cards…{% endif %}</p>
 </div>
-<div class="board{% if human_is_current and not round_over and not has_pending_bot %} player-active{% elif not round_over and not has_pending_bot and not human_is_current %} bot-active{% elif has_pending_bot %} bot-active{% endif %}" role="application" aria-label="Chkobba table">
+<div class="board{% if human_is_current and not round_over and not has_pending_bot %} player-active{% elif not round_over and not has_pending_bot and not human_is_current %} bot-active{% elif has_pending_bot %} bot-active{% endif %}" dir="ltr" role="application" aria-label="Chkobba table">
 
     <!-- ── Turn announcement (screen-reader only) ── -->
     <div id="turn-announce" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -2775,7 +2776,7 @@ document.addEventListener('DOMContentLoaded', function(){
     function showToast(msg){
         var el = document.getElementById('commentary-toast');
         if(!el || !msg) return;
-        el.textContent = msg;
+        el.textContent = (typeof msg === 'object') ? ChkI18n.tx(msg) : msg;   // server: {key}
         el.classList.add('visible');
         setTimeout(function(){
             el.classList.remove('visible');

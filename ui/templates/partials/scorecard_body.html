@@ -9,7 +9,7 @@
 </div>
 {% for row in round_breakdown %}
 <div class="nb-row">
-    <span class="nb-label">{{ row.label }}</span>
+    <span class="nb-label">{{ _(row.label.key, **(row.label.params or {})) if row.label is mapping else row.label }}</span>
     <span class="nb-score{% if row.you == 0 %} zero{% endif %}">
         {{- '+' + row.you|string if row.you > 0 else ('—' if row.you == 0 else row.you|string) -}}
     </span>

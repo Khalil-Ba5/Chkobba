@@ -97,8 +97,18 @@ def _m0001_player_stats(cur: sqlite3.Cursor) -> None:
     logger.info("migration 0001: backfilled %d matches for %d player/category pairs", len(rows), len(totals))
 
 
+def _m0002_guest_locale(cur: sqlite3.Cursor) -> None:
+    """The player's chosen language (en, fr, ar-TN); NULL = not chosen yet."""
+    cols = {r[1] for r in cur.execute("PRAGMA table_info(guests)")}
+    if not cols:              # no guests table in this database (tests): nothing to add
+        return
+    if "locale" not in cols:
+        cur.execute("ALTER TABLE guests ADD COLUMN locale TEXT")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
+    ("0002_guest_locale", _m0002_guest_locale),
 ]
 
 

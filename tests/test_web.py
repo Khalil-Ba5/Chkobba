@@ -160,7 +160,7 @@ class MultiplayerTests(WebTestCase):
         self.assertEqual(v0["final_points"], v1["final_points"][::-1])
         self.assertEqual((v0["match_winner"], v1["match_winner"]), (0, 1))
         self.assertEqual([r["you"] for r in v0["round_breakdown"]], [r["bot"] for r in v1["round_breakdown"]])
-        self.assertEqual(v0["last_human_move"], v1["last_bot_move"])
+        self.assertEqual(v0["last_human_action"], v1["last_bot_action"])
         self.assertIn("You Win!", a.http.get(f"/play/{room_id}").get_data(as_text=True))
         self.assertNotIn("You Win!", b.http.get(f"/play/{room_id}").get_data(as_text=True))
 
@@ -548,9 +548,9 @@ class OnlineRobustnessTests(WebTestCase):
         sa.emit("play_card", play)
         received = sa.get_received()
         self.assertEqual(self.moves(room_id), 1)
-        errors = [e["args"][0]["message"] for e in received if e["name"] == "error"]
+        errors = [e["args"][0]["code"] for e in received if e["name"] == "error"]
         self.assertIn("state_snapshot", [e["name"] for e in received])
-        self.assertTrue(errors and all("Invalid card data" not in m for m in errors), errors)
+        self.assertEqual(set(errors), {"move_not_possible"}, errors)   # a code, never internals
 
     def test_late_move_from_an_earlier_turn_is_ignored(self):
         _a, _b, room_id, (sa, sb) = self.table()
