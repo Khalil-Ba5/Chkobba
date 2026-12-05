@@ -415,16 +415,28 @@
      where it was played (hand or opponent) to its resting place, then the real
      table card is shown under it. Nothing can cover or clip it on the way. */
   var _flyingIn = null;
+  /* Hides the table card with this value until its flight lands. A style rule,
+     not just the element: a state update during the flight redraws the table
+     with a new element for the same card, which used to show up early. */
+  function _hideLanding(cardStr) {
+    if (!cardStr || !document.head) return null;
+    var s = document.createElement('style');
+    var v = String(cardStr).replace(/["\\]/g, '\\$&');
+    s.textContent = '.table-card[data-card-str="' + v + '"]:not(.card-in-flight){visibility:hidden !important}';
+    document.head.appendChild(s);
+    return s;
+  }
   function _flyIn(el, from) {
     if (!from || REDUCED_MOTION || !document.body) return;
     var to = el.getBoundingClientRect();
     if (!to.width) return;
+    if (_flyingIn && _flyingIn.ghost.parentNode) _flyingIn.done();
     var g = _ghost(el, from);
     g.el.classList.add('card-in-flight');
     g.el.style.zIndex = '999';
     el.style.visibility = 'hidden';
+    var hideRule = _hideLanding(el.dataset && el.dataset.cardStr);
     document.body.appendChild(g.el);
-    if (_flyingIn && _flyingIn.ghost.parentNode) _flyingIn.done();
     var dx = (to.left + to.width / 2) - g.cx, dy = (to.top + to.height / 2) - g.cy;
     _arcFly(g.el, dx, dy, { dur: PLAY_MS, endRot: g.rot, endScale: 1, arc: 0.6,
                             shadowEnd: '0 6px 16px rgba(0,0,0,.55)' });
@@ -434,6 +446,7 @@
         if (job.finished) return;
         job.finished = true;
         el.style.visibility = '';
+        if (hideRule && hideRule.parentNode) hideRule.parentNode.removeChild(hideRule);
         if (g.el.parentNode) g.el.parentNode.removeChild(g.el);
         if (_flyingIn === job) _flyingIn = null;
       }
