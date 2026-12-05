@@ -1,0 +1,622 @@
+{
+  "errors": {
+    "generic": "Un problème est survenu. Réessayez.",
+    "invalid_locale": "Cette langue n’est pas disponible.",
+    "network": "Problème de connexion. Vérifiez votre internet et réessayez.",
+    "invalid_csrf": "Votre session a expiré. Rechargez la page et réessayez.",
+    "missing_guest": "Joueur introuvable.",
+    "room_not_found": "Cette table n’existe plus.",
+    "room_full": "Cette table est complète.",
+    "not_authorized": "Vous ne pouvez pas faire ça.",
+    "no_session": "Votre session a expiré. Rechargez la page.",
+    "no_active_game": "Aucune partie en cours.",
+    "missing_data": "Il manque quelque chose. Réessayez.",
+    "invalid_player": "Joueur introuvable.",
+    "cannot_add_self": "Vous ne pouvez pas vous ajouter vous-même.",
+    "invite_friends_only": "Vous ne pouvez inviter que vos amis.",
+    "request_incoming": "Cette personne vous a déjà envoyé une demande. Acceptez-la plutôt.",
+    "round_not_over": "La manche n’est pas encore finie.",
+    "room_expired": "Cette table a expiré.",
+    "request_not_found": "Cette demande n’existe plus.",
+    "request_already_sent": "Demande déjà envoyée.",
+    "request_handled": "Cette demande a déjà reçu une réponse.",
+    "host_only_cancel": "Seul le joueur qui a créé la table peut l’annuler.",
+    "name_not_allowed": "Ce nom contient des mots ou des caractères interdits.",
+    "name_empty": "Entrez un nom.",
+    "missing_card": "Choisissez d’abord une carte.",
+    "invite_expired": "Cette invitation a expiré.",
+    "invalid_table_selection": "Ces cartes de la table ne peuvent pas être prises.",
+    "invalid_restore": "Impossible de restaurer votre joueur enregistré.",
+    "invalid_cut_choice": "Ce choix de coupe n’est pas possible.",
+    "invalid_hand_selection": "Cette carte n’est pas dans votre main.",
+    "invalid_avatar": "Cette image n’est pas disponible.",
+    "game_started": "La partie a déjà commencé.",
+    "own_summary": "C’est votre propre profil.",
+    "cannot_cancel_started": "Une partie commencée ou terminée ne peut pas être annulée.",
+    "already_friends": "Vous êtes déjà amis.",
+    "request_failed": "La demande n’a pas pu être envoyée.",
+    "not_your_turn": "Ce n’est pas votre tour.",
+    "illegal_move": "Ce coup n’est pas permis. Choisissez une prise valable.",
+    "match_not_over": "Le match n’est pas encore fini.",
+    "no_rematch_offer": "Aucune revanche à laquelle répondre.",
+    "start_new_game": "Cette partie a été perdue. Lancez-en une nouvelle.",
+    "move_not_possible": "Ce coup n’est plus possible.",
+    "not_in_room": "Vous ne jouez pas à cette table.",
+    "replaced_by_bot": "Vous êtes parti trop longtemps \u0001 un bot a pris votre place et le match a continué sans vous.",
+    "cut_first": "Décidez d’abord quoi faire de la carte coupée.",
+    "game_over": "La partie est terminée.",
+    "invalid_target": "Ce score à atteindre n’est pas disponible.",
+    "save_failed": "Enregistrement impossible. Réessayez.",
+    "profile_load_failed": "Impossible de charger ce profil.",
+    "invite_failed": "Impossible d’envoyer l’invitation.",
+    "room_create_failed": "Impossible de créer la table.",
+    "friends_load_failed": "Impossible de charger vos amis.",
+    "join_failed": "Impossible de rejoindre cette partie.",
+    "find_game_failed": "Aucune partie trouvée.",
+    "create_room_failed": "Impossible de créer une salle."
+  },
+  "commentary": {
+    "chkobba_mine": "Mabrouk \u0001 🎉",
+    "chkobba_theirs": "Aâlach hakka \u0001 🤔",
+    "round_won": "Yezzi \u0001 💪",
+    "round_lost": "Aâlach hakka \u0001 🤔",
+    "close_call": "Chouf chouf 👀"
+  },
+  "score": {
+    "most_cards_count": "Karta \u0001 le plus de cartes ({{a}} contre {{b}})",
+    "most_dinari_count": "Dinari \u0001 le plus de ♦ ({{a}} contre {{b}})",
+    "seven_dinari": "7aya \u0001 le 7♦",
+    "barmila": "Bermila",
+    "chkobbas": "Chkobba ✦",
+    "match_score": "Score du match",
+    "target": "Objectif",
+    "round_total": "Total de la manche",
+    "to": "sur",
+    "total": "Total"
+  },
+  "session": {
+    "moved_title": "Ouvert dans un autre onglet",
+    "moved_body": "Cette partie se joue dans un autre onglet ou une autre fenêtre.",
+    "play_here": "Jouer ici"
+  },
+  "connection": {
+    "lost": "Connexion perdue. Reconnexion…",
+    "connected": "Connecté",
+    "disconnected": "Déconnecté",
+    "status": "État de la connexion"
+  },
+  "panels": {
+    "first_to_one": "Premier à {{count}} point",
+    "first_to_many": "Premier à {{count}} points",
+    "first_to_other": "Premier à {{count}} points",
+    "this_match": "Ce match",
+    "this_round": "Cette manche",
+    "cards_taken": "Cartes prises",
+    "chkobbas": "Chkobbas",
+    "last_moves": "Derniers coups",
+    "moves_empty": "Les coups s’afficheront ici."
+  },
+  "moves": {
+    "mine": {
+      "played": "avez joué {{card}}",
+      "took": "avez pris {{cards}} avec {{card}}",
+      "took_chkobba": "avez pris {{cards}} avec {{card}}. Chkobba \u0001"
+    },
+    "theirs": {
+      "played": "a joué {{card}}",
+      "took": "a pris {{cards}} avec {{card}}",
+      "took_chkobba": "a pris {{cards}} avec {{card}}. Chkobba \u0001"
+    }
+  },
+  "common": {
+    "you": "Vous",
+    "bot": "Bot",
+    "opponent": "Adversaire",
+    "them": "Eux",
+    "continue": "Continuer",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "player": "Joueur",
+    "decline": "Refuser",
+    "loading": "Chargement…",
+    "or": "ou",
+    "creating": "Création…",
+    "accept": "Accepter",
+    "dismiss": "Ignorer",
+    "create": "Créer",
+    "sending": "Envoi…",
+    "us": "Nous",
+    "done": "OK"
+  },
+  "capture": {
+    "choose": "Choisissez quoi prendre",
+    "take": "Prendre",
+    "choose_hint": "Choisissez quoi prendre."
+  },
+  "sound": {
+    "off_hint": "Son coupé \u0001 cliquez pour l’activer",
+    "on_hint": "Son activé \u0001 cliquez pour le couper",
+    "label": "Son",
+    "mute": "Couper le son",
+    "cafe_on": "Activer l’ambiance café",
+    "ambient_toggle": "Ambiance café \u0001 activer ou couper",
+    "volume": "Volume",
+    "commentary_toggle": "Commentaires \u0001 activer ou couper",
+    "ambient_mute": "Couper l’ambiance",
+    "ambient_enable": "Activer l’ambiance",
+    "commentary_on": "Commentaires activés \u0001 cliquez pour les couper",
+    "commentary_off": "Commentaires coupés \u0001 cliquez pour les activer"
+  },
+  "cards": {
+    "name": "{{rank}} de {{suit}}",
+    "rank": {
+      "A": "As",
+      "2": "2",
+      "3": "3",
+      "4": "4",
+      "5": "5",
+      "6": "6",
+      "7": "7",
+      "Q": "Dame",
+      "J": "Valet",
+      "K": "Roi"
+    },
+    "suit": {
+      "dinari": "carreau (dinari)",
+      "hearts": "cœur",
+      "spades": "pique",
+      "clubs": "trèfle"
+    }
+  },
+  "table": {
+    "no_cards": "Aucune carte",
+    "empty": "Aucune carte sur la table",
+    "label": "Table de Chkobba",
+    "opp_zone": "Zone de l’adversaire",
+    "bot_mood": "Humeur du bot",
+    "your_zone": "Votre zone",
+    "captured_sr_one": "{{count}} carte prise",
+    "captured_sr_many": "{{count}} cartes prises",
+    "captured_sr_other": "{{count}} cartes prises",
+    "opp_connection": "Connexion de l’adversaire",
+    "opp_mood": "Humeur de l’adversaire"
+  },
+  "fx": {
+    "haya": "7aya \u0001",
+    "chkobba": "CHKOBBA \u0001"
+  },
+  "nav": {
+    "home": "Accueil Chkobba",
+    "lobby": "Salon",
+    "home_short": "Accueil"
+  },
+  "brand": {
+    "name": "Chkobba"
+  },
+  "language": {
+    "choose": "Langue",
+    "short": "FR"
+  },
+  "account": {
+    "menu_title": "{{name}} \u0001 menu du compte",
+    "menu_label": "{{name}}, niveau {{level}} \u0001 menu du compte",
+    "level": "Niveau {{level}}",
+    "level_short": "Niv. {{level}}",
+    "edit_profile": "Modifier le profil",
+    "profile_stats": "Profil et statistiques",
+    "friends": "Amis"
+  },
+  "chat": {
+    "title": "À table",
+    "say_hello": "Dites bonjour à votre adversaire.",
+    "emoji": {
+      "clap": "Applaudissements",
+      "laugh": "Rire",
+      "wow": "Waouh",
+      "sweat": "Ouf",
+      "cool": "Cool",
+      "fire": "En feu"
+    },
+    "phrases_label": "Phrases",
+    "phrase": {
+      "salam": "Salam \u0001",
+      "ya3tik": "Ya3tik essa7a",
+      "mabrouk": "Mabrouk \u0001",
+      "fisa3": "Fisa3, fisa3 \u0001",
+      "malich": "Ma3lich",
+      "gg": "Bien joué"
+    },
+    "mute": "Couper l’adversaire",
+    "placeholder": "Écrivez quelque chose…",
+    "send": "Envoyer",
+    "opp_muted": "Adversaire coupé \u0001 touchez pour réactiver",
+    "mute_opp": "Couper l’adversaire"
+  },
+  "guide": {
+    "how_to_play": "Comment jouer",
+    "title": "Comment marquer",
+    "rules": "Règles",
+    "points_intro": "Un point chacun, à chaque manche \u0001",
+    "point_karta_html": "<b>Karta \u0001</b> le plus de cartes prises",
+    "point_dinari_html": "<b>Dinari \u0001</b> le plus de carreaux ♦",
+    "point_haya_html": "<b>7aya \u0001</b> le 7♦",
+    "point_bermila_html": "<b>Bermila \u0001</b> trois 7 ou plus. Si les 7 sont partagés 2–2, trois 6 ou plus",
+    "point_chkobba_html": "<b>Chaque Chkobba \u0001</b> vider la table (pas avec la dernière carte de la manche)",
+    "taking_title": "Prendre des cartes",
+    "taking_body": "Prenez une carte de même valeur. S’il n’y en a pas, prenez des cartes dont la somme est égale. Si vous pouvez prendre, vous devez prendre.",
+    "values_html": "A = 1 · 2–7 comme indiqué<br>Q = 8 · J = 9 · K = 10"
+  },
+  "leave": {
+    "title": "Quitter la partie \u0001",
+    "body": "Votre partie en cours prendra fin si vous revenez à l’accueil.",
+    "stay": "Continuer à jouer",
+    "go": "Quitter",
+    "leaving": "Départ…",
+    "msg_bot": "Quitter cette partie \u0001 Votre progression contre le bot sera perdue.",
+    "msg_cancel_room": "Annuler cette table et revenir à l’accueil \u0001",
+    "msg_waiting": "Quitter la salle d’attente et revenir à l’accueil \u0001",
+    "msg_home": "Revenir à l’écran d’accueil \u0001",
+    "msg_online": "Quitter ce match \u0001 Votre adversaire peut le gagner par forfait."
+  },
+  "profile_modal": {
+    "setup_label": "Créer votre profil",
+    "edit_label": "Modifier votre profil",
+    "welcome": "Bienvenue sur Chkobba",
+    "title": "Votre profil",
+    "lead": "Votre identifiant de joueur est définitif. Choisissez un nom et une image pour continuer.",
+    "player_id": "Identifiant",
+    "choose_avatar": "Choisissez une image",
+    "avatar": {
+      "male": "Homme",
+      "female": "Femme"
+    },
+    "display_name": "Nom affiché",
+    "name_placeholder": "Entrez un nom…",
+    "name_too_long_one": "{{count}} caractère au maximum.",
+    "name_too_long_many": "{{count}} caractères au maximum.",
+    "name_too_long_other": "{{count}} caractères au maximum."
+  },
+  "player_card": {
+    "label": "Profil du joueur",
+    "head_to_head": "Face-à-face",
+    "record_label": "Bilan ensemble (nuls)",
+    "no_games": "Aucune partie jouée ensemble pour l’instant.",
+    "own_profile": "C’est votre profil. Utilisez votre nom dans la barre du haut pour le modifier.",
+    "record_vs": "Bilan contre {{name}}",
+    "online_player": "Joueur en ligne",
+    "win_rate_vs": "Votre taux de victoire contre {{name}}",
+    "record_value_one": "{{wins}}–{{losses}} ({{count}} nul)",
+    "record_value_many": "{{wins}}–{{losses}} ({{count}} nuls)",
+    "record_value_other": "{{wins}}–{{losses}} ({{count}} nuls)",
+    "last_games_one": "Dernière partie ensemble",
+    "last_games_many": "Les {{count}} dernières parties ensemble",
+    "last_games_other": "Les {{count}} dernières parties ensemble",
+    "match_score": "Vous {{mine}} – {{theirs}} {{name}}",
+    "date_forfeit": "{{date}} · forfait"
+  },
+  "friends": {
+    "add": "Ajouter en ami",
+    "invite_to_play": "Inviter à jouer",
+    "invite_hint": "Envoie une invitation à une partie privée. Votre ami peut l’accepter depuis son écran.",
+    "accept_request": "Accepter l’ami",
+    "are_friends": "✓ Amis",
+    "request_sent": "Demande envoyée",
+    "request_sent_toast": "Demande d’ami envoyée",
+    "now_friends": "Vous êtes maintenant amis ✓",
+    "invite_sent": "Invitation envoyée. En attente de votre ami…",
+    "your_friends": "Vos amis",
+    "friend": "Ami",
+    "requests": "Demandes d’ami",
+    "no_requests": "Aucune demande en attente.",
+    "sent": "Demandes envoyées",
+    "no_sent": "Aucune demande envoyée.",
+    "none_html": "Pas encore d’amis. Jouez en ligne contre quelqu’un et utilisez <b>Ajouter en ami</b> sur son profil.",
+    "pending": "En attente",
+    "someone": "Un joueur",
+    "wants_to_be_friends": "{{name}} veut devenir votre ami",
+    "now_friends_with": "Vous êtes maintenant ami avec {{name}}",
+    "accepted_yours": "{{name}} a accepté votre demande d’ami ✓",
+    "declined_yours": "{{name}} a refusé votre demande d’ami",
+    "a_friend": "Un ami",
+    "invited_you_one": "{{name}} vous invite à jouer (en {{count}} point)",
+    "invited_you_many": "{{name}} vous invite à jouer (en {{count}} points)",
+    "invited_you_other": "{{name}} vous invite à jouer (en {{count}} points)",
+    "joined_starting": "Votre ami a rejoint. La partie commence…",
+    "declined_invite": "{{name}} a refusé votre invitation"
+  },
+  "result": {
+    "won": "Gagné",
+    "lost": "Perdu",
+    "draw": "Nul",
+    "short": {
+      "won": "V",
+      "lost": "D",
+      "draw": "N"
+    }
+  },
+  "invite": {
+    "label": "Inviter un ami",
+    "title": "Jouer avec un ami",
+    "invite": "Inviter",
+    "no_friends": "Pas encore d’amis. Ajoutez quelqu’un pendant une partie en ligne (sa photo → Ajouter en ami), puis il accepte.",
+    "by_link": "Inviter par lien",
+    "by_link_hint": "Créez une table et envoyez le lien à n’importe qui. Pas besoin d’être dans vos amis.",
+    "create_link": "Créer la table et copier le lien",
+    "join_game": "Rejoindre la partie"
+  },
+  "options": {
+    "play_to": "Partie en",
+    "points_short": "pts",
+    "difficulty": "Niveau du bot",
+    "diff": {
+      "easy": "Facile",
+      "medium": "Moyen",
+      "hard": "Difficile"
+    },
+    "deal": "Distribuer",
+    "target_score": "Score à atteindre",
+    "points_one": "{{count}} pt",
+    "points_many": "{{count}} pts",
+    "points_other": "{{count}} pts",
+    "first_to_play": "Qui commence",
+    "opener": {
+      "alternate": "À tour de rôle",
+      "random": "Au hasard"
+    }
+  },
+  "lobby": {
+    "page_title": "Salon · Chkobba",
+    "title": "Salon public",
+    "subtitle": "Rejoignez une table ouverte ou créez la vôtre",
+    "friends_hint": "Une fois une demande d’ami acceptée, invitez votre ami ici pour un 1v1 privé.",
+    "create_public": "+ Créer une table publique",
+    "to_points_one": "en {{count}} point",
+    "to_points_many": "en {{count}} points",
+    "to_points_other": "en {{count}} points",
+    "join": "Rejoindre",
+    "empty": "Aucune table ouverte pour l’instant.",
+    "empty_sub": "Soyez le premier à en créer une \u0001"
+  },
+  "mode": {
+    "1v1": "1v1",
+    "2v2": "2v2",
+    "label": {
+      "1v1": "En ligne 1v1",
+      "solo": "Contre l’ordinateur",
+      "2v2": "2v2"
+    }
+  },
+  "profile": {
+    "page_title": "{{name}} · Chkobba",
+    "change_name": "Changer votre nom",
+    "xp": "{{xp}} XP",
+    "progress_to": "Progression vers le niveau {{level}}",
+    "split_label": "Statistiques par type d’adversaire",
+    "history": "Historique des matchs",
+    "filter": "Filtrer"
+  },
+  "stats": {
+    "games": "Parties",
+    "win_rate": "Victoires",
+    "streak": "Série",
+    "best_streak": "Meilleure série",
+    "cat": {
+      "online": "En ligne",
+      "bot": "Contre les bots"
+    },
+    "cat_note": {
+      "online": "Contre des personnes",
+      "bot": "Solo, tables avec bots et 2v2"
+    },
+    "played": "Jouées",
+    "won": "Gagnées",
+    "lost": "Perdues",
+    "best": "Record",
+    "filter": {
+      "all": "Tout",
+      "online": "En ligne",
+      "bot": "Contre les bots"
+    }
+  },
+  "history": {
+    "date": "Date",
+    "mode": "Mode",
+    "opponents": "Adversaires",
+    "score": "Score",
+    "result": "Résultat",
+    "duration": "Durée",
+    "left": "abandon",
+    "forfeit": "forfait",
+    "empty": "Aucune partie ici pour l’instant.",
+    "play_a_game": "Jouer une partie"
+  },
+  "team": {
+    "page_title": "Chkobba · 2v2",
+    "quit_hint": "Abandonner le match et revenir aux réglages",
+    "quit": "Quitter",
+    "lineup": "Vous et {{partner}} contre {{a}} et {{b}}",
+    "table_label": "Table de Chkobba 2v2",
+    "your_partner": "votre partenaire",
+    "their_captures": "Leurs prises",
+    "our_captures": "Nos prises",
+    "round_results": "Résultats de la manche · 2v2",
+    "match_results": "Fin du match · 2v2",
+    "we_win": "Votre équipe gagne \u0001",
+    "they_win": "{{a}} et {{b}} gagnent"
+  },
+  "roundover": {
+    "title": "Les comptes \u0001 Chkobba",
+    "next_round": "Manche suivante →",
+    "match_total": "Total du match \u0001 {{a}} – {{b}}",
+    "subtitle": "Résultats de la manche",
+    "match_total_html": "Total du match \u0001 {{scores}}"
+  },
+  "matchover": {
+    "title": "Fin du match",
+    "final_score": "Score final",
+    "play_again": "Rejouer",
+    "you_win": "Vous gagnez \u0001",
+    "name_wins": "{{name}} gagne",
+    "tie": "Égalité",
+    "subtitle": "Fin du match"
+  },
+  "lastmove": {
+    "captured": "a pris",
+    "you_played": "Vous avez joué",
+    "played": "{{name}} a joué"
+  },
+  "game": {
+    "playing_badge": "Joue…",
+    "thinking_badge": "Réfléchit…",
+    "your_turn": "À vous",
+    "your_turn_sr": "À vous de jouer.",
+    "is_thinking": "{{name}} réfléchit…",
+    "is_playing": "{{name}} joue…",
+    "dealing": "Distribution…",
+    "is_playing_sr": "{{name}} joue.",
+    "is_thinking_sr": "{{name}} réfléchit."
+  },
+  "home": {
+    "eyebrow": "Jeu de cartes tunisien",
+    "lead": "Prenez des cartes, videz la table, emportez la 7aya.",
+    "resume": "Reprendre la dernière partie",
+    "online_html_one": "<b>{{count}}</b> joueur en ligne",
+    "online_html_many": "<b>{{count}}</b> joueurs en ligne",
+    "online_html_other": "<b>{{count}}</b> joueurs en ligne",
+    "modes_label": "Modes de jeu",
+    "online": {
+      "title": "Jouer en ligne",
+      "lead": "Un vrai adversaire, en direct.",
+      "find": "Trouver une partie",
+      "browse": "Voir les tables ouvertes",
+      "searching": "Recherche…"
+    },
+    "table_size": "Nombre de joueurs",
+    "2v2_soon": "2v2, bientôt disponible",
+    "soon": "Bientôt",
+    "friends": {
+      "title": "Jouer entre amis",
+      "settings": "Réglages de la table",
+      "lead": "Une table privée et un lien à partager. Vos amis entrent en invités, sans inscription.",
+      "steps_label": "Créer, partager, jouer",
+      "step_create": "Créer",
+      "step_share": "Partager",
+      "step_play": "Jouer",
+      "create": "Créer et partager"
+    },
+    "settings": "Réglages",
+    "practice": {
+      "title": "S’entraîner contre des bots",
+      "info_label": "À propos des parties contre les bots",
+      "info": "Les parties contre les bots comptent dans vos statistiques « Contre les bots », jamais dans les statistiques en ligne.",
+      "settings": "Réglages de l’entraînement",
+      "lead_1v1": "Vous contre un bot.",
+      "lead_2v2": "Vous et un bot partenaire contre 2 bots.",
+      "start": "Commencer",
+      "dealing": "Distribution…"
+    },
+    "change_name": "Changer de nom",
+    "change_name_label": "Changer le nom affiché",
+    "profile_link": "Profil et historique complet",
+    "recent": "Parties récentes",
+    "no_games": "Aucune partie pour l’instant. Vos parties terminées apparaîtront ici."
+  },
+  "cut": {
+    "choose_hint": "Choisissez \u0001 garder la carte coupée en main ou la poser sur la table.",
+    "wait_dealer": "En attente de la coupe du donneur…",
+    "title": "Coupe du paquet",
+    "keep": "Garder en main",
+    "discard": "Poser sur la table",
+    "wait_reveal": "En attente que le donneur révèle la coupe…",
+    "choose_sr": "Choisissez de garder ou de poser la carte coupée.",
+    "wait_sr": "En attente du choix de la coupe.",
+    "wait_opponent": "En attente de la coupe de votre adversaire."
+  },
+  "select": {
+    "playing_to_table": "Carte posée sur la table…",
+    "valid_capture": "Prise valable \u0001 touchez une carte en surbrillance ou Jouer",
+    "choose": "Choisissez quoi prendre",
+    "rest_of_group": "Touchez maintenant le reste du groupe",
+    "playing_move": "Coup en cours…",
+    "hand_first": "Touchez d’abord une carte de votre main",
+    "not_valid": "Ne fait pas partie d’une prise valable",
+    "valid_capture_tap": "Prise valable \u0001 touchez une carte en surbrillance"
+  },
+  "play": {
+    "page_title": "Chkobba · 1v1",
+    "not_found": {
+      "title": "Salle introuvable",
+      "sub": "Cette salle de jeu n’existe pas ou a expiré."
+    },
+    "quick_match": "Partie rapide",
+    "back_lobby": "Retour au salon",
+    "replaced": {
+      "title": "Vous avez été remplacé",
+      "sub": "Le match a continué sans vous après le délai de reconnexion."
+    },
+    "full": {
+      "title": "Cette partie est complète",
+      "sub": "Deux joueurs sont déjà dans cette salle.",
+      "quick_match": "Une partie rapide à la place \u0001",
+      "view_lobby": "Voir le salon"
+    },
+    "join": {
+      "title": "Rejoindre cette partie \u0001",
+      "invited_html": "<b>{{name}}</b> vous invite à un match privé de Chkobba.",
+      "how": "Touchez le bouton ci-dessous pour prendre la place libre. Ouvrir le lien ne suffit pas pour rejoindre.",
+      "button": "Rejoindre",
+      "joining": "Connexion…"
+    },
+    "back_home": "Retour à l’accueil",
+    "vs": "VS",
+    "starting": "La partie commence…",
+    "disc": {
+      "default": "Adversaire déconnecté",
+      "waiting": "{{name}} s’est déconnecté. En attente de sa reconnexion…",
+      "reconnected": "{{name}} est revenu 👋",
+      "replaced_by_bot": "{{name}} a été remplacé par un bot"
+    },
+    "view_profile": "Voir le profil du joueur",
+    "player_n": "Joueur {{n}}",
+    "joined": "présent",
+    "waiting_opponent": "En attente d’un adversaire…",
+    "invite_friend": "Inviter un ami \u0001",
+    "invite": "Inviter",
+    "or_share": "Ou partagez un lien \u0001",
+    "share_link": "Partagez ce lien pour inviter un ami \u0001",
+    "copy_link": "Copier le lien",
+    "copy": "Copier",
+    "whatsapp": "WhatsApp",
+    "whatsapp_text": "Joue à la Chkobba avec moi \u0001 {{url}}",
+    "waiting_for_html": "En attente depuis {{time}}",
+    "bot_instead": "Jouer contre un bot",
+    "cancel_room": "Annuler la salle",
+    "both_joined": "Les deux joueurs sont là. La partie commence…",
+    "waiting_friend": "En attente que votre ami ouvre le lien et touche Rejoindre",
+    "view_name_profile": "Voir le profil de {{name}}",
+    "go": "C’est parti \u0001",
+    "cancelling": "Annulation…",
+    "starting_short": "Lancement…",
+    "copied": "Copié \u0001"
+  },
+  "time": {
+    "seconds_short": "{{s}} s",
+    "min_sec_short": "{{m}} min {{s}} s"
+  },
+  "rematch": {
+    "button": "Revanche \u0001",
+    "offered": "Revanche proposée \u0001",
+    "play_again": "On rejoue \u0001",
+    "sent": "Proposition envoyée. En attente d’une réponse…",
+    "wants": "{{name}} veut une revanche \u0001",
+    "declined": "Votre adversaire a refusé."
+  },
+  "timer": {
+    "mine": "À vous · {{s}} s",
+    "theirs": "{{name}} · {{s}} s",
+    "timeout_cut": "Temps écoulé \u0001 la coupe a été choisie pour vous",
+    "timeout_play": "Temps écoulé \u0001 une carte a été jouée pour vous",
+    "timeout_theirs": "{{name}} n’a plus de temps"
+  }
+}
