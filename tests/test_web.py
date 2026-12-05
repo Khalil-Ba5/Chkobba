@@ -674,6 +674,31 @@ class SoloAndTeamTests(WebTestCase):
             self.assertEqual(r.status_code, 200, r.get_json())
         self.assertTrue(web.TeamGame.load(room_id).round_over)
 
+    def test_home_has_three_play_cards_and_their_forms(self):
+        p = Player()
+        html = p.http.get("/").get_data(as_text=True)
+        for card in ('data-card="online"', 'data-card="friends"', 'data-card="practice"'):
+            self.assertIn(card, html)
+        self.assertLess(html.index('data-card="online"'), html.index('data-card="friends"'))
+        self.assertNotIn("mode-grid", html)
+        # Practice posts these forms; both carry the CSRF token and the fields the routes read.
+        self.assertIn('id="solo-form"', html)
+        self.assertIn('id="team-form"', html)
+        self.assertEqual(html.count('name="_csrf_token" value="%s"' % p.csrf), 2)
+        r = p.http.post("/start", data={"_csrf_token": p.csrf, "target_score": "21",
+                                        "opening_mode": "human", "bot_difficulty": "hard"})
+        self.assertEqual(r.status_code, 302)
+        r = p.http.post("/team/start", data={"_csrf_token": p.csrf, "target_score": "21",
+                                             "bot_difficulty": "hard"})
+        self.assertEqual(r.status_code, 302)
+
+    def test_bots_are_labelled_in_practice_games(self):
+        p = Player()
+        p.http.post("/start", data={"_csrf_token": p.csrf, "target_score": 11})
+        self.assertIn('class="bot-tag"', p.http.get("/").get_data(as_text=True))
+        p.http.post("/team/start", data={"_csrf_token": p.csrf, "target_score": 11})
+        self.assertEqual(p.http.get("/team").get_data(as_text=True).count('class="bot-tag"'), 3)
+
     def test_search_bot_plays_legal_rounds(self):
         for state in (create_initial_state(3), create_team_initial_state(3)):
             while not state.is_round_over:

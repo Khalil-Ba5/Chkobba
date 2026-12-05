@@ -51,18 +51,14 @@
             <p class="eyebrow">Tunisian card game</p>
             <h1 class="home-title">Chkobba</h1>
             <p class="hero-lead">Capture cards, sweep the table, take the 7aya.</p>
+            {% if has_saved_session %}
             <div class="hero-actions">
-                <button type="submit" form="solo-form" class="btn-play-now" id="play-now-btn">
-                    {{ icon('zap', 20, 'ic-inline') }}Play now
-                </button>
-                {% if has_saved_session %}
                 <form action="{{ url_for('resume') }}" method="post" class="inl">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                     <button class="btn-ghost">⟳ Resume last game</button>
                 </form>
-                {% endif %}
             </div>
-            <p class="hero-note">Starts right away against the computer, first to 11.</p>
+            {% endif %}
             <p class="online-pill" aria-live="polite"><span class="online-dot" aria-hidden="true"></span><b id="online-count">{{ players_online() }}</b>&nbsp;<span id="online-label">{{ 'player' if players_online() == 1 else 'players' }} online</span></p>
         </div>
         <div class="landing-preview hero-cards" aria-hidden="true">
@@ -73,91 +69,93 @@
         </div>
     </section>
 
-    <section class="mode-grid" aria-label="Game modes">
-        <article class="mode-card">
-            <span class="mode-icon" aria-hidden="true">{{ icon('zap', 22) }}</span>
-            <h2>Online 1v1</h2>
-            <p>A random opponent, live, 12 seconds a turn. Or open the <a href="{{ url_for('lobby') }}" class="inline-link">public lobby</a>.</p>
-            <button id="landing-quickmatch-btn" class="btn-mode" title="Find a random opponent">Quick match</button>
+    {# Three ways to play. Choices (1v1/2v2, difficulty, options) are remembered
+       per player in this browser; see the script at the end of this page. #}
+    <section class="play-modes" aria-label="Game modes" id="play-modes">
+        <article class="play-card play-card-primary" data-card="online">
+            <header class="play-card-head">
+                <span class="mode-icon" aria-hidden="true">{{ icon('zap', 22) }}</span>
+                <h2>Play online</h2>
+            </header>
+            <p class="play-card-lead">A random opponent, live, 12 seconds a turn.</p>
+            <div class="seg seg-toggle" role="group" aria-label="Table size">
+                <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
+                <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">2v2</button>
+            </div>
+            <p class="play-card-soon" hidden>Online 2 vs 2 is coming soon. Practise it against bots for now.</p>
+            <button type="button" class="btn-play-card btn-gold" id="find-game-btn">Find a game</button>
+            <a href="{{ url_for('lobby') }}" class="play-card-link">Browse open tables</a>
         </article>
-        <article class="mode-card">
-            <span class="mode-icon" aria-hidden="true">{{ icon('link', 22) }}</span>
-            <h2>Play a friend</h2>
-            <p>Send a link or pick a friend from your list.</p>
-            <button id="landing-invite-btn" class="btn-mode" title="Invite a friend with a link">Invite</button>
+
+        <article class="play-card" data-card="friends">
+            <header class="play-card-head">
+                <span class="mode-icon" aria-hidden="true">{{ icon('link', 22) }}</span>
+                <h2>Play with friends</h2>
+            </header>
+            <p class="play-card-lead">A private table and a link to share. Friends join as guests, no signup.</p>
+            <div class="seg seg-toggle" role="group" aria-label="Table size">
+                <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
+                <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">2v2</button>
+            </div>
+            <p class="play-card-soon" hidden>Private 2 vs 2 tables are coming soon.</p>
+            <button type="button" class="btn-play-card" id="create-room-btn">Create room</button>
         </article>
-        <article class="mode-card">
-            <span class="mode-icon" aria-hidden="true">{{ icon('robot', 22) }}</span>
-            <h2>Vs computer</h2>
-            <p>Choose the score, who starts and how strong the bot plays.</p>
-            <button type="button" class="btn-mode" id="solo-setup-btn" aria-expanded="false" aria-controls="solo-setup">Set up a game</button>
-        </article>
-        <article class="mode-card">
-            <span class="mode-icon" aria-hidden="true">{{ icon('users', 22) }}</span>
-            <h2>2 vs 2</h2>
-            <p>You and a partner against two bots.</p>
-            <a href="{{ url_for('team_page') }}" class="btn-mode">Play 2 vs 2</a>
+
+        <article class="play-card" data-card="practice">
+            <header class="play-card-head">
+                <span class="mode-icon" aria-hidden="true">{{ icon('robot', 22) }}</span>
+                <h2>Practice vs bots</h2>
+            </header>
+            <p class="play-card-lead" data-lead-1v1="You against a bot." data-lead-2v2="You and a bot partner against two bots.">You against a bot.</p>
+            <div class="seg seg-toggle" role="group" aria-label="Table size">
+                <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">1v1</button>
+                <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">2v2</button>
+            </div>
+            <div class="seg seg-diff" role="group" aria-label="Bot difficulty">
+                <button type="button" class="seg-btn" data-diff="easy" aria-pressed="false">Easy</button>
+                <button type="button" class="seg-btn" data-diff="medium" aria-pressed="true">Medium</button>
+                <button type="button" class="seg-btn" data-diff="hard" aria-pressed="false">Hard</button>
+            </div>
+            <button type="button" class="btn-play-card" id="practice-start-btn">Start</button>
+            <p class="play-card-note">Bot games count in your "Vs bots" stats, never online.</p>
         </article>
     </section>
 
-    <section class="solo-setup panel" id="solo-setup" hidden aria-label="Game against the computer">
-        <h2 class="panel-title">Game against the computer</h2>
-        <form action="{{ url_for('start') }}" method="post" id="solo-form">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                    <p class="landing-label">Play to</p>
-                    <div class="target-opts">
-                        {% for score in target_scores %}
-                        <label class="target-opt">
-                            <input type="radio" name="target_score" value="{{ score }}" {% if loop.first %}checked{% endif %}>
-                            <span class="opt-val">{{ score }}</span>
-                            <span class="opt-pts">pts</span>
-                        </label>
-                        {% endfor %}
-                    </div>
-                    <p class="landing-label">First to play</p>
-                    <div class="target-opts opener-opts">
-                        <label class="target-opt">
-                            <input type="radio" name="opening_mode" value="alternate" checked>
-                            <span class="opt-val">{{ icon('swap', 24) }}</span>
-                            <span class="opt-pts">alternate</span>
-                        </label>
-                        <label class="target-opt">
-                            <input type="radio" name="opening_mode" value="human">
-                            <span class="opt-val">{{ icon('user', 24) }}</span>
-                            <span class="opt-pts">you</span>
-                        </label>
-                        <label class="target-opt">
-                            <input type="radio" name="opening_mode" value="bot">
-                            <span class="opt-val">{{ icon('robot', 24) }}</span>
-                            <span class="opt-pts">bot</span>
-                        </label>
-                        <label class="target-opt">
-                            <input type="radio" name="opening_mode" value="random">
-                            <span class="opt-val">{{ icon('dice', 24) }}</span>
-                            <span class="opt-pts">random</span>
-                        </label>
-                    </div>
-                    <p class="landing-label">Bot difficulty</p>
-                    <div class="target-opts difficulty-opts">
-                        <label class="target-opt">
-                            <input type="radio" name="bot_difficulty" value="easy">
-                            <span class="opt-val"><i class="diff-dot easy"></i></span>
-                            <span class="opt-pts">easy</span>
-                        </label>
-                        <label class="target-opt">
-                            <input type="radio" name="bot_difficulty" value="medium">
-                            <span class="opt-val"><i class="diff-dot medium"></i></span>
-                            <span class="opt-pts">medium</span>
-                        </label>
-                        <label class="target-opt">
-                            <input type="radio" name="bot_difficulty" value="hard" checked>
-                            <span class="opt-val"><i class="diff-dot hard"></i></span>
-                            <span class="opt-pts">hard</span>
-                        </label>
-                    </div>
-                    <button class="btn-deal">Deal cards</button>
-                </form>
-    </section>
+    <div class="play-options">
+        <button type="button" class="play-options-link" id="play-options-btn" aria-expanded="false" aria-controls="play-options">Options</button>
+        <div class="play-options-panel panel" id="play-options" hidden>
+            <fieldset>
+                <legend>Play to</legend>
+                <div class="seg" role="group" aria-label="Target score">
+                    {% for score in target_scores %}
+                    <button type="button" class="seg-btn" data-target="{{ score }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ score }} pts</button>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend>First to play <small>(practice 1v1)</small></legend>
+                <div class="seg" role="group" aria-label="First to play">
+                    <button type="button" class="seg-btn" data-opener="alternate" aria-pressed="true">Alternate</button>
+                    <button type="button" class="seg-btn" data-opener="human" aria-pressed="false">You</button>
+                    <button type="button" class="seg-btn" data-opener="bot" aria-pressed="false">Bot</button>
+                    <button type="button" class="seg-btn" data-opener="random" aria-pressed="false">Random</button>
+                </div>
+            </fieldset>
+        </div>
+    </div>
+
+    {# Practice starts post these (server routes /start and /team/start). #}
+    <form action="{{ url_for('start') }}" method="post" id="solo-form" hidden>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="target_score" value="11">
+        <input type="hidden" name="opening_mode" value="alternate">
+        <input type="hidden" name="bot_difficulty" value="medium">
+    </form>
+    <form action="{{ url_for('team_start') }}" method="post" id="team-form" hidden>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="target_score" value="11">
+        <input type="hidden" name="bot_difficulty" value="medium">
+    </form>
 
     <section class="home-lower">
         <div class="panel stats-panel">
@@ -225,6 +223,7 @@
                     <span class="zone-name opp-name">
                         <span class="bot-mood" title="Bot mood">{{ bot_mood }}</span>
                         <span class="zone-display-name">{{ bot_name }}</span>
+                        <span class="bot-tag">Bot</span>
                     </span>
                     <span class="zone-stats"><span class="chk-star">{{ bot_chkobbas }}✦</span></span>
                     <span class="zone-status">
@@ -2970,29 +2969,106 @@ document.addEventListener('DOMContentLoaded', function(){
         }).then(function(r){ return r.json(); });
     }
 
-    // ── Quick Match ────────────────────────────────────────────────────────
-    var qmBtn = document.getElementById('landing-quickmatch-btn');
-    if(qmBtn){
-        var qmOriginal = qmBtn.innerHTML;   // keep icon + label to restore on error
-        qmBtn.addEventListener('click', function(){
-            qmBtn.disabled = true;
-            qmBtn.textContent = 'Searching\u2026';
-            doPost('/api/rooms/quickmatch', {target_score: 11})
+    // ── The three play cards ────────────────────────────────────────────────
+    // Choices are remembered per player (guest id) in this browser.
+    var modes = document.getElementById('play-modes');
+    if(modes){
+        var gid = {{ (session.get('guest_id') or '')|tojson }};
+        var KEY = 'chk_home:' + gid;
+        var DEF = { online: '1v1', friends: '1v1', practice: '1v1', diff: 'medium', target: '11', opener: 'alternate' };
+        var pref = Object.assign({}, DEF);
+        try{ Object.assign(pref, JSON.parse(localStorage.getItem(KEY) || '{}')); }catch(_e){}
+        function save(){ try{ localStorage.setItem(KEY, JSON.stringify(pref)); }catch(_e){} }
+
+        function press(group, attr, value){
+            group.querySelectorAll('.seg-btn').forEach(function(b){
+                b.setAttribute('aria-pressed', b.getAttribute(attr) === String(value) ? 'true' : 'false');
+            });
+        }
+        function wireSeg(group, attr, key, after){
+            if(!group) return;
+            if(!group.querySelector('.seg-btn[' + attr + '="' + pref[key] + '"]')) pref[key] = DEF[key];
+            press(group, attr, pref[key]);
+            group.addEventListener('click', function(e){
+                var b = e.target.closest('.seg-btn'); if(!b) return;
+                pref[key] = b.getAttribute(attr); press(group, attr, pref[key]); save();
+                if(after) after();
+            });
+        }
+
+        // Online 2v2 does not exist yet: the toggle shows a note and disables the action.
+        function sizeCard(name, btn){
+            var card = modes.querySelector('[data-card="' + name + '"]');
+            function apply(){
+                var two = pref[name] === '2v2';
+                var soon = card.querySelector('.play-card-soon');
+                var lead = card.querySelector('.play-card-lead[data-lead-1v1]');
+                if(soon) soon.hidden = !two;
+                if(lead) lead.textContent = lead.getAttribute('data-lead-' + pref[name]);
+                if(btn && name !== 'practice') btn.disabled = two;
+            }
+            wireSeg(card.querySelector('.seg-toggle'), 'data-size', name, apply);
+            apply();
+        }
+
+        var findBtn = document.getElementById('find-game-btn');
+        var roomBtn = document.getElementById('create-room-btn');
+        var startBtn = document.getElementById('practice-start-btn');
+        sizeCard('online', findBtn);
+        sizeCard('friends', roomBtn);
+        sizeCard('practice', startBtn);
+        wireSeg(modes.querySelector('.seg-diff'), 'data-diff', 'diff');
+        var opts = document.getElementById('play-options');
+        wireSeg(opts.querySelector('[aria-label="Target score"]'), 'data-target', 'target');
+        wireSeg(opts.querySelector('[aria-label="First to play"]'), 'data-opener', 'opener');
+        save();
+
+        var optBtn = document.getElementById('play-options-btn');
+        optBtn.addEventListener('click', function(){
+            opts.hidden = !opts.hidden;
+            optBtn.setAttribute('aria-expanded', opts.hidden ? 'false' : 'true');
+        });
+
+        function busy(btn, label){ btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = label; }
+        function idle(btn){ btn.disabled = false; btn.textContent = btn.dataset.label || btn.textContent; }
+
+        // Play online 1v1: matchmaking (the waiting screen handles the queue).
+        findBtn.addEventListener('click', function(){
+            busy(findBtn, 'Searching\u2026');
+            doPost('/api/rooms/quickmatch', {target_score: +pref.target})
             .then(function(d){
                 if(d.room_id) window.location.href = '/play/' + d.room_id;
-                else{ qmBtn.disabled=false; qmBtn.innerHTML=qmOriginal; alert(d.error||'Error'); }
-            })
-            .catch(function(){ qmBtn.disabled=false; qmBtn.innerHTML=qmOriginal; });
+                else{ idle(findBtn); alert(d.error || 'Could not find a game.'); }
+            }).catch(function(){ idle(findBtn); });
         });
-    }
 
-    // ── Vs computer: show the setup panel ───────────────────────────────────
-    var setupBtn = document.getElementById('solo-setup-btn'), setup = document.getElementById('solo-setup');
-    if(setupBtn && setup){
-        setupBtn.addEventListener('click', function(){
-            setup.hidden = !setup.hidden;
-            setupBtn.setAttribute('aria-expanded', setup.hidden ? 'false' : 'true');
-            if(!setup.hidden) setup.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+        // Play with friends 1v1: a private room; its waiting screen has the link
+        // (copy, WhatsApp) and the host's options.
+        roomBtn.addEventListener('click', function(){
+            busy(roomBtn, 'Creating\u2026');
+            doPost('/api/rooms/invite', {target_score: +pref.target})
+            .then(function(d){
+                if(d.room_id) window.location.href = '/play/' + d.room_id;
+                else{ idle(roomBtn); alert(d.error || 'Could not create a room.'); }
+            }).catch(function(){ idle(roomBtn); });
+        });
+
+        // Practice: 1v1 (solo) or 2v2 (you + bot partner vs two bots).
+        startBtn.addEventListener('click', function(){
+            var f = document.getElementById(pref.practice === '2v2' ? 'team-form' : 'solo-form');
+            f.target_score.value = pref.target;
+            f.bot_difficulty.value = pref.diff;
+            if(f.opening_mode) f.opening_mode.value = pref.opener;
+            busy(startBtn, 'Dealing\u2026');
+            f.submit();
+        });
+
+        // Back from a game restores the page from cache: free the buttons again.
+        window.addEventListener('pageshow', function(e){
+            if(!e.persisted) return;
+            [findBtn, roomBtn, startBtn].forEach(function(b){ if(b.dataset.label) idle(b); });
+            if(pref.online === '2v2') findBtn.disabled = true;
+            if(pref.friends === '2v2') roomBtn.disabled = true;
         });
     }
 
@@ -3008,13 +3084,6 @@ document.addEventListener('DOMContentLoaded', function(){
         }, 30000);
     }
 
-    // ── Invite a Friend (modal: friends list + link) ───────────────────────
-    var invBtn = document.getElementById('landing-invite-btn');
-    if(invBtn){
-        invBtn.addEventListener('click', function(){
-            if (window.openInviteFriendModal) window.openInviteFriendModal();
-        });
-    }
 })();
 </script>
 

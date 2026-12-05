@@ -45,8 +45,23 @@ deleted. The only database change is the additive migration `0001`.
    - **Online:** after the second round, "Next Round" stayed disabled
      ("Starting…") for both players, so a match could not go past round 2
      without a page reload.
+8. **After review (see the last section):**
+   - a new home page with three cards: Play online, Play with friends,
+     Practice vs bots;
+   - bots are labelled "Bot" in every game;
+   - a WhatsApp share and "Play a bot instead" in the waiting room;
+   - fixes for problems found while playing: a card showing early, the
+     opponent's card under the table, the page jumping, and the 2 vs 2
+     look and deal sound.
 
 **Left / known limits**
+- **Online 2 vs 2 does not exist yet.** On the home page, the 2v2 toggle
+  in Play online and Play with friends shows "coming soon" and disables the
+  button. Planned as the next step: 4-player matchmaking with a bot-fill
+  offer after 20 s, and private 4-seat rooms where the host can add bots
+  and swap teams.
+- No accounts: friends join as guests. The offer to create an account after
+  a game was skipped, by agreement.
 - An online player who drops during the 3 s start countdown is not replaced
   by the bot and gets no "left" result. Their turns are still played by the
   12 s clock. See Part 6, issue 10.
@@ -68,7 +83,7 @@ deleted. The only database change is the additive migration `0001`.
   production file itself.
 
 **Verification checklist** (each item was done; see the parts for details)
-- [x] `venv/Scripts/python -m pytest -q`: 98 passed.
+- [x] `venv/Scripts/python -m pytest -q`: 100 passed.
 - [x] `ruff check --select E9,F ui engine models services tests tools`: clean.
 - [x] A full match to 11 through the real UI in each mode, with no stall,
       each recorded once on the profile (Final step below):
@@ -649,3 +664,72 @@ a game for good.
 **Files**: `ui/sockets.py`, `ui/templates/play.html`, `tests/test_web.py`.
 
 **Final checks**: 98 tests pass; lint clean.
+
+## After review — fixes and the new home page ✅
+
+**Fixes from playing the game** (each checked by the user):
+- **A played card showed on the table before its flight landed.** The
+  landing spot is now hidden until the flight ends (`_hideLanding` in
+  `chkobba-anim.js`).
+- **The opponent's card slid under the table when zoomed.** The opponent's
+  zone now sits above the table (`.opp-zone` z-index).
+- **The page moved up and down during play.** The hint line under the table
+  keeps its height when it is empty.
+- **2 vs 2 looked different from the other modes.** It now uses the same
+  seats, glow, avatars and team colours (tokens `--color-team-ally` and
+  `--color-team-opp`). The opponents' pile sits on their side, not next to
+  your partner.
+- **2 vs 2 deal sound** covered only part of the deal, then played twice.
+  Short deal clips now play back to back for exactly as long as the deal.
+
+**New home page: three ways to play** (`ui/templates/index.html`,
+`ui/static/style.css`). The old four-card layout and the "Play now" button
+were removed.
+
+| Card | Choices | Button |
+|---|---|---|
+| **Play online** (gold, first) | 1v1 / 2v2 | **Find a game**: matchmaking. Link: "Browse open tables" (the lobby). |
+| **Play with friends** | 1v1 / 2v2 | **Create room**: a private room with a share link. |
+| **Practice vs bots** | 1v1 / 2v2, Easy / Medium / Hard | **Start**: 1v1 is you against a bot; 2v2 is you and a bot partner against two bots. |
+
+- **Options** (a small link under the cards): target score (11, 21, 31) and
+  who plays first in practice 1v1. Defaults: 11 points, alternate.
+- **Choices are remembered per player** in the browser (key
+  `chk_home:<guest id>`): the toggle of each card, the difficulty and the
+  options. Defaults: 1v1, Medium.
+- **Online 2v2 is not built yet.** Choosing 2v2 in Play online or Play
+  with friends shows "coming soon" and disables the button. 2v2 practice
+  works.
+- **Mobile:** the cards stack, Play online first.
+- Pressing Back after starting a game frees the buttons again (they no
+  longer stay on "Dealing…").
+
+**Waiting room** (`ui/templates/play.html`):
+- A **WhatsApp** button next to Copy. It opens WhatsApp with "Play Chkobba
+  with me: <link>".
+- **Play a bot instead:** closes the room and starts a bot game with the
+  same target score.
+- Copy no longer loses its icon after showing "Copied!".
+- Kept on purpose: friends opening the link still tap **Join** once. Link
+  previews (WhatsApp fetches every shared link) must not take the seat.
+
+**Bots are always labelled.** A "Bot" tag sits next to the bot's name in
+solo, in bot rooms and on the three bot seats in 2 vs 2. Bot games still
+count only in the "Vs bots" stats, never in online stats (unchanged from
+Part 5).
+
+**Screenshots:** `screenshots/home3/`
+- `home_*`: defaults;
+- `home_opts_*`: Options open, 2v2 chosen in Play online and in Practice;
+- `waiting_*`, `team_*` and `solo_1920x1080`: the waiting room and the Bot
+  tags.
+
+All at 1920×1080, 1366×768 and 390×844, with no page overflow and no
+console errors.
+
+**Tests:** 100 pass, including two new ones:
+- the home page has the three cards in order, and both practice forms
+  start a game;
+- bots are tagged in solo and in 2 vs 2.
+
+Lint is clean.
