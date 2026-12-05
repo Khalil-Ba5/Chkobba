@@ -24,7 +24,20 @@
     returnEmptyString: false
   });
 
-  function t(key, params) { return window.i18next.t(key, params); }
+  /* In right-to-left text a Latin name or a card code ("Yasmine", "K♣")
+     next to digits can come out in the wrong order: each text parameter is
+     isolated (U+2068 … U+2069) so it keeps its own direction. */
+  var RTL = cfg.dir === 'rtl';
+  function isolate(params) {
+    if (!RTL || !params) return params;
+    var out = {};
+    Object.keys(params).forEach(function (k) {
+      var v = params[k];
+      out[k] = (typeof v === 'string' && v && k !== 'defaultValue') ? '\u2068' + v + '\u2069' : v;
+    });
+    return out;
+  }
+  function t(key, params) { return window.i18next.t(key, isolate(params)); }
 
   function tx(msg) {
     if (!msg) return '';

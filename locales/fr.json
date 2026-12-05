@@ -42,7 +42,7 @@
     "start_new_game": "Cette partie a été perdue. Lancez-en une nouvelle.",
     "move_not_possible": "Ce coup n’est plus possible.",
     "not_in_room": "Vous ne jouez pas à cette table.",
-    "replaced_by_bot": "Vous êtes parti trop longtemps \u0001 un bot a pris votre place et le match a continué sans vous.",
+    "replaced_by_bot": "Vous êtes parti trop longtemps : un bot a pris votre place et le match a continué sans vous.",
     "cut_first": "Décidez d’abord quoi faire de la carte coupée.",
     "game_over": "La partie est terminée.",
     "invalid_target": "Ce score à atteindre n’est pas disponible.",
@@ -56,16 +56,16 @@
     "create_room_failed": "Impossible de créer une salle."
   },
   "commentary": {
-    "chkobba_mine": "Mabrouk \u0001 🎉",
-    "chkobba_theirs": "Aâlach hakka \u0001 🤔",
-    "round_won": "Yezzi \u0001 💪",
-    "round_lost": "Aâlach hakka \u0001 🤔",
+    "chkobba_mine": "Mabrouk ! 🎉",
+    "chkobba_theirs": "Aâlach hakka ? 🤔",
+    "round_won": "Yezzi ! 💪",
+    "round_lost": "Aâlach hakka ? 🤔",
     "close_call": "Chouf chouf 👀"
   },
   "score": {
-    "most_cards_count": "Karta \u0001 le plus de cartes ({{a}} contre {{b}})",
-    "most_dinari_count": "Dinari \u0001 le plus de ♦ ({{a}} contre {{b}})",
-    "seven_dinari": "7aya \u0001 le 7♦",
+    "most_cards_count": "Karta : le plus de cartes ({{a}} contre {{b}})",
+    "most_dinari_count": "Dinari : le plus de ♦ ({{a}} contre {{b}})",
+    "seven_dinari": "7aya : le 7♦",
     "barmila": "Bermila",
     "chkobbas": "Chkobba ✦",
     "match_score": "Score du match",
@@ -100,12 +100,12 @@
     "mine": {
       "played": "avez joué {{card}}",
       "took": "avez pris {{cards}} avec {{card}}",
-      "took_chkobba": "avez pris {{cards}} avec {{card}}. Chkobba \u0001"
+      "took_chkobba": "avez pris {{cards}} avec {{card}}. Chkobba !"
     },
     "theirs": {
       "played": "a joué {{card}}",
       "took": "a pris {{cards}} avec {{card}}",
-      "took_chkobba": "a pris {{cards}} avec {{card}}. Chkobba \u0001"
+      "took_chkobba": "a pris {{cards}} avec {{card}}. Chkobba !"
     }
   },
   "common": {
@@ -135,18 +135,18 @@
     "choose_hint": "Choisissez quoi prendre."
   },
   "sound": {
-    "off_hint": "Son coupé \u0001 cliquez pour l’activer",
-    "on_hint": "Son activé \u0001 cliquez pour le couper",
+    "off_hint": "Son coupé : cliquez pour l’activer",
+    "on_hint": "Son activé : cliquez pour le couper",
     "label": "Son",
     "mute": "Couper le son",
     "cafe_on": "Activer l’ambiance café",
-    "ambient_toggle": "Ambiance café \u0001 activer ou couper",
+    "ambient_toggle": "Ambiance café : activer ou couper",
     "volume": "Volume",
-    "commentary_toggle": "Commentaires \u0001 activer ou couper",
+    "commentary_toggle": "Commentaires : activer ou couper",
     "ambient_mute": "Couper l’ambiance",
     "ambient_enable": "Activer l’ambiance",
-    "commentary_on": "Commentaires activés \u0001 cliquez pour les couper",
-    "commentary_off": "Commentaires coupés \u0001 cliquez pour les activer"
+    "commentary_on": "Commentaires activés : cliquez pour les couper",
+    "commentary_off": "Commentaires coupés : cliquez pour les activer"
   },
   "cards": {
     "name": "{{rank}} de {{suit}}",
@@ -183,8 +183,8 @@
     "opp_mood": "Humeur de l’adversaire"
   },
   "fx": {
-    "haya": "7aya \u0001",
-    "chkobba": "CHKOBBA \u0001"
+    "haya": "7aya !",
+    "chkobba": "CHKOBBA !"
   },
   "nav": {
     "home": "Accueil Chkobba",
@@ -199,8 +199,8 @@
     "short": "FR"
   },
   "account": {
-    "menu_title": "{{name}} \u0001 menu du compte",
-    "menu_label": "{{name}}, niveau {{level}} \u0001 menu du compte",
+    "menu_title": "{{name}} : menu du compte",
+    "menu_label": "{{name}}, niveau {{level}} : menu du compte",
     "level": "Niveau {{level}}",
     "level_short": "Niv. {{level}}",
     "edit_profile": "Modifier le profil",
@@ -220,44 +220,44 @@
     },
     "phrases_label": "Phrases",
     "phrase": {
-      "salam": "Salam \u0001",
+      "salam": "Salam !",
       "ya3tik": "Ya3tik essa7a",
-      "mabrouk": "Mabrouk \u0001",
-      "fisa3": "Fisa3, fisa3 \u0001",
+      "mabrouk": "Mabrouk !",
+      "fisa3": "Fisa3, fisa3 !",
       "malich": "Ma3lich",
       "gg": "Bien joué"
     },
     "mute": "Couper l’adversaire",
     "placeholder": "Écrivez quelque chose…",
     "send": "Envoyer",
-    "opp_muted": "Adversaire coupé \u0001 touchez pour réactiver",
+    "opp_muted": "Adversaire coupé : touchez pour réactiver",
     "mute_opp": "Couper l’adversaire"
   },
   "guide": {
     "how_to_play": "Comment jouer",
     "title": "Comment marquer",
     "rules": "Règles",
-    "points_intro": "Un point chacun, à chaque manche \u0001",
-    "point_karta_html": "<b>Karta \u0001</b> le plus de cartes prises",
-    "point_dinari_html": "<b>Dinari \u0001</b> le plus de carreaux ♦",
-    "point_haya_html": "<b>7aya \u0001</b> le 7♦",
-    "point_bermila_html": "<b>Bermila \u0001</b> trois 7 ou plus. Si les 7 sont partagés 2–2, trois 6 ou plus",
-    "point_chkobba_html": "<b>Chaque Chkobba \u0001</b> vider la table (pas avec la dernière carte de la manche)",
+    "points_intro": "Un point chacun, à chaque manche :",
+    "point_karta_html": "<b>Karta :</b> le plus de cartes prises",
+    "point_dinari_html": "<b>Dinari :</b> le plus de carreaux ♦",
+    "point_haya_html": "<b>7aya :</b> le 7♦",
+    "point_bermila_html": "<b>Bermila :</b> trois 7 ou plus. Si les 7 sont partagés 2–2, trois 6 ou plus",
+    "point_chkobba_html": "<b>Chaque Chkobba :</b> vider la table (pas avec la dernière carte de la manche)",
     "taking_title": "Prendre des cartes",
     "taking_body": "Prenez une carte de même valeur. S’il n’y en a pas, prenez des cartes dont la somme est égale. Si vous pouvez prendre, vous devez prendre.",
     "values_html": "A = 1 · 2–7 comme indiqué<br>Q = 8 · J = 9 · K = 10"
   },
   "leave": {
-    "title": "Quitter la partie \u0001",
+    "title": "Quitter la partie ?",
     "body": "Votre partie en cours prendra fin si vous revenez à l’accueil.",
     "stay": "Continuer à jouer",
     "go": "Quitter",
     "leaving": "Départ…",
-    "msg_bot": "Quitter cette partie \u0001 Votre progression contre le bot sera perdue.",
-    "msg_cancel_room": "Annuler cette table et revenir à l’accueil \u0001",
-    "msg_waiting": "Quitter la salle d’attente et revenir à l’accueil \u0001",
-    "msg_home": "Revenir à l’écran d’accueil \u0001",
-    "msg_online": "Quitter ce match \u0001 Votre adversaire peut le gagner par forfait."
+    "msg_bot": "Quitter cette partie ? Votre progression contre le bot sera perdue.",
+    "msg_cancel_room": "Annuler cette table et revenir à l’accueil ?",
+    "msg_waiting": "Quitter la salle d’attente et revenir à l’accueil ?",
+    "msg_home": "Revenir à l’écran d’accueil ?",
+    "msg_online": "Quitter ce match ? Votre adversaire peut le gagner par forfait."
   },
   "profile_modal": {
     "setup_label": "Créer votre profil",
@@ -376,7 +376,7 @@
     "to_points_other": "en {{count}} points",
     "join": "Rejoindre",
     "empty": "Aucune table ouverte pour l’instant.",
-    "empty_sub": "Soyez le premier à en créer une \u0001"
+    "empty_sub": "Soyez le premier à en créer une !"
   },
   "mode": {
     "1v1": "1v1",
@@ -442,21 +442,21 @@
     "our_captures": "Nos prises",
     "round_results": "Résultats de la manche · 2v2",
     "match_results": "Fin du match · 2v2",
-    "we_win": "Votre équipe gagne \u0001",
+    "we_win": "Votre équipe gagne !",
     "they_win": "{{a}} et {{b}} gagnent"
   },
   "roundover": {
-    "title": "Les comptes \u0001 Chkobba",
+    "title": "Les comptes ! Chkobba",
     "next_round": "Manche suivante →",
-    "match_total": "Total du match \u0001 {{a}} – {{b}}",
+    "match_total": "Total du match : {{a}} – {{b}}",
     "subtitle": "Résultats de la manche",
-    "match_total_html": "Total du match \u0001 {{scores}}"
+    "match_total_html": "Total du match : {{scores}}"
   },
   "matchover": {
     "title": "Fin du match",
     "final_score": "Score final",
     "play_again": "Rejouer",
-    "you_win": "Vous gagnez \u0001",
+    "you_win": "Vous gagnez !",
     "name_wins": "{{name}} gagne",
     "tie": "Égalité",
     "subtitle": "Fin du match"
@@ -523,7 +523,7 @@
     "no_games": "Aucune partie pour l’instant. Vos parties terminées apparaîtront ici."
   },
   "cut": {
-    "choose_hint": "Choisissez \u0001 garder la carte coupée en main ou la poser sur la table.",
+    "choose_hint": "Choisissez : garder la carte coupée en main ou la poser sur la table.",
     "wait_dealer": "En attente de la coupe du donneur…",
     "title": "Coupe du paquet",
     "keep": "Garder en main",
@@ -535,13 +535,13 @@
   },
   "select": {
     "playing_to_table": "Carte posée sur la table…",
-    "valid_capture": "Prise valable \u0001 touchez une carte en surbrillance ou Jouer",
+    "valid_capture": "Prise valable : touchez une carte en surbrillance ou Jouer",
     "choose": "Choisissez quoi prendre",
     "rest_of_group": "Touchez maintenant le reste du groupe",
     "playing_move": "Coup en cours…",
     "hand_first": "Touchez d’abord une carte de votre main",
     "not_valid": "Ne fait pas partie d’une prise valable",
-    "valid_capture_tap": "Prise valable \u0001 touchez une carte en surbrillance"
+    "valid_capture_tap": "Prise valable : touchez une carte en surbrillance"
   },
   "play": {
     "page_title": "Chkobba · 1v1",
@@ -558,11 +558,11 @@
     "full": {
       "title": "Cette partie est complète",
       "sub": "Deux joueurs sont déjà dans cette salle.",
-      "quick_match": "Une partie rapide à la place \u0001",
+      "quick_match": "Une partie rapide à la place ?",
       "view_lobby": "Voir le salon"
     },
     "join": {
-      "title": "Rejoindre cette partie \u0001",
+      "title": "Rejoindre cette partie ?",
       "invited_html": "<b>{{name}}</b> vous invite à un match privé de Chkobba.",
       "how": "Touchez le bouton ci-dessous pour prendre la place libre. Ouvrir le lien ne suffit pas pour rejoindre.",
       "button": "Rejoindre",
@@ -581,42 +581,42 @@
     "player_n": "Joueur {{n}}",
     "joined": "présent",
     "waiting_opponent": "En attente d’un adversaire…",
-    "invite_friend": "Inviter un ami \u0001",
+    "invite_friend": "Inviter un ami :",
     "invite": "Inviter",
-    "or_share": "Ou partagez un lien \u0001",
-    "share_link": "Partagez ce lien pour inviter un ami \u0001",
+    "or_share": "Ou partagez un lien :",
+    "share_link": "Partagez ce lien pour inviter un ami :",
     "copy_link": "Copier le lien",
     "copy": "Copier",
     "whatsapp": "WhatsApp",
-    "whatsapp_text": "Joue à la Chkobba avec moi \u0001 {{url}}",
+    "whatsapp_text": "Joue à la Chkobba avec moi : {{url}}",
     "waiting_for_html": "En attente depuis {{time}}",
     "bot_instead": "Jouer contre un bot",
     "cancel_room": "Annuler la salle",
     "both_joined": "Les deux joueurs sont là. La partie commence…",
     "waiting_friend": "En attente que votre ami ouvre le lien et touche Rejoindre",
     "view_name_profile": "Voir le profil de {{name}}",
-    "go": "C’est parti \u0001",
+    "go": "C’est parti !",
     "cancelling": "Annulation…",
     "starting_short": "Lancement…",
-    "copied": "Copié \u0001"
+    "copied": "Copié !"
   },
   "time": {
     "seconds_short": "{{s}} s",
     "min_sec_short": "{{m}} min {{s}} s"
   },
   "rematch": {
-    "button": "Revanche \u0001",
-    "offered": "Revanche proposée \u0001",
-    "play_again": "On rejoue \u0001",
+    "button": "Revanche ?",
+    "offered": "Revanche proposée !",
+    "play_again": "On rejoue ?",
     "sent": "Proposition envoyée. En attente d’une réponse…",
-    "wants": "{{name}} veut une revanche \u0001",
+    "wants": "{{name}} veut une revanche !",
     "declined": "Votre adversaire a refusé."
   },
   "timer": {
     "mine": "À vous · {{s}} s",
     "theirs": "{{name}} · {{s}} s",
-    "timeout_cut": "Temps écoulé \u0001 la coupe a été choisie pour vous",
-    "timeout_play": "Temps écoulé \u0001 une carte a été jouée pour vous",
+    "timeout_cut": "Temps écoulé : la coupe a été choisie pour vous",
+    "timeout_play": "Temps écoulé : une carte a été jouée pour vous",
     "timeout_theirs": "{{name}} n’a plus de temps"
   }
 }

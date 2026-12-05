@@ -110,9 +110,11 @@
     var chk = a.chkobba || a.is_chkobba;
     // Your moves and theirs are separate texts: verbs agree with the subject.
     var k = mine ? 'moves.mine.' : 'moves.theirs.';
+    // Card codes ("K♣") always read left to right, also inside Arabic text.
+    var ltr = function (s) { return '\u2066' + s + '\u2069'; };
     var text = (a.captured && a.captured.length)
-      ? t(k + (chk ? 'took_chkobba' : 'took'), { cards: a.captured.join(' '), card: a.played })
-      : t(k + 'played', { card: a.played });
+      ? t(k + (chk ? 'took_chkobba' : 'took'), { cards: a.captured.map(ltr).join(' '), card: ltr(a.played) })
+      : t(k + 'played', { card: ltr(a.played) });
     add('qc-moves', who, text, mine);
   }
 

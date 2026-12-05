@@ -7,6 +7,7 @@ Fails (exit code 1) when:
   en one/other, fr one/many/other, ar zero/one/two/few/many/other);
 * the {{parameters}} of a key differ between languages (a plural form may
   leave out {{count}}, e.g. Arabic "one" and "two" often spell the number);
+* a text is empty or holds a control character;
 * the code uses a key that en.json does not have: _('…') in templates,
   t('…') / {key: '…'} in scripts, error codes the server sends.
 
@@ -139,6 +140,8 @@ def check() -> list[str]:
             for form, text in forms.items():
                 if not isinstance(text, str) or not text.strip():
                     errors.append(f"{lang}: {base}{'_' + form if form else ''} is empty")
+                elif re.search(r"[\x00-\x1f\x7f]", text):
+                    errors.append(f"{lang}: {base}{'_' + form if form else ''} has a control character")
         langs = [l for l in LOCALES if l in params]
         for lang in langs[1:]:
             if params[lang] != params[langs[0]]:

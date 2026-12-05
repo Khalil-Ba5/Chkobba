@@ -159,7 +159,7 @@ a.hud-brand-link:hover { opacity: .85; }
 .hud-user-dropdown {
     position: absolute;
     top: calc(100% + .35rem);
-    right: 0;
+    inset-inline-end: 0;
     min-width: 10.5rem;
     padding: .35rem 0;
     background: rgba(var(--ink-rgb), .98);
@@ -171,7 +171,7 @@ a.hud-brand-link:hover { opacity: .85; }
 .hud-user-menu-item {
     display: block;
     width: 100%;
-    text-align: left;
+    text-align: start;
     padding: .55rem 1rem;
     font-size: .85rem;
     font-weight: 600;
@@ -246,7 +246,7 @@ a.hud-user-menu-item { text-decoration: none; }
 }
 .sound-panel {
     display: none;
-    position: absolute; top: calc(100% + 6px); right: 0;
+    position: absolute; top: calc(100% + 6px); inset-inline-end: 0;
     background: rgba(var(--ink-rgb), .96);
     border: 1px solid rgba(var(--gold-rgb),.3);
     border-radius: var(--radius-md);
@@ -275,13 +275,13 @@ a.hud-user-menu-item { text-decoration: none; }
 .toast-toggle:hover { opacity: 1; }
 
 /* Bot mood emoji */
-.bot-mood { font-style: normal; margin-right: .2rem; }
+.bot-mood { font-style: normal; margin-inline-end: .2rem; }
 
 /* ════════════════════════════════════════
    INLINE SVG ICONS (replace emoji chrome)
 ════════════════════════════════════════ */
 .ic { vertical-align: -3px; flex-shrink: 0; }
-.ic-inline { margin-right: .35rem; vertical-align: -2px; }
+.ic-inline { margin-inline-end: .35rem; vertical-align: -2px; }
 .modal-icon .ic { display: inline-block; }
 .modal-icon.ic-gold, .ic-gold { color: var(--gold); }
 .modal-icon.ic-muted, .ic-muted { color: var(--muted); }
@@ -829,7 +829,7 @@ body.table-3d .felt {
 
 /* ── Syncing / in-flight indicator ── */
 #syncing-dot {
-    position: fixed; bottom: 14px; right: 14px;
+    position: fixed; bottom: 14px; inset-inline-end: 14px;
     width: 9px; height: 9px; border-radius: 50%;
     background: var(--gold); opacity: 0;
     pointer-events: none; transition: opacity .25s;
@@ -850,7 +850,7 @@ body:not(.session-game) .hud .conn-dot { display: none; }
     display: inline-block;
     width: 8px; height: 8px; border-radius: 50%;
     background: #555;
-    margin-right: 6px;
+    margin-inline-end: 6px;
     vertical-align: middle;
     transition: background .3s, box-shadow .3s;
     flex-shrink: 0;
@@ -1677,7 +1677,7 @@ img.team-avatar { object-fit: cover; }
     padding: .75rem 1rem;
     background: rgba(0,0,0,.2);
     border: 1px solid rgba(255,215,0,.15);
-    border-left: 3px solid var(--gold);
+    border-inline-start: 3px solid var(--gold);
     border-radius: var(--radius-md);
     font-size: .8rem;
     max-width: 800px; width: calc(100% - 1.5rem); align-self: center;
@@ -1790,7 +1790,7 @@ img.team-avatar { object-fit: cover; }
     font-size: .82rem;
     color: var(--muted);
     line-height: 1.45;
-    text-align: left;
+    text-align: start;
     margin: 0;
     width: 100%;
 }
@@ -1922,7 +1922,7 @@ img.team-avatar { object-fit: cover; }
 .notebook-card::before {
     content: '';
     position: absolute;
-    left: 48px; top: 0; bottom: 0;
+    inset-inline-start: 48px; top: 0; bottom: 0;
     width: 1.5px;
     background: rgba(200,60,60,.35);
     pointer-events: none;
@@ -1947,7 +1947,7 @@ img.team-avatar { object-fit: cover; }
     gap: 1.4rem;
     font-size: 1rem; font-weight: 700;
     color: #4a3060;
-    padding-left: 40px;
+    padding-inline-start: 40px;
     margin-bottom: .2rem;
 }
 .nb-opp-col {
@@ -2288,7 +2288,7 @@ img.team-avatar { object-fit: cover; }
     animation: slideUpName .28s ease;
 }
 .player-profile-close {
-    position: absolute; top: .5rem; right: .65rem;
+    position: absolute; top: .5rem; inset-inline-end: .65rem;
     all: unset; cursor: pointer;
     font-size: 1.5rem; line-height: 1; color: var(--color-text-subtle);
 }
@@ -2353,7 +2353,7 @@ img.team-avatar { object-fit: cover; }
 .player-profile-match-result.lost { color: var(--color-danger); }
 .player-profile-match-result.draw { color: var(--color-text-subtle); }
 .player-profile-match-score { color: var(--color-text-muted); }
-.player-profile-match-date { color: var(--color-text-subtle); font-size: .7rem; text-align: right; }
+.player-profile-match-date { color: var(--color-text-subtle); font-size: .7rem; text-align: end; }
 .player-profile-error {
     color: var(--color-danger); font-size: .8rem; text-align: center; margin: 0 0 .5rem;
 }
@@ -2389,7 +2389,7 @@ img.team-avatar { object-fit: cover; }
 .friend-social-toast {
     position: fixed;
     bottom: 1.25rem;
-    right: 1.25rem;
+    inset-inline-end: 1.25rem;
     z-index: 10060;
     max-width: min(22rem, calc(100vw - 2rem));
 }
@@ -2417,7 +2417,7 @@ img.team-avatar { object-fit: cover; }
 .friend-social-toast-dismiss {
     position: absolute;
     top: .35rem;
-    right: .5rem;
+    inset-inline-end: .5rem;
     background: none;
     border: none;
     color: var(--color-text-subtle);
@@ -3021,7 +3021,7 @@ img.team-avatar { object-fit: cover; }
     font-size: .82rem;
     color: var(--color-text-muted);
     line-height: 1.55;
-    padding-right: .2rem;
+    padding-inline-end: .2rem;
 }
 .chat-messages::-webkit-scrollbar { width: 3px; }
 .chat-messages::-webkit-scrollbar-thumb { background: rgba(var(--gold-rgb),.3); border-radius: 2px; }
@@ -3029,7 +3029,7 @@ img.team-avatar { object-fit: cover; }
 .chat-name {
     color: var(--color-gold);
     font-weight: 600;
-    margin-right: .4em;
+    margin-inline-end: .4em;
 }
 .chat-msg.self-msg .chat-name { color: var(--color-success); }
 .chat-msg.self-msg { opacity: .85; }
@@ -3106,7 +3106,7 @@ img.team-avatar { object-fit: cover; }
     width: 8px; height: 8px;
     border-radius: 50%;
     background: #555;
-    margin-right: .35rem;
+    margin-inline-end: .35rem;
     vertical-align: middle;
     transition: background .3s;
 }
@@ -3196,7 +3196,7 @@ img.team-avatar { object-fit: cover; }
     box-shadow: 0 12px 40px rgba(0,0,0,.5);
 }
 .invite-friend-close {
-    position: absolute; top: .5rem; right: .65rem;
+    position: absolute; top: .5rem; inset-inline-end: .65rem;
     background: none; border: none;
     color: var(--color-text-subtle);
     font-size: 1.5rem; line-height: 1; cursor: pointer;
@@ -3286,7 +3286,7 @@ img.team-avatar { object-fit: cover; }
     color: var(--color-text);
 }
 .history-table th {
-    text-align: left;
+    text-align: start;
     padding: .55rem .75rem;
     border-bottom: 1px solid rgba(var(--gold-rgb),.3);
     color: rgba(var(--gold-rgb),.9);
@@ -3365,7 +3365,7 @@ img.team-avatar { object-fit: cover; }
     color: rgba(255,220,180,.9);
     font-variant-numeric: tabular-nums;
     min-width: 2.8ch;
-    text-align: right;
+    text-align: end;
 }
 
 /* ── Paused board — disable all card interactions ───────────────────── */
@@ -3406,7 +3406,7 @@ img.team-avatar { object-fit: cover; }
 .friends-hub-close {
     position: absolute;
     top: .5rem;
-    right: .65rem;
+    inset-inline-end: .65rem;
     font-size: 1.5rem;
     line-height: 1;
     color: var(--muted);
@@ -3604,7 +3604,7 @@ img.team-avatar { object-fit: cover; }
 }
 .capture-option[hidden] { display: none; }
 .capture-option:hover, .capture-option:focus-visible { background: var(--color-surface-solid); }
-.capture-option .cap-verb { font-weight: 600; color: var(--color-text); margin-right: .1rem; }
+.capture-option .cap-verb { font-weight: 600; color: var(--color-text); margin-inline-end: .1rem; }
 .capture-option .cap-card {
     padding: .3rem .4rem; border-radius: var(--radius-sm); background: #fffdf8; color: var(--color-on-card); font-size: 1rem;
 }
@@ -3740,14 +3740,14 @@ body .zone-identity .zone-status .badge { font-size: .75rem !important; }
 .qc.wide .qc-more { display: flex; }
 .qc-score { display: grid; grid-template-columns: minmax(0, 76px) 1fr 24px; align-items: center; gap: .5rem; font-size: .82rem; }
 .qc-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qc-score b { text-align: right; font-size: 1rem; }
+.qc-score b { text-align: end; font-size: 1rem; }
 .qc-bar { height: 8px; border-radius: var(--radius-xs); background: rgba(255,255,255,.14); overflow: hidden; }
 .qc-bar span { display: block; height: 100%; width: 0; background: #7fe0a8; transition: width .6s ease; }
 .qc-score.opp .qc-bar span { background: #ffb27a; }
 .qc-target { margin: 0; font-size: .75rem; color: var(--color-text-muted); }
 .qc-stats { width: 100%; border-collapse: collapse; font-size: .82rem; }
-.qc-stats th, .qc-stats td { padding: .25rem 0; border-top: 1px solid rgba(255,255,255,.1); text-align: right; font-variant-numeric: tabular-nums; }
-.qc-stats th[scope="row"] { text-align: left; font-weight: 500; }
+.qc-stats th, .qc-stats td { padding: .25rem 0; border-top: 1px solid rgba(255,255,255,.1); text-align: end; font-variant-numeric: tabular-nums; }
+.qc-stats th[scope="row"] { text-align: start; font-weight: 500; }
 .qc-stats thead th { border-top: 0; color: var(--color-text); font-weight: 600; }
 .qc-moves { display: flex; flex-direction: column; gap: .25rem; }
 .qc.wide .qc-moves { flex: 1 1 0; min-height: 0; }
@@ -3805,7 +3805,7 @@ body:has(#side-panels) .last-move-window { display: none !important; }
 .qc.wide.no-chat .qc-more { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 .qc.wide.no-chat .qc-more > * { flex-shrink: 0; }
 .qc.dock.no-chat .qc-row { align-items: center; gap: .5rem; }
-.qc.dock.no-chat .qc-latest { flex: 1; min-width: 0; margin: 0; height: auto; text-align: left; }
+.qc.dock.no-chat .qc-latest { flex: 1; min-width: 0; margin: 0; height: auto; text-align: start; }
 .qc.dock.no-chat .qc-toggle { width: auto; padding: 0 .9rem; }
 .qc.dock.no-chat .qc-more { max-height: 60dvh; overflow-y: auto; }
 
@@ -4138,7 +4138,7 @@ body:not(.session-game) { overflow-x: hidden; }
 .online-pill b { color: var(--color-text); }
 .online-dot {
     width: 8px; height: 8px; border-radius: 50%;
-    margin-right: var(--space-2);
+    margin-inline-end: var(--space-2);
     background: var(--color-success);
     box-shadow: 0 0 0 3px rgba(79, 209, 139, .2);
 }
@@ -4193,7 +4193,7 @@ body:not(.session-game) { overflow-x: hidden; }
 .play-card::after {                 /* a corner of zellige */
     content: '';
     position: absolute;
-    right: -18px; top: -18px;
+    inset-inline-end: -18px; top: -18px;
     width: 96px; height: 96px;
     background: var(--pattern-zellige) 0 0 / 48px 48px;
     opacity: .12;
@@ -4286,7 +4286,7 @@ button.seg-btn { background: transparent; border: 0; cursor: pointer; font-famil
 .play-info { position: relative; display: inline-flex; }
 .play-tip {
     position: absolute;
-    top: calc(100% + 6px); right: -44px;
+    top: calc(100% + 6px); inset-inline-end: -44px;
     width: min(240px, 70vw);
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-sm);
@@ -4417,7 +4417,7 @@ main.profile {
 .profile-sub { font-size: var(--text-sm); color: var(--color-gold); margin: var(--space-1) 0 var(--space-3); }
 .profile-id .lvl-bar { margin: 0; max-width: 320px; }
 .profile-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
-.split-card .panel-title small { text-transform: none; letter-spacing: 0; font-weight: var(--weight-regular); color: var(--color-text-subtle); margin-left: var(--space-2); }
+.split-card .panel-title small { text-transform: none; letter-spacing: 0; font-weight: var(--weight-regular); color: var(--color-text-subtle); margin-inline-start: var(--space-2); }
 .split-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); }
 .split-grid dt { font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); }
 .split-grid dd { font-size: var(--text-xl); font-weight: var(--weight-bold); color: var(--color-text); }
@@ -4433,14 +4433,14 @@ main.profile {
 .seg-btn.on { background: var(--color-gold); color: var(--color-on-gold); }
 .table-wrap { overflow-x: auto; }
 .match-table { width: 100%; border-collapse: collapse; font-size: var(--text-md); }
-.match-table th { text-align: left; font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); font-weight: var(--weight-semibold); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); }
+.match-table th { text-align: start; font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); font-weight: var(--weight-semibold); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); }
 .match-table td { padding: var(--space-3); border-bottom: 1px solid var(--color-border); color: var(--color-text); vertical-align: middle; }
 .match-table tr:last-child td { border-bottom: 0; }
-.match-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.match-table .num { text-align: end; font-variant-numeric: tabular-nums; }
 .match-table .dim { color: var(--color-text-muted); }
 .match-table .opp { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .match-table .res { width: auto; padding: 0 var(--space-2); height: 24px; font-size: var(--text-xs); }
-.match-table .tag { margin-left: var(--space-1); font-size: var(--text-2xs); color: var(--color-text-muted); }
+.match-table .tag { margin-inline-start: var(--space-1); font-size: var(--text-2xs); color: var(--color-text-muted); }
 @media (max-width: 900px) {
     .profile-head { grid-template-columns: auto minmax(0, 1fr); }
     .profile-overall { grid-column: 1 / -1; }
@@ -4486,7 +4486,7 @@ main.profile {
 /* Bots are always labelled as bots */
 .bot-tag {
     display: inline-flex; align-items: center;
-    margin-left: .3em;
+    margin-inline-start: .3em;
     padding: 0 .4em;
     min-height: 1.35em;
     border-radius: var(--radius-pill);
@@ -4501,7 +4501,7 @@ main.profile {
     vertical-align: middle;
     white-space: nowrap;
 }
-.team-side .bot-tag { margin-left: 0; }
+.team-side .bot-tag { margin-inline-start: 0; }
 
 /* Top bar on content pages: its edges line up with the page content */
 .hud.hud-contained {
@@ -4520,3 +4520,59 @@ main.profile {
 @media (max-width: 640px) {
     .hud.hud-contained { padding-left: var(--space-4); padding-right: var(--space-4); }
 }
+
+
+/* ════ Languages ════════════════════════════════════════════════════════
+   Switcher in the top bar, and right-to-left (ar-TN).
+   The chrome follows the text direction (logical properties above). The
+   game table never does: every .board has dir="ltr", and the cards, piles
+   and flying cards keep physical positions. */
+.lang-wrap { position: relative; flex-shrink: 0; }
+.hud .hud-icon-btn.lang-trigger, .lang-trigger {
+    width: auto; min-width: 44px; padding: 0 var(--space-2); gap: 4px;
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.lang-code { font-size: var(--text-2xs); font-weight: 700; letter-spacing: .04em; }
+.lang-menu {
+    position: absolute; top: calc(100% + .35rem); inset-inline-end: 0;
+    min-width: 9.5rem; padding: .35rem 0;
+    background: var(--color-surface-solid);
+    border: 1px solid var(--color-border-gold);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-3);
+    z-index: var(--z-menu);
+}
+.lang-menu[hidden] { display: none; }
+.lang-option {
+    display: flex; align-items: center; gap: .5rem; width: 100%;
+    min-height: 44px; padding: .45rem 1rem;
+    background: transparent; border: 0; cursor: pointer;
+    color: var(--color-text); font: inherit; font-size: var(--text-md);
+    text-align: start;
+}
+.lang-option:hover, .lang-option:focus-visible { background: var(--color-surface-hover); }
+.lang-option[aria-checked="true"] { color: var(--color-gold); font-weight: 700; }
+.lang-option[aria-checked="true"]::after { content: "✓"; margin-inline-start: auto; }
+.lang-option[lang="ar-TN"] { font-family: 'IBM Plex Sans Arabic', var(--font-ui); }
+
+/* Arabic: its own font (loaded for ar-TN only). Latin letters inside
+   Arabic text use it too, so a line reads as one. */
+html[lang="ar-TN"] {
+    --font-ui: 'IBM Plex Sans Arabic', 'Inter', system-ui, 'Segoe UI', Tahoma, sans-serif;
+    --font-display: 'IBM Plex Sans Arabic', 'Cinzel', Georgia, serif;
+    --font-hand: 'IBM Plex Sans Arabic', 'Caveat', cursive;
+}
+/* The cards keep their faces in every language. */
+html[lang="ar-TN"] .card, html[lang="ar-TN"] .prev-card {
+    --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
+    --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+/* Spacing out letters breaks the joins of Arabic script; capitals mean
+   nothing to it either. */
+html[lang="ar-TN"] :not(.card, .card *) { letter-spacing: normal !important; }
+html[lang="ar-TN"] body { line-height: 1.6; }
+/* Arrows that mean "next" or "back" point the other way in RTL. */
+[dir="rtl"] .flip-rtl { display: inline-block; transform: scaleX(-1); }
+/* The table keeps its layout; text inside it still reads in its own direction. */
+[dir="rtl"] .board .zone-name, [dir="rtl"] .board .zone-empty,
+[dir="rtl"] .board .felt-empty, [dir="rtl"] .board .badge { unicode-bidi: plaintext; }

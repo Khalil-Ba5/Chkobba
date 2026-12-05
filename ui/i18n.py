@@ -138,7 +138,18 @@ def translate(lang: str, key: str, **params) -> str:
             logger.warning("i18n: missing key %r (%s)", key, lang)
         return key
     if params:
-        text = _PARAM.sub(lambda m: str(params.get(m.group(1), m.group(0))), text)
+        rtl = lang in RTL_LOCALES
+
+        def fill(m):
+            value = params.get(m.group(1))
+            if value is None:
+                return m.group(0)
+            if rtl and isinstance(value, str) and value:
+                # Keep a Latin name or a card code in its own direction.
+                return "\u2068" + value + "\u2069"
+            return str(value)
+
+        text = _PARAM.sub(fill, text)
     return text
 
 
