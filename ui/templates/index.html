@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Caveat:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
     <link rel="stylesheet" href="{{ static_url('style.css') }}">
     {# Inline so first paint cannot show dealt cards before external CSS loads (FOUC). #}
     <style>
@@ -43,117 +44,160 @@
 
 <!-- ════════════════ LANDING ════════════════ -->
 {% if show_start_screen %}
-<main class="landing">
-    <div class="landing-glow"></div>
-    <div class="landing-content">
-
-        <header class="landing-header">
-            <h1 class="landing-title">Chkobba</h1>
-            <p class="landing-sub">Tunisian Card Game</p>
-        </header>
-
-        <div class="landing-preview" aria-hidden="true">
-            <div class="prev-card red-suit" style="--r:-16deg;--y: 8px" aria-hidden="true">7♦</div>
-            <div class="prev-card"          style="--r:-5deg;--y:-2px" aria-hidden="true">A♠</div>
-            <div class="prev-card red-suit" style="--r: 5deg;--y:-2px" aria-hidden="true">K♥</div>
-            <div class="prev-card"          style="--r: 16deg;--y: 8px" aria-hidden="true">Q♣</div>
+<main class="home">
+    {% set st = me_stats() %}
+    <section class="home-hero">
+        <div class="hero-copy">
+            <p class="eyebrow">Tunisian card game</p>
+            <h1 class="home-title">Chkobba</h1>
+            <p class="hero-lead">Capture cards, sweep the table, take the 7aya.</p>
+            <div class="hero-actions">
+                <button type="submit" form="solo-form" class="btn-play-now" id="play-now-btn">
+                    {{ icon('zap', 20, 'ic-inline') }}Play now
+                </button>
+                {% if has_saved_session %}
+                <form action="{{ url_for('resume') }}" method="post" class="inl">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn-ghost">⟳ Resume last game</button>
+                </form>
+                {% endif %}
+            </div>
+            <p class="hero-note">Starts right away against the computer, first to 11.</p>
+            <p class="online-pill" aria-live="polite"><span class="online-dot" aria-hidden="true"></span><b id="online-count">{{ players_online() }}</b>&nbsp;<span id="online-label">{{ 'player' if players_online() == 1 else 'players' }} online</span></p>
         </div>
-
-        <!-- Player identity — always visible on landing -->
-        <div class="landing-identity">
-            <span id="landing-player-avatar" class="human-avatar-slot">
-                {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}
-            </span>
-            <span class="landing-player-name">{{ display_name }}</span>
-            <button class="landing-name-edit" id="open-name-modal" title="Change name" aria-label="Change display name">{{ icon('edit', 13) }}</button>
+        <div class="landing-preview hero-cards" aria-hidden="true">
+            <div class="prev-card red-suit" style="--r:-16deg;--y: 8px">7♦</div>
+            <div class="prev-card"          style="--r:-5deg;--y:-2px">A♠</div>
+            <div class="prev-card red-suit" style="--r: 5deg;--y:-2px">K♥</div>
+            <div class="prev-card"          style="--r: 16deg;--y: 8px">Q♣</div>
         </div>
+    </section>
 
-        <!-- Multiplayer entry points -->
-        <div class="landing-mp-row">
-            <button id="landing-quickmatch-btn" class="btn-mp btn-mp-primary" title="Find a random opponent">
-                {{ icon('zap', 17, 'ic-inline') }}Quick Match — 1v1
-            </button>
-            <button id="landing-invite-btn" class="btn-mp btn-mp-secondary" title="Invite a friend with a link">
-                {{ icon('link', 16, 'ic-inline') }}Play with a Friend
-            </button>
-            <a href="{{ url_for('lobby') }}" class="btn-mp btn-mp-ghost" title="Browse open games">
-                {{ icon('globe', 16, 'ic-inline') }}Public Lobby
-            </a>
+    <section class="mode-grid" aria-label="Game modes">
+        <article class="mode-card">
+            <span class="mode-icon" aria-hidden="true">{{ icon('zap', 22) }}</span>
+            <h2>Online 1v1</h2>
+            <p>A random opponent, live, 12 seconds a turn. Or open the <a href="{{ url_for('lobby') }}" class="inline-link">public lobby</a>.</p>
+            <button id="landing-quickmatch-btn" class="btn-mode" title="Find a random opponent">Quick match</button>
+        </article>
+        <article class="mode-card">
+            <span class="mode-icon" aria-hidden="true">{{ icon('link', 22) }}</span>
+            <h2>Play a friend</h2>
+            <p>Send a link or pick a friend from your list.</p>
+            <button id="landing-invite-btn" class="btn-mode" title="Invite a friend with a link">Invite</button>
+        </article>
+        <article class="mode-card">
+            <span class="mode-icon" aria-hidden="true">{{ icon('robot', 22) }}</span>
+            <h2>Vs computer</h2>
+            <p>Choose the score, who starts and how strong the bot plays.</p>
+            <button type="button" class="btn-mode" id="solo-setup-btn" aria-expanded="false" aria-controls="solo-setup">Set up a game</button>
+        </article>
+        <article class="mode-card">
+            <span class="mode-icon" aria-hidden="true">{{ icon('users', 22) }}</span>
+            <h2>2 vs 2</h2>
+            <p>You and a partner against two bots.</p>
+            <a href="{{ url_for('team_page') }}" class="btn-mode">Play 2 vs 2</a>
+        </article>
+    </section>
+
+    <section class="solo-setup panel" id="solo-setup" hidden aria-label="Game against the computer">
+        <h2 class="panel-title">Game against the computer</h2>
+        <form action="{{ url_for('start') }}" method="post" id="solo-form">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <p class="landing-label">Play to</p>
+                    <div class="target-opts">
+                        {% for score in target_scores %}
+                        <label class="target-opt">
+                            <input type="radio" name="target_score" value="{{ score }}" {% if loop.first %}checked{% endif %}>
+                            <span class="opt-val">{{ score }}</span>
+                            <span class="opt-pts">pts</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <p class="landing-label">First to play</p>
+                    <div class="target-opts opener-opts">
+                        <label class="target-opt">
+                            <input type="radio" name="opening_mode" value="alternate" checked>
+                            <span class="opt-val">{{ icon('swap', 24) }}</span>
+                            <span class="opt-pts">alternate</span>
+                        </label>
+                        <label class="target-opt">
+                            <input type="radio" name="opening_mode" value="human">
+                            <span class="opt-val">{{ icon('user', 24) }}</span>
+                            <span class="opt-pts">you</span>
+                        </label>
+                        <label class="target-opt">
+                            <input type="radio" name="opening_mode" value="bot">
+                            <span class="opt-val">{{ icon('robot', 24) }}</span>
+                            <span class="opt-pts">bot</span>
+                        </label>
+                        <label class="target-opt">
+                            <input type="radio" name="opening_mode" value="random">
+                            <span class="opt-val">{{ icon('dice', 24) }}</span>
+                            <span class="opt-pts">random</span>
+                        </label>
+                    </div>
+                    <p class="landing-label">Bot difficulty</p>
+                    <div class="target-opts difficulty-opts">
+                        <label class="target-opt">
+                            <input type="radio" name="bot_difficulty" value="easy">
+                            <span class="opt-val"><i class="diff-dot easy"></i></span>
+                            <span class="opt-pts">easy</span>
+                        </label>
+                        <label class="target-opt">
+                            <input type="radio" name="bot_difficulty" value="medium">
+                            <span class="opt-val"><i class="diff-dot medium"></i></span>
+                            <span class="opt-pts">medium</span>
+                        </label>
+                        <label class="target-opt">
+                            <input type="radio" name="bot_difficulty" value="hard" checked>
+                            <span class="opt-val"><i class="diff-dot hard"></i></span>
+                            <span class="opt-pts">hard</span>
+                        </label>
+                    </div>
+                    <button class="btn-deal">Deal cards</button>
+                </form>
+    </section>
+
+    <section class="home-lower">
+        <div class="panel stats-panel">
+            <div class="panel-head">
+                <span id="landing-player-avatar" class="human-avatar-slot">
+                    {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}
+                </span>
+                <div class="who">
+                    <span class="landing-player-name">{{ display_name }}</span>
+                    <button class="landing-name-edit" id="open-name-modal" title="Change name" aria-label="Change display name">{{ icon('edit', 13) }}</button>
+                    <span class="lvl-line">Level {{ st.level }}</span>
+                </div>
+            </div>
+            <div class="lvl-bar" role="progressbar" aria-label="Progress to level {{ st.level + 1 }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
+            <dl class="stat-grid">
+                <div><dt>Games</dt><dd>{{ st.games }}</dd></div>
+                <div><dt>Win rate</dt><dd>{{ st.win_rate }}%</dd></div>
+                <div><dt>Streak</dt><dd>{{ st.streak }}</dd></div>
+                <div><dt>Best streak</dt><dd>{{ st.best_streak }}</dd></div>
+            </dl>
+            <a href="{{ url_for('history') }}" class="mode-link">Full history</a>
         </div>
-
-        <div class="landing-divider"><span>Solo</span></div>
-
-        <div class="landing-box">
-            {% if has_saved_session %}
-            <form action="{{ url_for('resume') }}" method="post" class="inl landing-resume">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <button class="btn-resume">⟳ &nbsp;Resume Last Game</button>
-            </form>
-            <div class="divider"><span>or start new</span></div>
+        <div class="panel recent-panel">
+            <h2 class="panel-title">Recent games</h2>
+            {% if st.recent %}
+            <ul class="recent-list">
+                {% for g in st.recent %}
+                <li>
+                    <span class="res res-{{ g.result }}" aria-label="{{ {'W':'Won','L':'Lost','D':'Draw'}[g.result] }}">{{ g.result }}</span>
+                    <span class="rg-main"><b>{{ g.opponents }}</b><small>{{ g.mode_label }}{% if g.forfeit %} · forfeit{% endif %}</small></span>
+                    <span class="rg-score">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</span>
+                    <time class="rg-date" datetime="{{ g.date }}">{{ g.date }}</time>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="empty-note">No games yet. Your finished games will show up here.</p>
             {% endif %}
-
-            <form action="{{ url_for('start') }}" method="post">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <p class="landing-label">Play to</p>
-                <div class="target-opts">
-                    {% for score in target_scores %}
-                    <label class="target-opt">
-                        <input type="radio" name="target_score" value="{{ score }}" {% if loop.first %}checked{% endif %}>
-                        <span class="opt-val">{{ score }}</span>
-                        <span class="opt-pts">pts</span>
-                    </label>
-                    {% endfor %}
-                </div>
-                <p class="landing-label">First to play</p>
-                <div class="target-opts opener-opts">
-                    <label class="target-opt">
-                        <input type="radio" name="opening_mode" value="alternate" checked>
-                        <span class="opt-val">{{ icon('swap', 24) }}</span>
-                        <span class="opt-pts">alternate</span>
-                    </label>
-                    <label class="target-opt">
-                        <input type="radio" name="opening_mode" value="human">
-                        <span class="opt-val">{{ icon('user', 24) }}</span>
-                        <span class="opt-pts">you</span>
-                    </label>
-                    <label class="target-opt">
-                        <input type="radio" name="opening_mode" value="bot">
-                        <span class="opt-val">{{ icon('robot', 24) }}</span>
-                        <span class="opt-pts">bot</span>
-                    </label>
-                    <label class="target-opt">
-                        <input type="radio" name="opening_mode" value="random">
-                        <span class="opt-val">{{ icon('dice', 24) }}</span>
-                        <span class="opt-pts">random</span>
-                    </label>
-                </div>
-                <p class="landing-label">Bot difficulty</p>
-                <div class="target-opts difficulty-opts">
-                    <label class="target-opt">
-                        <input type="radio" name="bot_difficulty" value="easy">
-                        <span class="opt-val"><i class="diff-dot easy"></i></span>
-                        <span class="opt-pts">easy</span>
-                    </label>
-                    <label class="target-opt">
-                        <input type="radio" name="bot_difficulty" value="medium">
-                        <span class="opt-val"><i class="diff-dot medium"></i></span>
-                        <span class="opt-pts">medium</span>
-                    </label>
-                    <label class="target-opt">
-                        <input type="radio" name="bot_difficulty" value="hard" checked>
-                        <span class="opt-val"><i class="diff-dot hard"></i></span>
-                        <span class="opt-pts">hard</span>
-                    </label>
-                </div>
-                <button class="btn-deal">Deal Cards</button>
-            </form>
-            <div class="divider"><span>or</span></div>
-            <a href="{{ url_for('team_page') }}" class="btn-resume" style="text-align:center;text-decoration:none">
-                {{ icon('users', 18, 'ic-inline') }} Play 2 vs 2 <span style="opacity:.8;font-size:.8em">(you + a partner vs two bots)</span>
-            </a>
         </div>
-
-    </div>
+    </section>
 </main>
 
 {% else %}
@@ -2940,6 +2984,28 @@ document.addEventListener('DOMContentLoaded', function(){
             })
             .catch(function(){ qmBtn.disabled=false; qmBtn.innerHTML=qmOriginal; });
         });
+    }
+
+    // ── Vs computer: show the setup panel ───────────────────────────────────
+    var setupBtn = document.getElementById('solo-setup-btn'), setup = document.getElementById('solo-setup');
+    if(setupBtn && setup){
+        setupBtn.addEventListener('click', function(){
+            setup.hidden = !setup.hidden;
+            setupBtn.setAttribute('aria-expanded', setup.hidden ? 'false' : 'true');
+            if(!setup.hidden) setup.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+        });
+    }
+
+    // ── Players online: refresh every 30 s ─────────────────────────────────
+    var onlineEl = document.getElementById('online-count');
+    if(onlineEl){
+        setInterval(function(){
+            fetch('/api/online').then(function(r){ return r.json(); }).then(function(d){
+                onlineEl.textContent = d.online;
+                var l = document.getElementById('online-label');
+                if(l) l.textContent = (d.online === 1 ? 'player' : 'players') + ' online';
+            }).catch(function(){});
+        }, 30000);
     }
 
     // ── Invite a Friend (modal: friends list + link) ───────────────────────

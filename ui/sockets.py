@@ -61,6 +61,7 @@ from ui.app import (
 )
 from engine.utils import card_to_str
 from models.db import record_match
+from services import presence
 
 logger = logging.getLogger(__name__)
 
@@ -174,6 +175,7 @@ def on_connect():
     if guest_id and guest_id not in ("unknown", "bot"):
         _guest_to_sid[guest_id] = request.sid
         join_room(f"guest:{guest_id}")
+        presence.connected(guest_id)
     logger.info("[socket] connect  sid=%.8s  guest=%s", request.sid, guest_id)
 
 
@@ -183,6 +185,8 @@ def on_disconnect():
     guest_id = session.get("guest_id", "")
     if guest_id and _guest_to_sid.get(guest_id) == sid:
         _guest_to_sid.pop(guest_id, None)
+    if guest_id and guest_id not in ("unknown", "bot"):
+        presence.disconnected(guest_id)
     room_id = _sid_to_room.pop(sid, None)
     seat    = _sid_to_seat.pop(sid, 0)
 

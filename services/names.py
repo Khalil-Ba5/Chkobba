@@ -47,13 +47,14 @@ def generate_display_name() -> str:
 # Avatar colour
 # ---------------------------------------------------------------------------
 
+# Every colour keeps white initials at 5:1 or better (WCAG AA).
 _AVATAR_PALETTE: list[str] = [
     "#c0392b",
-    "#d35400",
-    "#e6ac00",
-    "#27ae60",
-    "#16a085",
-    "#2980b9",
+    "#b34700",
+    "#8a6a00",
+    "#1e7d45",
+    "#0f7563",
+    "#236fa0",
     "#8e44ad",
     "#2c3e50",
 ]

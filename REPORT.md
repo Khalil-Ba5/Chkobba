@@ -189,3 +189,76 @@ volumes were checked instead); haptics (no device).
 voice, cards sweep to your pile. Capture the 7♦ → it lifts, turns, shines,
 "7aya!". Toggle the speaker button, reload: the setting stays. Turn on
 "reduce motion" in the OS: same moments without movement.
+
+## Part 4 — Professional visual design ✅
+
+**What changed**
+- **Design tokens** in one file, `ui/static/css/tokens.css`, loaded first on
+  every page: colours (surfaces, felt, card, brand, text, states, as hex and
+  as `r,g,b` for alpha), fonts and a type scale, a 4 px spacing scale, radii,
+  shadows, motion, layout sizes and z-index layers. The old variable names in
+  `style.css` (`--gold`, `--bg`, `--text`, …) now point at tokens, so older
+  rules follow them.
+- **Hard-coded values replaced** in `style.css` by a scripted pass, about 380
+  in all: every gold/cream `rgba()`, the brand/text/background hex colours,
+  font families and single-value radii. Brown panels became the green "ink"
+  surface. About 92 hex values remain on purpose: card artwork details,
+  gradient stops and one-off state colours that are not part of the palette.
+- **Look**: deep green-black surfaces with gold accents around the existing
+  green felt and wood table; Cinzel for display, Inter for UI. The Tunisian
+  touch is a new, original eight-point-star (zellige-style) tile
+  (`ui/static/img/pattern-zellige.svg`), used very faintly: a band under the
+  top bar, behind the home hero, and in a corner of each mode card.
+- **Top bar** on every page (home, solo, online, bot room, 2v2, lobby,
+  history): logo mark + wordmark on the left; on the right the sound button,
+  then the player's avatar, name, **level and W/L** and the menu. Fixed 56 px
+  height, 40 px touch targets. On phones the wordmark and the name/stats text
+  hide, leaving the logo, the buttons and the avatar. 2v2 now has the same
+  brand and player menu.
+- **Home page**: one gold **Play now** button (starts a game against the
+  computer straight away, first to 11), "Resume" when a game is saved, a live
+  **players-online** count (refreshed every 30 s), four **mode cards** (Online
+  1v1 with quick match and a lobby link, Play a friend, Vs computer with the
+  full setup panel, 2 vs 2), a **stats summary** (level and progress bar,
+  games, win rate, streak, best streak) and the **5 most recent games**
+  (result, opponent, mode, score, date).
+- **Accessibility (WCAG AA)**: faint text colours (`rgba(…, .35–.6)`, 43
+  rules) moved to the muted/subtle text tokens; avatar colours darkened so
+  white initials are ≥ 5:1; result badges and the empty-table hint fixed.
+
+**Files**: `ui/static/css/tokens.css` (new), `ui/static/img/pattern-zellige.svg`
+(new), `ui/static/style.css`, `ui/templates/index.html`,
+`ui/templates/team.html`, `ui/templates/history.html`, `ui/templates/lobby.html`,
+`ui/templates/play.html`, `ui/templates/partials/hud_brand.html`,
+`ui/templates/partials/hud_user_menu.html`, `ui/app.py` (template helpers
+`me_stats()`, `players_online()`, route `/api/online`), `ui/sockets.py`
+(presence), `services/stats.py` (new), `services/presence.py` (new),
+`services/names.py` (avatar palette).
+
+**Decisions**
+- **Play now = an instant game against the computer.** It always starts at
+  once; online quick match can wait for an opponent, so it is a mode card.
+- **Level**: 10 XP per game + 20 per win; level n starts at 25·(n−1)² XP.
+  It is a display of experience only; it does not affect play.
+- Stats in this part are computed from the existing match table; Part 5 moves
+  them to their own table with a migration (the template helper stays).
+- "Players online" counts distinct players with an open socket in this server
+  process (with several workers it would count per worker).
+- The wood around the table stays: it is the existing table art; the new
+  palette is applied to everything around it.
+
+**Verified**
+- Contrast audit in the browser on every screen at 3 sizes (each visible text
+  element against its real background, incl. the wood/felt): **0 failures**
+  (51–60 text elements per desktop screen). Before the fixes: 5 failures.
+- Screenshots `screenshots/part4/` (home with 6 seeded games, solo, 2v2, bot
+  room, online, lobby, history × 3 sizes): game screens have no scroll or
+  cut-off; home scrolls vertically by design; no console errors.
+- 63 tests pass, lint clean.
+
+**Not verified**: the AA audit approximates the wood texture by its average
+colour; text over the photo itself (only the side labels) was checked by eye.
+
+**How to test**: open `/`: Play now starts a game; the mode cards open quick
+match, the invite dialog, the bot setup and 2v2. Play a game to the end: the
+top bar's level/W–L and the home stats and recent games update.

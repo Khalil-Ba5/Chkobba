@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Caveat:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
     <link rel="stylesheet" href="{{ static_url('style.css') }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
@@ -23,13 +24,13 @@
     #history-loading {
         position: fixed; inset: 0; z-index: 9999;
         display: flex; align-items: center; justify-content: center;
-        background: #2a1a10;
+        background: var(--color-bg-raised);
         transition: opacity .4s ease;
     }
     .history-loading-spinner {
         width: 36px; height: 36px;
-        border: 3px solid rgba(212,175,55,.2);
-        border-top-color: #d4af37;
+        border: 3px solid rgba(var(--gold-rgb),.2);
+        border-top-color: var(--color-gold);
         border-radius: 50%;
         animation: hLoadSpin .7s linear infinite;
     }

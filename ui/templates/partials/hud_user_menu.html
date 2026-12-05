@@ -6,7 +6,13 @@
         <span id="hud-player-avatar" class="human-avatar-slot">
             {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}
         </span>
-        <span class="hud-user-name hs-name-text" title="{{ display_name|e }}">{{ display_name }}</span>
+        {% set _s = me_stats() %}
+        <span class="hud-user-text">
+            <span class="hud-user-name hs-name-text" title="{{ display_name|e }}">{{ display_name }}</span>
+            <span class="hud-user-meta" title="Level {{ _s.level }} — {{ _s.wins }} wins, {{ _s.losses }} losses">
+                <b class="lvl">Lv {{ _s.level }}</b> · {{ _s.wins }}W {{ _s.losses }}L
+            </span>
+        </span>
         <span class="hud-user-chevron" aria-hidden="true">▾</span>
     </button>
     <div class="hud-user-dropdown" id="hud-user-dropdown" role="menu" hidden>

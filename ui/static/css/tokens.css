@@ -1,0 +1,129 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Design tokens: the only place colours, type, spacing, radii, shadows and
+   layers are defined. style.css and the templates use these variables.
+   Loaded first on every page (before style.css).
+
+   Contrast (WCAG 2.1) on --color-bg / --color-surface-solid:
+     --color-text 16.1 / 13.0 · --color-text-muted 10.0 / 8.1
+     --color-text-subtle 6.6 / 5.3 · --color-gold 9.3 / 7.5
+     --color-danger 6.3 / 5.1 · --color-on-gold on gold 9.4 · card red on card 5.4
+   (AA needs 4.5 for body text.) On the felt use --color-text or -muted only.
+   ═══════════════════════════════════════════════════════════════════════ */
+:root {
+    /* ── Raw palette (as "r,g,b" so alpha can be applied: rgba(var(--x-rgb), .5)) */
+    --gold-rgb:   216, 181, 74;      /* #d8b54a */
+    --cream-rgb:  250, 246, 237;     /* #faf6ed — card face */
+    --ink-rgb:    10, 20, 15;        /* #0a140f — near-black green */
+    --felt-rgb:   22, 92, 58;        /* #165c3a */
+    --red-rgb:    193, 39, 45;       /* #c1272d — card red */
+
+    /* ── Surfaces */
+    --color-bg:            #0c1712;  /* page */
+    --color-bg-raised:     #13231b;  /* bars, cards */
+    --color-surface-solid: #182c22;  /* panels, menus */
+    --color-surface:       rgba(255, 255, 255, .06);
+    --color-surface-hover: rgba(255, 255, 255, .10);
+    --color-panel:         rgba(12, 23, 18, .86);   /* over the table wood */
+    --color-overlay:       rgba(4, 10, 7, .72);     /* behind modals */
+    --color-border:        rgba(255, 255, 255, .10);
+    --color-border-strong: rgba(255, 255, 255, .18);
+    --color-border-gold:   rgba(var(--gold-rgb), .38);
+
+    /* ── Table */
+    --color-felt:       #165c3a;
+    --color-felt-deep:  #0d3f27;
+    --color-felt-edge:  #062117;
+    --color-card:       #faf6ed;
+    --color-card-red:   #c1272d;
+    --color-card-black: #16110c;
+
+    /* ── Brand + text */
+    --color-gold:        #d8b54a;
+    --color-gold-light:  #f0d47a;
+    --color-gold-strong: #b8932c;
+    --color-gold-soft:   rgba(var(--gold-rgb), .16);
+    --color-on-gold:     #1a1204;   /* text on gold buttons */
+    --color-text:        #f6f0e2;
+    --color-text-muted:  #c9bfa7;
+    --color-text-subtle: #a39a84;   /* smallest still-AA text */
+    --color-on-card:     #16110c;
+
+    /* ── States */
+    --color-success: #4fd18b;
+    --color-danger:  #f0716b;       /* text-safe red on dark */
+    --color-danger-bg: #b3261e;     /* fills (white text 6.5:1) */
+    --color-warning: #f0a54a;
+    --color-info:    #6cc8f2;
+    --color-focus:   #ffd970;
+
+    /* ── Type */
+    --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
+    --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --font-hand: 'Caveat', cursive;
+    --text-2xs: .68rem;
+    --text-xs:  .75rem;
+    --text-sm:  .82rem;
+    --text-md:  .9rem;
+    --text-base: 1rem;
+    --text-lg:  1.15rem;
+    --text-xl:  1.4rem;
+    --text-2xl: 1.9rem;
+    --text-3xl: clamp(2.4rem, 6vw, 3.6rem);
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+    --weight-bold: 700;
+    --leading-tight: 1.2;
+    --leading-normal: 1.5;
+    --tracking-caps: .08em;
+
+    /* ── Spacing (4 px grid) */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-16: 64px;
+
+    /* ── Radii */
+    --radius-xs: 4px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 22px;
+    --radius-pill: 999px;
+
+    /* ── Shadows */
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, .35), 0 2px 6px rgba(0, 0, 0, .25);
+    --shadow-2: 0 4px 12px rgba(0, 0, 0, .4);
+    --shadow-3: 0 12px 32px rgba(0, 0, 0, .5);
+    --shadow-card: 0 2px 6px rgba(0, 0, 0, .35);
+    --shadow-gold: 0 0 0 1px rgba(var(--gold-rgb), .5), 0 0 22px rgba(var(--gold-rgb), .35);
+    --ring-focus: 0 0 0 3px rgba(255, 217, 112, .55);
+
+    /* ── Motion */
+    --ease-out: cubic-bezier(.22, 1, .36, 1);
+    --dur-fast: .15s;
+    --dur-med: .25s;
+
+    /* ── Layout */
+    --topbar-h: 56px;
+    --content-max: 1180px;
+
+    /* ── Layers */
+    --z-table: 1;
+    --z-hand: 20;
+    --z-topbar: 100;
+    --z-panel: 150;
+    --z-menu: 300;
+    --z-modal: 1000;
+    --z-toast: 2000;
+    --z-fx: 10000;
+
+    /* ── Tunisian touch: an eight-point star lattice, used very faintly */
+    --pattern-zellige: url('/static/img/pattern-zellige.svg');
+}

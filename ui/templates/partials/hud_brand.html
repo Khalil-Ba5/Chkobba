@@ -1,5 +1,12 @@
 <a href="{{ url_for('index') }}" class="hud-brand hud-brand-link" id="hud-brand-link"
-   data-home="{{ url_for('index') }}" title="Chkobba home">Chkobba</a>
+   data-home="{{ url_for('index') }}" title="Chkobba home" aria-label="Chkobba home">
+    <svg class="brand-mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="7" fill="#13231b" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M16 5.5l2.4 3.5L16 12.5 13.6 9z" fill="#c1272d"/>
+        <text x="16" y="25.5" font-family="Cinzel,Georgia,serif" font-size="13.5" font-weight="900" fill="currentColor" text-anchor="middle">C</text>
+    </svg>
+    <span class="brand-word">Chkobba</span>
+</a>
 <script>
 (function(){
     var link = document.getElementById('hud-brand-link');

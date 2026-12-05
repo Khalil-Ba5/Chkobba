@@ -484,6 +484,31 @@ def _static_url(filename: str) -> str:
 app.jinja_env.globals["static_url"] = _static_url
 
 
+@app.context_processor
+def _inject_player_summary():
+    """me_stats(): the signed-in player's record for the top bar and home page.
+    Computed at most once per request, and only by templates that ask."""
+    from flask import g
+
+    def me_stats():
+        if "me_stats" not in g:
+            from services.stats import summary
+            g.me_stats = summary(session.get("guest_id", ""))
+        return g.me_stats
+
+    def players_online():
+        from services.presence import online_count
+        return online_count()
+
+    return {"me_stats": me_stats, "players_online": players_online}
+
+
+@app.route("/api/online")
+def api_online():
+    from services.presence import online_count
+    return jsonify({"online": online_count()})
+
+
 def _bot_avatar_url(display_name: str) -> str | None:
     """Versioned URL for a bot portrait, or ``None`` if none configured."""
     rel = bot_avatar_static_path(display_name)
