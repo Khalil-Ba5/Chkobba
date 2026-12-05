@@ -52,6 +52,8 @@ from ui.app import (
     GamePhase,
     card_from_data,
     IN_GAME_STATUSES,
+    BOT_DEFAULT_NAME,
+    _bot_avatar_url,
     _ensure_blob_player_avatars,
     _room_seat,
     _was_replaced,
@@ -1462,6 +1464,8 @@ def _reconnect_timeout(room_id: str, seat: int, guest_id: str, store) -> None:
         {
             "seat":         seat,
             "display_name": disc_name,
+            "bot_name":     BOT_DEFAULT_NAME,
+            "bot_avatar_url": _bot_avatar_url(BOT_DEFAULT_NAME),
             "seq":          _next_seq(room_id),
         },
         to=room_id,

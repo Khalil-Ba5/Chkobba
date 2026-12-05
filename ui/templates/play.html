@@ -1002,6 +1002,7 @@ function _applyHudOnly(st, human, oppName){
         }
     }
     updateTurnAnnounce(st, human, oppName);
+    syncOpponentAvatarUI(st);
 }
 
 var _dot=document.getElementById('syncing-dot');
@@ -1880,8 +1881,61 @@ function buildOppAvatarInner(st, sizeClass){
     return '<span class="avatar-dot '+cls+'" style="background:'+color+'">'+initial+'</span>';
 }
 
+// The opponent's name as shown now (a bot may have taken the seat).
+function currentOppName(){
+    if(window._oppNameOverride) return window._oppNameOverride;
+    var engine=window._gameEngine;
+    var st=(engine&&engine.getState)?engine.getState():null;
+    return (st&&st.bot_name)||t('common.opponent');
+}
+
+// A bot has the opponent's seat: bot avatar, bot tag, no profile button or
+// connection dot, its name everywhere.
+function showBotOpponent(name, avatarUrl){
+    var label=name||t('common.opponent');
+    var identity=document.querySelector('.opp-zone .zone-identity');
+    if(identity){
+        var btn=document.getElementById('opp-profile-trigger');
+        if(btn) btn.remove();
+        var plain=identity.querySelector('.zone-avatar-inline');
+        if(avatarUrl){
+            if(!plain){
+                plain=document.createElement('div');
+                plain.className='zone-avatar-inline';
+                identity.insertBefore(plain,identity.querySelector('.zone-name')||identity.firstChild);
+            }
+            plain.innerHTML=buildOppAvatarInner({ bot_avatar_url: avatarUrl },'zone-avatar-sm');
+        } else if(plain){ plain.remove(); }
+        var zn=identity.querySelector('.zone-name');
+        if(zn&&!zn.querySelector('.bot-tag')){
+            var tag=document.createElement('span');
+            tag.className='bot-tag';
+            tag.textContent=t('common.bot');
+            zn.appendChild(tag);
+        }
+    }
+    var dot=document.getElementById('opp-conn-dot');
+    if(dot) dot.style.display='none';
+    document.querySelectorAll('.opp-zone .zone-display-name').forEach(function(el){ el.textContent=label; });
+    var tableOppName=document.getElementById('table-opp-name');
+    if(tableOppName) tableOppName.textContent=label;
+    var qcOpp=document.getElementById('qc-name-opp');
+    if(qcOpp) qcOpp.textContent=label;
+    var ropOpp=document.getElementById('rop-opp');
+    if(ropOpp) ropOpp.textContent=label;
+}
+
+window.currentOppName=currentOppName;
+window.showBotOpponent=showBotOpponent;
+
 function syncOpponentAvatarUI(st){
-    if(!st||st.game_mode!=='1v1'||!st.opponent_is_human||!st.opponent_guest_id) return;
+    if(!st) return;
+    if(window._oppNameOverride || (st.game_mode==='solo' && document.getElementById('opp-profile-trigger'))){
+        // The human opponent was replaced by a bot during this page's life.
+        showBotOpponent(st.bot_name||window._oppNameOverride, st.bot_avatar_url||window._oppAvatarOverride);
+        return;
+    }
+    if(st.game_mode!=='1v1'||!st.opponent_is_human||!st.opponent_guest_id) return;
     var identity=document.querySelector('.opp-zone .zone-identity');
     if(!identity) return;
     var name=st.bot_name||t('common.opponent');
@@ -3024,7 +3078,7 @@ document.addEventListener('DOMContentLoaded', function(){
             var engine = window._gameEngine;
             return (engine && engine.getState) ? engine.getState() : null;
         }
-        function oppName(){ var st = engineState(); return (st && st.bot_name) || t('common.opponent'); }
+        function oppName(){ return window.currentOppName(); }
         function isMine(seat){
             var st = engineState();
             return seat === window._chkMySeat(st);
@@ -3036,7 +3090,7 @@ document.addEventListener('DOMContentLoaded', function(){
             P.stats({
                 scores: st.match_scores,
                 target: st.target_score || document.getElementById('waiting-screen').dataset.targetScore,
-                opp: st.bot_name || t('common.opponent'),
+                opp: window._oppNameOverride || st.bot_name || t('common.opponent'),
                 cards: [st.human_captured_count, st.bot_captured_count],
                 chkobbas: [st.human_chkobbas, st.bot_chkobbas]
             });
@@ -3098,13 +3152,10 @@ document.addEventListener('DOMContentLoaded', function(){
         var end = Date.now() + turn.remaining * 1000;
         var label = document.getElementById('turn-timer-label');
         var fill = document.getElementById('turn-timer-fill');
-        var engine = window._gameEngine;
-        var st = (engine && engine.getState) ? engine.getState() : null;
-        var oppLabel = (st && st.bot_name) || t('common.opponent');
         function tick(){
             var left = Math.max(0, (end - Date.now()) / 1000);
             var secs = Math.ceil(Math.min(left, turn.total));
-            label.textContent = turn.mine ? t('timer.mine', { s: secs }) : t('timer.theirs', { name: oppLabel, s: secs });
+            label.textContent = turn.mine ? t('timer.mine', { s: secs }) : t('timer.theirs', { name: window.currentOppName(), s: secs });
             fill.style.transform = 'scaleX(' + Math.min(1, left / turn.total) + ')';
             box.classList.toggle('urgent', left <= 3);
             if(left <= 0) clearInterval(_turnIv);
@@ -3126,7 +3177,7 @@ document.addEventListener('DOMContentLoaded', function(){
         if(window.showCommentaryToast){
             window.showCommentaryToast(mine
                 ? { key: data.kind === 'cut' ? 'timer.timeout_cut' : 'timer.timeout_play' }
-                : { key: 'timer.timeout_theirs', params: { name: st.bot_name || t('common.opponent') } });
+                : { key: 'timer.timeout_theirs', params: { name: window.currentOppName() } });
         }
         if(mine && data.kind === 'play') engine.autoPlay(data);
     });
@@ -3135,7 +3186,7 @@ document.addEventListener('DOMContentLoaded', function(){
     window.Game.on('bot_thinking', function(){
         var engine = window._gameEngine;
         var st = (engine && engine.getState) ? engine.getState() : null;
-        var opp = (st && st.bot_name) ? st.bot_name : t('common.opponent');
+        var opp = window.currentOppName();
         var hint = document.getElementById('selection-hint');
         if(hint) hint.textContent = oppThinkMsg(opp);
         var bSt = document.querySelector('.opp-zone .zone-status');
@@ -3222,11 +3273,18 @@ document.addEventListener('DOMContentLoaded', function(){
         var board  = document.querySelector('.board');
         if(banner) banner.classList.add('hidden');
         if(board)  board.classList.remove('game-paused');
+        var engine = window._gameEngine;
+        var st = (engine && engine.getState) ? engine.getState() : null;
+        if(data && typeof data.seat === 'number' && st && data.seat === window._chkMySeat(st)) return;
+        window._oppNameOverride = (data && data.bot_name) || t('common.bot');
+        window._oppAvatarOverride = (data && data.bot_avatar_url) || null;
+        window.showBotOpponent(window._oppNameOverride, window._oppAvatarOverride);
         if(window.showCommentaryToast)
             window.showCommentaryToast({ key: 'play.disc.replaced_by_bot', params: { name: data.display_name || t('common.opponent') } });
     });
 
     window.Game.on('you_were_replaced', function(){
+        showTurnClock(null);
         var overlay = document.getElementById('replaced-overlay');
         if(overlay) overlay.classList.remove('hidden');
         // Hide the rest of the game UI beneath.
