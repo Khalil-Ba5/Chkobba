@@ -560,6 +560,10 @@ body.session-game .felt.chkobba-flash {
     padding-bottom: .45rem;
     /* the revealed pending card (full card height) pokes over the felt gap */
     overflow: visible;
+    /* ...and must paint above the table: the felt's 3D transform puts it on
+       its own layer, later in the page, which hid the card's bottom edge. */
+    position: relative;
+    z-index: 3;
 }
 
 /* Turn signal: a warm pool of lamplight under whoever is playing, instead of
@@ -1840,6 +1844,10 @@ body:not(.session-game) .hud .conn-dot { display: none; }
     color: var(--muted);
     font-size: .85rem;
     line-height: 1.35;
+    /* Always one line tall: the hint is emptied on the player's turn and
+       refilled on the opponent's, and an empty line used to collapse and
+       move the whole board up and down every turn. */
+    min-height: 1.35em;
     text-align: center;
     margin: 0;
     width: 100%;
