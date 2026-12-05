@@ -1559,10 +1559,12 @@ function animateBotCapture(st){
         function doAjaxFly(){
             flyEls.forEach(function(e){ e.classList.add('capture-flash'); });
             flyToPile(flyEls, '#bot-cap', flyMs, rects);
+            // The cards finish their trip to the pile on their own (top layer);
+            // the table and the hand come back once the move has been read.
             _botCaptureTimer = setTimeout(function(){
                 _botCaptureTimer = null;
                 _finishBotCaptureSync(true);
-            }, flyMs + CAPTURE_SYNC_PAD_MS);
+            }, window.ChkAnim.captureReadMs(flyMs) + CAPTURE_SYNC_PAD_MS);
         }
         if(st.pending_bot_is_chkobba && window.chkobbaAnimation){
             capEls.forEach(function(e){ e.classList.add('chkobba-glow'); });
@@ -2332,16 +2334,21 @@ function animateOpponentMove(data){
     _oppMove=true;
     var myGen=++_oppGen;   // a snap to the state ends this move (see _snapToState)
     var isCapture=!!(data.captured && data.captured.length);
-    var temp=null, done=false, waited=0;
+    var temp=null, done=false, waited=0, anchorEl=null;
     var watchdog=setTimeout(finish, 5000);
     function finish(){
         if(done) return;
         done=true;
         clearTimeout(watchdog);
         if(temp && temp.parentNode) temp.parentNode.removeChild(temp);
+        // The card back the reveal started from was hidden; never leave it so.
+        if(anchorEl) anchorEl.style.visibility='';
         if(myGen!==_oppGen) return;
         _clearOppRevealOverlay();
         _oppMove=false;
+        // A resync can deliver the state after this move before the move's own
+        // event: the opponent's cards may already be drawn for it, so redraw them.
+        _domFp.bot='';
         if(_state) applyState(_state,null);
     }
     function start(){
@@ -2368,7 +2375,7 @@ function animateOpponentMove(data){
             if(done) return false;
             window.playCardPlaySound();
         });
-        if(backs.length) anchor.style.visibility='hidden';
+        if(backs.length){ anchor.style.visibility='hidden'; anchorEl=anchor; }
         setTimeout(function(){ move(reveal); }, BOT_REVEAL_FLIP_MS+BOT_POST_REVEAL_CAPTURE_MS);
     }
     function move(reveal){
@@ -2386,7 +2393,7 @@ function animateOpponentMove(data){
                 var els=taken.concat([temp]);
                 var ms=pileFlyDurationMs(CAPTURE_FLY_BASE_MS, els.length);
                 flyToPile(els,'#bot-cap',ms,_snapshotFlyRects(els));
-                setTimeout(finish, ms+CAPTURE_SYNC_PAD_MS);
+                setTimeout(finish, window.ChkAnim.captureReadMs(ms)+CAPTURE_SYNC_PAD_MS);
             };
             if(data.is_chkobba && window.chkobbaAnimation){
                 taken.forEach(function(e){ e.classList.add('chkobba-glow'); });
@@ -2397,13 +2404,22 @@ function animateOpponentMove(data){
             } else fly();
         } else {
             var snap=takeSnap(temp,true);
-            var slots=(before.table_slots||[]).map(function(x){ return {card:x.card, table_index:x.table_index}; });
-            _placeOptimistic(slots, played);
+            // The server's state normally arrives ~50 ms after the move, long
+            // before this point: build the table from it (real slot indices),
+            // so it is already the table the state expects and the turn (or
+            // the next deal) can start while the card is still landing.
+            var st=_state, fromState=!!(st && st!==before &&
+                (st.table_slots||[]).some(function(x){ return x.card===played; }));
+            var slots=(fromState ? st.table_slots : (before.table_slots||[])).map(function(x){ return {card:x.card, table_index:x.table_index}; });
+            if(!fromState) _placeOptimistic(slots, played);
             temp.parentNode.removeChild(temp);
             tc.innerHTML=buildTable(slots,false,played,'bot');
             tc.querySelectorAll('.table-card:not(.table-slot-empty)').forEach(enhance);
             scatterAndFlip(tc,snap);
-            setTimeout(finish, window.ChkAnim.PLAY_MS+80);
+            if(fromState){
+                _domFp.table=_fpTable(st); _domFp.tableSel=false;
+                setTimeout(finish, 120);
+            } else setTimeout(finish, window.ChkAnim.PLAY_MS+80);
         }
     }
     start();

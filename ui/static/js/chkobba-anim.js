@@ -33,7 +33,7 @@
   var SHIFT_MS = animMs(260);
   /* Deals overlap: the next card leaves while the previous one is airborne. */
   var DEAL_FLY_MS = animMs(320);
-  var DEAL_STEP_MS = animMs(110);
+  var DEAL_STEP_MS = animMs(80);
   var CAPTURE_SYNC_PAD_MS = 80;             // sync buffer, not motion
   var OPP_CAPTURE_REVEAL_MS = animMs(180);
   var BOT_REVEAL_FLIP_MS = animMs(340);     // must match CSS --flip-ms
@@ -862,6 +862,15 @@
   }
 
   // Animate captured cards from the table to a capture pile (human or bot).
+  /* How long into a capture fly of `duration` ms the cards leave for the pile
+     (after landing and the hold). The move has been read by then: pages give
+     the table and the hand back at this point instead of when the cards land,
+     so an opponent's capture never holds input longer than it needs to. */
+  function captureReadMs(duration) {
+    var k = duration / CAPTURE_FLY_BASE_MS;
+    return Math.round(Math.min(0.4 * duration, CAPTURE_TRAVEL_MS * k) + CAPTURE_HOLD_MS * k);
+  }
+
   function flyToPile(elements, targetSelector, duration, rects) {
     var n = elements && elements.length ? elements.length : 0;
     if (duration == null || duration === undefined) duration = pileFlyDurationMs(CAPTURE_FLY_BASE_MS, n);
@@ -1101,7 +1110,7 @@
       if (window.playCardDealStartSound) window.playCardDealStartSound(); else _sfx('dealing_middle', 0.25);
       var DUR = DEAL_FLY_MS;
       var STAG = DEAL_STEP_MS;
-      var GAP = dealMs(160);
+      var GAP = dealMs(90);    // pause between groups (hand, opponent, table): the whole deal stays under ~1.3 s
       var humanCards = Array.from(document.querySelectorAll('#hand-cards .hand-card'));
       var botCards = Array.from(document.querySelectorAll('#bot-cards .card:not(.bot-capture-card)'));
       var tableCards = Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
@@ -1473,7 +1482,7 @@
     EASE: EASE, ANIM_SPEED: ANIM_SPEED, DEAL_ANIM_MULT: DEAL_ANIM_MULT,
     dealMs: dealMs, animMs: animMs,
     PLAY_MS: PLAY_MS, DEAL_FLY_MS: DEAL_FLY_MS, DEAL_STEP_MS: DEAL_STEP_MS,
-    CAPTURE_FLY_BASE_MS: CAPTURE_FLY_BASE_MS,
+    CAPTURE_FLY_BASE_MS: CAPTURE_FLY_BASE_MS, captureReadMs: captureReadMs,
     CAPTURE_FLY_PER_EXTRA_MS: CAPTURE_FLY_PER_EXTRA_MS,
     CAPTURE_FLY_MIN_MS: CAPTURE_FLY_MIN_MS,
     CAPTURE_SYNC_PAD_MS: CAPTURE_SYNC_PAD_MS,

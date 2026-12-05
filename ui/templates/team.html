@@ -400,7 +400,7 @@ function animateEvent(ev){
                     if(ev.chkobba && V.team_chkobbas) V.team_chkobbas[seat % 2]++;
                     renderPiles();
                     afterMove();
-                }, flyMs + A.CAPTURE_SYNC_PAD_MS);
+                }, A.captureReadMs(flyMs) + A.CAPTURE_SYNC_PAD_MS);   // read: the cards fly on by themselves
             }
 
             if(ev.chkobba){
@@ -455,9 +455,12 @@ function animateEvent(ev){
     });
 }
 
+var _gen = 0, _target = null;   // _target: the view the running animations lead to
 function animateEvents(events){
+    var g = _gen;
     return events.reduce(function(p, ev){
-        return p.then(function(){ return animateEvent(ev); }).then(function(){
+        return p.then(function(){ if(g === _gen) return animateEvent(ev); }).then(function(){
+            if(g !== _gen) return;
             // Listed once the card has landed, so the list never spoils the reveal.
             P.move(NAMES[ev.seat] || t('common.bot'), ev, ev.seat === 0);
         });
@@ -557,8 +560,10 @@ function submitPlay(handIdx, tableIdxs){
     post('/api/team/play', { hand_index: handIdx, table_indices: JSON.stringify(tableIdxs || []) })
         .then(function(d){
             if(d.error){ setHint(ChkI18n.err(d.error)); busy = false; V = d.view || V; renderAll(); return; }
+            _target = d.view; var g = _gen;
             animateEvents(d.events).then(function(){
-                V = d.view; busy = false; renderAll();
+                if(g !== _gen) return;
+                V = d.view; _target = null; busy = false; renderAll();
             });
         })
         .catch(function(){ setHint(ChkI18n.err('network')); busy = false; renderAll(); });
@@ -570,8 +575,13 @@ document.getElementById('team-next-round').addEventListener('click', function(){
         if(d.error){ busy = false; setHint(ChkI18n.err(d.error)); return; }
         document.getElementById('team-round-over').style.display = 'none';
         V = d.view_pre; renderAll();
+        _target = d.view; var g = _gen;
         animateDealTeamFresh().then(function(){
-            animateEvents(d.events).then(function(){ V = d.view; busy = false; renderAll(); });
+            if(g !== _gen) return;
+            animateEvents(d.events).then(function(){
+                if(g !== _gen) return;
+                V = d.view; _target = null; busy = false; renderAll();
+            });
         });
     }).catch(function(){ busy = false; });
 });
@@ -640,6 +650,27 @@ document.getElementById('table-cards').addEventListener('click', function(e){
     for(var i = 0; i < caps.length; i++){
         if(_sortJoin(caps[i].table_indices) === want){ submitPlay(selIdx, caps[i].table_indices); return; }
     }
+});
+
+/* Back from a hidden tab, or after a resize/rotation mid-animation: drop the
+   running animations and show the state they were leading to. */
+window.addEventListener('chk-anim-flush', function(e){
+    var why = e.detail && e.detail.reason;
+    if(why !== 'visible' && why !== 'resize' && why !== 'rotate') return;
+    if(!busy && !_target){ renderAll(); return; }
+    _gen++;
+    document.querySelectorAll('.opp-reveal-card').forEach(function(n){ n.remove(); });
+    if(_target){ V = _target; _target = null; }
+    busy = false; renderAll();
+});
+/* Debug check (chkobba-anim.js): when nothing moves, the cards on screen must
+   be the ones in the state; differences are logged as [chk-check]. */
+A.watchState(function(){
+    if(busy || V.round_over || V.match_over) return null;
+    return {
+        hand: (V.hand||[]).slice(),
+        table: (V.table_slots||[]).filter(function(s){ return s && s.card; }).map(function(s){ return s.card; })
+    };
 });
 
 /* ── Boot ─────────────────────────────────────────────────────────────── */

@@ -1224,10 +1224,12 @@ function animateBotCapture(st){
         function doAjaxFly(){
             flyEls.forEach(function(e){ e.classList.add('capture-flash'); });
             flyToPile(flyEls, '#bot-cap', flyMs, rects);
+            // The cards finish their trip to the pile on their own (top layer);
+            // the table and the hand come back once the move has been read.
             _botCaptureTimer = setTimeout(function(){
                 _botCaptureTimer = null;
                 _finishBotCaptureSync(true);
-            }, flyMs + CAPTURE_SYNC_PAD_MS);
+            }, window.ChkAnim.captureReadMs(flyMs) + CAPTURE_SYNC_PAD_MS);
         }
         if(st.pending_bot_is_chkobba && window.chkobbaAnimation){
             capEls.forEach(function(e){ e.classList.add('chkobba-glow'); });
