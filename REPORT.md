@@ -239,6 +239,9 @@ the table cards shrink/grow and never overflow the table.
   `haya_voice.mp3`. The voice placeholders are Windows text-to-speech; the
   stings are synthesised. `tools/make_placeholder_sounds.py` rebuilds them.
   Swap in real recordings by keeping the file names.
+  *Later:* the chkobba and 7aya stings and voice lines were removed; both
+  events now play one recorded thud (`sounds/background/playzz-thud-491559.mp3`),
+  started at 0.32 s to skip its lead-in silence and faded out from 1.2 s to 2 s.
 - Per-page copies of the sound helpers (solo, online) were removed; old
   `_chkAudio(kind)` calls still work through a small shim.
 

@@ -11,6 +11,8 @@
   'use strict';
 
   // name -> base volume (0..1, before the player's volume), min gap in ms.
+  // Optional: file (play another sound's file), start (skip that many seconds
+  // of lead-in silence), fadeAt / fadeMs (fade out from that point, in ms).
   var SOUNDS = {
     card_play:     { vol: 0.40, gap: 60 },
     card_flip:     { vol: 0.30, gap: 60, file: 'card_play' },
@@ -18,10 +20,10 @@
     tap:           { vol: 0.25, gap: 60 },
     deal:          { vol: 0.25, gap: 40 },
     deal_start:    { vol: 0.25, gap: 400 },
-    chkobba:       { vol: 0.55, gap: 800 },
-    chkobba_voice: { vol: 0.90, gap: 800, voice: true },
-    haya:          { vol: 0.55, gap: 600 },
-    haya_voice:    { vol: 0.90, gap: 600, voice: true }
+    // Chkobba and 7aya land with the same heavy thud (its file opens with
+    // 0.33 s of silence and rings for 3 s: start on the hit, fade the tail).
+    chkobba:       { vol: 0.60, gap: 800, file: 'thud', start: 0.32, fadeAt: 1200, fadeMs: 800 },
+    haya:          { vol: 0.60, gap: 600, file: 'thud', start: 0.32, fadeAt: 1200, fadeMs: 800 }
   };
   var POOL = 3;            // most copies of one sound playing at once
   var DEFAULTS = { volume: 0.8, muted: false };
@@ -96,12 +98,30 @@
       voiceNow = a;
     }
     try {
-      a.currentTime = 0;
-      a.volume = Math.max(0, Math.min(1, s.vol * (volScale == null ? 1 : volScale) * prefs.volume));
+      clearInterval(a._fadeIv);
+      a.currentTime = s.start || 0;
+      var vol = Math.max(0, Math.min(1, s.vol * (volScale == null ? 1 : volScale) * prefs.volume));
+      a.volume = vol;
       var pr = a.play();
       if (pr && pr.catch) pr.catch(function () {});
+      if (s.fadeAt) fadeOut(a, vol, s.fadeAt, s.fadeMs || 400);
     } catch (e) {}
     return a;
+  }
+
+  // Lower the volume to 0 over fadeMs, starting fadeAt ms from now, then stop.
+  function fadeOut(a, vol, fadeAt, fadeMs) {
+    var t0 = Date.now() + fadeAt, step = 40;
+    a._fadeIv = setInterval(function () {
+      var k = (Date.now() - t0) / fadeMs;
+      if (k <= 0) return;
+      if (k >= 1 || a.paused) {
+        clearInterval(a._fadeIv);
+        try { a.pause(); } catch (e) {}
+        return;
+      }
+      a.volume = vol * (1 - k);
+    }, step);
   }
 
   function settings() { load(); return { volume: prefs.volume, muted: prefs.muted }; }
