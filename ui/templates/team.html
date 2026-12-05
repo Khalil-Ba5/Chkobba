@@ -480,11 +480,16 @@ function animateEvents(events){
 /* ── Deal animation for a fresh batch (all four seats) ────────────────── */
 // Same tempo/feel as the solo deal, ±8° by side.
 function _flyDealEls(items){ return A.dealItems(items); }   // shared deal (chkobba-anim.js)
-// One deal sound per seat's 3 cards, in time with the cards. A single 0.65 s
-// clip used to stop after the first two seats of a 12-card deal.
+// The deal clip lasts ~0.65 s; a 12-card deal ~1.5 s. Play clips back to back
+// (not overlapping) so the sound lasts as long as the deal: one clip stopped
+// halfway, one per seat overlapped and sounded like twice the cards.
+var DEAL_CLIP_MS = 650;
 function _dealSounds(count){
-    for(var g = 0; g < count; g += 3){
-        (function(delay){ setTimeout(function(){ sfx('dealing_middle'); }, delay); })(g * A.DEAL_STEP_MS);
+    if(!count) return;
+    var dur = (count - 1) * A.DEAL_STEP_MS + A.DEAL_FLY_MS;
+    var n = Math.max(1, Math.round(dur / DEAL_CLIP_MS));
+    for(var i = 0; i < n; i++){
+        (function(delay){ setTimeout(function(){ sfx('dealing_middle'); }, delay); })(Math.round(i * dur / n));
     }
 }
 function _collectDealEls(includeTable){
