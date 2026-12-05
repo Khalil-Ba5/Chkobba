@@ -1284,15 +1284,23 @@ body:not(.session-game) .hud .conn-dot { display: none; }
                         to   { opacity:1; scale:1; } }
 
 /* bot capture highlight — pulsing red border before cards are swept */
-.table-card.capture-flash {
-    outline: 3px solid #e63030 !important;
-    box-shadow: 0 0 14px 4px rgba(230,48,48,.65), 0 4px 12px rgba(0,0,0,.4) !important;
-    animation: captureFlash .8s ease forwards;
+.table-card.capture-flash { outline: 3px solid #e63030 !important; }
+/* The glow is its own layer: only its opacity moves (no box-shadow repaint). */
+.table-card.capture-flash::before,
+.table-card.chkobba-glow::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: 0 0 20px 7px rgba(255,26,26,.75);
+    animation: glowPulse .8s ease forwards;
 }
-@keyframes captureFlash {
-    0%   { outline-color: #e63030; box-shadow: 0 0 8px 2px rgba(230,48,48,.4); }
-    40%  { outline-color: #ff1a1a; box-shadow: 0 0 20px 7px rgba(255,26,26,.75); }
-    100% { outline-color: #e63030; box-shadow: 0 0 14px 4px rgba(230,48,48,.65); }
+.table-card.chkobba-glow::before { box-shadow: 0 0 28px 10px rgba(255,233,77,.8); animation-duration: .4s; }
+@keyframes glowPulse {
+    0%   { opacity: .45; }
+    40%  { opacity: 1; }
+    100% { opacity: .8; }
 }
 
 /* ════════════════════════════════════════
@@ -1310,16 +1318,7 @@ body:not(.session-game) .hud .conn-dot { display: none; }
 }
 
 /* Gold glow class applied to individual captured cards */
-.table-card.chkobba-glow {
-    outline: 3px solid var(--color-gold) !important;
-    box-shadow: 0 0 18px 6px rgba(var(--gold-rgb),.75), 0 4px 12px rgba(0,0,0,.4) !important;
-    animation: chkGlow .4s ease forwards;
-}
-@keyframes chkGlow {
-    0%   { outline-color: var(--color-gold); box-shadow: 0 0 8px 2px rgba(var(--gold-rgb),.4); }
-    50%  { outline-color: #ffe94d; box-shadow: 0 0 28px 10px rgba(255,233,77,.8); }
-    100% { outline-color: var(--color-gold); box-shadow: 0 0 18px 6px rgba(var(--gold-rgb),.65); }
-}
+.table-card.chkobba-glow { outline: 3px solid var(--color-gold) !important; }
 
 /* Gold particle dot */
 .chk-particle {
@@ -3626,8 +3625,19 @@ img.team-avatar { object-fit: cover; }
 .turn-timer-track { display: block; width: 100%; height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); overflow: hidden; }
 #turn-timer-fill { display: block; width: 100%; height: 100%; background: #ffb27a; transform-origin: left center; transition: transform .25s linear; }
 .turn-timer.mine #turn-timer-fill { background: #7fe0a8; }
-.turn-timer.urgent { background: var(--color-danger-bg); color: #fff; animation: timerPulse .5s ease-in-out infinite alternate; }
-@keyframes timerPulse { to { box-shadow: 0 0 0 4px rgba(179,38,30,.35); } }
+.turn-timer.urgent { background: var(--color-danger-bg); color: #fff; }
+/* The urgent ring pulses by opacity on its own layer (no box-shadow repaint). */
+.turn-timer.urgent::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: 0 0 0 4px rgba(179,38,30,.35);
+    opacity: 0;
+    animation: timerPulse .5s ease-in-out infinite alternate;
+}
+@keyframes timerPulse { to { opacity: 1; } }
 .turn-timer.urgent #turn-timer-fill { background: #fff; }
 .turn-timer.idle { visibility: hidden; }
 @media (max-width: 759px) {
@@ -3938,9 +3948,30 @@ body:has(.team-board):has(#side-panels.dock) .team-board { padding-bottom: 58px;
     transform: skewX(-18deg);
     animation: hayaShine .5s ease-out var(--shine-delay, 0ms) both;
 }
+/* From left -60% to left 120% of the card = 4x the streak's own width. */
 @keyframes hayaShine {
-    from { left: -60%; }
-    to   { left: 120%; }
+    from { transform: translateX(0) skewX(-18deg); }
+    to   { transform: translateX(400%) skewX(-18deg); }
+}
+
+/* ── Moving cards (chkobba-anim.js): compositor-only layers ── */
+.card-in-flight { pointer-events: none; }
+.fly-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+}
+.fly-lift { box-shadow: 0 18px 32px rgba(0,0,0,.34); }
+.fly-glow { box-shadow: 0 0 0 3px #f0d060, 0 0 22px rgba(240,208,96,.75), 0 14px 26px rgba(0,0,0,.45); }
+.fly-glow-haya { box-shadow: 0 0 0 3px #ffd54a, 0 0 34px rgba(255,213,74,.9), 0 18px 30px rgba(0,0,0,.45); }
+.felt-flash {
+    position: fixed;
+    z-index: 5;
+    pointer-events: none;
+    opacity: 0;
+    box-shadow: 0 0 60px rgba(var(--gold-rgb), .65), 0 0 0 2px rgba(var(--gold-rgb), .6);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════

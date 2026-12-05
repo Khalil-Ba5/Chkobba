@@ -282,10 +282,30 @@
     return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
   }
+  var _fitMemo = { key: '', w: 0, pad: 0, base: 0 };
   function fitTable(container) {
     container = container || document.getElementById('table-cards');
     var felt = container && container.closest('.felt');
     if (!felt) return;
+    // Same felt size and the same slots filled as last time: reuse the answer
+    // (the search below costs a layout per step; this runs on every render).
+    var occ = '';
+    for (var ci = 0; ci < container.children.length; ci++) {
+      occ += container.children[ci].classList.contains('table-slot-empty') ? '0' : '1';
+    }
+    var memoKey = felt.clientWidth + 'x' + felt.clientHeight + ':' + occ;
+    if (memoKey === _fitMemo.key) {
+      if (_fitMemo.w && _fitMemo.w < _fitMemo.base) {
+        container.style.setProperty('--card-w', _fitMemo.w.toFixed(1) + 'px');
+        container.style.setProperty('--card-h', (_fitMemo.w * _fitMemo.ratio).toFixed(1) + 'px');
+      } else {
+        container.style.removeProperty('--card-w');
+        container.style.removeProperty('--card-h');
+      }
+      if (_fitMemo.pad) container.style.paddingRight = _fitMemo.padPx + 'px';
+      else container.style.removeProperty('padding-right');
+      return;
+    }
     container.style.removeProperty('--card-w');
     container.style.removeProperty('--card-h');
     container.style.removeProperty('padding-right');
@@ -328,6 +348,8 @@
       }
     });
     if (best) set(best.w, best.pad); else set(34, 0);
+    _fitMemo = { key: memoKey, w: best ? best.w : 34, pad: best ? best.pad : 0, base: base, ratio: ratio,
+                 padPx: basePad + (best ? best.pad : 0) };
   }
   var _fitTimer = null;
   window.addEventListener('resize', function () {
@@ -397,6 +419,7 @@
     if (!toAnim.length) return;
     function settle(it) {
       it.el.style.zIndex = ''; it.el.style.transition = ''; it.el.style.animation = '';
+      it.el.style.willChange = '';
     }
     toAnim.forEach(function (it) {
       if (REDUCED_MOTION) { it.el.style.transform = ''; settle(it); return; }
@@ -404,6 +427,7 @@
       requestAnimationFrame(function () {
         requestAnimationFrame(function () {
           var ms = it.isNew ? PLAY_MS : SHIFT_MS;
+          it.el.style.willChange = 'transform';
           it.el.style.transition = 'transform ' + ms + 'ms ' + EASE;
           it.el.style.transform = '';
           setTimeout(function () { settle(it); }, ms + 20);
@@ -433,7 +457,6 @@
     if (!to.width) return;
     if (_flyingIn && _flyingIn.ghost.parentNode) _flyingIn.done();
     var g = _ghost(el, from);
-    g.el.classList.add('card-in-flight');
     g.el.style.zIndex = '999';
     el.style.visibility = 'hidden';
     var hideRule = _hideLanding(el.dataset && el.dataset.cardStr);
@@ -441,17 +464,14 @@
     var dx = (to.left + to.width / 2) - g.cx, dy = (to.top + to.height / 2) - g.cy;
     _arcFly(g.el, dx, dy, { dur: PLAY_MS, endRot: g.rot, endScale: 1, arc: 0.6,
                             shadowEnd: '0 6px 16px rgba(0,0,0,.55)' });
-    var job = {
-      ghost: g.el,
-      done: function () {
-        if (job.finished) return;
-        job.finished = true;
-        el.style.visibility = '';
-        if (hideRule && hideRule.parentNode) hideRule.parentNode.removeChild(hideRule);
-        if (g.el.parentNode) g.el.parentNode.removeChild(g.el);
-        if (_flyingIn === job) _flyingIn = null;
-      }
-    };
+    var job = { ghost: g.el };
+    var live = _track(function () {
+      el.style.visibility = '';
+      if (hideRule && hideRule.parentNode) hideRule.parentNode.removeChild(hideRule);
+      if (g.el.parentNode) g.el.parentNode.removeChild(g.el);
+      if (_flyingIn === job) _flyingIn = null;
+    });
+    job.done = live.end;
     _flyingIn = job;
     setTimeout(job.done, PLAY_MS);
   }
@@ -502,6 +522,51 @@
     try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
   }
 
+  /* ── Live flights ────────────────────────────────────────────────────────
+     Every moving copy is registered here, so all of them can be ended at once
+     when the tab is hidden or the window is resized: ending a flight removes
+     the copy and shows the real card, which the layout already has in the
+     right place. Pages hear 'chk-anim-flush' and redraw from their state. */
+  var _live = [];
+  function _track(end) {
+    var job = { ended: false };
+    job.end = function () {
+      if (job.ended) return;
+      job.ended = true;
+      var i = _live.indexOf(job);
+      if (i >= 0) _live.splice(i, 1);
+      try { end(); } catch (e) {}
+    };
+    _live.push(job);
+    return job;
+  }
+  function finishAll(reason) {
+    var jobs = _live.slice();
+    jobs.forEach(function (j) { j.end(); });
+    document.querySelectorAll('.card-in-flight, .chk-particle, .fx-banner, .felt-flash').forEach(function (e) {
+      if (e.parentNode) e.parentNode.removeChild(e);
+    });
+    try { window.dispatchEvent(new CustomEvent('chk-anim-flush', { detail: { reason: reason || '' } })); } catch (e) {}
+    return jobs.length;
+  }
+  function flightsActive() { return _live.length; }
+
+  /* Compositor-only motion: flights animate transform and opacity. A copy
+     gets will-change while it moves; it is removed when it lands. */
+  function _flying(el) {
+    el.classList.add('card-in-flight');
+    el.style.willChange = 'transform, opacity';
+  }
+  /* Lift shadow / glow as a child whose opacity is animated (box-shadow
+     itself would be repainted every frame). */
+  function _layer(el, cls) {
+    var l = document.createElement('span');
+    l.className = 'fly-layer ' + cls;
+    l.setAttribute('aria-hidden', 'true');
+    el.appendChild(l);
+    return l;
+  }
+
   function _arcFly(clone, dx, dy, o) {
     o = o || {};
     var dur = o.dur || 600;
@@ -510,10 +575,14 @@
     var fade = o.fade;      // final opacity (undefined = stay opaque)
     var endT = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)' +
                ' rotate(' + endRot + 'deg) scale(' + endScale + ')';
+    _flying(clone);
 
     if (REDUCED_MOTION) {
-      clone.style.transform = endT;
-      if (fade != null) clone.style.opacity = String(fade);
+      // No travel: the copy fades where it is over the same time; the real
+      // card fades in when the caller shows it (_reveal).
+      if (clone.animate) clone.animate([{ opacity: 1 }, { opacity: 0 }],
+        { duration: Math.round(dur * 0.6), delay: o.delay || 0, fill: 'both' });
+      else clone.style.opacity = '0';
       return;
     }
     if (!clone.animate) {  // legacy fallback: straight line, same timing contract
@@ -541,13 +610,10 @@
     if (!start || start === 'none') start = 'matrix(1,0,0,1,0,0)';
 
     var frames = [
-      { transform: start,
-        boxShadow: o.shadowFrom || '0 5px 14px rgba(0,0,0,.5)',
-        offset: 0, easing: 'cubic-bezier(.3,.1,.5,1)' },
+      { transform: start, offset: 0, easing: 'cubic-bezier(.3,.1,.5,1)' },
       { transform: 'perspective(900px) translate(' + mx.toFixed(1) + 'px,' + my.toFixed(1) + 'px)' +
                    ' translateZ(' + zLift.toFixed(0) + 'px) rotateX(' + pitch.toFixed(1) + 'deg)' +
                    ' rotate(' + (endRot * 0.5).toFixed(1) + 'deg) scale(' + midScale + ')',
-        boxShadow: '0 18px 32px rgba(0,0,0,.34)',   // lifted: bigger, softer
         offset: 0.55, easing: 'cubic-bezier(.35,.2,.25,1)' }
     ];
     if (fade != null) frames.push({ opacity: 1, offset: 0.7 });
@@ -555,15 +621,25 @@
                   '(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)' +
                   ' translateZ(0px) rotateX(0deg)' +
                   ' rotate(' + endRot + 'deg) scale(' + endScale + ')',
-                  boxShadow: o.shadowEnd || '0 2px 6px rgba(0,0,0,.45)',  // settled
                   opacity: fade != null ? fade : 1, offset: 1 });
-    clone.animate(frames, { duration: dur, delay: o.delay || 0, fill: 'both' });
+    var timing = { duration: dur, delay: o.delay || 0, fill: 'both' };
+    clone.animate(frames, timing);
+    // Lifted: a bigger, softer shadow grows mid-flight and goes on landing.
+    _layer(clone, 'fly-lift').animate(
+      [{ opacity: 0 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], timing);
+  }
+
+  /* The real card appears where it belongs; under reduced motion it fades in. */
+  function _reveal(el) {
+    if (!el) return;
+    el.style.visibility = 'visible';
+    if (REDUCED_MOTION && el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
   }
 
   /* Landing flip: a card that flew face-down turns over as it arrives (deal).
      Reuses the .opp-reveal-* flip CSS; the wrapper is fixed at the card's rect. */
   function _landingFlip(el) {
-    if (REDUCED_MOTION) { el.style.visibility = 'visible'; return; }
+    if (REDUCED_MOTION) { _reveal(el); return; }
     var r;
     try { r = el.getBoundingClientRect(); } catch (e) { r = null; }
     if (!r || r.width < 2) { el.style.visibility = 'visible'; return; }
@@ -584,12 +660,15 @@
     back.classList.remove('selectable');
     back.style.visibility = 'visible';
     inner.appendChild(front); inner.appendChild(back); wrap.appendChild(inner);
+    wrap.classList.add('card-in-flight');
+    inner.style.willChange = 'transform';
     document.body.appendChild(wrap);
-    requestAnimationFrame(function () { wrap.classList.add('flipping'); });
-    setTimeout(function () {
+    var job = _track(function () {
       el.style.visibility = 'visible';
       if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
-    }, ms + 30);
+    });
+    requestAnimationFrame(function () { wrap.classList.add('flipping'); });
+    setTimeout(job.end, ms + 30);
   }
 
   /* An opponent's card turns face up where it was held — the same flip in
@@ -686,7 +765,6 @@
      capture's own timing, so it adds no wait. */
   function _hayaFrames(it, travelEnd, holdEnd, gather, exit, duration) {
     var lift = -Math.max(26, it.w * 0.38);
-    var gold = '0 0 0 3px #ffd54a, 0 0 34px rgba(255,213,74,.9), 0 18px 30px rgba(0,0,0,.45)';
     var back = document.createElement('div');
     back.className = 'haya-back';
     var shine = document.createElement('div');
@@ -700,10 +778,9 @@
     setTimeout(function () { _hayaCue(it.cx, it.cy + lift - it.w * 1.2); }, Math.round(duration * flipStart));
     return [
       { offset: 0, transform: _tfY(0, 0, it.rot, 1, 0), easing: 'cubic-bezier(.3,.1,.35,1)' },
-      { offset: flipStart, transform: _tfY(0, lift, 0, 1.25, 0), boxShadow: gold, easing: 'ease-in-out' },
-      { offset: flipEnd, transform: _tfY(0, lift, 0, 1.25, 360), boxShadow: gold, easing: 'ease-out' },
-      { offset: holdEnd, transform: _tfY(0, lift + 4, 0, 1.2, 360), boxShadow: gold,
-        easing: 'cubic-bezier(.5,0,.35,1)' },
+      { offset: flipStart, transform: _tfY(0, lift, 0, 1.25, 0), easing: 'ease-in-out' },
+      { offset: flipEnd, transform: _tfY(0, lift, 0, 1.25, 360), easing: 'ease-out' },
+      { offset: holdEnd, transform: _tfY(0, lift + 4, 0, 1.2, 360), easing: 'cubic-bezier(.5,0,.35,1)' },
       { offset: holdEnd + (1 - holdEnd) * 0.38, transform: _tfY(gather.x, gather.y, gather.r, 0.98, 360),
         opacity: 1, easing: 'cubic-bezier(.35,.15,.3,1)' },
       { offset: 0.94, opacity: 1 },
@@ -734,48 +811,54 @@
     var px = tr.left + tr.width / 2, py = tr.top + tr.height / 2;
     var endScale = _cssPx('--card-back-w', 60) / _cssPx('--card-w', 90);
 
+    var timing = { duration: duration, fill: 'both' };
+    var gather0 = holdEnd + (1 - holdEnd) * 0.38;
     items.forEach(function (it, i) {
       var isPlayed = (it === played);
+      _flying(it.el);
       it.el.style.zIndex = String(isPlayed ? 1010 : 1000 + i);
       var dx = px - it.cx, dy = py - it.cy;
       var landX = isPlayed ? lx - it.cx : 0, landY = isPlayed ? ly - it.cy : 0;
       var landRot = isPlayed ? 7 : it.rot;
-      var calm = '0 5px 14px rgba(0,0,0,.5)';
-      var lit = '0 0 0 3px #f0d060, 0 0 22px rgba(240,208,96,.75), 0 14px 26px rgba(0,0,0,.45)';
-      var frames = [{ offset: 0, transform: _tf(0, 0, it.rot, 1), boxShadow: calm,
-                      easing: 'cubic-bezier(.3,.1,.35,1)' }];
+      // The gold "read the move" glow: its own layer, only its opacity moves.
+      var isHaya = it.card === HAYA_CARD;
+      _layer(it.el, isHaya ? 'fly-glow fly-glow-haya' : 'fly-glow').animate([
+        { opacity: 0 }, { opacity: 0, offset: travelEnd * 0.8 }, { opacity: 1, offset: travelEnd },
+        { opacity: 1, offset: holdEnd }, { opacity: 0, offset: gather0 }, { opacity: 0 }], timing);
+      var frames = [{ offset: 0, transform: _tf(0, 0, it.rot, 1), easing: 'cubic-bezier(.3,.1,.35,1)' }];
       if (isPlayed) {
         frames.push({ offset: travelEnd * 0.55,
                       transform: _tf(landX * 0.6, landY * 0.6 - 22, landRot * 0.5, 1.14),
-                      boxShadow: '0 24px 34px rgba(0,0,0,.38)', easing: 'cubic-bezier(.3,.45,.4,1)' });
+                      easing: 'cubic-bezier(.3,.45,.4,1)' });
+        _layer(it.el, 'fly-lift').animate([{ opacity: 0 }, { opacity: 1, offset: travelEnd * 0.55 },
+                                           { opacity: 0, offset: travelEnd }, { opacity: 0 }], timing);
       }
-      frames.push({ offset: travelEnd, transform: _tf(landX, landY, landRot, 1.0), boxShadow: lit,
-                    easing: 'ease-out' });
+      frames.push({ offset: travelEnd, transform: _tf(landX, landY, landRot, 1.0), easing: 'ease-out' });
       frames.push({ offset: travelEnd + (holdEnd - travelEnd) * 0.45,
-                    transform: _tf(landX, landY - 7, landRot, 1.07), boxShadow: lit, easing: 'ease-in-out' });
-      frames.push({ offset: holdEnd, transform: _tf(landX, landY - 5, landRot, 1.06), boxShadow: lit,
+                    transform: _tf(landX, landY - 7, landRot, 1.07), easing: 'ease-in-out' });
+      frames.push({ offset: holdEnd, transform: _tf(landX, landY - 5, landRot, 1.06),
                     easing: 'cubic-bezier(.5,0,.35,1)' });
       // Gather into a loose stack on the way out.
       var gx = lx - it.cx + (i - items.length / 2) * 4, gy = ly - it.cy + (i - items.length / 2) * 3;
-      if (it.card === HAYA_CARD) {
+      if (isHaya) {
         it.el.animate(_hayaFrames(it, travelEnd, holdEnd,
           { x: gx + (px - lx) * 0.12, y: gy + (py - ly) * 0.12 - 12, r: 4 + i * 3 },
-          { x: dx + (i - items.length / 2) * 1.5, y: dy, r: 12 + i * 2, s: endScale }, duration),
-          { duration: duration, fill: 'both' });
+          { x: dx + (i - items.length / 2) * 1.5, y: dy, r: 12 + i * 2, s: endScale }, duration), timing);
         return;
       }
-      frames.push({ offset: holdEnd + (1 - holdEnd) * 0.38,
+      frames.push({ offset: gather0,
                     transform: _tf(gx + (px - lx) * 0.12, gy + (py - ly) * 0.12 - 12, 4 + i * 3, 0.98),
-                    opacity: 1, boxShadow: calm, easing: 'cubic-bezier(.35,.15,.3,1)' });
+                    opacity: 1, easing: 'cubic-bezier(.35,.15,.3,1)' });
       frames.push({ offset: 0.94, opacity: 1 });
       frames.push({ offset: 1, transform: _tf(dx + (i - items.length / 2) * 1.5, dy, 12 + i * 2, endScale),
-                    opacity: 0.35, boxShadow: '0 2px 5px rgba(0,0,0,.45)' });
-      it.el.animate(frames, { duration: duration, fill: 'both' });
+                    opacity: 0.35 });
+      it.el.animate(frames, timing);
     });
     haptic(12);
-    setTimeout(function () { _sfx('tak', 0.18); }, Math.round(duration * travelEnd));
-    setTimeout(function () { _sfx('capture', 0.35); }, Math.round(duration * 0.86));
-    setTimeout(function () { items.forEach(function (it) { it.el.remove(); }); }, duration + 40);
+    var job = _track(function () { items.forEach(function (it) { it.el.remove(); }); });
+    setTimeout(function () { if (!job.ended) _sfx('tak', 0.18); }, Math.round(duration * travelEnd));
+    setTimeout(function () { if (!job.ended) _sfx('capture', 0.35); }, Math.round(duration * 0.86));
+    setTimeout(job.end, duration + 40);
   }
 
   // Animate captured cards from the table to a capture pile (human or bot).
@@ -829,7 +912,11 @@
       // would override the inline fly transform and pin the clone in place.
       clone.classList.remove('capture-flash', 'chkobba-glow', 'fly-from-human', 'fly-from-bot', 'bot-capture-card');
       clone.style.animation = 'none';
+      clone.style.visibility = 'visible';
+      clone.style.opacity = '1';
+      _flying(clone);
       document.body.appendChild(clone);
+      var cjob = _track(function () { if (clone.parentNode) clone.parentNode.removeChild(clone); });
 
       if (el.parentNode) {
         el.style.visibility = 'hidden';
@@ -842,8 +929,9 @@
 
       requestAnimationFrame(function () {
         requestAnimationFrame(function () {
+          if (cjob.ended) return;
           var target = document.querySelector(targetSelector);
-          if (!target) { if (clone.parentNode) clone.parentNode.removeChild(clone); return; }
+          if (!target) { cjob.end(); return; }
           var tr = target.getBoundingClientRect();
           var tx = tr.left + tr.width / 2;
           var ty = tr.top + tr.height / 2;
@@ -863,9 +951,7 @@
         });
       });
 
-      setTimeout(function () {
-        if (clone.parentNode) clone.parentNode.removeChild(clone);
-      }, duration + 50);
+      setTimeout(cjob.end, duration + 50);
     });
   }
 
@@ -886,13 +972,21 @@
     opts = opts || {};
     var dur = opts.dur != null ? opts.dur : DEAL_FLY_MS;
     var rot = opts.rot != null ? opts.rot : 0;
+    var clone = null, landed = false;
+    // Live from the call: the card stays hidden until its copy lands, and an
+    // early end (tab hidden, resize) must still show it.
+    var job = _track(function () {
+      if (clone && clone.parentNode) clone.parentNode.removeChild(clone);
+      if (el && !landed) el.style.visibility = 'visible';
+    });
     setTimeout(function () {
-      if (!el || !el.parentNode) return;
+      if (job.ended) return;
+      if (!el || !el.parentNode) { job.end(); return; }
       var o = getDeckFlyOrigin();
       var deckX = o.x, deckY = o.y;
       var r = el.getBoundingClientRect();
       el.style.visibility = 'hidden';
-      var clone = document.createElement('div');
+      clone = document.createElement('div');
       clone.className = 'card card-back';
       clone.style.cssText = 'position:fixed;left:' + (deckX - r.width / 2) + 'px;top:' + (deckY - r.height / 2) + 'px;width:' + r.width + 'px;height:' + r.height + 'px;margin:0;z-index:1000;pointer-events:none;';
       document.body.appendChild(clone);
@@ -900,18 +994,17 @@
       var ty = (r.top + r.height / 2) - deckY;
       requestAnimationFrame(function () {
         requestAnimationFrame(function () {
-          _arcFly(clone, tx, ty, {
-            dur: dur, endRot: rot, arc: 0.6,
-            shadowFrom: '0 6px 18px rgba(0,0,0,.5)',
-            shadowEnd: '0 3px 8px rgba(0,0,0,.45)'
-          });
+          if (job.ended) return;
+          _arcFly(clone, tx, ty, { dur: dur, endRot: rot, arc: 0.6 });
         });
       });
       setTimeout(function () {
-        if (clone.parentNode) clone.parentNode.removeChild(clone);
+        if (job.ended) return;
+        landed = true;
+        job.end();
         // Face-up destinations turn over as they land; backs just appear.
         if (!el.classList.contains('card-back')) _landingFlip(el);
-        else el.style.visibility = 'visible';
+        else _reveal(el);
       }, dur + 40);
     }, delayMs || 0);
   }
@@ -948,9 +1041,15 @@
         seq.forEach(function (item) { item.el.style.visibility = 'hidden'; });
 
         seq.forEach(function (item, idx) {
+          var clone = null, landed = false;
+          var job = _track(function () {
+            if (clone && clone.parentNode) clone.parentNode.removeChild(clone);
+            if (!landed && !item.isPending) item.el.style.visibility = 'visible';
+          });
           setTimeout(function () {
+            if (job.ended) return;
             var r = item.el.getBoundingClientRect();
-            var clone = document.createElement('div');
+            clone = document.createElement('div');
             clone.className = 'card card-back';
             clone.style.position = 'fixed';
             clone.style.left = (deckX - r.width / 2) + 'px';
@@ -969,20 +1068,19 @@
 
             requestAnimationFrame(function () {
               requestAnimationFrame(function () {
-                _arcFly(clone, tx, ty, {
-                  dur: DEAL_FLY_MS, endRot: rot, arc: 0.6,
-                  shadowFrom: '0 6px 18px rgba(0,0,0,.5)',
-                  shadowEnd: '0 3px 8px rgba(0,0,0,.45)'
-                });
+                if (job.ended) return;
+                _arcFly(clone, tx, ty, { dur: DEAL_FLY_MS, endRot: rot, arc: 0.6 });
               });
             });
 
             setTimeout(function () {
-              if (clone.parentNode) clone.parentNode.removeChild(clone);
+              if (job.ended) return;
+              landed = true;
+              job.end();
               if (item.isPending) { item.el.style.visibility = 'hidden'; return; }
               // Face-up destinations (your hand, table) turn over as they land.
               if (!item.el.classList.contains('card-back')) _landingFlip(item.el);
-              else item.el.style.visibility = 'visible';
+              else _reveal(item.el);
             }, DEAL_FLY_MS + 40);
           }, idx * DEAL_STEP_MS);
         });
@@ -1098,16 +1196,24 @@
       return out;
     }
     last = positions();
+    var queued = false;
     new MutationObserver(function () {
-      var now = positions();
-      Object.keys(now).forEach(function (key) {
-        var was = last[key], is = now[key];
-        if (was && Math.abs(was.x - is.x) > 2) {
-          is.el.animate([{ translate: (was.x - is.x) + 'px 0px' }, { translate: '0px 0px' }],
-                        { duration: SHIFT_MS, easing: EASE });
-        }
+      // Measured once, at the next frame (before it is painted): reading
+      // positions inside the observer forced an extra layout per change.
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () {
+        queued = false;
+        var now = positions();
+        Object.keys(now).forEach(function (key) {
+          var was = last[key], is = now[key];
+          if (was && Math.abs(was.x - is.x) > 2) {
+            is.el.animate([{ translate: (was.x - is.x) + 'px 0px' }, { translate: '0px 0px' }],
+                          { duration: SHIFT_MS, easing: EASE });
+          }
+        });
+        last = now;
       });
-      last = now;
     }).observe(hand, { childList: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _watchHand);
@@ -1124,19 +1230,18 @@
       var vx = Math.cos(angle) * speed, vy = Math.sin(angle) * speed - 55;
       var col = _GOLD[Math.floor(Math.random() * _GOLD.length)];
       var dur = 400 + Math.random() * 400;
-      p.style.cssText = 'width:' + size + 'px;height:' + size + 'px;background:' + col + ';';
+      // Placed once, then moved by transform only (a sampled throw arc).
+      p.style.cssText = 'width:' + size + 'px;height:' + size + 'px;background:' + col +
+        ';left:' + cx + 'px;top:' + cy + 'px;will-change:transform,opacity;';
       document.body.appendChild(p);
-      var start = null;
-      function step(t) {
-        if (!start) start = t;
-        var dt = t - start;
-        if (dt >= dur) { if (p.parentNode) p.parentNode.removeChild(p); return; }
-        p.style.left = (cx + vx * (dt / 1000)) + 'px';
-        p.style.top = (cy + vy * (dt / 1000) + 0.5 * 320 * (dt / 1000) * (dt / 1000)) + 'px';
-        p.style.opacity = 1 - dt / dur;
-        requestAnimationFrame(step);
+      var frames = [];
+      for (var k = 0; k <= 6; k++) {
+        var s = (dur / 1000) * k / 6;
+        frames.push({ transform: 'translate(' + (vx * s).toFixed(1) + 'px,' + (vy * s + 160 * s * s).toFixed(1) + 'px)',
+                      opacity: 1 - k / 6 });
       }
-      requestAnimationFrame(step);
+      var a = p.animate(frames, { duration: dur, easing: 'linear', fill: 'both' });
+      a.onfinish = function () { if (p.parentNode) p.parentNode.removeChild(p); };
     })();
   }
   /* Big label over the table: pops in, glows, fades. Never takes clicks. */
@@ -1152,8 +1257,8 @@
     var c = 'translate(-50%,-50%) ';
     el.animate([
       { transform: c + 'scale(.35)', opacity: 0 },
-      { offset: 0.16, transform: c + 'scale(1.16)', opacity: 1, filter: 'brightness(1.5)' },
-      { offset: 0.3, transform: c + 'scale(1)', filter: 'brightness(1)' },
+      { offset: 0.16, transform: c + 'scale(1.16)', opacity: 1 },
+      { offset: 0.3, transform: c + 'scale(1)' },
       { offset: 0.78, transform: c + 'scale(1.04)', opacity: 1 },
       { transform: c + 'scale(1.1)', opacity: 0 }
     ], { duration: ms, easing: 'ease-out', fill: 'both' });
@@ -1169,12 +1274,31 @@
     } catch (e) {}
   }
 
+  /* The felt's gold glow: a copy of its outline in the top layer whose opacity
+     rises and falls (the felt's own box-shadow would repaint the whole table). */
+  function _feltFlash(felt) {
+    if (!felt) return;
+    var r = felt.getBoundingClientRect();
+    var g = document.createElement('div');
+    g.className = 'felt-flash';
+    g.setAttribute('aria-hidden', 'true');
+    g.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height +
+      'px;border-radius:' + getComputedStyle(felt).borderRadius + ';';
+    document.body.appendChild(g);
+    var ms = CHKOBBA_TOTAL_MS - 200;
+    if (g.animate && !REDUCED_MOTION) {
+      g.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }],
+                { duration: ms, fill: 'both' });
+    }
+    setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); }, ms);
+  }
+
   function chkobbaAnimation(centerEl, onComplete) {
     var r = (centerEl && typeof centerEl.getBoundingClientRect === 'function')
       ? centerEl.getBoundingClientRect() : (centerEl || { left: 0, top: 0, width: window.innerWidth, height: 300 });
     var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     var felt = document.querySelector('.felt');
-    if (felt) { felt.classList.add('chkobba-flash'); setTimeout(function () { felt.classList.remove('chkobba-flash'); }, CHKOBBA_TOTAL_MS - 200); }
+    _feltFlash(felt);
     _shake(felt);
     if (!REDUCED_MOTION) _spawnParticles(cx, cy);
     _banner(window.ChkI18n.t('fx.chkobba'), 'fx-chkobba', cx, cy, CHKOBBA_TOTAL_MS);
@@ -1199,6 +1323,133 @@
     });
     haptic([30, 60, 30, 60, 60]);
   }
+
+  /* ── GPU warm-up ────────────────────────────────────────────────────────
+     The first card turned in 3D, the first blurred glow and the first big
+     label each cost the GPU a one-time setup (hundreds of ms on some PCs),
+     which used to land in the middle of the first reveal, deal or Chkobba.
+     Drawn once here, nearly invisible, while nothing moves. */
+  function _warmUp() {
+    if (REDUCED_MOTION || !document.body || !document.querySelector('.felt')) return;
+    var box = document.createElement('div');
+    box.setAttribute('aria-hidden', 'true');
+    box.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:.01;pointer-events:none;z-index:-1;';
+    var turned = document.createElement('div');
+    turned.className = 'opp-reveal-card flipping';
+    turned.style.cssText = 'position:fixed;left:60px;top:80px;';
+    turned.innerHTML = '<div class="opp-reveal-inner"><div class="card-back opp-reveal-face opp-reveal-front"></div>' +
+      '<div class="card opp-reveal-face opp-reveal-back">7♦</div></div>';
+    box.appendChild(turned);
+    var fly = document.createElement('div');
+    fly.className = 'card red-suit';
+    fly.textContent = 'K♥';
+    enhance(fly);
+    fly.style.cssText = 'position:fixed;left:140px;top:40px;transform:perspective(900px) translateZ(30px) rotateX(8deg) rotate(4deg) scale(1.05);';
+    _layer(fly, 'fly-lift').style.opacity = '1';
+    _layer(fly, 'fly-glow fly-glow-haya').style.opacity = '1';
+    box.appendChild(fly);
+    var haya = document.createElement('div');
+    haya.className = 'card red-suit';
+    haya.textContent = '7♦';
+    haya.style.cssText = 'position:fixed;left:240px;top:40px;transform-style:preserve-3d;transform:perspective(800px) rotateY(150deg);';
+    var hb = document.createElement('div'); hb.className = 'haya-back'; haya.appendChild(hb);
+    box.appendChild(haya);
+    var label = document.createElement('div');
+    label.className = 'fx-banner fx-chkobba';
+    label.textContent = 'Chkobba';
+    label.style.cssText = 'left:50%;top:50%;';
+    box.appendChild(label);
+    document.body.appendChild(box);
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { if (box.parentNode) box.parentNode.removeChild(box); });
+    });
+  }
+  function _scheduleWarmUp() {
+    var go = function () { try { _warmUp(); } catch (e) {} };
+    if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 1500 });
+    else setTimeout(go, 400);
+  }
+  if (document.readyState === 'complete') _scheduleWarmUp();
+  else window.addEventListener('load', _scheduleWarmUp);
+
+  /* ── End every flight when its positions can no longer be right ─────────
+     A real resize (not a mobile URL bar sliding), a rotation, or the tab
+     going to the background: the copies go, the real cards show where the
+     layout puts them now, and the page redraws from its state
+     ('chk-anim-flush'). Coming back to the tab does the same, so nothing is
+     left half-moved. */
+  var _vw = window.innerWidth, _vh = window.innerHeight;
+  window.addEventListener('resize', function () {
+    var w = window.innerWidth, h = window.innerHeight;
+    var real = Math.abs(w - _vw) > 1 || Math.abs(h - _vh) > 120;
+    _vw = w; _vh = h;
+    if (real && _live.length) finishAll('resize');
+  });
+  window.addEventListener('orientationchange', function () { finishAll('rotate'); });
+  document.addEventListener('visibilitychange', function () {
+    finishAll(document.hidden ? 'hidden' : 'visible');
+  });
+
+  /* ── Debug check: the cards on screen match the game state ─────────────
+     A page registers what its state says (watchState(fn); fn returns null
+     while the page is busy). When nothing moves, the visible hand, table and
+     opponent cards are compared with it; a difference seen twice in a row is
+     logged (console.warn '[chk-check] …') and kept in ChkAnim.mismatches. */
+  var _expect = null, _strike = 0, _lastBad = '';
+  var mismatches = [];
+  function _runningFinite() {
+    if (!document.getAnimations) return 0;
+    var n = 0, as = document.getAnimations();
+    for (var i = 0; i < as.length; i++) {
+      var a = as[i];
+      if (a.playState !== 'running') continue;
+      var t = a.effect && a.effect.getTiming ? a.effect.getTiming() : null;
+      if (t && t.iterations === Infinity) continue;
+      n++;
+    }
+    return n;
+  }
+  function _visibleCards(sel) {
+    var out = [];
+    document.querySelectorAll(sel).forEach(function (el) {
+      if (!el.getClientRects().length) return;
+      var cs = getComputedStyle(el);
+      if (cs.visibility !== 'visible' || parseFloat(cs.opacity) < 0.2) return;
+      out.push(cardStrOnEl(el));
+    });
+    return out;
+  }
+  function checkDom() {
+    if (!_expect) return null;
+    var want;
+    try { want = _expect(); } catch (e) { return null; }
+    if (!want) return null;
+    var bad = [];
+    function same(name, have, exp) {
+      var a = have.slice().sort().join(','), b = exp.slice().sort().join(',');
+      if (a !== b) bad.push(name + ': screen [' + a + '] state [' + b + ']');
+    }
+    if (want.hand) same('hand', _visibleCards(want.handSel || '#hand-cards .hand-card'), want.hand);
+    if (want.table) same('table', _visibleCards('#table-cards .table-card:not(.table-slot-empty)'), want.table);
+    if (want.opp != null) {
+      var n = _visibleCards(want.oppSel || '#bot-cards .card').length;
+      if (n !== want.opp) bad.push('opponent cards: screen ' + n + ' state ' + want.opp);
+    }
+    return bad;
+  }
+  function watchState(fn) { _expect = fn; }
+  setInterval(function () {
+    if (!_expect || document.hidden || _live.length || _runningFinite()) { _strike = 0; return; }
+    var bad = checkDom();
+    if (!bad || !bad.length) { _strike = 0; _lastBad = ''; return; }
+    var key = bad.join(' | ');
+    _strike = (key === _lastBad) ? _strike + 1 : 1;
+    _lastBad = key;
+    if (_strike === 2) {
+      mismatches.push({ t: Date.now(), what: bad });
+      try { console.warn('[chk-check] screen differs from the game state: ' + key); } catch (e) {}
+    }
+  }, 600);
 
   /* ── Keyboard support: Enter/Space activates a focused selectable card ── */
   document.addEventListener('keydown', function (e) {
@@ -1250,6 +1501,10 @@
     takeSnap: takeSnap, scatterAndFlip: scatterAndFlip, fitTable: fitTable,
     // opponent card reveal (every mode)
     revealCard: revealCard, floatingCard: floatingCard,
+    // live flights + state check
+    finishAll: finishAll, flightsActive: flightsActive,
+    watchState: watchState, checkDom: checkDom, mismatches: mismatches,
+    REDUCED_MOTION: REDUCED_MOTION,
     // celebration + feedback
     chkobbaAnimation: chkobbaAnimation,
     matchWinCelebration: matchWinCelebration,

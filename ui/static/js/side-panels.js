@@ -11,9 +11,18 @@
 
   /* Wide screens have bare wood beside the table: use it. Anywhere narrower,
      the right-hand panel becomes a bar under the hand. */
+  var placedFor = '';
+  function layoutKey(felt) {
+    var f = felt.getBoundingClientRect();
+    return [window.innerWidth, window.innerHeight, Math.round(f.left), Math.round(f.top),
+            Math.round(f.width), Math.round(f.height)].join(',');
+  }
   function place() {
     var felt = document.querySelector('.felt');
     if (!root || !felt) return;
+    // Same window and table as last time: the panels are already right, and
+    // placing them again costs two full-page layouts (pages call this often).
+    if (placedFor && layoutKey(felt) === placedFor) return;
     // Always measure the table as it is in the wide layout, so the choice
     // cannot flip back and forth with the table's own size.
     root.classList.add('wide'); root.classList.remove('dock');
@@ -55,10 +64,12 @@
     root.classList.toggle('dock', !box);
     var match = root.querySelector('.qc-match'), other = root.querySelector('.qc-talk');
     match.removeAttribute('style'); other.removeAttribute('style');
-    if (!box) return;
-    var size = 'top:' + box.y + 'px;width:' + box.w + 'px;height:' + box.h + 'px;left:';
-    match.style.cssText = size + (left - 16 - box.w) + 'px';
-    other.style.cssText = size + (right + 16) + 'px';
+    if (box) {
+      var size = 'top:' + box.y + 'px;width:' + box.w + 'px;height:' + box.h + 'px;left:';
+      match.style.cssText = size + (left - 16 - box.w) + 'px';
+      other.style.cssText = size + (right + 16) + 'px';
+    }
+    placedFor = layoutKey(felt);
   }
 
   /* d: {scores:[us,them], target, opp, cards:[us,them], chkobbas:[us,them]} */

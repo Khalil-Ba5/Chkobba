@@ -2678,6 +2678,45 @@ function attachListeners(_captureMapIgnored){
 })();
 
 // ── Expose engine API for socket-client.js ───────────────────────────────
+/* ── Snap to the state ('chk-anim-flush' from chkobba-anim.js): the tab came
+   back or the window was resized mid-animation. Every animation pipeline is
+   dropped and the table is drawn from the latest state (and asked again from
+   the server), so no card is left frozen or half-moved. ── */
+function _snapToState(){
+    clearTimeout(_botCaptureTimer); _botCaptureTimer=null;
+    clearTimeout(_botCaptureFlyWatchdog); _botCaptureFlyWatchdog=null;
+    _botRevealToken++;
+    _isDealing=false; _botAnimating=false;
+    _botRevealPipelineActive=false; _botCaptureFlyPending=false;
+    _botCaptureFlyStarted=false; _botCaptureFlyDone=false;
+    _deferredSocketCapture=null; _pendingPlayStash=null; _botCaptureTableStash=null;
+    _botCaptureIntentStash=null; _pendingBotSnap=null;
+    _pendingCaptureEls=null; _pendingCaptureRects=null;
+    _pendingCaptureHandEl=null; _pendingCaptureHandRect=null;
+    _roundEndWaits=0;
+    _clearOppRevealOverlay();
+    _resetDomFp();
+    if(_state) applyState(_state,null);
+    var G=window.Game;
+    if(G && G.socket && G.socket.connected && G.roomId) G.socket.emit('request_resync',{room_id:G.roomId});
+}
+window.addEventListener('chk-anim-flush', function(e){
+    var why=e.detail && e.detail.reason;
+    if(why==='visible' || why==='resize' || why==='rotate') _snapToState();
+});
+/* Debug check (chkobba-anim.js): when nothing moves, the cards on screen must
+   be the ones in the state; differences are logged as [chk-check]. */
+window.ChkAnim.watchState(function(){
+    var st=_state;
+    if(!st || _isDealing || _botAnimating || _busy || _botRevealPipelineActive || _botCaptureFlyPending) return null;
+    if(st.round_over || st.match_over || st.awaiting_cut_choice || st.has_pending_bot || st.show_start_screen) return null;
+    return {
+        hand: (st.human_hand||[]).slice(),
+        table: (st.table_slots||[]).filter(function(s){ return s && s.card; }).map(function(s){ return s.card; }),
+        opp: st.bot_hand_count||0, oppSel: '#bot-cards .card-back'
+    };
+});
+
 window._gameEngine = {
     applyState:    applyState,
     statesMatch:   statesMatch,
