@@ -106,9 +106,25 @@ def _m0002_guest_locale(cur: sqlite3.Cursor) -> None:
         cur.execute("ALTER TABLE guests ADD COLUMN locale TEXT")
 
 
+def _m0003_guest_tokens(cur: sqlite3.Cursor) -> None:
+    """Guest identity tokens for the chk_id cookie, stored hashed (models/identity.py).
+    Existing guests get theirs on their next visit (exchanged from the old session)."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS guest_tokens (
+            token_hash TEXT PRIMARY KEY,           -- SHA-256 of the cookie value
+            guest_id   TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            renewed_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_guest_tokens_guest ON guest_tokens(guest_id)")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
+    ("0003_guest_tokens", _m0003_guest_tokens),
 ]
 
 

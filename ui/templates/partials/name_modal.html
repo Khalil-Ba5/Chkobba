@@ -196,7 +196,6 @@
             document.querySelectorAll('#zone-display-name').forEach(function(el){ el.textContent = name; });
             document.querySelectorAll('.landing-player-name').forEach(function(el){ el.textContent = name; });
             refreshHumanAvatars(res.data);
-            if (res.data.guest_id) localStorage.setItem('chk_guest_id', res.data.guest_id);
             if (isWelcome) finishWelcome();
             else close();
         })

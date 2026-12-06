@@ -228,7 +228,17 @@ def _seat_to_sid(room_id: str, seat: int, blob: dict | None = None) -> str | Non
 
 @socketio.on("connect")
 def on_connect():
-    guest_id = session.get("guest_id", "unknown")
+    # The socket proves who it is with the same chk_id cookie as the pages;
+    # the session copy is replaced with what the cookie says. No valid
+    # cookie: the connection is refused (the page makes the guest first).
+    from models import identity
+    row = identity.lookup(request.cookies.get("chk_id"))
+    if not row:
+        session.pop("guest_id", None)
+        logger.info("[socket] refused: no valid identity cookie  sid=%.8s", request.sid)
+        return False
+    guest_id = row["guest_id"]
+    session["guest_id"] = guest_id
     _sid_to_room[request.sid] = None
     _sid_to_seat[request.sid] = 0
     if guest_id and guest_id not in ("unknown", "bot"):

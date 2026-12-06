@@ -19,6 +19,7 @@ import sys
 import json
 import logging
 import hmac
+import re
 import secrets
 import random
 from datetime import timedelta
@@ -32,7 +33,7 @@ from time import time
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
-from flask import Flask, render_template, redirect, url_for, flash, request, session, jsonify
+from flask import Flask, render_template, redirect, url_for, flash, request, session, jsonify, g
 from flask_socketio import SocketIO
 from itsdangerous import BadSignature, URLSafeSerializer
 
@@ -134,7 +135,6 @@ init_database()
 # Initialize multiplayer tables (models layer)
 from models.db import init_models as _init_models
 from models.guests import (
-    ensure_guest as _ensure_guest,
     get_guest as _get_guest,
     update_display_name as _update_display_name,
     update_avatar_key as _update_avatar_key,
@@ -239,8 +239,12 @@ app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=365)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = IS_PRODUCTION
 
-# guest_id is public (other players see it), so it never proves identity on its
-# own: restoring a profile needs a token signed with SECRET_KEY.
+# The guest's identity: a random token in this HttpOnly cookie, stored hashed
+# (models/identity.py). guest_id is public (other players see it), so it never
+# proves identity on its own.
+IDENTITY_COOKIE = "chk_id"
+# The old mechanism (a token signed with SECRET_KEY, also kept in
+# localStorage): still read once, to move existing players to chk_id.
 GUEST_TOKEN_COOKIE = "chk_guest_token"
 LEGACY_GUEST_ID_COOKIE = "chk_guest_id"
 GUEST_ID_COOKIE_MAX_AGE = 365 * 24 * 60 * 60
@@ -345,55 +349,141 @@ def _guest_id_from_restore_token(token: str | None) -> str | None:
     return guest_id if isinstance(guest_id, str) else None
 
 
-@app.before_request
-def _ensure_guest_session() -> None:
-    """Give every browser a persistent guest identity (UUID in session cookie).
+# Pages anyone (a crawler too) may open without a guest account being made.
+_ANONYMOUS_GET_ENDPOINTS = frozenset({"static", "index", "i18n_bundle", "api_online", "api_bot_status"})
+# Link previews, crawlers and scripts: never given a guest account on a GET.
+_BOT_UA = re.compile(
+    r"bot|crawl|spider|slurp|facebookexternalhit|embedly|preview|curl|wget|python-requests|"
+    r"httpx|aiohttp|go-http|okhttp|java/|scrapy|lighthouse|pingdom|uptime", re.I)
 
-    Profile is stored in SQLite and restored via a long-lived guest-id cookie
-    when the Flask session expires.
+
+def _looks_like_a_bot() -> bool:
+    return bool(_BOT_UA.search(request.headers.get("User-Agent", "")))
+
+
+def _request_csrf_ok() -> bool:
+    """The request carries this session's CSRF token (form field or JSON body)."""
+    token = session.get("_csrf_token")
+    if not token:
+        return False
+    sent = request.form.get("_csrf_token", "") if request.form else ""
+    if not sent and request.is_json:
+        sent = str((request.get_json(silent=True) or {}).get("_csrf_token", ""))
+    return bool(sent) and hmac.compare_digest(token, sent)
+
+
+def _identity_from_cookie() -> str | None:
+    """The guest this request's chk_id cookie proves, renewing it once a day.
+
+    A visitor who has no chk_id yet but is known by the old mechanism (the
+    signed Flask session, or the old chk_guest_token cookie) keeps the same
+    guest: it is exchanged once for a chk_id, and the old cookie is removed.
+    """
+    from models import identity
+
+    raw = request.cookies.get(IDENTITY_COOKIE)
+    if raw:
+        row = identity.lookup(raw)
+        if row and _get_guest(row["guest_id"]):
+            if identity.renew_if_due(row):
+                g.identity_cookie = raw          # send it again: the browser's expiry slides too
+            session["idv2"] = 1
+            return row["guest_id"]
+        g.clear_identity_cookie = True           # unknown, revoked or expired: a new guest
+        session["idv2"] = 1
+        return None
+    if session.get("idv2"):
+        return None                              # already moved to chk_id; the session no longer counts
+    old = session.get("guest_id") or _guest_id_from_restore_token(request.cookies.get(GUEST_TOKEN_COOKIE))
+    if old and _get_guest(old):
+        g.identity_cookie = identity.issue(old)
+        session["idv2"] = 1
+        logger.info("guest %.8s moved to the identity cookie", old)
+        return old
+    return None
+
+
+def _create_guest() -> str:
+    """A new guest account, with its identity cookie."""
+    from models import identity
+
+    guest_id = secrets.token_hex(16)
+    name = ensure_default_display_name(guest_id, profile_setup_done=0)
+    if is_valid_player_avatar_key(DEFAULT_PLAYER_AVATAR_KEY):
+        _update_avatar_key(guest_id, DEFAULT_PLAYER_AVATAR_KEY)
+        session["avatar_key"] = DEFAULT_PLAYER_AVATAR_KEY
+    session["display_name"] = name
+    g.identity_cookie = identity.issue(guest_id)
+    session["idv2"] = 1
+    return guest_id
+
+
+def _ensure_guest_session(create: bool = False) -> str | None:
+    """Who this request is; make a guest account when *create* and there is none.
+
+    Routes call it without arguments: it then only reads what the request
+    hook (_identify_request) already decided.
+
+    The chk_id cookie is the only proof of identity. session["guest_id"] is a
+    copy of it for the rest of the code, rewritten on every request.
+    """
+    if not getattr(g, "identity_checked", False):
+        g.identity_checked = True
+        g.guest_id = _identity_from_cookie()
+        g.hydrated = False
+    if not g.guest_id and create:
+        g.guest_id = _create_guest()
+    if g.guest_id:
+        session.permanent = True
+        session["guest_id"] = g.guest_id
+        if not g.hydrated:
+            g.hydrated = True
+            _hydrate_guest_profile_from_db(g.guest_id)
+    else:
+        session.pop("guest_id", None)
+    return g.guest_id
+
+
+@app.before_request
+def _identify_request():
+    """Find the guest; make one lazily, only when the request needs one.
+
+    GET pages other than the home page need a guest (not for crawlers); a
+    POST needs one only when it carries this session's CSRF token, so a bot
+    posting blindly makes nothing.
     """
     if request.endpoint == "static":
         return
-    session.permanent = True
-    guest_id = session.get("guest_id")
-
-    if not guest_id:
-        restored = _guest_id_from_restore_token(request.cookies.get(GUEST_TOKEN_COOKIE))
-        if restored and _get_guest(restored):
-            guest_id = restored
-            session["guest_id"] = guest_id
-
-    if not guest_id:
-        guest_id = secrets.token_hex(16)
-        session["guest_id"] = guest_id
-        name = ensure_default_display_name(guest_id, profile_setup_done=0)
-        session["display_name"] = name
-        if is_valid_player_avatar_key(DEFAULT_PLAYER_AVATAR_KEY):
-            session["avatar_key"] = DEFAULT_PLAYER_AVATAR_KEY
-            _update_avatar_key(guest_id, DEFAULT_PLAYER_AVATAR_KEY)
+    if request.method == "GET":
+        create = request.endpoint not in _ANONYMOUS_GET_ENDPOINTS and request.endpoint is not None             and not _looks_like_a_bot()
     else:
-        _ensure_guest(guest_id, display_name=session.get("display_name"))
-
-    _hydrate_guest_profile_from_db(guest_id)
+        create = request.endpoint not in ("api_identity_migrate",) and _request_csrf_ok()
+    if _ensure_guest_session(create=create):
+        return None
+    # No guest (a crawler, or a cookie-less script): the pages that need one
+    # send it to the home page; the API answers 401.
+    if request.method == "GET" and request.endpoint not in _ANONYMOUS_GET_ENDPOINTS             and request.endpoint is not None:
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "no_session"}), 401
+        return redirect(url_for("index"))
+    return None
 
 
 @app.after_request
 def _persist_guest_cookie(response):
-    """Keep a signed long-lived cookie so the profile survives session expiry."""
+    """Set, renew or clear chk_id, and drop the old identity cookies."""
     if request.endpoint == "static":
         return response
-    guest_id = session.get("guest_id")
-    if guest_id:
+    raw = g.get("identity_cookie")
+    if raw:
         response.set_cookie(
-            GUEST_TOKEN_COOKIE,
-            _make_restore_token(guest_id),
-            max_age=GUEST_ID_COOKIE_MAX_AGE,
-            samesite="Lax",
-            secure=IS_PRODUCTION,
-            httponly=True,
-        )
-    if LEGACY_GUEST_ID_COOKIE in request.cookies:
-        response.delete_cookie(LEGACY_GUEST_ID_COOKIE)
+            IDENTITY_COOKIE, raw, max_age=GUEST_ID_COOKIE_MAX_AGE, path="/",
+            samesite="Lax", secure=IS_PRODUCTION, httponly=True)
+    elif g.get("clear_identity_cookie"):
+        response.delete_cookie(IDENTITY_COOKIE, path="/")
+    for old in (GUEST_TOKEN_COOKIE, LEGACY_GUEST_ID_COOKIE):
+        if old in request.cookies:
+            response.delete_cookie(old)
     return response
 
 
@@ -417,11 +507,6 @@ def generate_csrf_token():
         import secrets
         session['_csrf_token'] = secrets.token_hex(32)
     return session['_csrf_token']
-
-
-def _session_restore_token() -> str:
-    guest_id = session.get("guest_id")
-    return _make_restore_token(guest_id) if guest_id else ""
 
 
 def _json_csrf_ok(data: dict) -> bool:
@@ -459,7 +544,6 @@ def _was_replaced(blob: dict, guest_id: str) -> bool:
 
 
 app.jinja_env.globals['csrf_token'] = generate_csrf_token
-app.jinja_env.globals['restore_token'] = _session_restore_token
 app.jinja_env.filters['avatar_color_filter'] = avatar_color
 
 # In-match reactions.  Players pick from this list only (no free text at the
@@ -2976,32 +3060,41 @@ def api_update_name():
     })
 
 
-@app.route("/api/session/restore", methods=["POST"])
-def api_session_restore():
-    """Re-attach a previous guest from its signed token (kept in localStorage)."""
+@app.route("/api/identity/migrate", methods=["POST"])
+def api_identity_migrate():
+    """One-time move from the old identity backup (a signed token in localStorage).
+
+    The page sends it once and then deletes it. The browser switches to that
+    guest only when it has no account of its own yet, or only an empty one
+    (no game played): an existing player is never replaced.
+    """
+    from models import identity
+
     data = request.get_json(force=True, silent=True) or {}
     if not _json_csrf_ok(data):
         return jsonify({"error": "invalid_csrf"}), 403
-    guest_id = _guest_id_from_restore_token(str(data.get("token") or ""))
-    if not guest_id:
+    old = _guest_id_from_restore_token(str(data.get("token") or ""))
+    if not old:
         return jsonify({"error": "invalid_restore"}), 403
-    guest = _get_guest(guest_id)
-    if not guest:
+    if not _get_guest(old):
         return jsonify({"error": "invalid_player"}), 404
-
-    session.permanent = True
-    session["guest_id"] = guest_id
-    _hydrate_guest_profile_from_db(guest_id)
-    logger.info("Restored guest session %.8s", guest_id)
-    return jsonify({
-        "ok": True,
-        "guest_id": guest_id,
-        "name": session.get("display_name"),
-        "avatar_key": session.get("avatar_key"),
-        "avatar_url": _player_avatar_url(session.get("avatar_key")),
-        "avatar_initial": (session.get("display_name") or "G")[0].upper(),
-        "avatar_color": avatar_color(guest_id),
-    })
+    current = g.get("guest_id")
+    if current == old:
+        return jsonify({"ok": True, "switched": False})
+    if current:
+        from services.stats import summary
+        if summary(current)["games"]:
+            return jsonify({"ok": True, "switched": False})
+        identity.revoke(request.cookies.get(IDENTITY_COOKIE))
+    g.identity_cookie = identity.issue(old)
+    g.guest_id = old
+    session["idv2"] = 1
+    session["guest_id"] = old
+    session.pop("display_name", None)
+    session.pop("avatar_key", None)
+    _hydrate_guest_profile_from_db(old)
+    logger.info("guest %.8s restored from the old localStorage backup", old)
+    return jsonify({"ok": True, "switched": True})
 
 
 @app.route("/api/players/<opponent_guest_id>/summary")
