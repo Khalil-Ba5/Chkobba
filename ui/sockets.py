@@ -268,6 +268,9 @@ def on_disconnect():
     if room_id:
         _mark_disconnected(room_id, sid, seat)
 
+    from ui import team_online           # 2v2 rooms keep their own socket list
+    team_online.socket_gone(sid)
+
     logger.info("[socket] disconnect  sid=%.8s  room=%s  seat=%s", sid, room_id, seat)
 
 

@@ -146,12 +146,20 @@ def _m0005_rules_banner(cur: sqlite3.Cursor) -> None:
         cur.execute("UPDATE guests SET rules_banner_done = 1")
 
 
+def _m0006_partner_left(cur: sqlite3.Cursor) -> None:
+    """2v2 history: 1 when this player's partner left the match (a bot took the seat)."""
+    cols = {r[1] for r in cur.execute("PRAGMA table_info(player_matches)")}
+    if cols and "partner_left" not in cols:
+        cur.execute("ALTER TABLE player_matches ADD COLUMN partner_left INTEGER NOT NULL DEFAULT 0")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
     ("0003_guest_tokens", _m0003_guest_tokens),
     ("0004_guest_gender", _m0004_guest_gender),
     ("0005_rules_banner", _m0005_rules_banner),
+    ("0006_partner_left", _m0006_partner_left),
 ]
 
 

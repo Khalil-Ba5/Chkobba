@@ -53,7 +53,13 @@
     "friends_load_failed": "Could not load your friends.",
     "join_failed": "Could not join this game.",
     "find_game_failed": "Could not find a game.",
-    "create_room_failed": "Could not create a room."
+    "create_room_failed": "Could not create a room.",
+    "bad_request": "That did not work. Try again.",
+    "host_only": "Only the player who created the room can do that.",
+    "not_a_bot": "That seat is not a bot.",
+    "not_offered": "Bots can only fill the table after the wait.",
+    "seat_taken": "That seat is already taken.",
+    "seats_empty": "Fill the four seats first: invite friends or add bots."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",

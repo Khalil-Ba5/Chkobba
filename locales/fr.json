@@ -53,7 +53,13 @@
     "friends_load_failed": "Impossible de charger tes amis.",
     "join_failed": "Impossible de rejoindre cette partie.",
     "find_game_failed": "Aucune partie trouvée.",
-    "create_room_failed": "Impossible de créer une salle."
+    "create_room_failed": "Impossible de créer une salle.",
+    "bad_request": "Ça n’a pas marché. Réessaie.",
+    "host_only": "Seul le joueur qui a créé la salle peut faire ça.",
+    "not_a_bot": "Cette place n’est pas un bot.",
+    "not_offered": "Les bots ne peuvent compléter la table qu’après l’attente.",
+    "seat_taken": "Cette place est déjà prise.",
+    "seats_empty": "Remplis d’abord les quatre places : invite des amis ou ajoute des bots."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
