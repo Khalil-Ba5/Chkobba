@@ -905,6 +905,10 @@ def _sync_guest_profile_to_rooms(
                 p["avatar_key"] = avatar_key
                 p["avatar_url"] = avatar_url
                 changed = True
+        for s in blob.get("seats") or []:          # 2v2 rooms (ui/team_online.py)
+            if s and not s.get("is_bot") and s.get("guest_id") == guest_id:
+                s.update(name=display_name, avatar_key=avatar_key, avatar_url=avatar_url)
+                changed = True
         if changed:
             app.game_store.set(room_id, blob)
             socketio.emit(
@@ -3597,7 +3601,8 @@ def lobby():
     return render_template(
         "lobby.html",
         **_merge_template_ctx(
-            {"open_rooms": open_rooms, "friends": _friends_list_for_session()},
+            {"open_rooms": open_rooms, "friends": _friends_list_for_session(),
+             "t2_tables": ui.team_online.open_tables()},
             profile,
         ),
     )
@@ -4363,6 +4368,11 @@ class TeamGame:
         blob = app.game_store.get(room_id)
         if not blob or blob.get("kind") != "team2v2":
             return None
+        return cls.from_blob(room_id, blob)
+
+    @classmethod
+    def from_blob(cls, room_id: str, blob: dict) -> "TeamGame":
+        """A match from its stored dict (``_blob()``); online rooms keep it inside the room."""
         g = cls(room_id)
         g.target = blob.get("target", 11)
         g.difficulty = blob.get("difficulty", "medium")
@@ -4718,6 +4728,7 @@ if test_hooks.enabled(IS_PRODUCTION):
     test_hooks.register(app, GameManager, lambda: app.game_store)
 
 import ui.sockets  # noqa: F401, E402
+import ui.team_online  # noqa: F401, E402  (online 2v2: rooms, matchmaking, the 4-seat match)
 
 # ---------------------------------------------------------------------------
 # Entry point

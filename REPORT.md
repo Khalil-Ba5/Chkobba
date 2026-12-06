@@ -1406,4 +1406,88 @@ Lint is clean.
 - Bot names (Sahbi, Salah, Karim, Sidi Daoued) are proper names. Opponents' names stored in match history are player data.
 - English and French keep the Tunisian flavour of the commentary and quick chat in Arabizi ("Mabrouk!", "Ya3tik essa77a", "3lech hakka?"). ar-TN writes the same phrases in Arabic script.
 - The developer debug panel (shown only in debug mode) stays in English.
-- 2v2 online and 2v2 with friends still show "Soon" (translated).
+- ~~2v2 online and 2v2 with friends still show "Soon"~~: both are live now (branch `2v2`, below).
+
+# 2v2 with real players (branch `2v2`)
+
+Friends rooms and online matchmaking for 4 seats. The server runs the match;
+every seat can be a person or a bot. Rules and scoring are untouched: the match
+reuses the 2v2 engine of the bot game (`TeamGame`), its deal and its turn order.
+
+## What works
+- **Shared core** (`ui/team_online.py`): seats 0–3, teams 0 & 2 against 1 & 3.
+  - Each person gets only their own hand, plus card counts for the others.
+  - Views are relative: you at the bottom, your partner at the top, the opponents left and right.
+  - 12 s turn clock. When it runs out, the server plays for you. It waits while a Chkobba or 7aya celebration runs.
+- **Friends room** (`/t/<room>`): the home page's "Create room & share" in 2v2 opens it.
+  - Link with copy and WhatsApp buttons; guests join without signup.
+  - Four seats in team places, each with name, picture and status.
+  - The host can move players, add a bot (Easy / Medium / Hard), remove a bot, and start once all 4 seats are filled. Everyone sees changes live.
+  - Anyone can leave before the start. If the host leaves, the room is cancelled.
+- **Online**: the home page's "Play online" in 2v2 joins the oldest table with a free seat.
+  - Four people make a table, with random teams.
+  - After 20 s without a full table, everyone seated sees "Fill empty seats with bots?" (fill, or keep waiting). Bots are labelled "Bot" everywhere.
+  - The lobby lists open 2v2 tables with their free seats, and "Sit down" joins one.
+- **Disconnects**: same 30 s window as 1v1.
+  - After 3 s the other three see "X disconnected, waiting…".
+  - When the window runs out, a bot takes the seat and everyone is told.
+  - The leaver gets one forfeit loss. The partner's game counts normally and is tagged "partner left" on the profile and home page.
+- **Rematch**: every person must accept.
+  - In a friends room, people who decline leave, and the host gets the room back to fill their seats (bots or new friends).
+  - At an online table, any decline closes the table.
+  - No answer within 30 s counts as no.
+- **Table**:
+  - Team scores and team piles.
+  - "Last moves" keeps the last 2 moves, with names.
+  - Every card moves through the shared animation module (`team-table.js`, used by the bot 2v2 game too).
+  - Our team's Chkobba/7aya gets the full celebration; the other team's gets a small one.
+  - Quick reactions show who sent them.
+- Fits 1920×1080 and 390×844. Screenshots: `screenshots/2v2/{room,table}-{en,ar-TN}-{desktop,mobile}.png`.
+
+## Decisions
+- The `chkobba-game` skill named in the task does not exist here. Rules and animation standards come from the existing engine and the bot 2v2 game instead.
+- **Stats:** a 2v2 game counts as **Online** only if both opponents were people when the match began; otherwise it counts as **Vs bots**. The ⓘ tip on the Practice card and the stats notes say so.
+- A seat a bot took over still counts as a person's seat for this rule, so leaving cannot turn a game into a bot game.
+- Match key `t2:<room>:<match_no>`. Each person is recorded once per match. The leaver is recorded when the bot replaces them.
+- DB: one migration, `0006_partner_left`, adds `player_matches.partner_left`.
+- Any seated person may accept the bot fill online, not only the first to arrive.
+- A page reload is not a disconnect for the others: a seat shows as away only once the disconnect is announced (after 3 s).
+- Next round: it starts when every connected person presses, or after 15 s. The page presses for you after 6 s.
+- In Arabic the room does not mirror the seats: left and right match the table, which is never mirrored.
+- The lobby's 2v2 list refreshes every 5 s; it is not pushed live like 1v1 rooms.
+- Commits, one per part: `81c7414` core, `4f26252` friends room and table module, `80562c4` matchmaking and lobby, `5102eba` disconnects and rematch, `824efcb` layout and screenshots, `50aeafa` glossary.
+
+## Tests
+Scripted HTTP + Socket.IO clients with a fake clock (`tests/team_helpers.py`). 18 tests:
+- `test_team_rooms`:
+  - full match with 4 people: team scores and stats;
+  - 2 people + 2 bots, where the host moves a player to the other team;
+  - leaving and the host cancelling;
+  - an outsider cannot act.
+- `test_team_queue`:
+  - 4 people matched;
+  - the lobby lists the table and it can be joined;
+  - 2 people + a bot fill after 20 s, with stats going to "Vs bots".
+- `test_team_leave`:
+  - disconnect: the others are told, a bot takes the seat after the window, the forfeit is recorded, and the partner's history is tagged;
+  - coming back in time;
+  - rematch: everyone accepts / one declines and the host fills with a bot / an online decline / no answer.
+- `test_team_core`:
+  - no payload, for any of the 4 clients, carries another hand or the deck;
+  - views are relative to each seat;
+  - the 12 s clock and the celebration pause;
+  - reactions name the sender.
+- Final run: **165 passed**, lint clean, and "Translations OK: 548 keys in en, fr, ar-TN". The room and table pages showed no console errors in headless Chrome.
+
+## Known limits
+- The clock pause for animations uses the server's estimate of animation length, not a signal from each page. A very slow phone could see its clock start a moment before the cards land.
+- Running tables live in the game store like 1v1 rooms, so a server restart ends them.
+- Tested with one server process. Each table's loop runs in the process that started it.
+- Online tables always play to 11, like 1v1 matchmaking.
+
+## Check yourself (5 things)
+1. The new Arabic texts (`t2.*`, `lobby.t2_*`, `history.partner_left`) read as natural Derja.
+2. On two phones: make a friends room, share the link, move a player, add a bot, start.
+3. Online with two people: wait 20 s, fill with bots, finish, and check the game is under "Vs bots" on the profile.
+4. Close one tab mid-match: the notice after 3 s, the bot after 30 s, "forfeit" for the leaver and "partner left" for the partner.
+5. A rematch in a friends room where one person declines: the host gets the room back and can fill the seat.

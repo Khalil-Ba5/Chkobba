@@ -117,6 +117,28 @@
             </div>
         {% endif %}
     </div>
+
+    <!-- Online 2v2 tables still looking for players (ui/team_online.py) -->
+    <section class="lobby-t2" aria-labelledby="lobby-t2-title">
+        <h2 class="lobby-t2-title" id="lobby-t2-title">{{ _('lobby.t2_title') }}</h2>
+        <div class="lobby-rooms" id="lobby-t2-rooms">
+            {% for tb in t2_tables %}
+            <div class="lobby-room-row lobby-t2-row" data-room-id="{{ tb.room_id }}">
+                <div class="lobby-room-player">
+                    <span class="t2-dots" aria-hidden="true">{% for i in range(4) %}<i class="{{ 'on' if i < 4 - tb.open_seats else '' }}"></i>{% endfor %}</span>
+                    <span class="lobby-room-name">{{ tb.players|join(', ') }}</span>
+                </div>
+                <div class="lobby-room-meta">
+                    <span class="lobby-room-mode">{{ _('mode.2v2') }}</span>
+                    <span class="lobby-room-target">{{ _('lobby.t2_open', count=tb.open_seats) }}</span>
+                </div>
+                <button type="button" class="btn-lobby-join" data-t2-join="{{ tb.room_id }}">{{ _('lobby.t2_join') }}</button>
+            </div>
+            {% else %}
+            <div class="lobby-empty lobby-t2-empty"><p>{{ _('lobby.t2_empty') }}</p></div>
+            {% endfor %}
+        </div>
+    </section>
 </main>
 
 <script>
@@ -186,6 +208,40 @@
             }
         }, 400);
     }
+
+    // ── 2v2 tables: sit down at one; the list refreshes every 5 s ───────
+    var t2Box = document.getElementById('lobby-t2-rooms');
+    t2Box.addEventListener('click', function(e){
+        var b = e.target.closest('[data-t2-join]'); if(!b || b.disabled) return;
+        var id = b.getAttribute('data-t2-join');
+        b.disabled = true;
+        fetch('/api/t/' + id + '/join', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ _csrf_token: CSRF }) })
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+            if(d.ok || d.room_id) location.href = '/t/' + id;
+            else { b.disabled = false; alert(ChkI18n.err(d.error || 'room_full')); refreshT2(); }
+        }).catch(function(){ b.disabled = false; });
+    });
+    function t2Row(tb){
+        var dots = '';
+        for(var i = 0; i < 4; i++) dots += '<i class="' + (i < 4 - tb.open_seats ? 'on' : '') + '"></i>';
+        return '<div class="lobby-room-row lobby-t2-row" data-room-id="' + escHtml(tb.room_id) + '">'
+          + '<div class="lobby-room-player"><span class="t2-dots" aria-hidden="true">' + dots + '</span>'
+          + '<span class="lobby-room-name">' + escHtml(tb.players.join(', ')) + '</span></div>'
+          + '<div class="lobby-room-meta"><span class="lobby-room-mode">' + escHtml(t('mode.2v2')) + '</span>'
+          + '<span class="lobby-room-target">' + escHtml(t('lobby.t2_open', { count: tb.open_seats })) + '</span></div>'
+          + '<button type="button" class="btn-lobby-join" data-t2-join="' + escHtml(tb.room_id) + '">'
+          + escHtml(t('lobby.t2_join')) + '</button></div>';
+    }
+    function refreshT2(){
+        if(document.hidden) return;
+        fetch('/api/t/open').then(function(r){ return r.json(); }).then(function(d){
+            var rows = (d.tables || []).map(t2Row).join('');
+            t2Box.innerHTML = rows || '<div class="lobby-empty lobby-t2-empty"><p>' + escHtml(t('lobby.t2_empty')) + '</p></div>';
+        }).catch(function(){});
+    }
+    setInterval(refreshT2, 5000);
 
     function escHtml(s){
         return String(s)

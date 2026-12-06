@@ -772,9 +772,9 @@ class SoloAndTeamTests(WebTestCase):
         self.assertNotIn("mode-grid", html)
         self.assertNotIn("play-options", html)               # no global Options link
         self.assertNotIn("Practise", html)
-        # Online and private 2v2 are not built yet: disabled, with a "Soon" badge.
-        self.assertEqual(html.count('data-size="2v2" aria-pressed="false" disabled'), 2)
-        self.assertEqual(html.count('class="soon-badge"'), 2)
+        # 2v2 is live on all three cards: no "Soon" badge, nothing disabled.
+        self.assertEqual(html.count('data-size="2v2" aria-pressed="false">'), 3)
+        self.assertNotIn("soon-badge", html)
         self.assertEqual(html.count('class="play-card-icon-btn play-gear"'), 2)   # friends, practice
         self.assertIn("A real opponent, live.", html)
         self.assertNotIn("0W 0L", html)                      # top bar: avatar and level only

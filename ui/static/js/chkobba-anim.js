@@ -764,7 +764,7 @@
   /* 7aya: the 7 of dinari lifts, turns over once (back, then face up), a
      gold shine crosses it and "7aya!" appears above it. It runs inside the
      capture's own timing, so it adds no wait. */
-  function _hayaFrames(it, travelEnd, holdEnd, gather, exit, duration) {
+  function _hayaFrames(it, travelEnd, holdEnd, gather, exit, duration, small) {
     var lift = -Math.max(26, it.w * 0.38);
     var back = document.createElement('div');
     back.className = 'haya-back';
@@ -776,7 +776,7 @@
     it.el.appendChild(shine);
     it.el.style.zIndex = '1020';
     var flipStart = travelEnd * 0.55, flipEnd = holdEnd * 0.82;
-    setTimeout(function () { _hayaCue(it.cx, it.cy + lift - it.w * 1.2); }, Math.round(duration * flipStart));
+    setTimeout(function () { _hayaCue(it.cx, it.cy + lift - it.w * 1.2, small); }, Math.round(duration * flipStart));
     return [
       { offset: 0, transform: _tfY(0, 0, it.rot, 1, 0), easing: 'cubic-bezier(.3,.1,.35,1)' },
       { offset: flipStart, transform: _tfY(0, lift, 0, 1.25, 0), easing: 'ease-in-out' },
@@ -789,13 +789,14 @@
     ];
   }
 
-  function _hayaCue(cx, cy) {
-    _banner(window.ChkI18n.t('fx.haya'), 'fx-haya', cx, Math.max(40, cy), animMs(950));
+  /* small: the other team's 7aya in 2v2 (a smaller word, no buzz). */
+  function _hayaCue(cx, cy, small) {
+    _banner(window.ChkI18n.t('fx.haya'), small ? 'fx-haya fx-small' : 'fx-haya', cx, Math.max(40, cy), animMs(950));
     _sfx('haya');
-    haptic([15, 30, 15]);
+    if (!small) haptic([15, 30, 15]);
   }
 
-  function _captureFly(items, targetSelector, duration) {
+  function _captureFly(items, targetSelector, duration, small) {
     var played = items[items.length - 1], taken = items.slice(0, -1);
     var k = duration / CAPTURE_FLY_BASE_MS;
     var travelEnd = Math.min(0.4, CAPTURE_TRAVEL_MS * k / duration);
@@ -844,7 +845,7 @@
       if (isHaya) {
         it.el.animate(_hayaFrames(it, travelEnd, holdEnd,
           { x: gx + (px - lx) * 0.12, y: gy + (py - ly) * 0.12 - 12, r: 4 + i * 3 },
-          { x: dx + (i - items.length / 2) * 1.5, y: dy, r: 12 + i * 2, s: endScale }, duration), timing);
+          { x: dx + (i - items.length / 2) * 1.5, y: dy, r: 12 + i * 2, s: endScale }, duration, small), timing);
         return;
       }
       frames.push({ offset: gather0,
@@ -872,7 +873,9 @@
     return Math.round(Math.min(0.4 * duration, CAPTURE_TRAVEL_MS * k) + CAPTURE_HOLD_MS * k);
   }
 
-  function flyToPile(elements, targetSelector, duration, rects) {
+  /* opts.small: a 7aya among the cards gets the small cue (2v2, the other team). */
+  function flyToPile(elements, targetSelector, duration, rects, opts) {
+    var small = !!(opts && opts.small);
     var n = elements && elements.length ? elements.length : 0;
     if (duration == null || duration === undefined) duration = pileFlyDurationMs(CAPTURE_FLY_BASE_MS, n);
     if (!elements || !elements.length) return;
@@ -881,7 +884,7 @@
     if (REDUCED_MOTION) elements.forEach(function (el, i) {
       if (cardStrOnEl(el) !== HAYA_CARD) return;
       var r = (rects && rects[i]) || rectObj(el.getBoundingClientRect());
-      _hayaCue(r.left + r.width / 2, r.top - 10);
+      _hayaCue(r.left + r.width / 2, r.top - 10, small);
     });
 
     // Two or more cards means a capture: played card last, taken cards before it.
@@ -898,7 +901,7 @@
         if (el.parentNode) { el.style.visibility = 'hidden'; el.style.opacity = '0'; }
         items.push(g);
       });
-      if (items.length >= 2) { _captureFly(items, targetSelector, duration); return; }
+      if (items.length >= 2) { _captureFly(items, targetSelector, duration, small); return; }
       items.forEach(function (it) { it.el.remove(); });
     }
 
@@ -1287,10 +1290,18 @@
     setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); }, ms);
   }
 
-  function chkobbaAnimation(centerEl, onComplete) {
+  /* opts.small (2v2, the other team's Chkobba): only a smaller word and a
+     softer sound; no flash, shake or sparks, and a shorter hold. */
+  function chkobbaAnimation(centerEl, onComplete, opts) {
     var r = (centerEl && typeof centerEl.getBoundingClientRect === 'function')
       ? centerEl.getBoundingClientRect() : (centerEl || { left: 0, top: 0, width: window.innerWidth, height: 300 });
     var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (opts && opts.small) {
+      _banner(window.ChkI18n.t('fx.chkobba'), 'fx-chkobba fx-small', cx, cy, Math.round(CHKOBBA_TOTAL_MS * 0.7));
+      _sfx('chkobba');
+      if (onComplete) setTimeout(onComplete, REDUCED_MOTION ? 120 : Math.round(CHKOBBA_MS * 0.6));
+      return;
+    }
     var felt = document.querySelector('.felt');
     _feltFlash(felt);
     _shake(felt);

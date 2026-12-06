@@ -78,11 +78,12 @@ def level(games: int, wins: int) -> dict:
 def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
                 opponents: list[str], my_score: int | None, opp_score: int | None,
                 result: str, duration_s: int | None = None, abandoned: bool = False,
-                forfeit_win: bool = False) -> bool:
+                forfeit_win: bool = False, partner_left: bool = False) -> bool:
     """Store one finished game for one player and update their totals.
 
     Both writes happen in one transaction. Returns False (and changes nothing)
     when this player's game was already recorded, or for bots/unknown players.
+    *partner_left*: 2v2, this player's partner left and a bot finished for them.
     """
     if not guest_id or guest_id in ("bot", "unknown") or category not in CATEGORIES:
         return False
@@ -93,11 +94,11 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
         conn.execute("BEGIN IMMEDIATE")
         cur = conn.execute(
             "INSERT OR IGNORE INTO player_matches (guest_id, match_key, mode, category, opponents, "
-            "my_score, opp_score, result, abandoned, forfeit_win, duration_s, ended_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "my_score, opp_score, result, abandoned, forfeit_win, duration_s, ended_at, partner_left) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (guest_id, match_key, mode, category, json.dumps(opponents), my_score, opp_score,
              result, int(abandoned), int(forfeit_win),
-             None if duration_s is None else max(0, int(duration_s)), now))
+             None if duration_s is None else max(0, int(duration_s)), now, int(partner_left)))
         if cur.rowcount == 0:
             conn.rollback()
             return False
@@ -139,6 +140,7 @@ def _row_view(r) -> dict:
         "opp_score": r["opp_score"],
         "abandoned": bool(r["abandoned"]),
         "forfeit": bool(r["forfeit_win"]),
+        "partner_left": bool(r["partner_left"]) if "partner_left" in r.keys() else False,
         "duration_s": r["duration_s"],
         "duration": _fmt_duration(r["duration_s"]),
         "date": (r["ended_at"] or "")[:10],

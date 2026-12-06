@@ -124,12 +124,11 @@
                 <span class="mode-icon" aria-hidden="true">{{ icon('zap', 22) }}</span>
                 <h2>{{ _('home.online.title') }}</h2>
             </header>
-            <p class="play-card-lead">{{ _('home.online.lead') }}</p>
+            <p class="play-card-lead" data-lead-1v1="{{ _('home.online.lead') }}" data-lead-2v2="{{ _('home.online.lead_2v2') }}">{{ _('home.online.lead') }}</p>
             <div class="play-card-toggle">
                 <div class="seg seg-toggle" role="group" aria-label="{{ _('home.table_size') }}">
                     <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">{{ _('mode.1v1') }}</button>
-                    <button type="button" class="seg-btn seg-soon" data-size="2v2" aria-pressed="false" disabled
-                            aria-label="{{ _('home.2v2_soon') }}">{{ _('mode.2v2') }} <span class="soon-badge">{{ _('home.soon') }}</span></button>
+                    <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">{{ _('mode.2v2') }}</button>
                 </div>
             </div>
             <div class="play-card-extra"></div>
@@ -144,12 +143,11 @@
                 <button type="button" class="play-card-icon-btn play-gear" aria-label="{{ _('home.friends.settings') }}" title="{{ _('home.settings') }}"
                         aria-expanded="false" aria-controls="friends-settings">{{ icon('settings', 18) }}</button>
             </header>
-            <p class="play-card-lead">{{ _('home.friends.lead') }}</p>
+            <p class="play-card-lead" data-lead-1v1="{{ _('home.friends.lead') }}" data-lead-2v2="{{ _('home.friends.lead_2v2') }}">{{ _('home.friends.lead') }}</p>
             <div class="play-card-toggle">
                 <div class="seg seg-toggle" role="group" aria-label="{{ _('home.table_size') }}">
                     <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">{{ _('mode.1v1') }}</button>
-                    <button type="button" class="seg-btn seg-soon" data-size="2v2" aria-pressed="false" disabled
-                            aria-label="{{ _('home.2v2_soon') }}">{{ _('mode.2v2') }} <span class="soon-badge">{{ _('home.soon') }}</span></button>
+                    <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">{{ _('mode.2v2') }}</button>
                 </div>
             </div>
             <p class="play-card-extra play-steps" aria-label="{{ _('home.friends.steps_label') }}">
@@ -261,7 +259,7 @@
                 {% for g in st.recent %}
                 <li>
                     <span class="res res-{{ g.result }}" role="img" aria-label="{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}">{{ icon({'W': 'check', 'L': 'x', 'D': 'equal'}[g.result], 16) }}</span>
-                    <span class="rg-main"><b>{{ g.opponents }}</b><small>{{ _('mode.label.' ~ g.mode) }}{% if g.forfeit %} · {{ _('history.forfeit') }}{% endif %}</small></span>
+                    <span class="rg-main"><b>{{ g.opponents }}</b><small>{{ _('mode.label.' ~ g.mode) }}{% if g.forfeit %} · {{ _('history.forfeit') }}{% elif g.partner_left %} · {{ _('history.partner_left') }}{% endif %}</small></span>
                     <span class="rg-score">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</span>
                     <time class="rg-date" datetime="{{ g.date }}">{{ g.date }}</time>
                 </li>
@@ -2946,8 +2944,8 @@ document.addEventListener('DOMContentLoaded', function(){
                 b.setAttribute('aria-pressed', b.getAttribute(attr) === String(value) ? 'true' : 'false');
             });
         }
-        // A remembered choice that is no longer on offer (a disabled "Soon"
-        // button) falls back to the default.
+        // A remembered choice that is no longer on offer (a disabled button)
+        // falls back to the default.
         function wireSeg(group, attr, key, after){
             if(!group) return;
             if(!group.querySelector('.seg-btn[' + attr + '="' + pref[key] + '"]:not(:disabled)')) pref[key] = DEF[key];
@@ -3000,24 +2998,28 @@ document.addEventListener('DOMContentLoaded', function(){
         function busy(btn, label){ btn.disabled = true; btn.dataset.html = btn.innerHTML; btn.textContent = label; }
         function idle(btn){ btn.disabled = false; if(btn.dataset.html) btn.innerHTML = btn.dataset.html; }
 
-        // Play online 1v1: matchmaking (the waiting screen handles the queue).
+        // Play online: matchmaking (the waiting screen handles the queue).
         // The waiting player's room sets the target, so there is no setting here.
+        // 2v2 joins the oldest online table with a free seat (ui/team_online.py).
         findBtn.addEventListener('click', function(){
             busy(findBtn, t('home.online.searching'));
-            doPost('/api/rooms/quickmatch', {target_score: 11})
+            var two = pref.online === '2v2';
+            doPost(two ? '/api/t/quickmatch' : '/api/rooms/quickmatch', {target_score: 11})
             .then(function(d){
-                if(d.room_id) window.location.href = '/play/' + d.room_id;
+                if(d.room_id) window.location.href = (two ? '/t/' : '/play/') + d.room_id;
                 else{ idle(findBtn); alert(ChkI18n.err(d.error || 'find_game_failed')); }
             }).catch(function(){ idle(findBtn); });
         });
 
-        // Play with friends 1v1: a private room; its waiting screen has the link
-        // (copy, WhatsApp) and the host's options.
+        // Play with friends: a private room; its waiting screen has the link
+        // (copy, WhatsApp) and the host's options. 2v2: four seats, the host
+        // places players and bots (ui/team_online.py).
         roomBtn.addEventListener('click', function(){
             busy(roomBtn, t('common.creating'));
-            doPost('/api/rooms/invite', {target_score: +pref.friendsTarget})
+            var two = pref.friends === '2v2';
+            doPost(two ? '/api/t/create' : '/api/rooms/invite', {target_score: +pref.friendsTarget})
             .then(function(d){
-                if(d.room_id) window.location.href = '/play/' + d.room_id;
+                if(d.room_id) window.location.href = (two ? '/t/' : '/play/') + d.room_id;
                 else{ idle(roomBtn); alert(ChkI18n.err(d.error || 'create_room_failed')); }
             }).catch(function(){ idle(roomBtn); });
         });
