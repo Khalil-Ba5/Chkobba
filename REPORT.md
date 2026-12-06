@@ -1491,3 +1491,111 @@ Scripted HTTP + Socket.IO clients with a fake clock (`tests/team_helpers.py`). 1
 3. Online with two people: wait 20 s, fill with bots, finish, and check the game is under "Vs bots" on the profile.
 4. Close one tab mid-match: the notice after 3 s, the bot after 30 s, "forfeit" for the leaver and "partner left" for the partner.
 5. A rematch in a friends room where one person declines: the host gets the room back and can fill the seat.
+
+# Measurements in production (branch `prod-measure`, numbers only)
+
+Measured on 6 Dec 2026 against `https://chkobba-hyk3.onrender.com` (the 2v2 merge `340afbf` was live). Clients were headless Chrome on this machine (Windows 11); all timestamps come from this machine's one clock. Nothing was changed in the app.
+
+The scripts are in `tools/perf/prod/`, and the raw results in `tools/perf/out/prod/` (not tracked).
+
+Footprint: 4 test guests ("Perf A–D") and 2 for 1v1, a few short private games, and one practice game. The 2v2 test players left their tables at the end, so each has a forfeit loss.
+
+## 1. Network
+Socket.IO emit with ack on the game's websocket, 50 round trips after 10 warm-up ones:
+
+| min | p50 | p95 | max |
+|---|---|---|---|
+| 14.9 ms | 16.4 ms | 30.9 ms | 295 ms (one) |
+
+curl to the Cloudflare edge: TCP 18–23 ms, TLS done 44–46 ms, first byte of a small API answer 87–104 ms.
+
+## 2. Move delay, 1v1 (`tools/perf/online.py`, remote)
+- Two windows of one match, 42 matched moves.
+- The delay runs from A's tap until B's page gets the move and starts showing the card. The landing then follows after the page's fixed animation, the same as locally.
+
+| | p50 | p95 | max |
+|---|---|---|---|
+| A plays → B receives the move | 19 ms | 21 ms | 33 ms |
+| A plays → B starts showing the card | 19 ms | 21 ms | not recorded |
+
+Local, from REPORT: 4 / 6 ms with no network, and 131 / 142 ms through a 100 ms RTT proxy. Production adds about the round trip plus 3 ms.
+
+## 3. Sync between the 4 windows (online 2v2, 390×844)
+- The spread is the latest window minus the earliest, for the same occurrence.
+- Runs: 48 moves at 1x and 48 moves at 4x CPU. They included 3 + 4 Chkobbas and one 7aya each.
+
+| | 1x: p50 / p95 / max | 4x: p50 / p95 / max |
+|---|---|---|
+| Start of each play's animation (48) | 2 / 18 / 41 ms | 11 / 139 / 214 ms |
+| Capture start, the mover's window against the other 3 | the mover leads by 569 ms (415–580) | 545 ms (375–578) |
+| Capture start, among the 3 other windows | 1 ms p50, 166 max | 14 ms p50, 242 max |
+| Chkobba start (3 / 4) | 571–588 ms | 566–580 ms |
+| 7aya start (1) | 573 ms | 540 ms |
+| Opening deal start | 130 ms | 341 ms |
+| New-round deal start | 1 ms | 47 ms |
+| Mid-round deal start | 578–588 ms | 571–670 ms |
+| Turn clock: end time shown, between windows | 574 / 598 / 617 ms | 566 / 681 / 905 ms |
+| Turn clock: page's 0 against the server's deadline | +1.03 / +1.96 / +2.56 s | +1.09 / +2.04 / +2.53 s |
+
+- **The ~570 ms gap is by design.** The player who made the move skips the card-reveal flip, so their window starts the capture, any Chkobba / 7aya, the next deal and the next clock early. The other three windows agree within tens of ms.
+- **The clock is shown later than the server's.**
+  - The server sets deadline = now + animation estimate + 12 s, and sends `remaining`.
+  - The page waits for its own animation, then counts that full `remaining`, so the animation time is counted twice.
+  - The server plays for the player 1 s after its deadline. At that moment the page still shows about 0 s left at p50, about 1 s at p95, and up to about 1.5 s.
+- Each window also restarted its clock within the same turn up to 1.6–1.7 s later (a re-render with the same `remaining`); the p95 is 0.
+
+## 4. Dealing (2v2, 390×844)
+Times are from the host pressing Start (the server answered in 40–50 ms):
+
+| | 1x | 4x |
+|---|---|---|
+| Deal animation starts (4 windows) | 0.36–0.49 s | 1.28–1.62 s |
+| Hand ready, table not busy (4 windows) | 1.98–2.22 s | 3.02–3.77 s |
+| First player can play | **2.22 s** | **3.12 s** |
+
+What the windows showed:
+- **Same deal everywhere.** The opening deal and the second deal match in all 4 windows: table cards, deck count, 3 cards in every hand, and each side seat's count matches the state.
+  - At 4x, the side-seat count after the second deal was checked with a selector that also counted the capture pile, so only the table, deck and hands are confirmed there.
+- Nothing was clipped, overlapping or covered, and no card was stuck.
+- At the "ready" moment, one window could still have up to 5 reveal flips finishing. They were gone 3 s later.
+- No console errors in any window.
+
+## 5. Smoothness in production (2v2, 390×844)
+- Frames and long tasks per animation, all 4 windows together. "Long tasks" is ms of long tasks per second of animation.
+- **These numbers are pessimistic:** 4 Chrome windows shared this machine's CPU and GPU, and the local runs had one.
+
+| animation | 1x: fps / dropped | 4x: fps / dropped / long tasks | local 4x (one window) |
+|---|---|---|---|
+| deal, opening (right after page load) | 32.6 / 45.7 % (worst 1282 ms) | 24.0 / 60.0 % / 369 | 52.6 / 12.5 % (all deals) |
+| deal, later deals | 58.0 / 3.4 % | 48.9 / 18.5 % / 107 | |
+| play (incl. others' cards) | 60.0 / 0.0 % | 55.6 / 7.3 % / 35 | 60.0 / 0.0 % (opponent: 58.4 / 2.6 %) |
+| capture | 57.8 / 3.7 % | 53.1 / 11.5 % / 69 | – |
+| Chkobba | 59.9 / 0.2 % | 52.6 / 12.3 % / 66 | 59.3 / 1.2 % |
+| 7aya (1 case) | – | 48.6 / 19.1 % / 98 | 57.8 / 3.8 % |
+
+## 6. Page load, Chrome "Fast 4G" (165 ms, 9 Mb/s down), 390×844
+- The first visit is a cold browser.
+- The second visit is the same browser. Because a practice game was running, `/` showed the game, as it does for any player with a game in progress.
+
+| | first home | first game page | second visit | second game page |
+|---|---|---|---|---|
+| First paint (FCP) | 1.44 s | 1.33 s | 0.58 s | 0.62 s |
+| Usable: button painted, page script run | 1.55 s | – | – | – |
+| DOMContentLoaded | 0.66 s | 0.72 s | 0.55 s | 0.47 s |
+| load event | 2.15 s | 4.29 s | 1.73 s | 1.67 s |
+| Downloaded | **1386 KB** (49 requests) | 2416 KB | 474 KB | 466 KB |
+
+What is downloaded:
+- **First home:** card faces 686 KB, sounds 373 KB, images 93 KB, scripts 76 KB, fonts 74 KB, CSS 42 KB.
+- **First game page:** `avatar/sidi daoued.png` 1335 KB, `img/wood-table.jpg` 589 KB, sounds 375 KB.
+
+Caching on the second visit:
+- **Card images:** all were asked again. All came back "not modified" (about 0.5 KB each), so nothing was downloaded again, but each one is a round trip. The cause: static files are sent with `Cache-Control: no-cache` even though their URLs are versioned (`?v=…`).
+- **Sounds:** all 12 were downloaded again on every page load, about 375 KB each time. Audio comes as partial (206) responses with `no-cache`.
+- **From cache:** only the translation bundle (`/i18n/<lang>.js`, `immutable`) and the Google fonts.
+- Scripts, CSS and avatars behave like the card images: revalidated, not downloaded again.
+
+## Against the local numbers
+- **Move delay:** the local delay plus the real round trip. The server adds about 3 ms.
+- **Sync, dealing and smoothness:** no local numbers for 4 windows exist. The single-window local 4x numbers are better than the 4-window production run, which shares one machine. At normal CPU, production play, capture and Chkobba run at 58–60 fps, as locally.
+- **Page load:** there are no local numbers. The download sizes above are the same wherever the server runs.
