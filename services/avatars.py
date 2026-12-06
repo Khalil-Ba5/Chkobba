@@ -8,7 +8,7 @@ from pathlib import Path
 
 # Bot display name (normalized) → filename
 _BOT_AVATAR_FILES: dict[str, str] = {
-    "sidi daoued": "sidi daoued.png",
+    "sidi daoued": "sidi-daoued.webp",
 }
 
 # Human avatar key → filename (under ui/static/avatar/). Neutral pictures

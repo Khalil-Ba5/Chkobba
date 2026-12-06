@@ -15,7 +15,7 @@ class CacheHeaderTests(unittest.TestCase):
 
     def test_versioned_static_files_are_kept_a_year(self):
         for path in ("js/chkobba-anim.js", "style.css", "img/court/KS.webp", "assets/sounds/deal.mp3",
-                     "img/wood-table.jpg", "avatar/male.webp"):
+                     "img/wood-table.webp", "avatar/sidi-daoued.webp"):
             url = assets.url(path)
             self.assertRegex(url, r"\?v=[0-9a-f]{12}$", path)
             r = self.c.get(url)
@@ -48,6 +48,7 @@ class VersionTests(unittest.TestCase):
         self.assertTrue(refs)
         for ref in refs:
             self.assertRegex(ref, r"\?v=[0-9a-f]{12}$")
+        self.assertIn("/static/img/wood-table.webp?v=", css)
 
     def test_a_changed_file_gets_a_new_url(self):
         tmp = assets.STATIC_DIR / "_version_test.txt"
