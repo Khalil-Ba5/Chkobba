@@ -5,11 +5,12 @@
    - game: the game track (solo, online and 2v2 tables).
 
    - Follows the player's mute and volume (static/js/audio.js), so the sound
-     button and the slider work on it, on iPhones too.
-   - Starts muted (allowed without a tap) and is unmuted once Web Audio can
-     carry its volume: an iPhone never plays it at full level.
-   - Keeps its place when you go from page to page with the same track.
-   - Pauses while the tab is hidden. */
+     button and the slider work on it, on iPhones too, and in every open tab.
+   - Starts muted and is unmuted once Web Audio can carry its volume: an
+     iPhone never plays it at full level.
+   - Each track keeps its own place from page to page (and across a refresh):
+     it goes on where it was, with a short fade, instead of starting again.
+   - Pauses while the tab is hidden. Nothing is downloaded while muted. */
 (function () {
   'use strict';
 
@@ -19,11 +20,14 @@
     menu: { url: 'music_menu', vol: 0.045 },
     game: { url: 'music_game', vol: 0.035 }
   };
-  var FADE_MS = 1200;
-  var POS_KEY = 'chk_music_pos';
+  var FADE_MS = 1200;        // first start of a track
+  var FADE_GO_ON_MS = 350;   // the same track going on after a page change
+  var GO_ON_WINDOW = 15000;  // a saved place this recent counts as "going on"
+  var POS_KEY = 'chk_music_pos:';
 
   var A = window.ChkAudio, urls = window.CHK_SOUND_URLS || {};
   var kind = null, track = null, a = null, fadeIv = null;
+  var placed = false, unmuting = false, fadeIn = FADE_MS;
 
   function target() {
     var p = A.settings();
@@ -31,43 +35,65 @@
   }
   function fadeTo(v, ms, done) {
     clearInterval(fadeIv);
-    var from = a._wantVol || 0, t0 = Date.now();
+    var el = a, from = el._wantVol || 0, t0 = Date.now();
     fadeIv = setInterval(function () {
       var k = Math.min(1, (Date.now() - t0) / ms);
-      A.setElementVolume(a, from + (v - from) * k);
+      A.setElementVolume(el, from + (v - from) * k);
       if (k >= 1) { clearInterval(fadeIv); if (done) done(); }
     }, 50);
   }
 
+  // Each track's place is kept on its own (menu -> game -> menu goes on where
+  // the menu track was), for this tab only.
   function savePos() {
-    if (!a || !a.currentTime) return;
+    if (!a || !a.currentTime || !placed) return;
     try {
-      sessionStorage.setItem(POS_KEY, JSON.stringify({ kind: kind, pos: a.currentTime, at: Date.now() }));
+      sessionStorage.setItem(POS_KEY + kind, JSON.stringify({ pos: a.currentTime, at: Date.now() }));
     } catch (e) {}
   }
+  // Move to the saved place (plus the time spent away) before the first sound.
   function restorePos() {
+    if (placed || !a) return;
+    placed = true;
     try {
-      var s = JSON.parse(sessionStorage.getItem(POS_KEY) || 'null');
-      if (s && s.kind === kind && a.duration) {
-        a.currentTime = (s.pos + (Date.now() - s.at) / 1000) % a.duration;
+      var s = JSON.parse(sessionStorage.getItem(POS_KEY + kind) || 'null');
+      if (s && a.duration) {
+        var away = Math.max(0, Date.now() - s.at);
+        a.currentTime = (s.pos + away / 1000) % a.duration;
+        if (away < GO_ON_WINDOW) fadeIn = FADE_GO_ON_MS;
       }
     } catch (e) {}
   }
 
   // Unmute and fade in, once the volume can be applied (see whenReady).
+  // Several taps before that happens still give one fade-in.
   function unmute() {
-    if (!a || a.paused || !a.muted || A.isMuted()) return;
+    if (!a || a.paused || !a.muted || A.isMuted() || unmuting) return;
+    unmuting = true;
+    var el = a;
     A.whenReady(function () {
-      if (a.paused || A.isMuted()) return;
+      unmuting = false;
+      if (el !== a || a.paused || !a.muted || A.isMuted()) return;
       A.setElementVolume(a, 0);
       a.muted = false;
-      fadeTo(target(), FADE_MS);
+      fadeTo(target(), fadeIn);
+      fadeIn = FADE_MS;
     });
   }
 
   function start() {
-    if (!a || A.isMuted() || document.hidden) return;
-    if (!a.paused) { unmute(); return; }
+    if (!a || a._broken || A.isMuted() || document.hidden) return;
+    if (!a.paused) {
+      if (a.muted) unmute();
+      else fadeTo(target(), 200);   // e.g. unmuted while the mute fade-out runs
+      return;
+    }
+    if (a.preload !== 'auto') { a.preload = 'auto'; a.load(); }
+    // Find the saved place first, so the track never jumps once heard.
+    if (!placed) {
+      if (a.readyState >= 1) restorePos();
+      else { a.addEventListener('loadedmetadata', start, { once: true }); return; }
+    }
     a.muted = true;
     var pr = a.play();
     if (pr && pr.then) pr.then(unmute, function () {});
@@ -83,14 +109,16 @@
   function load(k) {
     kind = k;
     track = TRACKS[kind];
+    placed = false; unmuting = false; fadeIn = FADE_MS;
     if (!track || !urls[track.url] || !A) { a = null; return; }
-    a = new Audio(urls[track.url]);
+    a = new Audio();
     a.loop = true;
-    a.preload = 'auto';
+    // Muted players download nothing until they unmute.
+    a.preload = A.isMuted() ? 'none' : 'auto';
     a.muted = true;
+    a.addEventListener('error', function () { this._broken = true; });
+    a.src = urls[track.url];
     A.setElementVolume(a, 0);
-    if (a.readyState >= 1) restorePos();
-    else a.addEventListener('loadedmetadata', restorePos, { once: true });
   }
 
   // The page changes without a reload (the online waiting room becomes the
@@ -98,9 +126,9 @@
   function switchTo(k) {
     if (k === kind || !TRACKS[k]) return;
     var old = a;
+    clearInterval(fadeIv);
     if (old && !old.paused) {
       savePos();
-      clearInterval(fadeIv);
       var v0 = old._wantVol || 0, t0 = Date.now();
       var iv = setInterval(function () {
         var f = Math.min(1, (Date.now() - t0) / 600);
@@ -123,14 +151,19 @@
     window.addEventListener('chk-audio-change', function () {
       if (!a) return;
       if (A.isMuted()) stop();
-      else if (a.paused || a.muted) start();
-      else fadeTo(target(), 200);
+      else start();
     });
     document.addEventListener('visibilitychange', function () {
       if (!a) return;
-      if (document.hidden) { savePos(); a.pause(); } else start();
+      if (document.hidden) { savePos(); clearInterval(fadeIv); a.pause(); } else start();
     });
-    window.addEventListener('pagehide', savePos);
+    // Back/forward can bring this page back from the browser's cache: it then
+    // takes the place the other pages saved, instead of where it was left.
+    window.addEventListener('pagehide', function () {
+      savePos();
+      if (a) { clearInterval(fadeIv); a.pause(); placed = false; }
+    });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) start(); });
   }
 
   window.ChkMusic = { kind: function () { return kind; }, switchTo: switchTo, el: function () { return a; } };
