@@ -180,7 +180,50 @@ class MultiplayerTests(WebTestCase):
         html = a.http.get(f"/play/{room_id}").get_data(as_text=True)
         self.assertIn("notebook-overlay", html)
         self.assertEqual(a.http.get(f"/play/{room_id}?next_round=1").status_code, 200)
+        self.assertEqual(self.load(room_id).phase, web.GamePhase.ROUND_OVER, "waits for the other player")
+        self.assertEqual(_b.http.get(f"/play/{room_id}?next_round=1").status_code, 200)
         self.assertEqual(self.load(room_id).phase, web.GamePhase.CUT_DECISION)
+
+    def test_next_round_waits_for_both_players(self):
+        a, b, room_id, manager = self.room_1v1()
+        self.play_out_round(manager)
+        sa, sb = a.socket(), b.socket()
+        for sock in (sa, sb):
+            sock.emit("game_join", {"room_id": room_id})
+            sock.get_received()
+        sa.emit("request_next_round", {"room_id": room_id})
+        self.assertEqual(self.load(room_id).phase, web.GamePhase.ROUND_OVER)
+        ready = [e["args"][0] for e in sb.get_received() if e["name"] == "round_ready"]
+        self.assertEqual(ready, [{"ready": [0]}])
+        view_b = self.load(room_id).view_data(viewer_seat=1)["round_wait"]
+        self.assertEqual(view_b, {"me": False, "opp": True, "secs": web.NEXT_ROUND_WAIT_SECONDS})
+        sa.emit("request_next_round", {"room_id": room_id})      # a second press changes nothing
+        self.assertEqual(self.load(room_id).phase, web.GamePhase.ROUND_OVER)
+        sb.emit("request_next_round", {"room_id": room_id})
+        self.assertEqual(self.load(room_id).phase, web.GamePhase.CUT_DECISION)
+        self.assertNotIn("round_wait", app.game_store.get(room_id))
+
+    def test_next_round_starts_when_nobody_answers(self):
+        _a, _b, room_id, manager = self.room_1v1()
+        self.play_out_round(manager)
+        blob = app.game_store.get(room_id)
+        self.assertGreater(blob["round_wait"]["deadline"], web.time() + 10)
+        blob["round_wait"]["deadline"] = web.time() - 1
+        app.game_store.set(room_id, blob)
+        with mock.patch.object(web.socketio, "sleep"):
+            sockets._watch_round_wait(room_id, app.game_store)
+        self.assertEqual(self.load(room_id).phase, web.GamePhase.CUT_DECISION)
+
+    def test_seat_taken_by_a_bot_counts_as_ready(self):
+        a, _b, room_id, manager = self.room_1v1()
+        self.play_out_round(manager)
+        manager = self.load(room_id)
+        manager.bot_replacement_seat = 1
+        manager.save()
+        sa = a.socket()
+        sa.emit("game_join", {"room_id": room_id})
+        sa.emit("request_next_round", {"room_id": room_id})
+        self.assertNotEqual(self.load(room_id).phase, web.GamePhase.ROUND_OVER)
 
     def test_openers_alternate_from_round_one(self):
         for first in (0, 1):
@@ -455,10 +498,10 @@ class TurnClockTests(WebTestCase):
         self.assertEqual(move.played_card.rank, Rank.ACE)
         self.assertEqual(len(move.captured_cards), 1)
 
-    def test_clock_is_twelve_seconds(self):
-        self.assertEqual(web.TURN_SECONDS, 12)
+    def test_clock_is_fifteen_seconds(self):
+        self.assertEqual(web.TURN_SECONDS, 15)
         _a, _b, _room_id, manager = self.room_1v1()
-        self.assertEqual(manager.view_data(viewer_seat=0)["turn"]["total"], 12)
+        self.assertEqual(manager.view_data(viewer_seat=0)["turn"]["total"], 15)
 
     def test_solo_has_no_clock(self):
         player = Player()

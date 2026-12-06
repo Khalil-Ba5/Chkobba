@@ -86,6 +86,7 @@ _active_bot_pipelines: set[str] = set()
 _bot_pipeline_rerun: set[str] = set()     # rooms whose bot turn was requested mid-run
 # Rooms that already have a turn-clock watcher running.
 _turn_watchers: set[str] = set()
+_round_watchers: set[str] = set()
 # (room_id, seat) → when that seat last sent a quick reaction.
 _quick_chat_sent: dict[tuple[str, int], float] = {}
 QUICK_CHAT_COOLDOWN_S = 2.5
@@ -1050,15 +1051,85 @@ def on_request_next_round(data: dict):
             return
         if manager.phase != GamePhase.ROUND_OVER:
             if manager.phase in (GamePhase.CUT_DECISION, GamePhase.PLAYING_HUMAN):
-                # Both players pressed "Next round": the other one was first, and
-                # everyone already has the new round.  Nothing to say.
+                # A late "Next round": the round already started (both were
+                # ready, or the wait ran out).  Nothing to say.
                 return
             emit("error", {"code": "round_not_over"})
             return
+        if manager.mode == "1v1" and not mark_round_ready(manager, room_id, seat):
+            return  # waiting for the other player
         manager.next_round()
 
     broadcast_round_start(manager)
     logger.info("[socket] next_round  room=%.8s  mode=%s", room_id, manager.mode)
+
+
+def mark_round_ready(manager: GameManager, room_id: str, seat: int) -> bool:
+    """Record that *seat* pressed "Next round" (call under the room lock).
+
+    Returns True when both seats are ready, so the caller starts the round.
+    Otherwise tells both pages who is ready and returns False.  A seat a bot
+    took over counts as ready.
+    """
+    store = app.game_store
+    blob = store.get(room_id) or {}
+    rw = blob.get("round_wait") or {}
+    ready = set(rw.get("ready") or []) | {seat}
+    if manager.bot_replacement_seat is not None:
+        ready.add(manager.bot_replacement_seat)
+    if ready >= {0, 1}:
+        return True
+    if rw:
+        rw["ready"] = sorted(ready)
+        blob["round_wait"] = rw
+        store.set(room_id, blob)
+    socketio.emit("round_ready", {"ready": sorted(ready)}, to=room_id)
+    return False
+
+
+def ensure_round_wait(room_id: str) -> None:
+    """One background task per room starts the next round if the pages never do."""
+    if room_id in _round_watchers:
+        return
+    _round_watchers.add(room_id)
+    socketio.start_background_task(_watch_round_wait, room_id, app.game_store)
+
+
+def _watch_round_wait(room_id: str, store) -> None:
+    try:
+        while True:
+            rw = (store.get(room_id) or {}).get("round_wait")
+            if not rw:
+                return
+            wait = rw["deadline"] - time.time()
+            if wait > 0:
+                socketio.sleep(min(wait, 0.5))
+                continue
+            manager = None
+            try:
+                with store.room_lock(room_id):
+                    blob = store.get(room_id) or {}
+                    cur = blob.get("round_wait")
+                    if not cur or cur.get("key") != rw.get("key"):
+                        continue        # replaced meanwhile: look again
+                    m = GameManager.load(room_id, store)
+                    if m.phase == GamePhase.ROUND_OVER and len(m.round_history) == rw["key"]:
+                        logger.info("[round] wait over, next round  room=%.8s", room_id)
+                        m.next_round()
+                        manager = m
+                    else:
+                        blob.pop("round_wait", None)
+                        store.set(room_id, blob)
+            except RoomNotFoundError:
+                return
+            except Exception:
+                logger.exception("[round] could not start the next round  room=%.8s", room_id)
+                return
+            if manager is not None:
+                broadcast_round_start(manager)
+            socketio.sleep(0.5)
+    finally:
+        _round_watchers.discard(room_id)
 
 
 def broadcast_round_start(manager: GameManager) -> None:
