@@ -173,6 +173,24 @@ def history(guest_id: str, limit: int = 50, category: str | None = None) -> list
         conn.close()
 
 
+def finished_games(guest_id: str) -> int:
+    """Games this player played to the end (any mode; leaving one does not count)."""
+    if not guest_id:
+        return 0
+    try:
+        from models.db import get_connection
+        conn = get_connection()
+        try:
+            return int(conn.execute(
+                "SELECT COUNT(*) FROM player_matches WHERE guest_id = ? AND abandoned = 0",
+                (guest_id,)).fetchone()[0])
+        finally:
+            conn.close()
+    except Exception:
+        logger.exception("[stats] finished_games failed")
+        return 0
+
+
 def summary(guest_id: str, recent: int = 5) -> dict:
     """Totals per category and overall, level, and the most recent games."""
     out = {c: _empty() for c in CATEGORIES}

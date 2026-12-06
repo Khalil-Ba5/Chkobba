@@ -262,12 +262,7 @@
     "msg_online": "Leave this match? Your opponent may win it by forfeit."
   },
   "profile_modal": {
-    "setup_label": "Set up your profile",
-    "edit_label": "Edit your profile",
-    "welcome": "Welcome to Chkobba",
     "title": "Your profile",
-    "lead": "Your player ID is permanent. Pick a display name and a picture to continue.",
-    "player_id": "Player ID",
     "choose_avatar": "Choose a picture",
     "avatar": {
       "male": "Man",
@@ -282,7 +277,11 @@
     "display_name": "Display name",
     "name_placeholder": "Enter a name…",
     "name_too_long_one": "{{count}} character at most.",
-    "name_too_long_other": "{{count}} characters at most."
+    "name_too_long_other": "{{count}} characters at most.",
+    "post_game_title": "Nice game! Choose your name and picture",
+    "later": "Later",
+    "ideas": "Ideas",
+    "more_ideas": "Four more ideas"
   },
   "player_card": {
     "label": "Player profile",
@@ -617,5 +616,11 @@
     "timeout_cut": "Time’s up: the cut was chosen for you",
     "timeout_play": "Time’s up: a card was played for you",
     "timeout_theirs": "{{name}} ran out of time"
+  },
+  "first_visit": {
+    "question": "Do you know how to play Chkobba?",
+    "yes": "Yes, let’s play",
+    "rules": "Show me the rules",
+    "got_it": "Got it"
   }
 }

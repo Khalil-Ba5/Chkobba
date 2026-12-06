@@ -4628,3 +4628,76 @@ html[lang="ar-TN"] body { line-height: 1.6; }
 /* The table keeps its layout; text inside it still reads in its own direction. */
 [dir="rtl"] .board .zone-name, [dir="rtl"] .board .zone-empty,
 [dir="rtl"] .board .felt-empty, [dir="rtl"] .board .badge { unicode-bidi: plaintext; }
+
+/* ── Profile popup: nickname ideas, a 4-wide picture grid, even buttons ── */
+.name-modal-box { max-height: 94vh; overflow-y: auto; gap: .85rem; }
+.name-modal-box .name-modal-field-label { margin-bottom: -.45rem; }
+.nick-row { width: 100%; display: flex; flex-direction: column; gap: .55rem; }
+.nick-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.nick-chip, .nick-dice {
+    all: unset; cursor: pointer; box-sizing: border-box;
+    padding: .38rem .75rem; border-radius: 999px; font-size: .85rem; line-height: 1.2;
+    border: 1px solid rgba(var(--gold-rgb), .35); background: rgba(var(--gold-rgb), .08);
+    color: var(--text); transition: background .15s, border-color .15s;
+}
+.nick-chip:hover, .nick-chip:focus-visible { background: rgba(var(--gold-rgb), .2); border-color: var(--gold); }
+.nick-dice { border-style: dashed; font-size: 1rem; padding: .3rem .65rem; }
+.nick-dice:disabled { opacity: .5; cursor: wait; }
+.nick-chip:focus-visible, .nick-dice:focus-visible, .avatar-pick-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.avatar-picker {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: .55rem .4rem; width: 100%; margin-bottom: 0; justify-items: center;
+}
+.avatar-pick-btn img { width: 54px; height: 54px; }
+.name-modal-actions { align-items: stretch; }
+.name-modal-actions .name-modal-save,
+.name-modal-actions .name-modal-cancel {
+    box-sizing: border-box; height: 44px; min-height: 44px;
+    padding: 0 1.1rem !important; display: inline-flex; align-items: center; justify-content: center;
+}
+
+/* ── First visit: "Do you know how to play Chkobba?" ───────────────────── */
+.first-visit {
+    position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: .6rem 1rem;
+    margin: 0 auto 1.25rem; padding: .8rem 2.6rem .8rem 1rem; max-width: 760px; box-sizing: border-box;
+    border: 1px solid rgba(var(--gold-rgb), .35); border-radius: var(--radius-lg);
+    background: linear-gradient(90deg, rgba(var(--gold-rgb), .14), rgba(var(--gold-rgb), .05));
+}
+.first-visit[hidden] { display: none; }
+.fv-icon { color: var(--gold-light); font-size: 1.3rem; line-height: 1; }
+.fv-q { margin: 0; flex: 1 1 14rem; font-weight: 600; color: var(--text); }
+.fv-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.fv-btn {
+    all: unset; cursor: pointer; box-sizing: border-box; min-height: 40px; padding: 0 1rem;
+    display: inline-flex; align-items: center; border-radius: var(--radius-md); font-size: .9rem; font-weight: 600;
+}
+.fv-yes { background: var(--gold); color: #1a1406; }
+.fv-yes:hover { filter: brightness(1.08); }
+.fv-rules { border: 1px solid rgba(var(--gold-rgb), .55); color: var(--gold-light); }
+.fv-rules:hover { background: rgba(var(--gold-rgb), .12); }
+.fv-btn:focus-visible, .fv-close:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+.fv-close {
+    all: unset; cursor: pointer; position: absolute; top: .35rem; inset-inline-end: .5rem;
+    width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%;
+    color: var(--muted); font-size: 1.3rem;
+}
+.fv-close:hover { color: var(--text); background: rgba(255,255,255,.06); }
+@media (max-width: 520px) {
+    .first-visit { margin: 0 .75rem 1rem; }
+    .fv-actions { width: 100%; }
+    .fv-btn { flex: 1 1 auto; justify-content: center; }
+}
+.rules-modal-backdrop {
+    position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,.62);
+    display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px);
+}
+.rules-modal-backdrop[hidden] { display: none; }
+.rules-modal-box {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl);
+    padding: 1.6rem 1.6rem 1.3rem; width: min(440px, 92vw); max-height: 90vh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: .8rem; box-shadow: 0 24px 64px rgba(0,0,0,.6);
+}
+.rules-modal-body { text-align: start; }
+.rules-modal-box .name-modal-save { align-self: stretch; min-height: 44px; }
+.rules-modal-body { display: flex; flex-direction: column; gap: .6rem; }
+.rules-modal-body .qc-note, .rules-modal-body .qc-points, .rules-modal-body .qc-sub { font-size: .92rem; }

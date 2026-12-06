@@ -70,6 +70,51 @@
         </div>
     </section>
 
+    {% if show_rules_banner %}
+    {# First visit only: answered once, remembered on the server. #}
+    <aside class="first-visit" id="first-visit" aria-labelledby="fv-q">
+        <span class="fv-icon" aria-hidden="true">♦</span>
+        <p class="fv-q" id="fv-q">{{ _('first_visit.question') }}</p>
+        <div class="fv-actions">
+            <button type="button" class="fv-btn fv-yes" id="fv-yes">{{ _('first_visit.yes') }}</button>
+            <button type="button" class="fv-btn fv-rules" id="fv-rules">{{ _('first_visit.rules') }}</button>
+        </div>
+        <button type="button" class="fv-close" id="fv-close" aria-label="{{ _('common.close') }}" title="{{ _('common.close') }}">&times;</button>
+    </aside>
+    <div class="rules-modal-backdrop" id="rules-modal" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title" hidden>
+        <div class="rules-modal-box qc-guide">
+            <h2 class="name-modal-title" id="rules-modal-title">{{ _('guide.how_to_play') }}</h2>
+            <div class="rules-modal-body">{% from 'partials/rules_guide.html' import rules_guide %}{{ rules_guide() }}</div>
+            <button type="button" class="btn-deal name-modal-save" id="rules-modal-ok">{{ _('first_visit.got_it') }}</button>
+        </div>
+    </div>
+    <script>
+    (function(){
+        var bar = document.getElementById('first-visit'), modal = document.getElementById('rules-modal');
+        function dismiss(){
+            if (!bar.hidden) {
+                bar.hidden = true;
+                var m = document.querySelector('meta[name="csrf-token"]');
+                fetch('/api/first_visit/dismiss', {method: 'POST', credentials: 'same-origin',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({_csrf_token: m ? m.getAttribute('content') : ''})}).catch(function(){});
+            }
+        }
+        function closeRules(){ modal.hidden = true; }
+        document.getElementById('fv-yes').addEventListener('click', dismiss);
+        document.getElementById('fv-close').addEventListener('click', dismiss);
+        document.getElementById('fv-rules').addEventListener('click', function(){
+            dismiss();
+            modal.hidden = false;
+            document.getElementById('rules-modal-ok').focus();
+        });
+        document.getElementById('rules-modal-ok').addEventListener('click', closeRules);
+        modal.addEventListener('click', function(e){ if (e.target === modal) closeRules(); });
+        document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeRules(); });
+    })();
+    </script>
+    {% endif %}
+
     {# Three ways to play. The cards share one grid, so their rows (title,
        text, toggle, extra, button, footer) line up across the three. Choices
        are remembered per player in this browser; see the script at the end. #}

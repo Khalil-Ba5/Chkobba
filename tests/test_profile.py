@@ -105,3 +105,112 @@ class NicknameTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ── Part 3: first visit ───────────────────────────────────────────────────
+
+def finish_a_game(guest_id, *, abandoned=False, key=None):
+    """A finished game as the server records it at match end (no real play)."""
+    import secrets
+    from services.stats import record_game
+    record_game(guest_id, match_key=key or "sim:" + secrets.token_hex(4), mode="solo", category="bot",
+                opponents=["Sahbi"], my_score=11, opp_score=6, result="L" if abandoned else "W",
+                abandoned=abandoned)
+
+
+def popup_auto(html: str) -> bool:
+    return "var postGame = true;" in html
+
+
+class FirstVisitTests(WebTestCase):
+    def test_banner_until_answered_and_no_profile_popup(self):
+        c = app.test_client()
+        html = c.get("/").get_data(as_text=True)
+        self.assertIn('id="first-visit"', html)
+        self.assertIn('id="rules-modal"', html)                  # "Show me the rules" opens the guide
+        self.assertFalse(popup_auto(html))                       # no profile popup on a first visit
+        with c.session_transaction() as s:
+            tok = s["_csrf_token"]
+        self.assertEqual(c.post("/api/first_visit/dismiss", json={}).status_code, 403)
+        self.assertEqual(c.post("/api/first_visit/dismiss", json={"_csrf_token": tok}).status_code, 200)
+        with c.session_transaction() as s:
+            gid = s["guest_id"]
+        self.assertEqual(get_guest(gid)["rules_banner_done"], 1)  # remembered on the server
+        self.assertNotIn('id="first-visit"', c.get("/").get_data(as_text=True))
+        # The same guest from another browser session: still dismissed.
+        other = app.test_client()
+        other.set_cookie("chk_id", c.get_cookie("chk_id").value)
+        self.assertNotIn('id="first-visit"', other.get("/").get_data(as_text=True))
+
+    def test_existing_players_do_not_get_the_banner(self):
+        import sqlite3
+        from models.migrations import _m0005_rules_banner
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE guests (guest_id TEXT PRIMARY KEY, display_name TEXT)")
+        conn.execute("INSERT INTO guests VALUES ('a', 'Old')")
+        _m0005_rules_banner(conn.cursor())
+        conn.execute("INSERT INTO guests (guest_id, display_name) VALUES ('b', 'New')")
+        rows = dict(conn.execute("SELECT guest_id, rules_banner_done FROM guests").fetchall())
+        self.assertEqual(rows, {"a": 1, "b": 0})
+
+
+class PostGamePopupTests(WebTestCase):
+    def test_not_before_a_finished_game(self):
+        p = Player()
+        self.assertFalse(popup_auto(p.http.get("/lobby").get_data(as_text=True)))
+        self.assertFalse(p.http.get("/api/profile/prompt").get_json()["show"])
+        finish_a_game(p.guest_id, abandoned=True)                # leaving a game does not count
+        self.assertFalse(p.http.get("/api/profile/prompt").get_json()["show"])
+
+    def test_once_after_the_first_finished_game_then_later(self):
+        p = Player()
+        finish_a_game(p.guest_id)
+        self.assertTrue(p.http.get("/api/profile/prompt").get_json()["show"])
+        html = p.http.get("/lobby").get_data(as_text=True)
+        self.assertTrue(popup_auto(html))
+        self.assertIn(get_guest(p.guest_id)["display_name"], html)   # prefilled #number
+        self.assertEqual(html.count('class="nick-chip"'), 4)
+        self.assertIn('id="nick-dice"', html)
+        self.assertNotIn("name-modal-id-row", html)              # no Player ID box
+        self.assertNotIn("name-modal-avatar-preview", html)      # no duplicate picture
+        self.assertEqual(p.http.post("/api/profile/later", json={}).status_code, 403)
+        self.assertEqual(p.post("/api/profile/later").status_code, 200)
+        row = get_guest(p.guest_id)
+        self.assertRegex(row["display_name"], GUEST_NAME)        # Later keeps the #number…
+        self.assertEqual(row["avatar_key"], "diamond")           # …and the neutral picture
+        finish_a_game(p.guest_id)
+        self.assertFalse(p.http.get("/api/profile/prompt").get_json()["show"])
+        self.assertFalse(popup_auto(p.http.get("/profile").get_data(as_text=True)))
+        # Still there by hand ("Change name" on the profile).
+        self.assertIn('id="open-name-modal"', p.http.get("/profile").get_data(as_text=True))
+
+    def test_save_also_ends_it(self):
+        p = Player()
+        finish_a_game(p.guest_id)
+        self.assertEqual(p.post("/api/profile/name", name="Djerba Dinari", avatar_key="jasmine").status_code, 200)
+        self.assertFalse(p.http.get("/api/profile/prompt").get_json()["show"])
+        self.assertFalse(popup_auto(p.http.get("/lobby").get_data(as_text=True)))
+
+    def test_never_over_a_game_in_play(self):
+        p = Player()
+        finish_a_game(p.guest_id)
+        p.http.post("/start", data={"target_score": 11, "_csrf_token": p.csrf})
+        html = p.http.get("/").get_data(as_text=True)
+        self.assertIn("session-game", html)                      # the board is showing
+        self.assertFalse(popup_auto(html))
+
+    def test_shown_on_the_match_over_screen(self):
+        p = Player()
+        finish_a_game(p.guest_id)
+        ctx = {"game_active": True, "match_over": True}
+        with app.test_request_context("/"):
+            from flask import session
+            session["guest_id"] = p.guest_id
+            web._apply_guest_profile(ctx)
+        self.assertTrue(ctx["needs_profile_setup"])
+
+    def test_team_page_asks_after_its_match(self):
+        p = Player()
+        html = p.http.get("/team").get_data(as_text=True)
+        self.assertIn('id="name-modal"', html)
+        self.assertIn("chk-match-over", html)

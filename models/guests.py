@@ -297,6 +297,17 @@ def update_avatar_key(guest_id: str, avatar_key: str | None) -> None:
         logger.exception("Failed to update avatar for guest %s", guest_id)
 
 
+def mark_rules_banner_done(guest_id: str) -> None:
+    """The first-visit "Do you know how to play?" banner was answered."""
+    try:
+        conn = get_connection()
+        conn.execute("UPDATE guests SET rules_banner_done = 1 WHERE guest_id = ?", (guest_id,))
+        conn.commit()
+        conn.close()
+    except Exception:
+        logger.exception("Failed to mark the rules banner for guest %s", guest_id)
+
+
 def update_gender(guest_id: str, gender: str) -> None:
     """Store the grammatical gender that goes with the chosen picture
     (male / female / neutral); kept for translations, not shown."""

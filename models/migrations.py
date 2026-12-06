@@ -135,11 +135,23 @@ def _m0004_guest_gender(cur: sqlite3.Cursor) -> None:
     cur.execute("UPDATE guests SET gender = 'female' WHERE avatar_key = 'female'")
 
 
+def _m0005_rules_banner(cur: sqlite3.Cursor) -> None:
+    """First-visit banner ("Do you know how to play?"): 1 once dismissed.
+    Players who already existed are not first-time visitors: theirs is done."""
+    cols = {r[1] for r in cur.execute("PRAGMA table_info(guests)")}
+    if not cols:
+        return
+    if "rules_banner_done" not in cols:
+        cur.execute("ALTER TABLE guests ADD COLUMN rules_banner_done INTEGER NOT NULL DEFAULT 0")
+        cur.execute("UPDATE guests SET rules_banner_done = 1")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
     ("0003_guest_tokens", _m0003_guest_tokens),
     ("0004_guest_gender", _m0004_guest_gender),
+    ("0005_rules_banner", _m0005_rules_banner),
 ]
 
 

@@ -529,6 +529,7 @@ function showMatchOver(){
     fillRound('tmo-breakdown', 'tmo-us', 'tmo-them');
     document.getElementById('team-match-over').style.display = 'flex';
     if(win && !_celebrated){ _celebrated = true; A.matchWinCelebration(); }
+    document.dispatchEvent(new CustomEvent('chk-match-over'));   // the post-game name popup
 }
 
 /* ── Networking ───────────────────────────────────────────────────────── */
@@ -677,5 +678,6 @@ if(V.moves_played === 0 && !V.round_over && !V.match_over){
 })();
 </script>
 {% endif %}
+{% include 'partials/name_modal.html' %}
 </body>
 </html>

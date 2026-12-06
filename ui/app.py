@@ -935,8 +935,12 @@ def _player_avatar_options() -> list[dict]:
     return opts
 
 
-def _apply_guest_profile(ctx: dict) -> None:
-    """Merge display name + avatar fields into a template context dict."""
+def _apply_guest_profile(ctx: dict, in_game: bool | None = None) -> None:
+    """Merge display name + avatar fields into a template context dict.
+
+    *in_game*: a game is being played on this page (no popup over it);
+    None = read it from ctx (game_active and not match_over).
+    """
     from models.guests import player_id_label, sync_guest_identity
 
     gid = session.get("guest_id", "")
@@ -963,14 +967,27 @@ def _apply_guest_profile(ctx: dict) -> None:
     ctx["avatar_key"] = avatar_key
     ctx["human_avatar_url"] = _player_avatar_url(avatar_key)
     ctx["player_avatar_options"] = _player_avatar_options()
-    ctx["needs_profile_setup"] = bool(
-        guest and not int(guest.get("profile_setup_done") or 0)
-    )
+    if in_game is None:
+        in_game = bool(ctx.get("game_active")) and not ctx.get("match_over")
+    ctx["needs_profile_setup"] = (not in_game) and _profile_prompt_due(guest)
+    # First visit: "Do you know how to play Chkobba?" on the home page, until answered.
+    ctx["show_rules_banner"] = not guest or not int(guest.get("rules_banner_done") or 0)
+    from services.nicknames import suggest
+    ctx["nickname_suggestions"] = suggest(get_locale(), 4)
 
 
-def _guest_profile_kwargs() -> dict:
+def _profile_prompt_due(guest: dict | None) -> bool:
+    """The "Nice game! Choose your name" popup: once, after the first finished
+    game, until the player saves or picks Later (profile_setup_done)."""
+    if not guest or int(guest.get("profile_setup_done") or 0):
+        return False
+    from services.stats import finished_games
+    return finished_games(guest["guest_id"]) >= 1
+
+
+def _guest_profile_kwargs(in_game: bool | None = None) -> dict:
     ctx: dict = {}
-    _apply_guest_profile(ctx)
+    _apply_guest_profile(ctx, in_game=in_game)
     return ctx
 
 
@@ -3070,6 +3087,38 @@ def api_update_name():
     })
 
 
+@app.route("/api/first_visit/dismiss", methods=["POST"])
+def api_first_visit_dismiss():
+    """The first-visit banner was answered ("Yes, let's play" or "Show me the rules")."""
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    guest_id = _ensure_guest_session(create=True)
+    from models.guests import mark_rules_banner_done
+    mark_rules_banner_done(guest_id)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/profile/prompt")
+def api_profile_prompt():
+    """Should the post-game name popup open now? (pages that end a match without a reload)"""
+    return jsonify({"show": _profile_prompt_due(_get_guest(session.get("guest_id", "")))})
+
+
+@app.route("/api/profile/later", methods=["POST"])
+def api_profile_later():
+    """"Later" in the post-game popup: keep the #number and picture, never ask again."""
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    guest_id = session.get("guest_id")
+    if not guest_id:
+        return jsonify({"error": "no_session"}), 401
+    from models.guests import mark_profile_setup_done
+    mark_profile_setup_done(guest_id)
+    return jsonify({"ok": True})
+
+
 @app.route("/api/profile/suggestions")
 def api_profile_suggestions():
     """Four nickname ideas in the page's language (the 🎲 button)."""
@@ -4568,10 +4617,11 @@ class TeamGame:
 def team_page():
     _ensure_guest_session()
     game = TeamGame.load(session.get("team_room_id", "")) if session.get("team_room_id") else None
-    profile = _guest_profile_kwargs()
+    tv = game.view() if game else {"active": False}
+    profile = _guest_profile_kwargs(in_game=bool(tv.get("active")) and not tv.get("match_over"))
     return render_template(
         "team.html",
-        team_view=(game.view() if game else {"active": False}),
+        team_view=tv,
         target_scores=TARGET_SCORES,
         **profile,
     )

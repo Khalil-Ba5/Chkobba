@@ -100,3 +100,17 @@ def register(app, game_manager_cls, store_getter) -> None:
             manager._populate_table_slots_from_cards(list(manager.state.table_cards))
             manager.save()
         return jsonify({"ok": True})
+
+    @app.post("/__test/finish_game")
+    def _test_finish_game():
+        """Record a finished game for this browser's guest, as the end of a
+        match would (for the post-game name popup), without playing one."""
+        import secrets
+        from flask import session
+        from services.stats import record_game
+        gid = session.get("guest_id")
+        if not gid:
+            return jsonify({"ok": False, "error": "no guest"}), 400
+        record_game(gid, match_key="test:" + secrets.token_hex(4), mode="solo", category="bot",
+                    opponents=["Sahbi"], my_score=11, opp_score=7, result="W")
+        return jsonify({"ok": True})
