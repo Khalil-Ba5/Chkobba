@@ -482,22 +482,26 @@ function _dealSounds(count){
         (function(delay){ setTimeout(function(){ sfx('dealing_middle'); }, delay); })(Math.round(i * dur / n));
     }
 }
+// In rounds: every seat (and the table) gets its next card on the same beat.
 function _collectDealEls(includeTable){
     var items = [];
     if(includeTable){
-        document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').forEach(function(e){
-            items.push({ el: e, rot: 0 });
+        document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').forEach(function(e, r){
+            items.push({ el: e, rot: 0, round: r });
         });
     }
     [1,2,3].forEach(function(n){
-        document.querySelectorAll('#seat-cards-'+n+' .card-back').forEach(function(e){
-            items.push({ el: e, rot: -8 });
+        document.querySelectorAll('#seat-cards-'+n+' .card-back').forEach(function(e, r){
+            items.push({ el: e, rot: -8, round: r });
         });
     });
-    document.querySelectorAll('#hand-cards .hand-card').forEach(function(e){
-        items.push({ el: e, rot: 8 });
+    document.querySelectorAll('#hand-cards .hand-card').forEach(function(e, r){
+        items.push({ el: e, rot: 8, round: r });
     });
     return items;
+}
+function _dealRounds(items){
+    return items.reduce(function(m, it){ return Math.max(m, (it.round || 0) + 1); }, 0);
 }
 function animateDealTeam(){
     return new Promise(function(resolve){
@@ -505,7 +509,7 @@ function animateDealTeam(){
         V.deck = Math.max(0, (V.deck||0) - 12);
         renderDeck();
         var items = _collectDealEls(false);
-        _dealSounds(items.length);
+        _dealSounds(_dealRounds(items));   // one beat per round
         setTimeout(resolve, _flyDealEls(items));
     });
 }
@@ -592,7 +596,7 @@ function animateDealTeamFresh(){
         // Same short clips as the mid-round deal: the 4.6 s "deal_start" clip
         // ran on for more than twice as long as this ~2 s deal.
         var items = _collectDealEls(true);
-        _dealSounds(items.length);
+        _dealSounds(_dealRounds(items));   // one beat per round
         setTimeout(resolve, _flyDealEls(items));
     });
 }

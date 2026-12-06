@@ -31,8 +31,8 @@
   /* A card played to the table, and the others making room for it. */
   var PLAY_MS = animMs(380);
   var SHIFT_MS = animMs(260);
-  /* Deals go card by card: 0.3 s between cards, so each one lands about as
-     the next leaves the deck. */
+  /* Deals go in rounds: every player gets their 1st card together, 0.3 s
+     later their 2nd, then their 3rd (the table too, at the opening deal). */
   var DEAL_FLY_MS = animMs(320);
   var DEAL_STEP_MS = animMs(300);
   var CAPTURE_SYNC_PAD_MS = 80;             // sync buffer, not motion
@@ -1019,7 +1019,7 @@
     }, delayMs || 0);
   }
 
-  // Deal animation: cards fly one-by-one from the deck to each hand.
+  // Deal animation: in rounds, every zone gets its next card together.
   function animateDeal(st, onDone, includeTableCards) {
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
@@ -1030,17 +1030,17 @@
         var humanCards = Array.from(document.querySelectorAll('#hand-cards .card'));
         var botPendingCard = document.querySelector('#bot-cards .bot-capture-card');
 
+        // item.round: the beat it leaves on; one card per zone per beat.
         var seq = [];
-        if (includeTableCards) {
-          var tableCards = Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
-          tableCards.forEach(function (el) { seq.push({ el: el, isBot: false }); });
-        }
-        var maxLen = Math.max(botCards.length, humanCards.length);
+        var tableCards = includeTableCards
+          ? Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)')) : [];
+        var maxLen = Math.max(botCards.length, humanCards.length, tableCards.length);
         for (var i = 0; i < maxLen; i++) {
-          if (botCards[i]) seq.push({ el: botCards[i], isBot: true });
-          if (humanCards[i]) seq.push({ el: humanCards[i], isBot: false });
+          if (tableCards[i]) seq.push({ el: tableCards[i], isBot: false, round: i });
+          if (botCards[i]) seq.push({ el: botCards[i], isBot: true, round: i });
+          if (humanCards[i]) seq.push({ el: humanCards[i], isBot: false, round: i });
         }
-        if (botPendingCard) seq.push({ el: botPendingCard, isBot: true, isPending: true });
+        if (botPendingCard) seq.push({ el: botPendingCard, isBot: true, isPending: true, round: maxLen });
         if (!seq.length) {
           document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty), #hand-cards .hand-card, #bot-cards .card:not(.bot-capture-card)').forEach(function (c) { c.style.visibility = ''; });
           if (onDone) onDone();
@@ -1093,10 +1093,11 @@
               if (!item.el.classList.contains('card-back')) _landingFlip(item.el);
               else _reveal(item.el);
             }, DEAL_FLY_MS + 40);
-          }, idx * step);
+          }, item.round * step);
         });
         // + landing-flip allowance so onDone fires after the last card settles
-        var lastEnd = seq.length ? (seq.length - 1) * step + DEAL_FLY_MS + animMs(240) + 40 : 0;
+        var lastRound = seq.reduce(function (m, it) { return Math.max(m, it.round); }, 0);
+        var lastEnd = seq.length ? lastRound * step + DEAL_FLY_MS + animMs(240) + 40 : 0;
         setTimeout(function () {
           if (onDone) onDone();
         }, lastEnd);
@@ -1112,7 +1113,7 @@
       if (window.playCardDealStartSound) window.playCardDealStartSound(); else _sfx('dealing_middle', 0.25);
       var DUR = DEAL_FLY_MS;
       var STAG = DEAL_STEP_MS;
-      var GAP = dealMs(90);    // a short extra pause between groups (hand, opponent, table)
+      var GAP = dealMs(90);    // a short pause after the cut, before the first beat
       var humanCards = Array.from(document.querySelectorAll('#hand-cards .hand-card'));
       var botCards = Array.from(document.querySelectorAll('#bot-cards .card:not(.bot-capture-card)'));
       var tableCards = Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
@@ -1123,24 +1124,22 @@
           flyFromDeckToEl(el, startT, opts);
           lastEnd = Math.max(lastEnd, startT + DUR + 80);
       }
+      // In rounds: on each beat every zone gets its next card together.
+      function rounds(groups){
+          groups.forEach(function(g){
+              g.els.forEach(function(el, r){ if(el) plan(el, GAP + r * STAG, {rot: g.rot(r), dur: DUR}); });
+          });
+      }
       if(kind === 'keep_cutter'){
+          // The cut card is already in your hand: 2 more for you, 3 for the opponent, 4 on the table.
           hideAll(humanCards.concat(botCards).concat(tableCards));
           showEl(humanCards[0]);
           lastEnd = GAP + 120;
-          var t = GAP;
-          plan(humanCards[1], t, {rot: 8, dur: DUR});
-          t += STAG;
-          plan(humanCards[2], t, {rot: 8, dur: DUR});
-          t += STAG + GAP;
-          for(var bi = 0; bi < 3; bi++){
-              plan(botCards[bi], t, {rot: -8, dur: DUR});
-              t += STAG;
-          }
-          t += GAP;
-          for(var ti = 0; ti < tableCards.length; ti++){
-              plan(tableCards[ti], t, {rot: (ti % 2 ? 6 : -6), dur: DUR});
-              t += STAG;
-          }
+          rounds([
+              { els: humanCards.slice(1), rot: function(){ return 8; } },
+              { els: botCards.slice(0, 3), rot: function(){ return -8; } },
+              { els: tableCards, rot: function(r){ return r % 2 ? 6 : -6; } }
+          ]);
       } else if(kind === 'discard_cutter'){
           hideAll(humanCards.concat(botCards).concat(tableCards));
           var cutT = null;
@@ -1150,35 +1149,30 @@
           if(cutT) showEl(cutT);
           else if(tableCards[0]){ showEl(tableCards[0]); cutT = tableCards[0]; }
           lastEnd = GAP + 120;
-          var otherT = tableCards.filter(function(c){ return c !== cutT; });
-          var t2 = GAP;
-          for(var oi = 0; oi < otherT.length; oi++){
-              plan(otherT[oi], t2, {rot: (oi % 2 ? 5 : -5), dur: DUR});
-              t2 += STAG;
-          }
-          t2 += GAP;
-          for(var hi = 0; hi < humanCards.length; hi++){
-              plan(humanCards[hi], t2, {rot: 8, dur: DUR});
-              t2 += STAG;
-          }
-          t2 += GAP;
-          for(var bj = 0; bj < botCards.length; bj++){
-              plan(botCards[bj], t2, {rot: -8, dur: DUR});
-              t2 += STAG;
-          }
+          rounds([
+              { els: tableCards.filter(function(c){ return c !== cutT; }), rot: function(r){ return r % 2 ? 5 : -5; } },
+              { els: humanCards, rot: function(){ return 8; } },
+              { els: botCards, rot: function(){ return -8; } }
+          ]);
       }
       if(lastEnd <= 0 && onDone) onDone();
       else if(onDone) setTimeout(onDone, lastEnd);
   }
 
-  /* Deal to a list of cards, one after another from the deck.
-     items: [{el, rot}] (rot: -8 toward opponents, 8 toward you). Returns ms
-     until the last card is down. Every deal in every mode goes through here. */
+  /* Deal to a list of cards from the deck.
+     items: [{el, rot, round}] (rot: -8 toward opponents, 8 toward you). Cards
+     with the same round leave together; without one, each card is its own
+     beat. Returns ms until the last card is down. */
   function dealItems(items) {
     items = (items || []).filter(function (it) { return it.el && !it.el.classList.contains('zone-empty'); });
     items.forEach(function (it) { it.el.style.visibility = 'hidden'; });
-    items.forEach(function (it, i) { flyFromDeckToEl(it.el, i * DEAL_STEP_MS, { rot: it.rot }); });
-    return items.length ? (items.length - 1) * DEAL_STEP_MS + DEAL_FLY_MS + animMs(240) + 100 : 0;
+    var last = 0;
+    items.forEach(function (it, i) {
+      var r = it.round != null ? it.round : i;
+      last = Math.max(last, r);
+      flyFromDeckToEl(it.el, r * DEAL_STEP_MS, { rot: it.rot });
+    });
+    return items.length ? last * DEAL_STEP_MS + DEAL_FLY_MS + animMs(240) + 100 : 0;
   }
 
   /* Mid-round draw into the cards at *indices*; returns ms until all are down. */

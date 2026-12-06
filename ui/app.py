@@ -65,10 +65,11 @@ TURN_GRACE_SECONDS = 2
 # next turn's deadline starts this much later (the page holds the bar full).
 CHKOBBA_PAUSE_SECONDS = 1.8
 HAYA_PAUSE_SECONDS = 1.0
-# Deals go card by card (0.3 s apart): the first turn after a deal starts this
-# much later, on top of the grace, so the clock does not run while cards fly.
-HAND_DEAL_PAUSE_SECONDS = 1.2      # 3 cards each
-OPENING_DEAL_PAUSE_SECONDS = 2.0   # both hands and the table
+# Deals go in beats 0.3 s apart (about 1.2 s for a hand, 1.5 s for the opening
+# deal): the first turn after a deal starts this much later, on top of the
+# grace, so the clock does not run while cards fly.
+HAND_DEAL_PAUSE_SECONDS = 0.3      # 3 cards each
+OPENING_DEAL_PAUSE_SECONDS = 0.6   # both hands and the table
 # After a 1v1 round the score page waits until both players press "Next round".
 # Each page presses it by itself NEXT_ROUND_WAIT_SECONDS after showing the
 # scores (the button counts down); the server starts the round anyway after
