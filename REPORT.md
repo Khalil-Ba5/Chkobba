@@ -145,6 +145,181 @@ What this shows:
 </details>
 
 
+## Part 2: animation fixes
+
+### What changed
+
+**Only `transform` and `opacity` move** ([chkobba-anim.js](ui/static/js/chkobba-anim.js), [style.css](ui/static/style.css)).
+- The capture glow, the Chkobba glow and the "lifted card" shadow were `box-shadow` / `filter` keyframes, which repaint the card every frame. Each is now its own layer (`.fly-glow`, `.fly-glow-haya`, `.fly-lift`, `::before` on table cards) whose opacity changes.
+- The Chkobba particles move with `transform` keyframes (they used `left`/`top`).
+- The banner no longer animates `filter`.
+- The felt flash is a fixed overlay that fades (it was a class that re-styled the felt).
+- The urgent turn timer pulses an overlay's opacity.
+- `will-change` is set on a card only while it flies (`.card-in-flight`) and removed when it lands.
+
+**Moving cards are in the top layer.**
+- Every flying card is a fixed-position copy under `<body>` (z-index 998–1020), never inside a container with `overflow: hidden`.
+- The browser check samples every 50 ms during every animation. It walks each flying card's ancestors for clipping and checks with `elementsFromPoint` that nothing covers it. Result: 0 clipped, 0 covered in every run.
+
+**Positions come from the real elements at the moment the animation starts (FLIP).**
+- `scatterAndFlip`, `_watchHand` and the flights read `getBoundingClientRect()` when they start and animate the difference.
+- The layout reads that used to happen on every state change are now cached: `fitTable` results are kept until the felt's size or the slot count changes, and the side panels re-place only when the window or felt size changes. `_watchHand` measures in `requestAnimationFrame`, not inside the mutation callback.
+
+**GPU warm-up.** The first 3D turn, the first glow and the first banner each cost the GPU a one-time setup of 200–900 ms. These are drawn once, nearly invisible, while the page is idle after load.
+
+**One registry of running animations** (`ChkAnim.finishAll`, `flightsActive`). Every flight is tracked.
+- **Tab hidden, then back:** the table snaps to the state; there are no frozen or half-moved cards.
+- **Real resize or rotation:** every flight ends at once and the page snaps to the state, so cards are laid out again for the new size.
+- **Pages** listen for `chk-anim-flush`, clear their animation flags, redraw from the state and ask the server for a fresh snapshot. This covers index.html, play.html and team.html.
+
+**State check (debug).** `ChkAnim.watchState(fn)` is set by each page. Every 600 ms, while nothing moves, the module compares:
+- the hand on screen with the state's hand;
+- the table on screen with the state's table;
+- the number of opponent cards on screen with the state's count.
+
+A difference seen twice in a row is logged as `[chk-check] screen differs from the game state: …` and kept in `ChkAnim.mismatches`. It stayed empty in every run, including double clicks, hidden tabs, rotation, refresh and four simultaneous moves.
+
+**Input never waits on decoration.**
+- An opponent's capture gives the hand back once the move has been read, when the cards leave for the pile (`captureReadMs`), not when they land. The copies finish their trip on their own.
+- After an opponent's last card, the next deal starts while that card is still landing.
+- Deals are quicker between cards (80 ms, was 110) and between groups.
+
+**Double clicks and repeats.**
+- A card can be played once: the page is busy from the first tap until the server answers.
+- The server rejects a card no longer in the hand, and a move tagged with an older turn.
+- Each move now also carries an action id (Part 4).
+
+**Reduced motion.** Under `prefers-reduced-motion` cards fade instead of moving, with the same timing logic.
+- In the reduced-motion run, 0 of the card animations moved (all fades).
+- The Chkobba keeps its banner but has no particles; the 7aya keeps its label.
+
+**2v2 (team.html)** now has the same snap-to-state and state check. A generation counter stops an interrupted animation chain from applying an old view.
+
+<!-- AFTER -->
+
+### Robustness checks (two online clients at 390×844, plus a bot game)
+
+<!-- ROBUST -->
+
+## Part 3: online audit
+
+### Move latency (two clients)
+
+Measured from player A sending `play_card` to player B receiving the move,
+and to B showing the opponent's card. Both clients run on the same machine,
+so one clock is used. 40 moves per row. Latency and loss are added by a TCP
+proxy in front of the server: each direction gets half the round trip plus
+10 % jitter, and a "lost" chunk is held back 200–400 ms and resent in order,
+as TCP does.
+
+| Network | Before p50 / p95 | After p50 / p95 | Card on B's screen (after) p50 / p95 |
+|---|---|---|---|
+| Local | 6 / 9 ms | 4 / 6 ms | 4 / 6 ms |
+| 100 ms RTT | 129 / 136 ms | 131 / 142 ms | 131 / 142 ms |
+| 300 ms RTT + 2 % loss | 347 / 520 ms | 344 / 366 ms | 344 / 366 ms |
+
+The server's own share is about 1 ms per move (profiled under load, below).
+p95 is far under the 150 ms target "excluding network". With a network, the
+rest is the round trip itself; the p95 with loss depends on which packets
+were lost in that run.
+
+**Deployed server:** not measured. render.yaml names `chkobba-app.onrender.com`,
+but that address answers 404 "Not Found", so the service runs under another
+name. The command to measure it is in the checklist.
+
+### Review of the online flow
+
+| Area | What the code does | Problem found |
+|---|---|---|
+| **Move validation** | Every move runs inside the room lock. The seat comes from the room, never from the client. In 1v1 only the newest tab may act. A move must carry the current turn key. The card must be in the hand, the captures on the table, and the whole move must equal one of the engine's legal moves in a playing phase. | None. Illegal, late, repeated and malformed moves change nothing (covered by tests). |
+| **Turn timer** | The deadline lives in the room on the server. A background task plays for an idle player. Pages count down the remaining time the server sends. | The clock ran during the Chkobba and 7aya celebrations, so the next player lost about 1.5 s of their turn. **Fixed.** |
+| **Event ordering** | One counter per room; every event of a move gets the next number in send order. | Private 1v1 snapshots took one number *per seat*, and a play took a number it never sent. Each player therefore saw gaps in normal play, so no page could tell a real loss from these. **Fixed.** |
+| **Duplicate events** | The page drops an event with an old number. | No id on actions: a resent move could only be stopped by the turn key. **Fixed** (action ids). |
+| **Reconnection** | Socket.IO reconnects with backoff (0.5–2 s), rejoins and gets a full snapshot. After 30 s away, a bot takes the seat. | Correct once the drop was noticed, but see the heartbeat. |
+| **Heartbeat** | Socket.IO defaults: ping every 25 s, 20 s timeout. | A dead connection went unnoticed for up to 45 s. A 20 s outage was never noticed at all: no banner, and the opponent was not told. The 30 s window started only about 33 s after a phone lost its network. **Fixed.** |
+| **Server restart** | Rooms live in memory (Redis only if `REDIS_URL` is set). | After a restart, the page reconnected, got `start_new_game` and stayed frozen on the old table with no message. **Fixed:** a clear message and a way back to the lobby. With Redis, rooms survive: the page resets its counter on reconnect and the turn clock restarts on rejoin. |
+| **Message size** | Every update sends a full view: 1.9–2.2 KB per snapshot, about 1.5 KB/s per player while playing. | Acceptable; see the decision above. Pages already redraw only the zones whose content changed (fingerprints of hand, table and opponent). |
+
+## Part 4: online fixes
+
+### What changed
+
+**Action ids** ([socket-client.js](ui/static/js/socket-client.js), [sockets.py](ui/sockets.py) `_seen_action`).
+- Every `play_card` and `cut_choice` carries a random `action_id`.
+- The room remembers the last 32 in its own record, so this also works after a reconnect and with Redis on several workers.
+- A repeat is ignored without an error.
+
+**Sequence numbers.**
+- One number per logical update: both seats' private snapshots share it, and no number is taken without being sent.
+- The page treats a jump (an update missed) as a reason to ask for the whole state (`request_resync`, at most once per 1.5 s). The event itself still runs.
+
+**Heartbeat** ([app.py](ui/app.py)).
+- The server pings every 5 s and gives up after 5 s more.
+- The page shows the existing "Connection lost — reconnecting…" banner after 6.5 s without any packet, and Socket.IO reconnects with backoff (0.5 s, then up to 2 s).
+- It reconnects at once when the browser reports it is back online, or when the tab comes back to the front.
+- Every reconnect rejoins and receives the full state.
+
+**Turn clock.**
+- It was already owned by the server; now it also waits during the celebration. A turn that follows a Chkobba gets its deadline 1.8 s later, and one that follows a 7aya 1.0 s later.
+- Pages hold the bar full during that time, then count down the server's remaining time.
+- Both pages start from the same server value, so they differ only by their one-way network delay.
+
+**Gone rooms.** If the server answers that the room no longer exists, the page shows "This game has ended — the server restarted…" with a "Back to the lobby" link (English, French, Derja), and stops reconnecting. A finished match, or the "replaced by a bot" screen, is left as it is.
+
+**Smaller things.**
+- A second "Next round" press, arriving after the other player already started the round, is ignored quietly. It used to come back as an error (200 of them in the load test).
+- The database helper no longer runs `mkdir` on every connection.
+- After a reveal, the opponent's card back is always shown again (a desync found by the state check, below).
+
+### Scenarios (two clients, each behind its own proxy, 390×844)
+
+"Pages agree" means: both show the same table, each one's hand count equals the
+other's opponent count, scores match, the screen matches the state on both,
+nothing is left in flight, and there are no console errors.
+
+| # | Scenario | Before | After |
+|---|---|---|---|
+| 1 | Normal full match (to 11) | – | Played to the end; both pages show the match result; pages agree. |
+| 2 | Fast 3G (563 ms RTT, 1.6 Mb/s down, 750 kb/s up), full match | – | Played to the end; pages agree. |
+| 3a | Connection lost 5 s | Socket survives; nothing visible. | Same: the socket survives, no banner, play goes on. |
+| 3b | Connection lost 20 s | **Not noticed at all**: no banner, opponent not told. | Banner after 6.3 s. Opponent told after about 9.7 s. Back 0.6–1.7 s after the network returns, with a fresh state; pages agree. |
+| 3c | Connection lost 40 s (window is 30 s) | Opponent told after 33.7 s; no bot took over. | Banner after 6.9 s. Opponent told at 5.9 s, then a bot takes the seat at 30 s and the opponent plays on against it. The player who left sees "you were replaced". |
+| 4 | Refresh mid-game | State back in 338 ms. | State back in 279 ms; same game; pages agree. |
+| 5 | Phone app in the background 30 s (page frozen and hidden) | Back in 0.42 s. | Back in 0.66 s, with a fresh state; pages agree. |
+| 6 | Same account in 2 tabs | – | The old tab shows "Open in another tab"; the new tab plays; "Play here" takes the game back. |
+| 7a | Both players send a move at the same instant (4 times) | – | Exactly one move applied each time; pages agree. |
+| 7b | The turn runs out while a move is on its way (7 races, −300 to +300 ms around the deadline, 120 ms RTT, 4 s turns) | – | Exactly one move per turn every time. The player's move or the timer's, never both; a late move is rejected. Pages agree. |
+| 8 | Server restart mid-game | Banner, then **frozen table** for good. | Banner, then after 5.7 s "This game has ended…" with a way back to the lobby. |
+
+The two desyncs the scenarios found are fixed and re-tested:
+1. A resync arriving before the move's own event left one opponent card hidden (7a).
+2. The turn race test itself was wrong at first: it timed the move from a stale value, and the page locks input at 0. It now sends the move over the socket against the server's deadline.
+
+### Load test: 100 concurrent games, locally
+
+200 scripted clients (WebSocket, Engine.IO v4) play legal moves from the
+server's own list. They think 1.5 s ± 30 % per move, for 3 minutes. Server: one
+eventlet worker (as on Render) on this laptop.
+
+| | Before | After |
+|---|---|---|
+| Moves | 10 051 (56/s) | 10 235 (57/s) |
+| Move latency p50 / p95 / p99 / max | 5.1 / 23.2 / 560 / 1413 ms | 5.0 / 11.7 / 49.9 / 405 ms |
+| Server CPU (one core) mean / p95 / max | 24 / 58 / 70 % | 25 / 60 / 75 % |
+| Server memory | 64 → 89 MB | 64 → 89 MB |
+| Data to each client | 1.4 KB/s | 1.5 KB/s |
+| Errors | 200 × `round_not_over` | none |
+
+A profile under the same load (cProfile, 70 s):
+- The worker is idle about half the time.
+- A move costs about 1 ms of server time: checks, the engine, two views, sending.
+- The largest single cost was SQLite during page loads: about 8 short connections per page, each with a `mkdir`. Not on the move path; the `mkdir` is now done once.
+- No bottleneck at 100 games. The p99 tail comes from moments when many games deal or end a round at the same time.
+
+<!-- PART4 -->
+
+<!-- FINAL -->
+
 <!-- NEW-END -->
 
 ---
