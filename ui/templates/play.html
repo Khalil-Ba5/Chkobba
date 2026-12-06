@@ -2289,7 +2289,6 @@ function applyState(st,snap,prevStateOverride){
             if(_bcc0) _bcc0.style.visibility = 'hidden';
         }
         document.documentElement.classList.remove('chk-opp-first-boot');
-        window.playCardDealStartSound();
         animateDeal(st, dealOnDone, true);
         _domFp.table = _fpTable(st);
         _domFp.hand = _fpHand(st);
@@ -2308,7 +2307,6 @@ function applyState(st,snap,prevStateOverride){
         _stashBotCaptureTable(st);
         _isDealing = true;
         _botMoveCommitted = false;
-        window.playCardDealMiddleSound();
         var hcMid = document.getElementById('hand-cards');
         var bcMid = document.getElementById('bot-cards');
         if(hcMid){
@@ -2331,7 +2329,6 @@ function applyState(st,snap,prevStateOverride){
 
     var drawAnimMs=0;
     if(!isOpeningDeal && !isMidRoundHandDeal && _prevDeckRemaining>(st.deck_remaining||0)){
-        window.playCardDealMiddleSound();
         if(st.human_hand&&_prevHumanHand){
             var hIdxs=[];
             for(var _hi=0;_hi<st.human_hand.length;_hi++){
@@ -2801,7 +2798,6 @@ function attachListeners(_captureMapIgnored){
                 if(_bccH) _bccH.style.visibility='hidden';
             }
             document.documentElement.classList.remove('chk-opp-first-boot');
-            window.playCardDealStartSound();
             animateDeal(ps, function(){ _onDealAnimationDone(ps, false); }, true);
             scheduleTableColumnAdjustAfterDeal(ps);
         }, dealMs(oppOpensFirstInit ? 220 : 190));

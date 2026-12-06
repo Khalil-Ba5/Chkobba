@@ -1060,6 +1060,11 @@
     return { seq: table.concat(cutter, other), shown: shown };
   }
 
+  // The flick of one card leaving the deck (audio.js "deal_card").
+  function _dealSound() {
+    try { if (window.ChkAudio) window.ChkAudio.play('deal_card'); } catch (e) {}
+  }
+
   // Deal animation: one card at a time (DEAL_STEP_MS apart) in dealing order.
   function animateDeal(st, onDone, includeTableCards) {
     requestAnimationFrame(function () {
@@ -1096,6 +1101,7 @@
           });
           setTimeout(function () {
             if (job.ended) return;
+            _dealSound();
             var r = item.el.getBoundingClientRect();
             clone = document.createElement('div');
             clone.className = 'card card-back';
@@ -1148,11 +1154,12 @@
   function dealItems(items) {
     items = (items || []).filter(function (it) { return it.el && !it.el.classList.contains('zone-empty'); });
     items.forEach(function (it) { it.el.style.visibility = 'hidden'; });
-    var last = 0;
+    var last = 0, beats = {};
     items.forEach(function (it, i) {
       var r = it.round != null ? it.round : i;
       last = Math.max(last, r);
       flyFromDeckToEl(it.el, r * DEAL_STEP_MS, { rot: it.rot });
+      if (!beats[r]) { beats[r] = true; setTimeout(_dealSound, r * DEAL_STEP_MS); }   // one flick per beat
     });
     return items.length ? last * DEAL_STEP_MS + DEAL_FLY_MS + animMs(240) + 100 : 0;
   }
