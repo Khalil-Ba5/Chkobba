@@ -479,6 +479,7 @@
 <script type="application/json" id="page-state">{{ {
     "show_start_screen":            false,
     "has_pending_bot":              has_pending_bot,
+    "opening_deal":                 opening_deal|default(none),
     "opp_first_js_deal":            opp_first_js_deal|default(false),
     "human_is_current":             human_is_current,
     "capture_map":                  capture_map,
@@ -915,9 +916,6 @@ function _captureOptsForHand(handIdx, handEl){
 // Fly a face-down card from the deck stack to *el* (target hidden until clone lands).
 
 // Opening deal: shared, identical in every mode (static/js/chkobba-anim.js).
-function animateOpeningDealSequenced(st, kind, cutStr, onDone){
-    return window.ChkAnim.animateOpeningDeal(kind, cutStr, onDone);
-}
 
 // ── Mid-round draw: animate cards from deck to hand by DOM index ────────
 /** @returns {number} ms until the last card lands (0 if nothing animated). */

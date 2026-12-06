@@ -632,6 +632,18 @@ class OnlineRobustnessTests(WebTestCase):
         self.assertEqual(len(seqs[0]), 1)
         self.assertEqual(seqs[0], seqs[1])
 
+    def test_pages_learn_who_cut_and_what_they_chose(self):
+        for keep in (True, False):
+            _a, _b, room_id, manager = self.room_1v1(starting_seat=1, cut=False)
+            manager.commit_opening_cut_choice(keep, 1)
+            manager = self.load(room_id)
+            cutter, other = manager.view_data(viewer_seat=1), manager.view_data(viewer_seat=0)
+            self.assertEqual((cutter["opening_deal"]["cutter_is_me"], other["opening_deal"]["cutter_is_me"]), (True, False))
+            self.assertEqual(cutter["opening_deal"]["keep"], keep)
+            card = cutter["opening_deal"]["cut_card"]
+            where = cutter["human_hand"] if keep else [s["card"] for s in cutter["table_slots"] if s and s.get("card")]
+            self.assertIn(card, where)
+
     def test_turn_clock_waits_for_a_celebration(self):
         from engine.game_state import Card, Move, Rank, Suit
         _a, _b, _room_id, manager = self.room_1v1()

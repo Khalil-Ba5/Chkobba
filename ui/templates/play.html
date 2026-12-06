@@ -566,6 +566,7 @@
 <script type="application/json" id="page-state">{{ {
     "show_start_screen":            false,
     "has_pending_bot":              has_pending_bot,
+    "opening_deal":                 opening_deal|default(none),
     "turn":                         turn|default(none),
     "round_wait":                   round_wait|default(none),
     "opp_first_js_deal":            opp_first_js_deal|default(false),
@@ -1387,9 +1388,6 @@ function applyRoundOverPanel(st){
 
 
 // Opening deal: shared, identical in every mode (static/js/chkobba-anim.js).
-function animateOpeningDealSequenced(st, kind, cutStr, onDone){
-    return window.ChkAnim.animateOpeningDeal(kind, cutStr, onDone);
-}
 
 // ── Mid-round draw: animate cards from deck to hand by DOM index ────────
 function animateDrawCards(selector, indices){
