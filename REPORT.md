@@ -1458,7 +1458,7 @@ reuses the 2v2 engine of the bot game (`TeamGame`), its deal and its turn order.
 - Commits, one per part: `81c7414` core, `4f26252` friends room and table module, `80562c4` matchmaking and lobby, `5102eba` disconnects and rematch, `824efcb` layout and screenshots, `50aeafa` glossary.
 
 ## Tests
-Scripted HTTP + Socket.IO clients with a fake clock (`tests/team_helpers.py`). 21 tests:
+Scripted HTTP + Socket.IO clients with a fake clock (`tests/team_helpers.py`). 18 tests:
 - `test_team_rooms`:
   - full match with 4 people: team scores and stats;
   - 2 people + 2 bots, where the host moves a player to the other team;
