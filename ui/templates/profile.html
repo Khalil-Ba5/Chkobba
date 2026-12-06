@@ -36,14 +36,14 @@
         <div class="profile-id">
             <h1><span class="landing-player-name">{{ display_name }}</span>
                 <button class="landing-name-edit" id="open-name-modal" title="{{ _('profile.change_name') }}" aria-label="{{ _('profile.change_name') }}">{{ icon('edit', 14) }}</button></h1>
-            <p class="profile-sub">{% if player_id_label %}{{ player_id_label }} · {% endif %}{{ _('account.level', level=st.level) }} · {{ _('profile.xp', xp=st.xp) }}</p>
+            <p class="profile-sub">{{ _('account.level', level=st.level) }} · {{ _('profile.xp', xp=st.xp) }}</p>
             <div class="lvl-bar" role="progressbar" aria-label="{{ _('profile.progress_to', level=st.level + 1) }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
         </div>
         <dl class="stat-grid profile-overall">
             <div><dt>{{ _('stats.games') }}</dt><dd>{{ st.games }}</dd></div>
             <div><dt>{{ _('stats.win_rate') }}</dt><dd>{{ st.win_rate }}%</dd></div>
             <div><dt>{{ _('stats.streak') }}</dt><dd>{{ st.current_streak }}</dd></div>
-            <div><dt>{{ _('stats.best_streak') }}</dt><dd>{{ st.best_streak }}</dd></div>
+            <div><dt title="{{ _('stats.best_streak_long') }}">{{ _('stats.best_streak') }}</dt><dd>{{ st.best_streak }}</dd></div>
         </dl>
     </section>
 
@@ -100,7 +100,7 @@
 </main>
 {% include 'partials/name_modal.html' %}
 {% include 'partials/friends_hub_modal.html' %}
-{% include 'partials/friend_social.html' %}
+{% if guest_id %}{% include 'partials/friend_social.html' %}{% endif %}
 {% include 'partials/guest_persist.html' %}
 </body>
 </html>

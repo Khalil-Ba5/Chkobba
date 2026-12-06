@@ -95,17 +95,26 @@
     }
   }
 
-  function storeKey() {
-    var id = '';
-    try { id = localStorage.getItem('chk_guest_id') || ''; } catch (e) {}
-    return 'chk_audio' + (id ? ':' + id : '');
+  // Sound settings belong to this browser. (They used to be keyed by the
+  // guest id read from localStorage; identity is now an HttpOnly cookie that
+  // scripts cannot read, so an older saved copy is picked up once.)
+  var KEY = 'chk_audio';
+  function storeKey() { return KEY; }
+  function readSaved() {
+    var raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw);
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf('chk_audio:') === 0) return JSON.parse(localStorage.getItem(k) || 'null');
+    }
+    return null;
   }
 
   function load() {
     if (prefs) return prefs;
     prefs = { volume: DEFAULTS.volume, muted: DEFAULTS.muted };
     try {
-      var saved = JSON.parse(localStorage.getItem(storeKey()) || 'null');
+      var saved = readSaved();
       if (!saved) {
         // Before this module there was one shared on/off switch.
         saved = { muted: localStorage.getItem('chk_sound') === 'off' };

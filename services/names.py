@@ -29,11 +29,22 @@ def format_player_number(player_number: int) -> str:
     return f"#{n:04d}" if n < 10000 else f"#{n}"
 
 
-def ensure_default_display_name(guest_id: str, *, profile_setup_done: int = 1) -> str:
-    """Create guest if missing with a numeric default name; return display_name."""
+def random_guest_name() -> str:
+    """A new guest's display name: "#" and 4 random digits (e.g. "#4821").
+
+    Random, never sequential, and not unique (the guest id is the identity).
+    """
+    import secrets
+    return f"#{secrets.randbelow(10000):04d}"
+
+
+def ensure_default_display_name(guest_id: str, *, profile_setup_done: int = 1,
+                                display_name: str | None = None) -> str:
+    """Create guest if missing (named *display_name*, or "#" + 4 random digits); return display_name."""
     from models.guests import ensure_guest  # local import avoids app↔models cycles
 
-    return ensure_guest(guest_id, profile_setup_done=profile_setup_done)
+    return ensure_guest(guest_id, display_name or random_guest_name(),
+                        profile_setup_done=profile_setup_done)
 
 
 def generate_display_name() -> str:

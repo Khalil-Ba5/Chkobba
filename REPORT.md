@@ -1,3 +1,34 @@
+# First visit and guest identity: report
+
+Branch `first-visit`, one commit per part.
+
+## What changed
+
+1. **Identity.** A guest is now a random 256-bit token in the `chk_id` cookie: HttpOnly, SameSite=Lax, Path=/, Secure in production, 365 days, renewed at most once a day. Only its SHA-256 is stored, in `guest_tokens` (migration 0003). Pages and the websocket both check it. The session's `guest_id` is only a per-request copy of what the cookie proves. Guests are created lazily: on the first action or the first page that needs one. The home page, crawlers and POSTs without the CSRF token never create one. Existing players move over on their next visit, keeping their name, stats and history. Their old signed session or `chk_guest_token` cookie is exchanged once and removed. The old localStorage backup is sent once, then deleted. No script reads identity from storage any more.
+2. **Names and pictures.** New guests are named "#" plus 4 random digits; existing names are kept. There are 6 neutral placeholder pictures plus the two portraits: 8, two full rows of 4. New guests get the gold ♦. `guests.gender` (male / female / neutral, from the picture) is stored only (migration 0004). Nickname ideas combine 16 places × 4 game words per language, plus the 7aya with a number only ("7aya 27"), and pass the name filter.
+3. **First visit.** There is no popup on arrival. The home page shows a "Do you know how to play Chkobba?" banner until it is answered; the answer is remembered on the server (migration 0005). After the first finished game, the profile popup opens once. Save, Later or closing it ends it for good. It stays available from the profile.
+4. **Translations.** All new texts are in en, fr and ar-TN, with right-to-left layout checked. The new terms are in `locales/GLOSSARY.md`.
+
+Checks: 146 tests (new ones: `tests/test_identity.py`, `tests/test_profile.py`), lint, and the translation check (485 keys). Screenshots: `screenshots/first-visit/` (banner and popup, 390×844 and 1920×1080, en and ar-TN).
+
+## Decisions
+
+- **Hash.** SHA-256 with no salt: the token is 256 random bits, so a slow hash adds nothing. A token unknown or expired → a new guest, and the cookie is replaced.
+- **Old localStorage backup.** It only switches a browser that has no games of its own, so an active player is never replaced by an old backup.
+- **No guest.** A crawler or script opening a page that needs a guest is sent to the home page; the API answers 401. A socket with no valid cookie is refused.
+- **The internal player number.** Sequential, it is no longer shown (popup and profile), so it can't be confused with the random "#4821". Friends don't use it.
+- **Pictures.** "Duplicate-looking male avatar" was read as the big preview next to the picker's own man picture: the preview is gone. I added an olive branch and a fishing boat so the grid has no orphan row. `ui/static/avatar-men.jpg` was already unused and is left in place.
+- **The popup.** Closing it in any way counts as Later. It never opens over a game in play; on the match-over screen it waits 1.8 s so the score shows first. Leaving a game does not count as finishing one.
+- **Existing players.** Their banner counts as already answered. Gender starts neutral, except for those who picked the woman's portrait: the man's was everyone's default.
+
+## Check yourself
+
+- On your phone: open the site in a private window. You should see the banner, no popup, and the "#number" in the menu. Finish one bot game, then check the popup, the chips, the 🎲 button and Later.
+- With your usual browser (an existing guest): your name, stats and friends should be unchanged after the first visit on this version.
+- The Derja wording: «تعرف تلعب الشكبّة؟», «إيه، هيّا نلعبو», «طرح باهي! اختار اسمك وتصويرتك», «من بعد», «أفكار أخرين».
+- The six placeholder pictures (`ui/static/avatar/neutral/*.svg`), until you replace them. Keep the same file names, or update `services/avatars.py`.
+- After deploying, check that `chk_id` is marked Secure (it depends on `RENDER=true`).
+
 # Card animations and online play: audit and fixes
 
 Branch `perf-robustness`. Numbers come from scripted runs on this machine

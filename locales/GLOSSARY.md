@@ -112,6 +112,48 @@ ar-TN writes them in Arabic script.
 | malich | Ma3lich | معليش |
 | gg | Good game / Bien joué | طرح باهي |
 
+## Profile and first visit
+
+| Concept | en | fr | ar-TN |
+|---|---|---|---|
+| A new guest's name: "#" + 4 random digits | #4821 | #4821 | #4821 (Western digits, written left to right) |
+| Display name | display name | nom affiché | الاسم اللي يظهر |
+| Profile picture (avatar) | picture | image | تصويرة |
+| Nickname ideas (chips) | Ideas | Idées | أفكار |
+| Postpone (keep the #number) | Later | Plus tard | من بعد |
+| Best streak (stat tile, short) | Best | Record | أحسن سلسلة |
+| Rules / How to play | Rules / How to play | Règles / Comment jouer | القواعد / كيفاش تلعب |
+| Nice game! (after a game) | Nice game! | Belle partie ! | طرح باهي! |
+
+Pictures (keys in `services/avatars.py`; the six neutral ones are placeholders):
+
+| Key | en | fr | ar-TN |
+|---|---|---|---|
+| diamond | Gold diamond | Carreau doré | ديناري ذهبي |
+| jasmine | Jasmine | Jasmin | ياسمين |
+| tea | Tea glass | Verre de thé | كاس تاي |
+| door | Sidi Bou Said door | Porte de Sidi Bou Saïd | باب سيدي بوسعيد |
+| olive | Olive branch | Rameau d’olivier | غصن زيتون |
+| boat | Fishing boat | Barque de pêche | فلوكة |
+| male / female | Man / Woman | Homme / Femme | راجل / مرا |
+
+Nickname ideas (`services/nicknames.py`) join a Tunisian place and a game
+word, sometimes with a number: "Djerba Dinari", "Kairouan Karta 27". They
+stay gender-neutral: no personal names, no gendered words (King, Lion…).
+Derja puts the game word first: "ديناري جربة". The 7aya never takes a place,
+only a number: "7aya 27" / "حيّة 27". The places:
+
+| en / fr | ar-TN |
+|---|---|
+| Djerba · Kairouan · Carthage · Sfax | جربة · القيروان · قرطاج · صفاقس |
+| Tunis · Sousse · Bizerte · Tozeur | تونس · سوسة · بنزرت · توزر |
+| Mahdia · Nabeul · Monastir · Hammamet | المهدية · نابل · المنستير · الحمامات |
+| Tabarka · Gabès · Kélibia · Douz | طبرقة · قابس · قليبية · دوز |
+
+Grammatical gender: the player's picture stores male / female / neutral
+(neutral by default) for gendered translations later. Until then every text
+stays gender-neutral; Tunisian Derja's "you" verbs (تعرف، اختار) already are.
+
 ## Names
 
 The bot personas (Sahbi, Salah, Karim, Sidi Daoued) are proper names. They are

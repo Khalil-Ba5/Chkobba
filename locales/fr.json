@@ -264,22 +264,27 @@
     "msg_online": "Quitter ce match ? Ton adversaire peut le gagner par forfait."
   },
   "profile_modal": {
-    "setup_label": "Crée ton profil",
-    "edit_label": "Modifie ton profil",
-    "welcome": "Bienvenue sur Chkobba",
     "title": "Ton profil",
-    "lead": "Ton identifiant de joueur est définitif. Choisis un nom et une image pour continuer.",
-    "player_id": "Identifiant",
     "choose_avatar": "Choisis une image",
     "avatar": {
       "male": "Homme",
-      "female": "Femme"
+      "female": "Femme",
+      "diamond": "Carreau doré",
+      "jasmine": "Jasmin",
+      "tea": "Verre de thé",
+      "door": "Porte de Sidi Bou Saïd",
+      "olive": "Rameau d’olivier",
+      "boat": "Barque de pêche"
     },
     "display_name": "Nom affiché",
     "name_placeholder": "Entre un nom…",
     "name_too_long_one": "{{count}} caractère au maximum.",
     "name_too_long_many": "{{count}} caractères au maximum.",
-    "name_too_long_other": "{{count}} caractères au maximum."
+    "name_too_long_other": "{{count}} caractères au maximum.",
+    "post_game_title": "Belle partie ! Choisis ton nom et ton image",
+    "later": "Plus tard",
+    "ideas": "Idées",
+    "more_ideas": "Quatre autres idées"
   },
   "player_card": {
     "label": "Profil du joueur",
@@ -399,7 +404,7 @@
     "games": "Parties",
     "win_rate": "Taux de victoire",
     "streak": "Série",
-    "best_streak": "Meilleure série",
+    "best_streak": "Record",
     "cat": {
       "online": "En ligne",
       "bot": "Contre les bots"
@@ -416,7 +421,8 @@
       "all": "Tout",
       "online": "En ligne",
       "bot": "Contre les bots"
-    }
+    },
+    "best_streak_long": "Meilleure série"
   },
   "history": {
     "date": "Date",
@@ -620,5 +626,11 @@
     "timeout_cut": "Temps écoulé : la coupe a été choisie pour toi",
     "timeout_play": "Temps écoulé : une carte a été jouée pour toi",
     "timeout_theirs": "{{name}} n’a plus de temps"
+  },
+  "first_visit": {
+    "question": "Tu sais jouer à la Chkobba ?",
+    "yes": "Oui, on joue",
+    "rules": "Montre-moi les règles",
+    "got_it": "C’est compris"
   }
 }

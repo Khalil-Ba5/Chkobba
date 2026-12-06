@@ -1,38 +1,48 @@
-{% from 'partials/player_avatar.html' import player_avatar %}
-<div id="name-modal" class="name-modal-backdrop{% if needs_profile_setup|default(false) %} name-modal-welcome{% endif %}" role="dialog" aria-modal="true" aria-label="{{ _('profile_modal.setup_label') if needs_profile_setup|default(false) else _('profile_modal.edit_label') }}" hidden>
+{# The profile popup: name, nickname ideas and picture.
+   - Opens by itself once, after the player's first finished game
+     ("Nice game! Choose your name and picture"), never over a game in play.
+     Save or Later closes it for good; Later keeps the #number and picture.
+   - Otherwise opened from the profile / menu ("Change name"). #}
+{% set post_game = needs_profile_setup|default(false) and not (game_active|default(false) and not match_over|default(false)) %}
+<div id="name-modal" class="name-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="name-modal-title" hidden>
     <div class="name-modal-box" role="document">
-        <h2 class="name-modal-title" id="name-modal-title">{{ _('profile_modal.welcome') if needs_profile_setup|default(false) else _('profile_modal.title') }}</h2>
-        {% if needs_profile_setup|default(false) %}
-        <p class="name-modal-lead" id="name-modal-lead">{{ _('profile_modal.lead') }}</p>
-        {% endif %}
-        {% if player_id_label %}
-        <div class="name-modal-id-row">
-            <span class="name-modal-id-label">{{ _('profile_modal.player_id') }}</span>
-            <span class="name-modal-id-value" id="name-modal-player-id">{{ player_id_label }}</span>
+        <h2 class="name-modal-title" id="name-modal-title">{{ _('profile_modal.post_game_title') if post_game else _('profile_modal.title') }}</h2>
+
+        <label class="name-modal-field-label" for="name-modal-input">{{ _('profile_modal.display_name') }}</label>
+        <input id="name-modal-input" class="name-modal-input" type="text" maxlength="30"
+               placeholder="{{ _('profile_modal.name_placeholder') }}"
+               autocomplete="off" spellcheck="false" dir="auto"
+               value="{{ display_name }}">
+
+        <div class="nick-row">
+            <div class="nick-head">
+                <span class="name-modal-field-label">{{ _('profile_modal.ideas') }}</span>
+                <button type="button" class="nick-dice" id="nick-dice" aria-label="{{ _('profile_modal.more_ideas') }}" title="{{ _('profile_modal.more_ideas') }}">🎲</button>
+            </div>
+            <div class="nick-chips" id="nick-chips" role="group" aria-label="{{ _('profile_modal.ideas') }}">
+                {% for n in nickname_suggestions|default([]) %}
+                <button type="button" class="nick-chip" dir="auto">{{ n }}</button>
+                {% endfor %}
+            </div>
         </div>
-        {% endif %}
+
         {% if player_avatar_options %}
+        <span class="name-modal-field-label">{{ _('profile_modal.choose_avatar') }}</span>
         <div class="avatar-picker" id="avatar-picker" role="radiogroup" aria-label="{{ _('profile_modal.choose_avatar') }}">
             {% for opt in player_avatar_options %}
-            <button type="button" class="avatar-pick-btn{% if avatar_key == opt.key %} selected{% endif %}"
-                    data-key="{{ opt.key }}" aria-label="{{ _('profile_modal.avatar.' ~ opt.key) }}" aria-pressed="{{ 'true' if avatar_key == opt.key else 'false' }}">
+            <button type="button" class="avatar-pick-btn{% if avatar_key == opt.key %} selected{% endif %}" role="radio"
+                    data-key="{{ opt.key }}" aria-label="{{ _('profile_modal.avatar.' ~ opt.key) }}" title="{{ _('profile_modal.avatar.' ~ opt.key) }}"
+                    aria-checked="{{ 'true' if avatar_key == opt.key else 'false' }}">
                 <img src="{{ opt.url }}" alt="">
             </button>
             {% endfor %}
         </div>
         {% endif %}
-        <div id="name-modal-avatar-preview" class="name-modal-avatar-preview human-avatar-slot">
-            {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'name-modal-avatar-img') }}
-        </div>
-        <label class="name-modal-field-label" for="name-modal-input">{{ _('profile_modal.display_name') }}</label>
-        <input id="name-modal-input" class="name-modal-input" type="text" maxlength="30"
-               placeholder="{{ player_id_label or _('profile_modal.name_placeholder') }}"
-               autocomplete="off" spellcheck="false"
-               value="{{ display_name }}" aria-label="{{ _('profile_modal.display_name') }}">
+
         <p id="name-modal-error" class="name-modal-error" hidden></p>
         <div class="name-modal-actions">
-            <button id="name-modal-save" class="btn-deal name-modal-save">{{ _('common.continue') if needs_profile_setup|default(false) else _('common.save') }}</button>
-            <button id="name-modal-cancel" class="name-modal-cancel"{% if needs_profile_setup|default(false) %} hidden{% endif %}>{{ _('common.cancel') }}</button>
+            <button id="name-modal-save" class="btn-deal name-modal-save">{{ _('common.save') }}</button>
+            <button id="name-modal-cancel" class="name-modal-cancel">{{ _('profile_modal.later') if post_game else _('common.cancel') }}</button>
         </div>
     </div>
 </div>
@@ -45,15 +55,16 @@
     var errEl   = document.getElementById('name-modal-error');
     var saveBtn = document.getElementById('name-modal-save');
     var cancelBtn = document.getElementById('name-modal-cancel');
-    var preview = document.getElementById('name-modal-avatar-preview');
     var picker  = document.getElementById('avatar-picker');
+    var chips   = document.getElementById('nick-chips');
+    var dice    = document.getElementById('nick-dice');
     var selectedAvatarKey = {{ avatar_key|default(none)|tojson }};
-    var isWelcome = {{ needs_profile_setup|default(false)|tojson }};
+    var postGame = {{ post_game|tojson }};
+    var serverDisplayName = {{ display_name|default('')|tojson }};
 
     function avatarImgClassForSlot(el){
         if(!el) return 'avatar-hs';
         if(el.id === 'zone-player-avatar') return 'zone-avatar-sm';
-        if(el.id === 'name-modal-avatar-preview') return 'name-modal-avatar-img';
         return 'avatar-hs';
     }
 
@@ -67,8 +78,9 @@
             el.innerHTML = '<img class="'+imgCls+'" src="'+url+'" alt="">';
         } else {
             var dotCls = (el.id === 'zone-player-avatar') ? 'avatar-dot zone-avatar-sm' : 'avatar-dot avatar-hs';
-            if(el.id === 'name-modal-avatar-preview') dotCls = 'avatar-dot name-modal-avatar-img';
-            el.innerHTML = '<span class="'+dotCls+'" style="background:'+color+'">'+initial+'</span>';
+            var span = document.createElement('span');
+            span.className = dotCls; span.style.background = color; span.textContent = initial;
+            el.innerHTML = ''; el.appendChild(span);
         }
     }
 
@@ -83,65 +95,53 @@
         picker.querySelectorAll('.avatar-pick-btn').forEach(function(btn){
             var on = btn.dataset.key === selectedAvatarKey;
             btn.classList.toggle('selected', on);
-            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            btn.setAttribute('aria-checked', on ? 'true' : 'false');
         });
-    }
-
-    function previewFromSelection(name){
-        var opt = picker ? picker.querySelector('.avatar-pick-btn[data-key="'+selectedAvatarKey+'"] img') : null;
-        var data = {
-            avatar_url: opt ? opt.getAttribute('src') : null,
-            avatar_initial: (name || '?')[0].toUpperCase(),
-            avatar_color: {{ avatar_color|tojson }}
-        };
-        if(preview) renderAvatarSlot(preview, data);
     }
 
     function getCSRF(){
         var m = document.querySelector('meta[name="csrf-token"]');
         return m ? m.getAttribute('content') : '';
     }
+    function postJSON(url, body){
+        body._csrf_token = getCSRF();
+        return fetch(url, { method: 'POST', credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+    }
 
-    var serverDisplayName = {{ display_name|tojson }};
+    function setPostGame(on){
+        postGame = on;
+        document.getElementById('name-modal-title').textContent =
+            t(on ? 'profile_modal.post_game_title' : 'profile_modal.title');
+        cancelBtn.textContent = t(on ? 'profile_modal.later' : 'common.cancel');
+    }
 
     function open(){
         errEl.hidden = true;
-        if (isWelcome) {
-            input.value = serverDisplayName || input.value || '';
-        } else {
-            var seed = (document.getElementById('zone-display-name') ||
-                        document.querySelector('.hud-user-name') ||
-                        document.querySelector('.hs-name-text') ||
-                        {textContent:''}).textContent.trim();
-            if (seed) input.value = seed;
-        }
+        var seed = postGame ? serverDisplayName : (document.getElementById('zone-display-name') ||
+                    document.querySelector('.hud-user-name') ||
+                    document.querySelector('.hs-name-text') ||
+                    {textContent:''}).textContent.trim();
+        if (seed) input.value = seed;
         modal.hidden = false;
         syncPickerSelection();
-        previewFromSelection(input.value.trim());
-        input.focus();
-        input.select();
+        if (!postGame) { input.focus(); input.select(); }
+        else saveBtn.focus();
     }
 
+    // Closing the post-game popup in any way counts as "Later": it never opens by itself again.
     function close(){
-        if (isWelcome) return;
+        if (modal.hidden) return;
         modal.hidden = true;
-    }
-
-    function finishWelcome(){
-        isWelcome = false;
-        modal.classList.remove('name-modal-welcome');
-        var title = document.getElementById('name-modal-title');
-        var lead = document.getElementById('name-modal-lead');
-        if (title) title.textContent = t('profile_modal.title');
-        if (lead) lead.remove();
-        if (saveBtn) saveBtn.textContent = t('common.save');
-        if (cancelBtn) cancelBtn.hidden = false;
-        modal.hidden = true;
+        if (postGame) {
+            postJSON('/api/profile/later', {}).catch(function(){});
+            setPostGame(false);
+        }
     }
 
     function showError(msg){ errEl.textContent = msg; errEl.hidden = false; }
 
-    window.openNameModal = open;
+    window.openNameModal = function(){ open(); };
 
     if(picker){
         picker.addEventListener('click', function(e){
@@ -149,7 +149,33 @@
             if(!btn) return;
             selectedAvatarKey = btn.dataset.key || null;
             syncPickerSelection();
-            previewFromSelection((input.value || '').trim());
+        });
+    }
+
+    function fillChips(names){
+        chips.innerHTML = '';
+        names.forEach(function(n){
+            var b = document.createElement('button');
+            b.type = 'button'; b.className = 'nick-chip'; b.dir = 'auto'; b.textContent = n;
+            chips.appendChild(b);
+        });
+    }
+    if (chips) {
+        chips.addEventListener('click', function(e){
+            var chip = e.target.closest('.nick-chip');
+            if (!chip) return;
+            input.value = chip.textContent;
+            errEl.hidden = true;
+        });
+    }
+    if (dice) {
+        dice.addEventListener('click', function(){
+            dice.disabled = true;
+            fetch('/api/profile/suggestions', {credentials: 'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(d){ if (d.names && d.names.length) fillChips(d.names); })
+                .catch(function(){})
+                .finally(function(){ dice.disabled = false; });
         });
     }
 
@@ -161,15 +187,14 @@
     modal.addEventListener('click', function(e){
         if(e.target === modal) close();
     });
-
-    if (cancelBtn) cancelBtn.addEventListener('click', close);
-
-    if(input) input.addEventListener('keydown', function(e){
-        if(e.key === 'Enter')  saveBtn.click();
-        if(e.key === 'Escape') close();
+    document.addEventListener('keydown', function(e){
+        if (e.key === 'Escape' && !modal.hidden) close();
     });
+    cancelBtn.addEventListener('click', close);
 
-    if(input) input.addEventListener('input', function(){ previewFromSelection(this.value); });
+    input.addEventListener('keydown', function(e){
+        if(e.key === 'Enter') saveBtn.click();
+    });
 
     saveBtn.addEventListener('click', function(){
         var name = (input.value || '').trim();
@@ -177,42 +202,41 @@
         if(name.length > 30){ showError(t('profile_modal.name_too_long', {count: 30})); return; }
 
         saveBtn.disabled = true;
-        fetch('/api/profile/name', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                name: name,
-                avatar_key: selectedAvatarKey || '',
-                _csrf_token: getCSRF()
-            })
-        })
+        postJSON('/api/profile/name', { name: name, avatar_key: selectedAvatarKey || '' })
         .then(function(r){ return r.json().then(function(d){ return {ok:r.ok,data:d}; }); })
         .then(function(res){
             if(!res.ok){ showError(ChkI18n.err(res.data.error || 'save_failed')); return; }
             selectedAvatarKey = res.data.avatar_key || null;
+            serverDisplayName = name;
             document.querySelectorAll('.hs-name-text, .hud-user-name').forEach(function(el){
                 el.textContent = name; el.title = name;
             });
             document.querySelectorAll('#zone-display-name').forEach(function(el){ el.textContent = name; });
             document.querySelectorAll('.landing-player-name').forEach(function(el){ el.textContent = name; });
             refreshHumanAvatars(res.data);
-            if (res.data.guest_id) localStorage.setItem('chk_guest_id', res.data.guest_id);
-            if (isWelcome) finishWelcome();
-            else close();
+            if (postGame) setPostGame(false);    // saved: the server will not ask again
+            modal.hidden = true;
         })
         .catch(function(){ showError(ChkI18n.err('network')); })
         .finally(function(){ saveBtn.disabled = false; });
     });
 
-    if (isWelcome) {
-        function showWelcome(){
-            open();
-        }
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', showWelcome);
-        } else {
-            showWelcome();
-        }
+    // After the first finished game. Pages that reload at the end of a match
+    // get post_game from the server; pages that end it in place (2v2) send
+    // "chk-match-over" and ask the server.
+    function openPostGame(){ setPostGame(true); open(); }
+    if (postGame) {
+        // Let the final score show first.
+        setTimeout(openPostGame, {{ 1800 if match_over|default(false) else 300 }});
     }
+    document.addEventListener('chk-match-over', function(){
+        if (postGame || !modal.hidden) return;
+        setTimeout(function(){
+            fetch('/api/profile/prompt', {credentials: 'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(d){ if (d.show && modal.hidden) openPostGame(); })
+                .catch(function(){});
+        }, 1800);
+    });
 })();
 </script>

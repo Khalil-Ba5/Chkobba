@@ -86,22 +86,16 @@ class WebTestCase(unittest.TestCase):
 class SecurityTests(WebTestCase):
     def test_public_guest_id_cannot_restore_a_profile(self):
         victim, attacker = Player(), Player()
-        self.assertEqual(attacker.post("/api/session/restore", guest_id=victim.guest_id).status_code, 403)
-        self.assertEqual(attacker.post("/api/session/restore", token=victim.guest_id).status_code, 403)
+        for body in ({"guest_id": victim.guest_id}, {"token": victim.guest_id}):
+            self.assertEqual(attacker.post("/api/identity/migrate", **body).status_code, 403)
         self.assertEqual(attacker.current_guest(), attacker.guest_id)
-
-    def test_signed_token_restores_and_needs_csrf(self):
-        old, new = Player(), Player()
-        token = web._make_restore_token(old.guest_id)
-        self.assertEqual(new.http.post("/api/session/restore", json={"token": token}).status_code, 403)
-        self.assertEqual(new.post("/api/session/restore", token=token).status_code, 200)
-        self.assertEqual(new.current_guest(), old.guest_id)
 
     def test_unsigned_cookie_is_ignored(self):
         victim = Player()
         client = app.test_client()
         client.set_cookie("chk_guest_id", victim.guest_id)
         client.set_cookie("chk_guest_token", victim.guest_id)
+        client.set_cookie("chk_id", victim.guest_id)
         client.get("/lobby")
         with client.session_transaction() as s:
             self.assertNotEqual(s["guest_id"], victim.guest_id)

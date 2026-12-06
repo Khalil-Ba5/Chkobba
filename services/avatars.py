@@ -11,18 +11,34 @@ _BOT_AVATAR_FILES: dict[str, str] = {
     "sidi daoued": "sidi daoued.png",
 }
 
-# Human avatar key → filename
+# Human avatar key → filename (under ui/static/avatar/). Neutral pictures
+# first: a new guest gets the first one. The neutral ones are placeholders
+# (SVG) until the final images replace them; keep the keys when they do.
 PLAYER_AVATAR_FILES: dict[str, str] = {
+    "diamond": "neutral/diamond.svg",    # gold ♦
+    "jasmine": "neutral/jasmine.svg",
+    "tea": "neutral/tea.svg",            # tea glass with mint
+    "door": "neutral/door.svg",          # Sidi Bou Said door
+    "olive": "neutral/olive.svg",
+    "boat": "neutral/boat.svg",          # fishing boat (flouka)
     "male": "male.webp",
     "female": "wom.jpg",
 }
 
-PLAYER_AVATAR_LABELS: dict[str, str] = {
-    "male": "Male",
-    "female": "Female",
-}
+PLAYER_AVATAR_LABELS: dict[str, str] = {k: k.title() for k in PLAYER_AVATAR_FILES}
 
-DEFAULT_PLAYER_AVATAR_KEY = "male"
+# Grammatical gender stored with the player's choice of picture (for
+# translations later): only the two portraits say anything about it.
+AVATAR_GENDER: dict[str, str] = {"male": "male", "female": "female"}
+GENDERS = ("male", "female", "neutral")
+
+DEFAULT_PLAYER_AVATAR_KEY = "diamond"
+
+
+def avatar_gender(key: str | None) -> str:
+    """male / female / neutral for an avatar key (neutral for anything else)."""
+    return AVATAR_GENDER.get(key or "", "neutral")
+
 
 _STATIC_AVATAR_DIR = Path(__file__).resolve().parent.parent / "ui" / "static" / "avatar"
 

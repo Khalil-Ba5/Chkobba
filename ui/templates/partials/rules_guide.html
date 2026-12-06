@@ -1,0 +1,16 @@
+{# The short "How to play" guide: the in-game side panel and the home page's
+   rules dialog both show it. #}
+{% macro rules_guide() %}
+            <p class="qc-note">{{ _('guide.points_intro') }}</p>
+            <ul class="qc-points">
+                {# _html texts may hold <b> only (trusted locale files) #}
+                <li>{{ _('guide.point_karta_html')|safe }}</li>
+                <li>{{ _('guide.point_dinari_html')|safe }}</li>
+                <li>{{ _('guide.point_haya_html')|safe }}</li>
+                <li>{{ _('guide.point_bermila_html')|safe }}</li>
+                <li>{{ _('guide.point_chkobba_html')|safe }}</li>
+            </ul>
+            <h3 class="qc-sub">{{ _('guide.taking_title') }}</h3>
+            <p class="qc-note">{{ _('guide.taking_body') }}</p>
+            <p class="qc-note">{{ _('guide.values_html')|safe }}</p>
+{% endmacro %}
