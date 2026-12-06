@@ -26,7 +26,7 @@
     <script src="{{ static_url('js/side-panels.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
 </head>
-<body class="{% if not show_start_screen %}session-game table-3d{% endif %}">
+<body class="{% if not show_start_screen %}session-game table-3d{% endif %}" data-music="{{ 'menu' if show_start_screen else 'game' }}">
 {% from 'partials/icons.html' import icon %}
 
 {% from 'partials/player_avatar.html' import player_avatar %}
@@ -2816,110 +2816,18 @@ document.addEventListener('DOMContentLoaded', function(){
 })();
 </script>
 
-<!-- ════ Background ambient sound ════ -->
+<!-- ════ Sound button, volume and commentary (music: static/js/music.js) ════ -->
 <script>
 (function(){
     'use strict';
+    // Mute and volume are the player's saved audio settings (static/js/audio.js);
+    // the background music and the card sounds both follow them.
+    var enabled = !window.ChkAudio.isMuted();
 
-    // ── Configuration ────────────────────────────────────────────────
-    // vol = desired volume at default slider (0.18)
-    var DEFAULT_VOL    = 0.18;
-    var LOOP_MAX       = 0.35;
-    var FX_MAX         = 0.45;
-
-    var U = window.CHK_SOUND_URLS || {};
-    var SOUNDS = [
-        { src: U.bg_cafe,  vol: 0.028, loop: true },
-        { src: U.bg_oud,   vol: 0.20, loop: true },
-    ];
-    var FX = [
-        { src: U.bg_shisha, vol: 0.25, minGap: 15000, maxGap: 30000 },
-        { src: U.bg_tea,    vol: 0.30, minGap: 40000, maxGap: 60000 },
-    ];
-
-    // ── State ────────────────────────────────────────────────────────
-    var audios     = [];   // loop Audio elements
-    var fxAudios   = [];   // one-shot Audio elements
-    var timers     = [];   // all active setTimeout ids
-    // Mute and volume are the player's saved audio settings (static/js/audio.js).
-    var enabled    = !window.ChkAudio.isMuted();
-    var initialized = false;
-
-    // ── Init ─────────────────────────────────────────────────────────
-    function initAudio(){
-        if(initialized) return;
-        initialized = true;
-        SOUNDS.forEach(function(s){
-            if(!s.src) return;
-            var a = new Audio(s.src);
-            a.loop    = true;
-            window.ChkAudio.setElementVolume(a, s.vol);
-            a.onerror = function(){
-                setTimeout(function(){ if(enabled) a.play().catch(function(){}); }, 2000);
-            };
-            audios.push(a);
-        });
-        // Resume loops when page becomes visible again (browser suspends audio on tab switch)
-        document.addEventListener('visibilitychange', function(){
-            if(!document.hidden && enabled){
-                audios.forEach(function(a){ a.play().catch(function(){}); });
-            }
-        });
-        FX.forEach(function(s){
-            if(!s.src) return;
-            var a = new Audio(s.src);
-            window.ChkAudio.setElementVolume(a, s.vol);
-            a.onerror  = function(){ this._broken = true; };
-            a._minGap  = s.minGap;
-            a._maxGap  = s.maxGap;
-            fxAudios.push(a);
-        });
+    function updateSoundIcon(){
+        var btn = document.getElementById('sound-btn');
+        if(btn) btn.classList.toggle('is-muted', !enabled);
     }
-
-    // ── Play / stop ──────────────────────────────────────────────────
-    var _heartbeat = null;
-    function startAll(){
-        initAudio();
-        audios.forEach(function(a){ a.play().catch(function(){}); });
-        fxAudios.forEach(function(a){ scheduleFx(a); });
-        // Periodic health check: restart paused loops (catch tab-suspend edge cases)
-        clearInterval(_heartbeat);
-        _heartbeat = setInterval(function(){
-            if(!enabled) return;
-            audios.forEach(function(a){
-                if(a.ended || a.paused) a.play().catch(function(){});
-            });
-        }, 5000);
-    }
-
-    function stopAll(){
-        audios.forEach(function(a){ a.pause(); });
-        timers.forEach(function(t){ clearTimeout(t); });
-        timers = [];
-        clearInterval(_heartbeat);
-        _heartbeat = null;
-    }
-
-    // ── Occasional FX scheduler ──────────────────────────────────────
-    function scheduleFx(a){
-        if(!enabled) return;
-        var delay = a._minGap + Math.random() * (a._maxGap - a._minGap);
-        var t = setTimeout(function(){
-            // Health check: restart loops if they stalled
-            if(enabled) audios.forEach(function(la){ if(la.ended||la.paused) la.play().catch(function(){}); });
-            if(enabled && a && !a._broken){
-                a.currentTime = 0;
-                a.play().catch(function(){});
-            }
-            // Re-schedule this FX
-            var idx = timers.indexOf(t);
-            if(idx !== -1) timers.splice(idx, 1);
-            scheduleFx(a);
-        }, delay);
-        timers.push(t);
-    }
-
-    // ── Toggle ───────────────────────────────────────────────────────
     function setEnabled(on){
         enabled = on;
         window.ChkAudio.setMuted(!on);
@@ -2927,29 +2835,9 @@ document.addEventListener('DOMContentLoaded', function(){
         if(btn) btn.title = t(on ? 'sound.ambient_mute' : 'sound.ambient_enable');
         var slider = document.getElementById('sound-slider');
         if(slider) slider.disabled = !on;
-        if(on){ startAll(); } else { stopAll(); }
         updateSoundIcon();
     }
 
-    // ── Volume ───────────────────────────────────────────────────────
-    // v is the player's volume (0..1, 0.8 by default); ambience sits well under it.
-    function setVolume(v){
-        v = v * DEFAULT_VOL / 0.8;
-        // Scale each sound relative to its desired default volume
-        audios.forEach(function(a, i){
-            window.ChkAudio.setElementVolume(a, Math.min(v / DEFAULT_VOL * SOUNDS[i].vol, LOOP_MAX));
-        });
-        fxAudios.forEach(function(a, i){
-            window.ChkAudio.setElementVolume(a, Math.min(v / DEFAULT_VOL * FX[i].vol, FX_MAX));
-        });
-    }
-
-    function updateSoundIcon(){
-        var btn = document.getElementById('sound-btn');
-        if(btn) btn.classList.toggle('is-muted', !enabled);
-    }
-
-    // ── Wire UI ──────────────────────────────────────────────────────
     document.addEventListener('DOMContentLoaded', function(){
         var btn      = document.getElementById('sound-btn');
         var slider   = document.getElementById('sound-slider');
@@ -2965,10 +2853,8 @@ document.addEventListener('DOMContentLoaded', function(){
         if(slider){
             slider.disabled = !enabled;
             slider.value = window.ChkAudio.settings().volume;
-            setVolume(parseFloat(slider.value));
             slider.addEventListener('input', function(){
                 window.ChkAudio.setVolume(parseFloat(this.value));
-                setVolume(parseFloat(this.value));
             });
         }
         if(toastBtn){
@@ -2982,20 +2868,6 @@ document.addEventListener('DOMContentLoaded', function(){
                 toastBtn.style.opacity = toastsOn ? '1' : '.35';
                 toastBtn.title = t(toastsOn ? 'sound.commentary_on' : 'sound.commentary_off');
             });
-        }
-
-        // ── Autoplay: start on load, retry on first user gesture ──
-        if(enabled){
-            startAll();
-            var retryOnInteraction = function(){
-                document.removeEventListener('click', retryOnInteraction);
-                document.removeEventListener('touchstart', retryOnInteraction);
-                document.removeEventListener('keydown', retryOnInteraction);
-                audios.forEach(function(a){ if(a.paused) a.play().catch(function(){}); });
-            };
-            document.addEventListener('click', retryOnInteraction);
-            document.addEventListener('touchstart', retryOnInteraction);
-            document.addEventListener('keydown', retryOnInteraction);
         }
     });
 })();

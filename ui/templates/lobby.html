@@ -13,8 +13,10 @@
     <link rel="stylesheet" href="{{ static_url('style.css') }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
+    {% include 'partials/sound_urls.html' %}
 </head>
-<body class="lobby-page">
+<body class="lobby-page" data-music="menu">
+{% from 'partials/icons.html' import icon %}
 {% from 'partials/player_avatar.html' import player_avatar %}
 
 <!-- ════════════════ HUD ════════════════ -->
@@ -23,6 +25,7 @@
     <div class="hud-spacer"></div>
     <nav class="hud-nav">
         <span class="conn-dot" title="{{ _('connection.status') }}" aria-hidden="true"></span>
+        <button class="hud-icon-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
         <a href="{{ url_for('lobby') }}" class="hud-btn active">{{ _('nav.lobby') }}</a>
         {% include 'partials/hud_user_menu.html' %}
     </nav>

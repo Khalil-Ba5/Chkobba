@@ -52,6 +52,15 @@
     var pr = c.resume();
     if (pr && pr.then) pr.then(reapply, function () {});
   }
+  // Run cb once Web Audio can carry the volume (at once where there is none).
+  // On iPhones this keeps a loop from playing at full level before the gain
+  // node exists. Call it from a tap or click so the context may start.
+  function whenReady(cb) {
+    var c = audioCtx();
+    if (!c || c.state === 'running' || !c.resume) { cb(); return; }
+    var pr = c.resume();
+    if (pr && pr.then) pr.then(function () { reapply(); cb(); }, function () {});
+  }
   function reapply() {
     if (!ctx || ctx.state !== 'running') return;
     tracked.forEach(function (a) { setElementVolume(a, a._wantVol); });
@@ -185,7 +194,7 @@
     isMuted: function () { return load().muted; },
     setMuted: setMuted, toggleMuted: function () { setMuted(!load().muted); return prefs.muted; },
     setVolume: setVolume, SOUNDS: Object.keys(SOUNDS),
-    setElementVolume: setElementVolume
+    setElementVolume: setElementVolume, whenReady: whenReady
   };
 
   // Old helper names used by the pages and the animation module.

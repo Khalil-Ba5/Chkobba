@@ -17,7 +17,7 @@
     <script src="{{ static_url('js/side-panels.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
 </head>
-<body class="session-game table-3d">
+<body class="session-game table-3d" data-music="{{ 'game' if team_view.active else 'menu' }}">
 {% from 'partials/icons.html' import icon %}
 {% from 'partials/player_avatar.html' import player_avatar %}
 
