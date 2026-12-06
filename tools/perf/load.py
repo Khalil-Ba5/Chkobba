@@ -142,7 +142,20 @@ def server_pid(srv):
 
 
 def main():
-    srv = H.Server(PORT).start()
+    srv = H.Server(PORT)
+    if os.environ.get("PROFILE_SECS"):
+        # Same server, started under cProfile (prof_server.py).
+        import subprocess
+        here = os.path.dirname(os.path.abspath(__file__))
+        srv.p = subprocess.Popen([os.path.join(H.PROJECT, "venv", "Scripts", "python.exe"), "-W", "ignore",
+                                  os.path.join(here, "prof_server.py"), os.environ["PROFILE_SECS"],
+                                  os.path.join(here, "out", f"server_{LABEL}.prof")],
+                                 env=srv.env, stdout=open(srv.log, "a"), stderr=subprocess.STDOUT)
+        for _ in range(120):
+            try: urllib.request.urlopen(f"{BASE}/lobby", timeout=2); break
+            except Exception: time.sleep(0.25)
+    else:
+        srv.start()
     pid = server_pid(srv)
     cpu0, mem0 = proc_stats(pid)
     try:

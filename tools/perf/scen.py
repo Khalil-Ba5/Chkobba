@@ -38,7 +38,7 @@ return {mine:!!s.human_is_current,hand:(s.human_hand||[]).length,opp:s.bot_hand_
  table:(s.table_slots||[]).filter(x=>x&&x.card).map(x=>x.card).sort().join(','),
  scores:JSON.stringify(s.match_scores||null),moves:-((s.human_hand||[]).length+(s.bot_hand_count||0)),
  fly:document.querySelectorAll('.card-in-flight,.opp-reveal-card').length,
- check:(window.ChkAnim.checkDom()||[]),mm:window.ChkAnim.mismatches.slice(-3),
+ check:((window.ChkAnim.checkDom&&window.ChkAnim.checkDom())||[]),mm:(window.ChkAnim.mismatches||[]).slice(-3),
  ro:!!s.round_over,mo:!!s.match_over,connected:!!(window.Game.socket&&window.Game.socket.connected),
  banner:!!document.querySelector('#conn-banner.show'),gone:!!document.getElementById('session-gone'),
  moved:!!document.querySelector('#session-moved.show'),replaced:vis('replaced-overlay'),

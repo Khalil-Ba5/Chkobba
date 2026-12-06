@@ -25,9 +25,10 @@ PROBE = r"""(function(){
     });
   }
   hook();
+  (function obs(){ if(!document.documentElement) return setTimeout(obs, 10);
   new MutationObserver(function(ms){ ms.forEach(function(m){ m.addedNodes.forEach(function(n){
     if(n.nodeType===1 && n.classList && n.classList.contains('opp-reveal-card')) L.seen.push([Date.now(), (n.textContent||'').trim()]);
-  });});}).observe(document.documentElement, {childList:true, subtree:true});
+  });});}).observe(document.documentElement, {childList:true, subtree:true}); })();
 })();"""
 
 STEP = r"""(()=>{const vis=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).display!=='none';
@@ -76,6 +77,16 @@ def run(base, label):
     return res
 
 
+def run_retry(base, label):
+    for attempt in (1, 2):
+        try:
+            return run(base, label)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            H.cleanup(); H.PROCS.clear()
+            if attempt == 2: return {"error": str(e)[:200]}
+
+
 def main():
     out = {}
     remote = [s for s in SCEN if s.startswith("remote:")]
@@ -83,14 +94,14 @@ def main():
     try:
         for s in SCEN:
             if s == "local":
-                out[s] = run(f"http://127.0.0.1:{PORT}", s)
+                out[s] = run_retry(f"http://127.0.0.1:{PORT}", s)
             elif s.startswith("rtt"):
                 lat = 100 if s == "rtt100" else 300
                 loss = 0.02 if "loss" in s else 0.0
                 pp = H.free_port(); H.Proxy(pp, PORT, lat_ms=lat, jitter_ms=lat // 10, loss=loss)
-                out[s] = run(f"http://127.0.0.1:{pp}", s)
+                out[s] = run_retry(f"http://127.0.0.1:{pp}", s)
             elif s.startswith("remote:"):
-                out[s] = run(s[len("remote:"):], s)
+                out[s] = run_retry(s[len("remote:"):], s)
             json.dump(out, open(os.path.join(OUT, f"lat_{LABEL}.json"), "w", encoding="utf-8"), indent=1)
     finally:
         H.cleanup()

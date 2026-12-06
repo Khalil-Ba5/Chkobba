@@ -1048,6 +1048,9 @@
         if (botPendingCard) botPendingCard.style.visibility = 'hidden';
 
         seq.forEach(function (item) { item.el.style.visibility = 'hidden'; });
+        // A full deal (table + both hands, 10 cards) steps a little faster so
+        // input is back within 1.5 s; a 6-card hand deal keeps the usual step.
+        var step = seq.length > 7 ? animMs(70) : DEAL_STEP_MS;
 
         seq.forEach(function (item, idx) {
           var clone = null, landed = false;
@@ -1091,10 +1094,10 @@
               if (!item.el.classList.contains('card-back')) _landingFlip(item.el);
               else _reveal(item.el);
             }, DEAL_FLY_MS + 40);
-          }, idx * DEAL_STEP_MS);
+          }, idx * step);
         });
         // + landing-flip allowance so onDone fires after the last card settles
-        var lastEnd = seq.length ? (seq.length - 1) * DEAL_STEP_MS + DEAL_FLY_MS + animMs(240) + 100 : 0;
+        var lastEnd = seq.length ? (seq.length - 1) * step + DEAL_FLY_MS + animMs(240) + 40 : 0;
         setTimeout(function () {
           if (onDone) onDone();
         }, lastEnd);
