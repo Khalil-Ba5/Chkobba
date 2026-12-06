@@ -31,8 +31,8 @@
   /* A card played to the table, and the others making room for it. */
   var PLAY_MS = animMs(380);
   var SHIFT_MS = animMs(260);
-  /* Deals go in rounds: every player gets their 1st card together, 0.3 s
-     later their 2nd, then their 3rd (the table too, at the opening deal). */
+  /* Deals go one card at a time, 0.3 s apart, in the real dealing order
+     (see _dealOrder), so each player sees their cards arrive one by one. */
   var DEAL_FLY_MS = animMs(320);
   var DEAL_STEP_MS = animMs(300);
   var CAPTURE_SYNC_PAD_MS = 80;             // sync buffer, not motion
@@ -1019,7 +1019,48 @@
     }, delayMs || 0);
   }
 
-  // Deal animation: in rounds, every zone gets its next card together.
+  /* The order a 1v1 deal follows (the real dealing order, one card at a time):
+     - opening deal, cutter KEEPS the cut card: it is already in the cutter's
+       hand; 2 more to the cutter, 3 to the opponent, 4 to the table;
+     - opening deal, cut card ON THE TABLE: it lies face up; 3 more to the
+       table, 3 to the cutter, 3 to the opponent;
+     - new hands mid-round: 3 to the player who plays first, then 3 to the other.
+     st.opening_deal = {cutter_is_me, keep, cut_card} comes from the server.
+     Returns {seq: [{el, isBot, isPending}], shown: el already in place}. */
+  function _dealOrder(st, includeTableCards, humanCards, botCards, botPending, tableCards) {
+    var me = humanCards.map(function (el) { return { el: el, isBot: false }; });
+    var opp = botCards.map(function (el) { return { el: el, isBot: true }; });
+    // The opponent's card already on its way to the table is dealt last, then hidden.
+    if (botPending) opp.push({ el: botPending, isBot: true, isPending: true });
+    var table = tableCards.map(function (el) { return { el: el, isBot: false }; });
+    var od = includeTableCards && st ? st.opening_deal : null;
+    if (!includeTableCards) {
+      var meFirst = !!(st && st.human_is_current && !st.has_pending_bot);
+      return { seq: meFirst ? me.concat(opp) : opp.concat(me), shown: null };
+    }
+    if (!od) return { seq: table.concat(me, opp), shown: null };   // older server: no cut info
+    var cutter = od.cutter_is_me ? me : opp, other = od.cutter_is_me ? opp : me;
+    var shown = null;
+    if (od.keep) {
+      // The cut card stays in the cutter's hand: shown from the start.
+      var at = 0;
+      if (od.cutter_is_me) {
+        for (var i = 0; i < cutter.length; i++) {
+          if (cutter[i].el.dataset && cutter[i].el.dataset.cardStr === od.cut_card) { at = i; break; }
+        }
+      }
+      shown = cutter.length ? cutter.splice(at, 1)[0].el : null;
+      return { seq: cutter.concat(other, table), shown: shown };
+    }
+    var ti = 0;
+    for (var j = 0; j < table.length; j++) {
+      if (table[j].el.dataset && table[j].el.dataset.cardStr === od.cut_card) { ti = j; break; }
+    }
+    shown = table.length ? table.splice(ti, 1)[0].el : null;
+    return { seq: table.concat(cutter, other), shown: shown };
+  }
+
+  // Deal animation: one card at a time (DEAL_STEP_MS apart) in dealing order.
   function animateDeal(st, onDone, includeTableCards) {
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
@@ -1029,18 +1070,11 @@
         var botCards = Array.from(document.querySelectorAll('#bot-cards .card:not(.bot-capture-card)'));
         var humanCards = Array.from(document.querySelectorAll('#hand-cards .card'));
         var botPendingCard = document.querySelector('#bot-cards .bot-capture-card');
-
-        // item.round: the beat it leaves on; one card per zone per beat.
-        var seq = [];
         var tableCards = includeTableCards
           ? Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)')) : [];
-        var maxLen = Math.max(botCards.length, humanCards.length, tableCards.length);
-        for (var i = 0; i < maxLen; i++) {
-          if (tableCards[i]) seq.push({ el: tableCards[i], isBot: false, round: i });
-          if (botCards[i]) seq.push({ el: botCards[i], isBot: true, round: i });
-          if (humanCards[i]) seq.push({ el: humanCards[i], isBot: false, round: i });
-        }
-        if (botPendingCard) seq.push({ el: botPendingCard, isBot: true, isPending: true, round: maxLen });
+
+        var order = _dealOrder(st, includeTableCards, humanCards, botCards, botPendingCard, tableCards);
+        var seq = order.seq;
         if (!seq.length) {
           document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty), #hand-cards .hand-card, #bot-cards .card:not(.bot-capture-card)').forEach(function (c) { c.style.visibility = ''; });
           if (onDone) onDone();
@@ -1050,6 +1084,9 @@
 
         seq.forEach(function (item) { item.el.style.visibility = 'hidden'; });
         var step = DEAL_STEP_MS;
+        // The cut card is seen alone for one beat before the deal starts.
+        var lead = 0;
+        if (order.shown) { order.shown.style.visibility = 'visible'; lead = step; }
 
         seq.forEach(function (item, idx) {
           var clone = null, landed = false;
@@ -1093,70 +1130,15 @@
               if (!item.el.classList.contains('card-back')) _landingFlip(item.el);
               else _reveal(item.el);
             }, DEAL_FLY_MS + 40);
-          }, item.round * step);
+          }, lead + idx * step);
         });
         // + landing-flip allowance so onDone fires after the last card settles
-        var lastRound = seq.reduce(function (m, it) { return Math.max(m, it.round); }, 0);
-        var lastEnd = seq.length ? lastRound * step + DEAL_FLY_MS + animMs(240) + 40 : 0;
+        var lastEnd = lead + (seq.length - 1) * step + DEAL_FLY_MS + animMs(240) + 40;
         setTimeout(function () {
           if (onDone) onDone();
         }, lastEnd);
       });
     });
-  }
-
-  /* Opening deal after the cut, the same in every mode.
-     keep_cutter: cut card already in hand, 2 more to hand, 3 to the opponent, 4 to the table.
-     discard_cutter: cut card face up on the table, 3 more to the table, 3 to hand, 3 to the opponent.
-     *cutStr* is the cut card (which table card appears first). */
-  function animateOpeningDeal(kind, cutStr, onDone){
-      if (window.playCardDealStartSound) window.playCardDealStartSound(); else _sfx('dealing_middle', 0.25);
-      var DUR = DEAL_FLY_MS;
-      var STAG = DEAL_STEP_MS;
-      var GAP = dealMs(90);    // a short pause after the cut, before the first beat
-      var humanCards = Array.from(document.querySelectorAll('#hand-cards .hand-card'));
-      var botCards = Array.from(document.querySelectorAll('#bot-cards .card:not(.bot-capture-card)'));
-      var tableCards = Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
-      function hideAll(els){ els.forEach(function(e){ if(e) e.style.visibility = 'hidden'; }); }
-      function showEl(e){ if(e) e.style.visibility = 'visible'; }
-      var lastEnd = 0;
-      function plan(el, startT, opts){
-          flyFromDeckToEl(el, startT, opts);
-          lastEnd = Math.max(lastEnd, startT + DUR + 80);
-      }
-      // In rounds: on each beat every zone gets its next card together.
-      function rounds(groups){
-          groups.forEach(function(g){
-              g.els.forEach(function(el, r){ if(el) plan(el, GAP + r * STAG, {rot: g.rot(r), dur: DUR}); });
-          });
-      }
-      if(kind === 'keep_cutter'){
-          // The cut card is already in your hand: 2 more for you, 3 for the opponent, 4 on the table.
-          hideAll(humanCards.concat(botCards).concat(tableCards));
-          showEl(humanCards[0]);
-          lastEnd = GAP + 120;
-          rounds([
-              { els: humanCards.slice(1), rot: function(){ return 8; } },
-              { els: botCards.slice(0, 3), rot: function(){ return -8; } },
-              { els: tableCards, rot: function(r){ return r % 2 ? 6 : -6; } }
-          ]);
-      } else if(kind === 'discard_cutter'){
-          hideAll(humanCards.concat(botCards).concat(tableCards));
-          var cutT = null;
-          for(var ci = 0; ci < tableCards.length; ci++){
-              if(tableCards[ci] && cutStr && tableCards[ci].dataset.cardStr === cutStr){ cutT = tableCards[ci]; break; }
-          }
-          if(cutT) showEl(cutT);
-          else if(tableCards[0]){ showEl(tableCards[0]); cutT = tableCards[0]; }
-          lastEnd = GAP + 120;
-          rounds([
-              { els: tableCards.filter(function(c){ return c !== cutT; }), rot: function(r){ return r % 2 ? 5 : -5; } },
-              { els: humanCards, rot: function(){ return 8; } },
-              { els: botCards, rot: function(){ return -8; } }
-          ]);
-      }
-      if(lastEnd <= 0 && onDone) onDone();
-      else if(onDone) setTimeout(onDone, lastEnd);
   }
 
   /* Deal to a list of cards from the deck.
@@ -1518,6 +1500,6 @@
     getDeckFlyOrigin: getDeckFlyOrigin, pileFlyDurationMs: pileFlyDurationMs,
     flyToPile: flyToPile, animateRoundEndSweep: animateRoundEndSweep,
     flyFromDeckToEl: flyFromDeckToEl, animateDeal: animateDeal, drawCards: drawCards,
-    animateOpeningDeal: animateOpeningDeal, dealItems: dealItems
+    dealItems: dealItems
   };
 })();

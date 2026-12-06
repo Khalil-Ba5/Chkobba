@@ -65,11 +65,11 @@ TURN_GRACE_SECONDS = 2
 # next turn's deadline starts this much later (the page holds the bar full).
 CHKOBBA_PAUSE_SECONDS = 1.8
 HAYA_PAUSE_SECONDS = 1.0
-# Deals go in beats 0.3 s apart (about 1.2 s for a hand, 1.5 s for the opening
-# deal): the first turn after a deal starts this much later, on top of the
-# grace, so the clock does not run while cards fly.
-HAND_DEAL_PAUSE_SECONDS = 0.3      # 3 cards each
-OPENING_DEAL_PAUSE_SECONDS = 0.6   # both hands and the table
+# Deals go one card at a time, 0.3 s apart (about 2.1 s for new hands, 3.3 s
+# for the opening deal): the first turn after a deal starts this much later,
+# on top of the grace, so the clock does not run while cards fly.
+HAND_DEAL_PAUSE_SECONDS = 0.5      # 3 cards each
+OPENING_DEAL_PAUSE_SECONDS = 1.5   # both hands and the table
 # After a 1v1 round the score page waits until both players press "Next round".
 # Each page presses it by itself NEXT_ROUND_WAIT_SECONDS after showing the
 # scores (the button counts down); the server starts the round anyway after
@@ -1081,6 +1081,9 @@ class GameManager:
         self.table_slots: list[Card | None] = []
         # Opening cut: index into state.deck for the cut card (pre-deal)
         self.opening_cut_index: int | None = None
+        # The last opening cut: {"cutter": seat, "keep": bool, "card": "7♦"}.
+        # Pages use it to deal in the real order (see _dealOrder in chkobba-anim.js).
+        self.opening_deal: dict | None = None
 
         # Player IDs — may be flipped by replace_with_bot() for seat-1-replaced games
         self.human_id: int = 0
@@ -1212,6 +1215,8 @@ class GameManager:
             )
         except ValueError:
             return False
+        self.opening_deal = {"cutter": cutter, "keep": bool(keep_cut),
+                             "card": card_to_str(self.state.deck[k])}
         self.state = new_state
         self.opening_cut_index = None
         self._populate_table_slots_from_cards(new_state.table_cards)
@@ -1364,6 +1369,7 @@ class GameManager:
             "bot_id": self.bot_id,
             "bot_replacement_seat": self.bot_replacement_seat,
             "opening_cut_index": self.opening_cut_index,
+            "opening_deal": self.opening_deal,
             "state": state_dict,
         }
 
@@ -1486,6 +1492,15 @@ class GameManager:
         return {"key": key, "seat": seat,
                 "deadline": time() + self._celebration_pause() + TURN_SECONDS + TURN_GRACE_SECONDS}
 
+    def _opening_deal_view(self, viewer_seat: int | None) -> dict | None:
+        """How this round's opening deal went, from the viewer's side."""
+        od = self.opening_deal
+        if not od:
+            return None
+        me = self.human_id if viewer_seat is None else viewer_seat
+        return {"cutter_is_me": od.get("cutter") == me, "keep": bool(od.get("keep")),
+                "cut_card": od.get("card")}
+
     def _round_wait_record(self, existing: dict | None) -> dict | None:
         """Between 1v1 rounds: who pressed "Next round", and the server's backstop."""
         if self.mode != "1v1" or self.phase != GamePhase.ROUND_OVER:
@@ -1597,6 +1612,7 @@ class GameManager:
         self.bot_id = data.get("bot_id", 1)
         self.bot_replacement_seat = data.get("bot_replacement_seat", None)
         self.opening_cut_index = data.get("opening_cut_index")
+        self.opening_deal = data.get("opening_deal")
         self.table_slots = [card_from_data(c) if c is not None else None for c in data.get("table_slots", [])]
         if self.state is not None:
             if not self.table_slots:
@@ -2629,6 +2645,7 @@ class GameManager:
             "round_end_sweep": round_end_sweep_view,
             "turn": self.turn_view(viewer_seat, room_blob),
             "round_wait": self.round_wait_view(viewer_seat, room_blob),
+            "opening_deal": self._opening_deal_view(viewer_seat),
         }
         return self._from_seat(view, viewer_seat)
 
