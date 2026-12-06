@@ -378,7 +378,12 @@
     "to_points_other": "to {{count}} points",
     "join": "Join",
     "empty": "No open tables yet.",
-    "empty_sub": "Be the first to create one!"
+    "empty_sub": "Be the first to create one!",
+    "t2_title": "2v2 tables",
+    "t2_open_one": "{{count}} seat open",
+    "t2_open_other": "{{count}} seats open",
+    "t2_join": "Sit down",
+    "t2_empty": "No 2v2 table is waiting."
   },
   "mode": {
     "1v1": "1v1",
@@ -408,8 +413,8 @@
       "bot": "Vs bots"
     },
     "cat_note": {
-      "online": "Against people",
-      "bot": "Solo, bot rooms and 2v2"
+      "online": "Against people, 2v2 included",
+      "bot": "Solo, bot rooms, 2v2 with a bot opponent"
     },
     "played": "Played",
     "won": "Won",
@@ -496,11 +501,10 @@
       "lead": "A real opponent, live.",
       "find": "Find a game",
       "browse": "Browse open tables",
-      "searching": "Searching…"
+      "searching": "Searching…",
+      "lead_2v2": "Four players, two teams, live."
     },
     "table_size": "Table size",
-    "2v2_soon": "2v2, coming soon",
-    "soon": "Soon",
     "friends": {
       "title": "Play with friends",
       "settings": "Room settings",
@@ -516,7 +520,7 @@
     "practice": {
       "title": "Practice vs bots",
       "info_label": "About bot games",
-      "info": "Bot games count in your “Vs bots” stats, never in online stats.",
+      "info": "Bot games count in your “Vs bots” stats. A 2v2 game counts as online only when both opponents are real people.",
       "settings": "Practice settings",
       "lead_1v1": "You against a bot.",
       "lead_2v2": "You and a bot partner vs 2 bots.",

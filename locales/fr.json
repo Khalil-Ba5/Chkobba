@@ -386,7 +386,13 @@
     "to_points_other": "en {{count}} points",
     "join": "Rejoindre",
     "empty": "Aucune table ouverte pour l’instant.",
-    "empty_sub": "Sois le premier à en créer une !"
+    "empty_sub": "Sois le premier à en créer une !",
+    "t2_title": "Tables 2v2",
+    "t2_open_one": "{{count}} place libre",
+    "t2_open_many": "{{count}} places libres",
+    "t2_open_other": "{{count}} places libres",
+    "t2_join": "S’asseoir",
+    "t2_empty": "Aucune table 2v2 n’attend."
   },
   "mode": {
     "1v1": "1v1",
@@ -416,8 +422,8 @@
       "bot": "Contre les bots"
     },
     "cat_note": {
-      "online": "Contre des personnes",
-      "bot": "Solo, tables avec bots et 2v2"
+      "online": "Contre des personnes, 2v2 compris",
+      "bot": "Solo, tables avec bots, 2v2 contre un bot"
     },
     "played": "Jouées",
     "won": "Gagnées",
@@ -505,11 +511,10 @@
       "lead": "Un vrai adversaire, en direct.",
       "find": "Trouver une partie",
       "browse": "Voir les tables ouvertes",
-      "searching": "Recherche…"
+      "searching": "Recherche…",
+      "lead_2v2": "Quatre joueurs, deux équipes, en direct."
     },
     "table_size": "Nombre de joueurs",
-    "2v2_soon": "2v2, bientôt disponible",
-    "soon": "Bientôt",
     "friends": {
       "title": "Jouer entre amis",
       "settings": "Réglages de la table",
@@ -525,7 +530,7 @@
     "practice": {
       "title": "S’entraîner contre des bots",
       "info_label": "À propos des parties contre les bots",
-      "info": "Les parties contre les bots comptent dans tes statistiques « Contre les bots », jamais dans les statistiques en ligne.",
+      "info": "Les parties contre les bots comptent dans tes statistiques « Contre les bots ». Une partie 2v2 ne compte en ligne que si les deux adversaires sont de vraies personnes.",
       "settings": "Réglages de l’entraînement",
       "lead_1v1": "Toi contre un bot.",
       "lead_2v2": "Toi et un bot partenaire contre 2 bots.",

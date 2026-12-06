@@ -4273,17 +4273,6 @@ body:not(.session-game) { overflow-x: hidden; }
 button.seg-btn { background: transparent; border: 0; cursor: pointer; font-family: inherit; gap: var(--space-1); }
 .seg-btn[aria-pressed="true"] { background: var(--color-gold); color: var(--color-on-gold); }
 .seg-btn:focus-visible { outline: 2px solid var(--color-gold-light); outline-offset: 2px; }
-.seg-btn.seg-soon:disabled { cursor: not-allowed; color: var(--color-text-subtle); }
-.soon-badge {
-    padding: 1px 6px;
-    border-radius: var(--radius-pill);
-    background: var(--color-gold-soft);
-    color: var(--color-gold-light);
-    font-size: var(--text-2xs);
-    font-weight: var(--weight-bold);
-    letter-spacing: .04em;
-    text-transform: uppercase;
-}
 .play-steps {
     display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
     font-size: var(--text-sm);
@@ -4799,3 +4788,11 @@ html[lang="ar-TN"] body { line-height: 1.6; }
     .t2-head .team-name { max-width: 6.5rem; }
     .t2-banner { font-size: .78rem; top: .2rem; }
 }
+
+/* Lobby: online 2v2 tables, four dots for the seats (filled = taken). */
+.lobby-t2 { margin-top: var(--space-6); }
+.lobby-t2-title { font-family: var(--font-display, 'Cinzel', serif); font-size: var(--text-lg); color: var(--color-gold); margin: 0 0 var(--space-3); }
+.lobby-t2-empty { padding: var(--space-4); }
+.t2-dots { display: inline-grid; grid-template-columns: repeat(2, 9px); gap: 3px; flex: none; }
+.t2-dots i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--color-gold); }
+.t2-dots i.on { background: var(--color-gold); }

@@ -3601,7 +3601,8 @@ def lobby():
     return render_template(
         "lobby.html",
         **_merge_template_ctx(
-            {"open_rooms": open_rooms, "friends": _friends_list_for_session()},
+            {"open_rooms": open_rooms, "friends": _friends_list_for_session(),
+             "t2_tables": ui.team_online.open_tables()},
             profile,
         ),
     )
