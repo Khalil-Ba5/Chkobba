@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+import hashlib
 import os
 import re
 from pathlib import Path
@@ -71,15 +72,31 @@ def resources(lang: str) -> dict:
     return _load(lang)[1]
 
 
+_version_cache: tuple[tuple, str] | None = None
+
+
 def version() -> str:
-    """Changes whenever a locale file changes (cache-busting for the browser)."""
+    """A hash of the locale files: the bundle URL changes exactly when a text
+    does, so browsers may keep it for a year."""
+    global _version_cache
     stamps = []
     for lang in LOCALES:
         try:
-            stamps.append(str(int(os.path.getmtime(LOCALES_DIR / f"{lang}.json"))))
+            st = os.stat(LOCALES_DIR / f"{lang}.json")
+            stamps.append((lang, st.st_mtime, st.st_size))
         except OSError:
-            stamps.append("0")
-    return "-".join(stamps)
+            stamps.append((lang, 0, 0))
+    key = tuple(stamps)
+    if _version_cache and _version_cache[0] == key:
+        return _version_cache[1]
+    h = hashlib.sha1()
+    for lang in LOCALES:
+        try:
+            h.update(lang.encode()); h.update((LOCALES_DIR / f"{lang}.json").read_bytes())
+        except OSError:
+            pass
+    _version_cache = (key, h.hexdigest()[:12])
+    return _version_cache[1]
 
 
 def normalize(lang: str | None) -> str | None:

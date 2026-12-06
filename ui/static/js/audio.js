@@ -35,7 +35,7 @@
   var DEFAULTS = { volume: 0.8, muted: false };
 
   var urls = window.CHK_SOUND_URLS || {};
-  var pools = {}, lastAt = {}, voiceNow = null, prefs = null;
+  var pools = {}, loaded = {}, lastAt = {}, voiceNow = null, prefs = null;
 
   /* Volume that works on iPhones too. Safari on iOS ignores audio.volume
      (every element plays at full level), but it obeys a Web Audio gain node.
@@ -142,14 +142,47 @@
     if (pools[name]) return pools[name];
     var u = urlFor(name);
     if (!u) return null;
-    var first = new Audio(u);
+    var first = new Audio();
     first.preload = 'auto';
     first.onerror = function () { this._broken = true; };
     pools[name] = [first];
+    // The whole file in one request, which the browser keeps (versioned URL,
+    // cached a year). Given the URL, a media element asks for byte ranges and
+    // a half-loaded file is fetched again on every page.
+    // loaded[name]: settles once the sound can play (or failed), for ready().
+    if (window.fetch && window.URL && URL.createObjectURL) {
+      loaded[name] = fetch(u).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+        .then(function (b) {
+          var src = URL.createObjectURL(b);
+          pools[name].forEach(function (a) { a.src = src; });
+          return canPlay(first);
+        })
+        .catch(function () { pools[name].forEach(function (a) { if (!a.getAttribute('src')) a.src = u; }); });
+    } else {
+      first.src = u;
+      loaded[name] = canPlay(first);
+    }
     return pools[name];
   }
 
   function preload() { Object.keys(SOUNDS).forEach(pool); }
+
+  // Resolves when the element has enough data to start at once (or gives up).
+  function canPlay(a) {
+    return new Promise(function (done) {
+      if (a.readyState >= 3) return done();
+      var t = setTimeout(done, 3000);
+      function ok() { clearTimeout(t); a.removeEventListener('canplaythrough', ok); a.removeEventListener('error', ok); done(); }
+      a.addEventListener('canplaythrough', ok);
+      a.addEventListener('error', ok);
+    });
+  }
+
+  // Every sound loaded and ready to start (ChkAnim.prepare waits for it).
+  function soundsReady() {
+    preload();
+    return Promise.all(Object.keys(loaded).map(function (k) { return loaded[k]; }));
+  }
 
   function play(name, volScale) {
     var s = SOUNDS[name];
@@ -203,7 +236,7 @@
   function setVolume(v) { load(); prefs.volume = Math.max(0, Math.min(1, Number(v) || 0)); save(); }
 
   window.ChkAudio = {
-    play: play, preload: preload, settings: settings,
+    play: play, preload: preload, ready: soundsReady, settings: settings,
     isMuted: function () { return load().muted; },
     setMuted: setMuted, toggleMuted: function () { setMuted(!load().muted); return prefs.muted; },
     setVolume: setVolume, SOUNDS: Object.keys(SOUNDS),

@@ -34,7 +34,7 @@ html { height: 100%; }
     --card-back-w: 78px; --card-back-h: 110px;
     /* Wood table photo — Unsplash (Zoshua Colah), Unsplash License.
        Self-hosted so the table never depends on a third-party CDN. */
-    --wood-texture: url('/static/img/wood-table.jpg');
+    --wood-texture: url('/static/img/wood-table.webp');
 }
 
 /* Shorter windows scale the whole card system down so the fixed near-square

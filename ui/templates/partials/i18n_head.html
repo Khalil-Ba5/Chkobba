@@ -2,6 +2,8 @@
 <script src="{{ static_url('js/vendor/i18next.min.js') }}"></script>
 <script src="{{ url_for('i18n_bundle', lang=lang, v=i18n_version) }}"></script>
 <script src="{{ static_url('js/i18n.js') }}"></script>
+{# Versioned URLs that scripts build from parts (picture cards). #}
+<script>window.CHK_ASSET_URLS={{ asset_urls()|tojson }};</script>
 {% if lang == 'ar-TN' %}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
