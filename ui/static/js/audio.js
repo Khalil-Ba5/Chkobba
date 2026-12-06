@@ -22,14 +22,65 @@
     deal_start:    { vol: 0.25, gap: 400 },
     // Chkobba and 7aya land with the same heavy thud (its file opens with
     // 0.33 s of silence and rings for 3 s: start on the hit, fade the tail).
-    chkobba:       { vol: 0.60, gap: 800, file: 'thud', start: 0.32, fadeAt: 1200, fadeMs: 800 },
-    haya:          { vol: 0.60, gap: 600, file: 'thud', start: 0.32, fadeAt: 1200, fadeMs: 800 }
+    // The file is mastered about 22 dB louder than the card sounds, so its
+    // base volume is low: it still stands out, without hurting on a phone.
+    chkobba:       { vol: 0.12, gap: 800, file: 'thud', start: 0.32, fadeAt: 1200, fadeMs: 800 },
+    haya:          { vol: 0.12, gap: 600, file: 'thud', start: 0.32, fadeAt: 1200, fadeMs: 800 }
   };
   var POOL = 3;            // most copies of one sound playing at once
   var DEFAULTS = { volume: 0.8, muted: false };
 
   var urls = window.CHK_SOUND_URLS || {};
   var pools = {}, lastAt = {}, voiceNow = null, prefs = null;
+
+  /* Volume that works on iPhones too. Safari on iOS ignores audio.volume
+     (every element plays at full level), but it obeys a Web Audio gain node.
+     The audio context can only start on a tap, click or key, so until then an
+     element keeps plain .volume; once the context runs, every element is
+     routed through its own gain node and its volume is applied again. */
+  var ctx = null, tracked = [];
+  function audioCtx() {
+    if (ctx) return ctx;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { ctx = new AC(); } catch (e) { ctx = null; }
+    return ctx;
+  }
+  function unlock() {
+    var c = audioCtx();
+    if (!c || c.state === 'running' || !c.resume) { reapply(); return; }
+    var pr = c.resume();
+    if (pr && pr.then) pr.then(reapply, function () {});
+  }
+  function reapply() {
+    if (!ctx || ctx.state !== 'running') return;
+    tracked.forEach(function (a) { setElementVolume(a, a._wantVol); });
+  }
+  ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, unlock, true);
+  });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && ctx) unlock(); });
+
+  function setElementVolume(a, v) {
+    if (!a) return;
+    v = Math.max(0, Math.min(1, Number(v) || 0));
+    a._wantVol = v;
+    if (tracked.indexOf(a) === -1) tracked.push(a);
+    if (!a._gain && ctx && ctx.state === 'running') {
+      try {
+        var src = ctx.createMediaElementSource(a);
+        var g = ctx.createGain();
+        src.connect(g); g.connect(ctx.destination);
+        a._gain = g;
+      } catch (e) { a._gain = null; }
+    }
+    if (a._gain) {
+      a._gain.gain.value = v;
+      try { a.volume = 1; } catch (e) {}
+    } else {
+      try { a.volume = v; } catch (e) {}
+    }
+  }
 
   function storeKey() {
     var id = '';
@@ -101,7 +152,8 @@
       clearInterval(a._fadeIv);
       a.currentTime = s.start || 0;
       var vol = Math.max(0, Math.min(1, s.vol * (volScale == null ? 1 : volScale) * prefs.volume));
-      a.volume = vol;
+      if (a._gain && ctx && ctx.state !== 'running') unlock();
+      setElementVolume(a, vol);
       var pr = a.play();
       if (pr && pr.catch) pr.catch(function () {});
       if (s.fadeAt) fadeOut(a, vol, s.fadeAt, s.fadeMs || 400);
@@ -120,7 +172,7 @@
         try { a.pause(); } catch (e) {}
         return;
       }
-      a.volume = vol * (1 - k);
+      setElementVolume(a, vol * (1 - k));
     }, step);
   }
 
@@ -132,7 +184,8 @@
     play: play, preload: preload, settings: settings,
     isMuted: function () { return load().muted; },
     setMuted: setMuted, toggleMuted: function () { setMuted(!load().muted); return prefs.muted; },
-    setVolume: setVolume, SOUNDS: Object.keys(SOUNDS)
+    setVolume: setVolume, SOUNDS: Object.keys(SOUNDS),
+    setElementVolume: setElementVolume
   };
 
   // Old helper names used by the pages and the animation module.
