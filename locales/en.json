@@ -77,7 +77,10 @@
   "session": {
     "moved_title": "Open in another tab",
     "moved_body": "This game is being played in another tab or window.",
-    "play_here": "Play here"
+    "play_here": "Play here",
+    "gone_title": "This game has ended",
+    "gone_body": "The server restarted and this game could not be kept. Sorry! Your profile and history are safe.",
+    "to_lobby": "Back to the lobby"
   },
   "connection": {
     "lost": "Connection lost — reconnecting…",

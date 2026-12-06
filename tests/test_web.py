@@ -569,6 +569,42 @@ class OnlineRobustnessTests(WebTestCase):
         sa.emit("play_card", self.move_payload(room_id))
         self.assertEqual(self.moves(room_id), 3)
 
+    def test_resent_action_is_ignored_without_an_error(self):
+        _a, _b, room_id, (sa, _sb) = self.table()
+        play = self.move_payload(room_id)
+        play["action_id"] = "abc123"
+        sa.emit("play_card", play)
+        sa.get_received()
+        sa.emit("play_card", play)          # the same action again (a network retry)
+        self.assertEqual(self.moves(room_id), 1)
+        self.assertEqual(events(sa), [])
+
+    def test_both_seats_get_one_seq_per_update(self):
+        _a, _b, room_id, (sa, sb) = self.table()
+        manager = self.load(room_id)
+        sockets._emit_private_snapshots(
+            room_id, {s: manager.view_data(viewer_seat=s) for s in (0, 1)})
+        seqs = [[e["args"][0]["seq"] for e in sock.get_received() if e["name"] == "state_snapshot"]
+                for sock in (sa, sb)]
+        self.assertEqual(len(seqs[0]), 1)
+        self.assertEqual(seqs[0], seqs[1])
+
+    def test_turn_clock_waits_for_a_celebration(self):
+        from engine.game_state import Card, Move, Rank, Suit
+        _a, _b, _room_id, manager = self.room_1v1()
+        st = manager.state
+        self.assertEqual(manager._celebration_pause(), 0.0)
+        seven = Card(Suit.DENARI, Rank.SEVEN)
+        st.move_history.append(Move(Card(Suit.CUPS, Rank.SEVEN), (seven,)))
+        if not st.table_cards:
+            st.table_cards.append(Card(Suit.CLUBS, Rank.ACE))
+        self.assertEqual(manager._celebration_pause(), web.HAYA_PAUSE_SECONDS)
+        st.table_cards.clear()
+        self.assertEqual(manager._celebration_pause(), web.CHKOBBA_PAUSE_SECONDS)
+        turn = manager._turn_record(None)
+        left = turn["deadline"] - web.time()
+        self.assertGreater(left, web.TURN_SECONDS + web.TURN_GRACE_SECONDS + 1.5)
+
     def test_malformed_payloads_change_nothing(self):
         _a, _b, room_id, (sa, _sb) = self.table()
         before = self.load(room_id)._build_game_data()["state"]

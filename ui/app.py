@@ -61,6 +61,10 @@ BOT_DIFFICULTIES = ("easy", "medium", "hard")
 # (0 turns the clock off).  The grace covers deal and capture animations.
 TURN_SECONDS = int(os.environ.get("TURN_SECONDS", "12"))
 TURN_GRACE_SECONDS = 2
+# The clock waits while both pages show a Chkobba or 7aya celebration: the
+# next turn's deadline starts this much later (the page holds the bar full).
+CHKOBBA_PAUSE_SECONDS = 1.8
+HAYA_PAUSE_SECONDS = 1.0
 
 
 def timeout_move(state):
@@ -266,6 +270,11 @@ socketio = SocketIO(
     ),
     logger=False,
     engineio_logger=False,
+    # Heartbeat: a ping every 5 s, a socket that misses its pong for 5 s more is
+    # dead.  A lost player is noticed in about 10 s (the default was 45 s), and
+    # the page notices a lost server just as fast and starts reconnecting.
+    ping_interval=5,
+    ping_timeout=5,
 )
 
 # Game-state store — must be created after app so _get_manager() can reference
@@ -1422,7 +1431,7 @@ class GameManager:
             blob["bot_replacement_seat"] = self.bot_replacement_seat
 
         # Preserve extra blob fields that game logic doesn't manage directly.
-        for _key in ("chat", "disconnect"):
+        for _key in ("chat", "disconnect", "actions"):
             _val = (existing or {}).get(_key)
             if _val is not None:
                 blob[_key] = _val
@@ -1456,7 +1465,21 @@ class GameManager:
         old = (existing or {}).get("turn")
         if old and old.get("key") == key:
             return old
-        return {"key": key, "seat": seat, "deadline": time() + TURN_SECONDS + TURN_GRACE_SECONDS}
+        return {"key": key, "seat": seat,
+                "deadline": time() + self._celebration_pause() + TURN_SECONDS + TURN_GRACE_SECONDS}
+
+    def _celebration_pause(self) -> float:
+        """Seconds the last move's celebration lasts on screen (0 if none)."""
+        history = self.state.move_history if self.state else []
+        last = history[-1] if history else None
+        if last is None or not last.is_capture:
+            return 0.0
+        if not self.state.table_cards:
+            return CHKOBBA_PAUSE_SECONDS
+        haya = Card(Suit.DENARI, Rank(7))
+        if last.played_card == haya or haya in last.captured_cards:
+            return HAYA_PAUSE_SECONDS
+        return 0.0
 
     def turn_view(self, viewer_seat: int, blob: dict | None = None) -> dict | None:
         """The running turn clock from *viewer_seat*'s point of view."""
@@ -4458,6 +4481,12 @@ def _team_next_round():
 # different SocketIO object than the one that is actually serving requests.
 if __name__ == "__main__":
     sys.modules.setdefault("ui.app", sys.modules[__name__])
+
+# Test-only routes (CHKOBBA_TEST_HOOKS=1, never in production): see ui/test_hooks.py.
+from ui import test_hooks  # noqa: E402
+
+if test_hooks.enabled(IS_PRODUCTION):
+    test_hooks.register(app, GameManager, lambda: app.game_store)
 
 import ui.sockets  # noqa: F401, E402
 

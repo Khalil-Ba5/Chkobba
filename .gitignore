@@ -13,3 +13,6 @@ venv/
 .DS_Store
 chkobba_games.db
 .secret_key
+
+# Browser test output (tools/perf)
+tools/perf/out/

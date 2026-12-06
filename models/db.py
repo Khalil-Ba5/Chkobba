@@ -13,8 +13,14 @@ from engine.persistence import DB_PATH
 logger = logging.getLogger(__name__)
 
 
+_dir_ready = False
+
+
 def _connect() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    global _dir_ready
+    if not _dir_ready:   # once per process: a page load opens several connections
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        _dir_ready = True
     conn = sqlite3.connect(DB_PATH, timeout=15.0)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 15000")

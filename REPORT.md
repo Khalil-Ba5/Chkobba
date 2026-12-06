@@ -1,3 +1,540 @@
+# Card animations and online play: audit and fixes
+
+Branch `perf-robustness`. Numbers come from scripted runs on this machine
+(Windows 11, Chrome headless with the real GPU, local server). All test tools
+are listed in [How it was measured](#how-it-was-measured).
+
+## Summary
+
+| | Before | After |
+|---|---|---|
+| Card animations, steady, 4x slower CPU (390×844) | 57.8 fps, 3.6% frames dropped, 18 ms/s long tasks | 58.3 fps, 2.8% dropped, 6 ms/s |
+| Worst first-time stalls (deal, Chkobba, opponent move) | up to 900 ms | up to 367 ms (one-time GPU setup) |
+| Longest time the hand cannot be played | not measured on `main`; 1.53 s (opening deal) midway through this branch | 1.38 s |
+| Cards clipped, covered, left half-moved, or screen ≠ state | not checked | 0 in every run (double clicks, hidden tab, rotation, refresh, fast play, reduced motion) |
+| Move latency p50 / p95, local | 6 / 9 ms | 4 / 6 ms |
+| Move latency p50 / p95, 300 ms RTT + 2% loss | 347 / 520 ms | 344 / 366 ms |
+| A dead connection is noticed after | up to 45 s; a 20 s drop never | about 6 s (banner) |
+| Back after a 20 s drop | never noticed, so no reconnect | 0.6–1.7 s after the network returns |
+| Server restart mid-game | frozen table, no message | "This game has ended…" after 5.7 s, link to the lobby |
+| 100 concurrent games: latency p99 / max | 560 / 1413 ms | 50 / 405 ms |
+| 100 concurrent games: errors | 200 | 0 |
+
+The main fixes:
+- **Smoother motion:** cards move with `transform` and `opacity` only, and the GPU is warmed up in advance.
+- **Robust animations:** every animation is tracked, and the page snaps to the state when the tab is hidden or resized.
+- **Input:** it never waits on decoration.
+- **Duplicates and lost updates:** moves carry action ids, and each update has one sequence number, so a gap triggers a resync.
+- **Connection checks:** a 5 s heartbeat with a visible banner.
+- **Fair turn clock:** it pauses during the Chkobba and 7aya celebrations.
+- **Server restart:** a clear message.
+
+Game rules and scoring were not changed. There were no database changes.
+
+## Decisions made without asking
+
+| Question | Decision |
+|---|---|
+| The spec names a `chkobba-game` and a `webapp-testing` skill. | Neither exists in this setup. The rules come from the engine code (`engine/`), which was not changed. The browser tests use a small Chrome DevTools Protocol harness (two or more real Chrome windows, CPU throttling, traces, screenshots). |
+| How to get a Chkobba or the 7aya on demand in browser tests. | A test-only route, `POST /__test/rig` ([ui/test_hooks.py](ui/test_hooks.py)). It is registered only when `CHKOBBA_TEST_HOOKS=1` and never in production (`RENDER=true`). It swaps cards between hands, table and deck, and keeps the 40 cards and the deck size, so deals stay even. |
+| "Online 2v2 rooms, 4 clients". | There are no online 2v2 rooms. 2v2 (`/team`) is one player with three bots over HTTP. The 2v2 page was audited for animations, but the network scenarios run on 1v1 rooms (2 clients). |
+| Load test against the deployed server. | Not done: it would load a shared production service. The load test runs locally. The deployed server is used only for a light latency sample. |
+| Server restart (scenario 8). | Games live in memory unless `REDIS_URL` is set. Production on Render has no persistent disk and no Redis, so a restart cannot keep a game whatever the code does. The page now ends the game cleanly with a clear message. With Redis (already supported) games survive. |
+| Only send what changed. | A 1v1 snapshot is about 2 KB. A delta protocol would save little and risk a lot. The snapshot stays the single source of truth; the fixes go into sequence numbers, duplicates and resyncs instead. |
+
+## Part 1: animation audit
+
+### Every card animation and where it lives
+
+All card motion is in one module, [ui/static/js/chkobba-anim.js](ui/static/js/chkobba-anim.js)
+(`window.ChkAnim`). Durations, easing and positions are constants there
+(`CAPTURE_TRAVEL_MS`, `PLAY_MS`, `DEAL_FLY_MS`, `BOT_REVEAL_FLIP_MS`, `CHKOBBA_TOTAL_MS`…).
+The pages only decide *when* to call them.
+
+| Animation | Shared function | Called from |
+|---|---|---|
+| Deal (new hand, opening deal, cut) | `animateDeal`, `animateOpeningDeal`, `dealItems`, `flyFromDeckToEl`, `drawCards`, `_landingFlip` | index.html (vs bot), play.html (online 1v1, friends room, bot room), team.html (`animateDealTeamFresh`) |
+| Play a card to the table, others make room | `scatterAndFlip` (FLIP), `_flyIn` | all three pages via `renderTable` / `applyState` |
+| Capture: card lands on its target, holds, both fly to the pile | `flyToPile` → `_captureFly` | all three pages (`runSocketCaptureFly`, team `animateEvent`) |
+| Chkobba (banner, felt flash, particles, sweep) | `chkobbaAnimation`, `_banner`, `_feltFlash` | all three pages |
+| 7aya (7♦ lifts, turns over, shine, label) | `_hayaFrames`, `_hayaCue` inside `_captureFly` | automatic in every capture of the 7♦ |
+| Opponent move (face-down card turns over, then plays or captures) | `revealCard`, `floatingCard` | index.html & play.html `revealBotPendingCard`; play.html `animateOpponentMove`; team.html `revealAt` / `animateEvent` |
+| End-of-round sweep (last capturer takes the table) | `animateRoundEndSweep` | index.html, play.html |
+| Hand closes the gap after a card leaves | `_watchHand` (FLIP) | all pages, automatic |
+
+**Duplicates found and removed (commit 2051eb8).** The opponent's card
+reveal existed in three versions: one in each page, with different
+flip sizes and hold times. In 2v2 a capture also waited an extra
+`OPP_CAPTURE_REVEAL_MS`. Now there is one `revealCard` + `floatingCard`, and
+online 1v1 and 2v2 use the same hold (`BOT_POST_REVEAL_CAPTURE_MS`) and the
+same Chkobba lead-in (`BOT_CHKOBBA_PRE_ANIM_MS`) as the bot game.
+
+### Baseline (before any change)
+
+Each run plays 16 turns per mode at each viewport and CPU setting. It rigs a
+Chkobba and a 7aya, and records every frame (requestAnimationFrame), the Long
+Tasks API and Long Animation Frames, plus a Chrome performance trace (saved
+as `.json.gz`). "Dropped" = frames missed against 60 fps while a card
+animation runs. "Steady" leaves out the first occurrence of each animation
+type, which pays one-time costs (GPU shader compiles, first layout).
+
+**All animations** (first occurrences included):
+
+| viewport | CPU | animations | mean fps | mean dropped | frames >100 ms | long tasks |
+|---|---|---|---|---|---|---|
+| 1920x1080 | 1x | 119 | 56.1 | 6.5% | 12 | 2 |
+| 1920x1080 | 4x | 137 | 53.1 | 11.5% | 20 | 47 |
+| 390x844 | 1x | 121 | 58.7 | 2.2% | 7 | 2 |
+| 390x844 | 4x | 134 | 52.2 | 13.0% | 24 | 37 |
+
+**Steady** (first occurrence of each animation type left out):
+
+| viewport | CPU | animations | mean fps | mean dropped | frames >100 ms | long tasks |
+|---|---|---|---|---|---|---|
+| 1920x1080 | 1x | 104 | 59.8 | 0.3% | 1 | 0 |
+| 1920x1080 | 4x | 121 | 57.5 | 4.1% | 5 | 19 |
+| 390x844 | 1x | 106 | 59.8 | 0.4% | 3 | 0 |
+| 390x844 | 4x | 120 | 56.7 | 5.5% | 10 | 22 |
+
+What this shows:
+
+- At 1x CPU, a repeated animation already ran at about 60 fps. The drops came from first occurrences: the first deal, reveal or Chkobba stalled for 200–900 ms. The trace shows those stalls on the GPU process (first-use shader and layer setup), not in page script.
+- At 4x CPU, 4–6 % of frames dropped even when steady, with 19–22 long tasks. The profile puts most of the cost in style, layout and paint during motion. The causes: animated `box-shadow` and `filter`, glow keyframes on the cards themselves, `fitTable` and the side panels measuring the layout on every state change, and the hand observer measuring inside the mutation callback.
+- An opponent's move at 4x was the worst case: 9 long tasks (749 ms) in online 1v1 at 1080p.
+
+<details><summary>Per animation (baseline)</summary>
+
+| mode | viewport | CPU | animation | n | fps | dropped | p95 frame ms | worst ms | frames >100 ms | long tasks |
+|---|---|---|---|---|---|---|---|---|---|---|
+| online | 1920x1080 | 1x | deal | 2 | 35.5 | 40.9% | 49.9 | 900 | 4 | 0 (0 ms) |
+| online | 1920x1080 | 1x | play | 6 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| online | 1920x1080 | 1x | capture | 3 | 58.9 | 1.9% | 16.8 | 83 | 0 | 0 (0 ms) |
+| online | 1920x1080 | 1x | opponent | 5 | 59.9 | 0.1% | 16.8 | 33 | 0 | 0 (0 ms) |
+| online | 1920x1080 | 4x | deal | 1 | 27.3 | 54.5% | 50.1 | 417 | 1 | 2 (391 ms) |
+| online | 1920x1080 | 4x | play | 5 | 56.7 | 5.4% | 16.8 | 67 | 0 | 2 (124 ms) |
+| online | 1920x1080 | 4x | capture | 2 | 54.0 | 10.0% | 16.8 | 150 | 1 | 0 (0 ms) |
+| online | 1920x1080 | 4x | 7aya | 1 | 52.4 | 12.6% | 33.4 | 50 | 0 | 0 (0 ms) |
+| online | 1920x1080 | 4x | opponent | 5 | 52.5 | 12.6% | 16.9 | 683 | 6 | 9 (749 ms) |
+| online | 390x844 | 1x | deal | 2 | 48.1 | 19.8% | 17.0 | 617 | 2 | 1 (53 ms) |
+| online | 390x844 | 1x | play | 5 | 60.0 | 0.0% | 16.8 | 17 | 0 | 0 (0 ms) |
+| online | 390x844 | 1x | capture | 4 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| online | 390x844 | 1x | opponent | 4 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| online | 390x844 | 4x | deal | 1 | 34.9 | 41.8% | 16.9 | 600 | 1 | 1 (588 ms) |
+| online | 390x844 | 4x | play | 3 | 55.2 | 8.0% | 16.8 | 67 | 0 | 2 (131 ms) |
+| online | 390x844 | 4x | capture | 2 | 54.3 | 9.5% | 16.8 | 117 | 2 | 1 (102 ms) |
+| online | 390x844 | 4x | opponent | 5 | 51.0 | 15.0% | 33.4 | 233 | 4 | 8 (746 ms) |
+| solo | 1920x1080 | 1x | deal | 2 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 1x | play | 4 | 41.7 | 30.6% | 33.2 | 633 | 1 | 1 (70 ms) |
+| solo | 1920x1080 | 1x | capture | 2 | 60.0 | 0.0% | 17.1 | 17 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 1x | chkobba | 3 | 59.9 | 0.2% | 17.1 | 33 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 1x | opponent | 3 | 60.1 | 0.0% | 16.8 | 17 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 4x | deal | 1 | 57.6 | 4.1% | 17.0 | 50 | 0 | 1 (59 ms) |
+| solo | 1920x1080 | 4x | play | 2 | 57.2 | 4.6% | 16.8 | 66 | 0 | 1 (58 ms) |
+| solo | 1920x1080 | 4x | capture | 1 | 56.4 | 6.0% | 16.8 | 50 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 4x | chkobba | 2 | 51.1 | 14.9% | 33.4 | 200 | 1 | 11 (757 ms) |
+| solo | 1920x1080 | 4x | opponent | 2 | 51.2 | 14.8% | 33.5 | 117 | 1 | 2 (152 ms) |
+| solo | 390x844 | 1x | deal | 1 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| solo | 390x844 | 1x | play | 2 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| solo | 390x844 | 1x | capture | 1 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| solo | 390x844 | 1x | chkobba | 3 | 60.0 | 0.0% | 16.9 | 17 | 0 | 0 (0 ms) |
+| solo | 390x844 | 1x | opponent | 11 | 59.9 | 0.1% | 17.0 | 35 | 0 | 0 (0 ms) |
+| solo | 390x844 | 4x | deal | 3 | 54.1 | 9.8% | 16.8 | 233 | 2 | 2 (251 ms) |
+| solo | 390x844 | 4x | play | 2 | 24.6 | 59.0% | 33.3 | 633 | 2 | 3 (349 ms) |
+| solo | 390x844 | 4x | chkobba | 2 | 56.8 | 5.4% | 16.8 | 100 | 1 | 1 (63 ms) |
+| solo | 390x844 | 4x | opponent | 2 | 52.8 | 12.1% | 33.2 | 67 | 0 | 2 (137 ms) |
+| team | 1920x1080 | 1x | deal | 5 | 52.0 | 13.3% | 16.9 | 700 | 3 | 1 (81 ms) |
+| team | 1920x1080 | 1x | play | 7 | 59.6 | 0.7% | 16.9 | 50 | 0 | 0 (0 ms) |
+| team | 1920x1080 | 1x | capture | 23 | 59.9 | 0.1% | 16.9 | 33 | 0 | 0 (0 ms) |
+| team | 1920x1080 | 1x | chkobba | 3 | 59.8 | 0.3% | 17 | 33 | 0 | 0 (0 ms) |
+| team | 1920x1080 | 1x | 7aya | 2 | 55.4 | 7.7% | 16.9 | 200 | 2 | 0 (0 ms) |
+| team | 1920x1080 | 1x | opponent | 49 | 59.4 | 1.0% | 16.9 | 216 | 2 | 0 (0 ms) |
+| team | 1920x1080 | 4x | deal | 6 | 50.8 | 15.3% | 17.1 | 333 | 7 | 8 (772 ms) |
+| team | 1920x1080 | 4x | play | 30 | 59.4 | 1.1% | 16.8 | 50 | 0 | 0 (0 ms) |
+| team | 1920x1080 | 4x | capture | 23 | 59.2 | 1.3% | 16.8 | 67 | 0 | 1 (50 ms) |
+| team | 1920x1080 | 4x | chkobba | 6 | 57.6 | 4.1% | 16.8 | 67 | 0 | 1 (57 ms) |
+| team | 1920x1080 | 4x | 7aya | 1 | 49.5 | 17.5% | 33.3 | 183 | 1 | 1 (144 ms) |
+| team | 1920x1080 | 4x | opponent | 49 | 57.0 | 5.0% | 16.9 | 167 | 2 | 8 (598 ms) |
+| team | 390x844 | 1x | deal | 5 | 52.8 | 12.1% | 17.1 | 500 | 4 | 1 (92 ms) |
+| team | 390x844 | 1x | play | 6 | 60.0 | 0.0% | 16.9 | 17 | 0 | 0 (0 ms) |
+| team | 390x844 | 1x | capture | 20 | 60.0 | 0.1% | 17.0 | 33 | 0 | 0 (0 ms) |
+| team | 390x844 | 1x | chkobba | 4 | 59.9 | 0.2% | 16.9 | 33 | 0 | 0 (0 ms) |
+| team | 390x844 | 1x | 7aya | 2 | 60.0 | 0.0% | 17.1 | 18 | 0 | 0 (0 ms) |
+| team | 390x844 | 1x | opponent | 51 | 59.6 | 0.7% | 17.1 | 200 | 1 | 0 (0 ms) |
+| team | 390x844 | 4x | deal | 6 | 53.5 | 10.8% | 16.8 | 383 | 6 | 4 (538 ms) |
+| team | 390x844 | 4x | play | 30 | 59.4 | 1.0% | 16.8 | 50 | 0 | 0 (0 ms) |
+| team | 390x844 | 4x | capture | 27 | 59.1 | 1.6% | 16.8 | 175 | 1 | 4 (274 ms) |
+| team | 390x844 | 4x | chkobba | 1 | 60.0 | 0.0% | 16.8 | 17 | 0 | 0 (0 ms) |
+| team | 390x844 | 4x | 7aya | 2 | 58.9 | 1.8% | 16.8 | 50 | 0 | 0 (0 ms) |
+| team | 390x844 | 4x | opponent | 48 | 56.5 | 5.9% | 16.8 | 276 | 5 | 9 (863 ms) |
+
+</details>
+
+
+## Part 2: animation fixes
+
+### What changed
+
+**Only `transform` and `opacity` move** ([chkobba-anim.js](ui/static/js/chkobba-anim.js), [style.css](ui/static/style.css)).
+- The capture glow, the Chkobba glow and the "lifted card" shadow were `box-shadow` / `filter` keyframes, which repaint the card every frame. Each is now its own layer (`.fly-glow`, `.fly-glow-haya`, `.fly-lift`, `::before` on table cards) whose opacity changes.
+- The Chkobba particles move with `transform` keyframes (they used `left`/`top`).
+- The banner no longer animates `filter`.
+- The felt flash is a fixed overlay that fades (it was a class that re-styled the felt).
+- The urgent turn timer pulses an overlay's opacity.
+- `will-change` is set on a card only while it flies (`.card-in-flight`) and removed when it lands.
+
+**Moving cards are in the top layer.**
+- Every flying card is a fixed-position copy under `<body>` (z-index 998–1020), never inside a container with `overflow: hidden`.
+- The browser check samples every 50 ms during every animation. It walks each flying card's ancestors for clipping and checks with `elementsFromPoint` that nothing covers it. Result: 0 clipped, 0 covered in every run.
+
+**Positions come from the real elements at the moment the animation starts (FLIP).**
+- `scatterAndFlip`, `_watchHand` and the flights read `getBoundingClientRect()` when they start and animate the difference.
+- The layout reads that used to happen on every state change are now cached: `fitTable` results are kept until the felt's size or the slot count changes, and the side panels re-place only when the window or felt size changes. `_watchHand` measures in `requestAnimationFrame`, not inside the mutation callback.
+
+**GPU warm-up.** The first 3D turn, the first glow and the first banner each cost the GPU a one-time setup of 200–900 ms. These are drawn once, nearly invisible, while the page is idle after load.
+
+**One registry of running animations** (`ChkAnim.finishAll`, `flightsActive`). Every flight is tracked.
+- **Tab hidden, then back:** the table snaps to the state; there are no frozen or half-moved cards.
+- **Real resize or rotation:** every flight ends at once and the page snaps to the state, so cards are laid out again for the new size.
+- **Pages** listen for `chk-anim-flush`, clear their animation flags, redraw from the state and ask the server for a fresh snapshot. This covers index.html, play.html and team.html.
+
+**State check (debug).** `ChkAnim.watchState(fn)` is set by each page. Every 600 ms, while nothing moves, the module compares:
+- the hand on screen with the state's hand;
+- the table on screen with the state's table;
+- the number of opponent cards on screen with the state's count.
+
+A difference seen twice in a row is logged as `[chk-check] screen differs from the game state: …` and kept in `ChkAnim.mismatches`. It stayed empty in every run, including double clicks, hidden tabs, rotation, refresh and four simultaneous moves.
+
+**Input never waits on decoration.**
+- An opponent's capture gives the hand back once the move has been read, when the cards leave for the pile (`captureReadMs`), not when they land. The copies finish their trip on their own.
+- After an opponent's last card, the next deal starts while that card is still landing.
+- Deals are quicker between cards (80 ms, was 110) and between groups.
+- A full 10-card deal steps 70 ms apart, so the hand is playable again within 1.5 s.
+
+**Double clicks and repeats.**
+- A card can be played once: the page is busy from the first tap until the server answers.
+- The server rejects a card no longer in the hand, and a move tagged with an older turn.
+- Each move now also carries an action id (Part 4).
+
+**Reduced motion.** Under `prefers-reduced-motion` cards fade instead of moving, with the same timing logic.
+- In the reduced-motion run, 0 of the card animations moved (all fades).
+- The Chkobba keeps its banner but has no particles; the 7aya keeps its label.
+
+**2v2 (team.html)** now has the same snap-to-state and state check. A generation counter stops an interrupted animation chain from applying an old view.
+
+### After: the same measurements
+
+Same scripts, same machine, all three modes, 16 turns each.
+- **Weighted by time:** the after run groups overlapping motions (a deal that starts while the last card lands) into one longer window. It therefore counts fewer, longer animations over about the same total time: 108–150 s per row. So this table weights by time, not by animation:
+  - fps = frames / animation time;
+  - dropped = missed frames / expected frames;
+  - long tasks = long-task time per second of animation.
+- **Baseline columns:** these recompute the baseline the same way, so they differ slightly from the means above.
+
+| viewport | CPU | fps before → after | dropped before → after | long tasks before → after |
+|---|---|---|---|---|
+| 1920×1080 | 1x | 57.3 → 58.2 | 4.5% → 3.0% | 1 → 1 ms/s |
+| 1920×1080 | 4x | 55.5 → 56.5 | 7.5% → 5.8% | 26 → 19 ms/s |
+| 390×844 | 1x | 58.9 → 58.8 | 1.8% → 2.1% | 1 → 1 ms/s |
+| 390×844 | 4x | 56.1 → 57.0 | 6.6% → 5.0% | 31 → 14 ms/s |
+
+**Steady** (first occurrence of each animation left out):
+
+| viewport | CPU | fps before → after | dropped before → after | long tasks before → after |
+|---|---|---|---|---|
+| 1920×1080 | 1x | 59.8 → 59.8 | 0.3% → 0.3% | 0 → 0 ms/s |
+| 1920×1080 | 4x | 57.8 → 58.3 | 3.7% → 2.8% | 12 → 6 ms/s |
+| 390×844 | 1x | 59.7 → 59.6 | 0.5% → 0.7% | 0 → 0 ms/s |
+| 390×844 | 4x | 57.8 → 58.3 | 3.6% → 2.8% | 18 → 6 ms/s |
+
+The worst cases, one by one:
+
+| Animation | Before | After |
+|---|---|---|
+| Online deal, 1920×1080, 1x | worst frame 900 ms | 367 ms |
+| Online opponent move, 1920×1080, 4x | 9 long tasks, 749 ms | 7, 572 ms; steady: 2, 102 ms |
+| Solo Chkobba, 1920×1080, 4x | 11 long tasks, 757 ms | 1, 52 ms |
+| 2v2 opponent move, 390×844, 4x | 9 long tasks, 863 ms | 3, 189 ms |
+| Online opponent move, 390×844, 4x | 15% dropped | 0.8% dropped |
+
+What it means:
+- **Normal CPU:** a repeated animation was already at 60 fps and still is.
+- **4x slower CPU (a low-end phone):** long-task time while cards move is down by half overall and by two thirds when steady. Dropped frames fall from about 3.7% to 2.8%.
+- **Remaining drops** at 4x are mostly first occurrences: a GPU setup the first time a deal or a Chkobba plays.
+- **Solo "play", 1920×1080 (worst 600 ms):** this is not a move. It is the first table layout during page load, about 200 ms after the page opens; it was 633 ms before. Every real play in that run ran at 60 fps.
+
+<details><summary>Per animation (after)</summary>
+
+| mode | viewport | CPU | animation | n | fps | dropped | p95 frame ms | worst ms | frames >100 ms | long tasks |
+|---|---|---|---|---|---|---|---|---|---|---|
+| online | 1920x1080 | 1x | deal | 1 | 51.2 | 14.6% | 33.3 | 367 | 1 | 0 (0 ms) |
+| online | 1920x1080 | 1x | play | 2 | 59.2 | 1.3% | 16.8 | 33 | 0 | 0 (0 ms) |
+| online | 1920x1080 | 1x | capture | 1 | 57.2 | 4.6% | 16.8 | 83 | 0 | 0 (0 ms) |
+| online | 1920x1080 | 1x | opponent | 3 | 60.0 | 0.0% | 17 | 17 | 0 | 0 (0 ms) |
+| online | 1920x1080 | 4x | deal | 1 | 51.3 | 14.5% | 16.9 | 267 | 1 | 2 (285 ms) |
+| online | 1920x1080 | 4x | play | 1 | 56.1 | 6.5% | 16.8 | 50 | 0 | 0 (0 ms) |
+| online | 1920x1080 | 4x | capture | 2 | 56.8 | 5.3% | 16.8 | 67 | 0 | 0 (0 ms) |
+| online | 1920x1080 | 4x | chkobba | 1 | 55.2 | 8.0% | 16.8 | 67 | 0 | 0 (0 ms) |
+| online | 1920x1080 | 4x | opponent | 5 | 51.6 | 14.1% | 33.3 | 183 | 2 | 7 (572 ms) |
+| online | 390x844 | 1x | deal | 2 | 57.2 | 4.7% | 17.0 | 267 | 1 | 0 (0 ms) |
+| online | 390x844 | 1x | play | 2 | 60.0 | 0.0% | 16.8 | 17 | 0 | 0 (0 ms) |
+| online | 390x844 | 1x | capture | 1 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| online | 390x844 | 1x | opponent | 4 | 57.3 | 4.4% | 16.9 | 67 | 0 | 0 (0 ms) |
+| online | 390x844 | 4x | deal | 1 | 48.7 | 18.8% | 33.4 | 283 | 3 | 3 (272 ms) |
+| online | 390x844 | 4x | play | 2 | 60.0 | 0.0% | 16.8 | 17 | 0 | 0 (0 ms) |
+| online | 390x844 | 4x | capture | 3 | 56.6 | 5.7% | 16.8 | 100 | 0 | 1 (70 ms) |
+| online | 390x844 | 4x | opponent | 4 | 59.5 | 0.8% | 16.8 | 33 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 1x | deal | 1 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 1x | play | 3 | 35.7 | 40.5% | 50.0 | 600 | 2 | 1 (116 ms) |
+| solo | 1920x1080 | 1x | capture | 4 | 59.7 | 0.6% | 17.0 | 50 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 1x | chkobba | 4 | 60.0 | 0.0% | 17.1 | 18 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 1x | opponent | 7 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 4x | deal | 1 | 58.2 | 3.0% | 16.8 | 50 | 0 | 0 (0 ms) |
+| solo | 1920x1080 | 4x | play | 3 | 27.8 | 53.7% | 66.5 | 617 | 2 | 3 (395 ms) |
+| solo | 1920x1080 | 4x | chkobba | 2 | 57.3 | 4.4% | 17.0 | 67 | 0 | 1 (52 ms) |
+| solo | 1920x1080 | 4x | opponent | 2 | 58.3 | 2.8% | 16.8 | 83 | 0 | 1 (53 ms) |
+| solo | 390x844 | 1x | deal | 2 | 60.0 | 0.0% | 17.1 | 17 | 0 | 0 (0 ms) |
+| solo | 390x844 | 1x | play | 3 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| solo | 390x844 | 1x | capture | 1 | 60.0 | 0.0% | 17.1 | 17 | 0 | 0 (0 ms) |
+| solo | 390x844 | 1x | chkobba | 1 | 60.0 | 0.0% | 16.9 | 17 | 0 | 0 (0 ms) |
+| solo | 390x844 | 1x | opponent | 4 | 60.0 | 0.0% | 17.0 | 17 | 0 | 0 (0 ms) |
+| solo | 390x844 | 4x | deal | 2 | 57.6 | 4.0% | 16.8 | 34 | 0 | 0 (0 ms) |
+| solo | 390x844 | 4x | play | 4 | 55.7 | 7.2% | 33.2 | 50 | 0 | 0 (0 ms) |
+| solo | 390x844 | 4x | capture | 1 | 60.0 | 0.0% | 16.8 | 17 | 0 | 0 (0 ms) |
+| solo | 390x844 | 4x | chkobba | 3 | 57.3 | 4.5% | 16.8 | 50 | 0 | 0 (0 ms) |
+| solo | 390x844 | 4x | opponent | 4 | 56.3 | 6.1% | 16.8 | 83 | 0 | 1 (65 ms) |
+| team | 1920x1080 | 1x | deal | 6 | 58.5 | 2.5% | 17.1 | 417 | 4 | 1 (56 ms) |
+| team | 1920x1080 | 1x | play | 3 | 60.0 | 0.0% | 17 | 17 | 0 | 0 (0 ms) |
+| team | 1920x1080 | 1x | 7aya | 1 | 58.6 | 2.3% | 17 | 183 | 1 | 0 (0 ms) |
+| team | 1920x1080 | 1x | opponent | 8 | 59.2 | 1.3% | 17.1 | 333 | 1 | 0 (0 ms) |
+| team | 1920x1080 | 4x | deal | 6 | 56.1 | 6.5% | 16.8 | 350 | 5 | 6 (603 ms) |
+| team | 1920x1080 | 4x | play | 3 | 60.0 | 0.0% | 16.8 | 17 | 0 | 0 (0 ms) |
+| team | 1920x1080 | 4x | chkobba | 1 | 56.8 | 5.3% | 16.8 | 67 | 0 | 2 (119 ms) |
+| team | 1920x1080 | 4x | 7aya | 1 | 57.8 | 3.8% | 16.8 | 67 | 0 | 1 (51 ms) |
+| team | 1920x1080 | 4x | opponent | 12 | 58.7 | 2.2% | 16.8 | 183 | 1 | 2 (105 ms) |
+| team | 390x844 | 1x | deal | 6 | 56.9 | 5.2% | 17.0 | 400 | 7 | 1 (59 ms) |
+| team | 390x844 | 1x | play | 4 | 60.0 | 0.0% | 16.8 | 17 | 0 | 0 (0 ms) |
+| team | 390x844 | 1x | chkobba | 1 | 59.8 | 0.3% | 16.8 | 33 | 0 | 0 (0 ms) |
+| team | 390x844 | 1x | 7aya | 2 | 59.3 | 1.2% | 16.8 | 183 | 1 | 0 (0 ms) |
+| team | 390x844 | 1x | opponent | 11 | 60.0 | 0.0% | 16.8 | 20 | 0 | 0 (0 ms) |
+| team | 390x844 | 4x | deal | 3 | 52.6 | 12.5% | 16.8 | 417 | 6 | 7 (790 ms) |
+| team | 390x844 | 4x | play | 5 | 60.0 | 0.0% | 16.8 | 17 | 0 | 0 (0 ms) |
+| team | 390x844 | 4x | chkobba | 2 | 59.3 | 1.2% | 16.8 | 67 | 0 | 1 (55 ms) |
+| team | 390x844 | 4x | 7aya | 2 | 57.8 | 3.8% | 16.8 | 167 | 2 | 3 (250 ms) |
+| team | 390x844 | 4x | opponent | 9 | 58.4 | 2.6% | 16.8 | 200 | 1 | 3 (189 ms) |
+
+</details>
+
+### Robustness checks (two online clients at 390×844, plus a bot game)
+
+Final run, after all changes. Every case checks, on both pages:
+- the screen against the game state;
+- the two pages against each other (same table, hand counts);
+- clipping and covering, sampled every 50 ms;
+- cards still in flight at the end;
+- console errors;
+- the longest time the hand could not be played (the page busy, or a card moving into or out of the hand).
+
+| Case | Result | Longest input block |
+|---|---|---|
+| 1. Normal play with a rigged Chkobba and 7aya | Pages agree, nothing clipped or covered, nothing left in flight | 1379 ms (the opening deal) |
+| 2. Double click on a card | The card is played once; the hand loses exactly one card | 645 ms |
+| 3. Tab hidden during a capture, then shown | Snaps to the state at once (0.0 s); no frozen card | 0 ms |
+| 4. Rotation (390×844 → 844×390 → back) during a deal | Flights end, layout redone, pages agree | 516 ms |
+| 5. 8 fast moves, events queued | Played in order, pages agree | 772 ms |
+| 6. Refresh mid-game | Same room, same table | 0 ms |
+| 7. Reduced motion | 30 card animations, 0 moved (all fades); pages agree | 721 ms |
+| 8. 24 turns against the bot | State check clean, nothing left in flight | 1165 ms |
+
+- **Before:** the opening deal blocked input for 1.51–1.53 s. A full 10-card deal now steps 70 ms apart, not 80, and ends 60 ms sooner, so it is under the 1.5 s limit.
+- **Case 1 warning:** the one console line, `server error: move_not_possible`, comes from the test itself. It swaps the hand on the server (the rig) and taps at once, sometimes before the page has the new hand. The server refuses the card, which is no longer in that hand, and sends the real state. That is the intended behaviour.
+- **Landscape:** in case 4, two hand cards are below the screen at 844×390 (see "Not fixed").
+
+## Part 3: online audit
+
+### Move latency (two clients)
+
+Measured from player A sending `play_card` to player B receiving the move,
+and to B showing the opponent's card. Both clients run on the same machine,
+so one clock is used. 40 moves per row. Latency and loss are added by a TCP
+proxy in front of the server: each direction gets half the round trip plus
+10 % jitter, and a "lost" chunk is held back 200–400 ms and resent in order,
+as TCP does.
+
+| Network | Before p50 / p95 | After p50 / p95 | Card on B's screen (after) p50 / p95 |
+|---|---|---|---|
+| Local | 6 / 9 ms | 4 / 6 ms | 4 / 6 ms |
+| 100 ms RTT | 129 / 136 ms | 131 / 142 ms | 131 / 142 ms |
+| 300 ms RTT + 2 % loss | 347 / 520 ms | 344 / 366 ms | 344 / 366 ms |
+
+The server's own share is about 1 ms per move (profiled under load, below).
+p95 is far under the 150 ms target "excluding network". With a network, the
+rest is the round trip itself; the p95 with loss depends on which packets
+were lost in that run.
+
+**Deployed server:** not measured. render.yaml names `chkobba-app.onrender.com`,
+but that address answers 404 "Not Found", so the service runs under another
+name. The command to measure it is in the checklist.
+
+### Review of the online flow
+
+| Area | What the code does | Problem found |
+|---|---|---|
+| **Move validation** | Every move runs inside the room lock. The seat comes from the room, never from the client. In 1v1 only the newest tab may act. A move must carry the current turn key. The card must be in the hand, the captures on the table, and the whole move must equal one of the engine's legal moves in a playing phase. | None. Illegal, late, repeated and malformed moves change nothing (covered by tests). |
+| **Turn timer** | The deadline lives in the room on the server. A background task plays for an idle player. Pages count down the remaining time the server sends. | The clock ran during the Chkobba and 7aya celebrations, so the next player lost about 1.5 s of their turn. **Fixed.** |
+| **Event ordering** | One counter per room; every event of a move gets the next number in send order. | Private 1v1 snapshots took one number *per seat*, and a play took a number it never sent. Each player therefore saw gaps in normal play, so no page could tell a real loss from these. **Fixed.** |
+| **Duplicate events** | The page drops an event with an old number. | No id on actions: a resent move could only be stopped by the turn key. **Fixed** (action ids). |
+| **Reconnection** | Socket.IO reconnects with backoff (0.5–2 s), rejoins and gets a full snapshot. After 30 s away, a bot takes the seat. | Correct once the drop was noticed, but see the heartbeat. |
+| **Heartbeat** | Socket.IO defaults: ping every 25 s, 20 s timeout. | A dead connection went unnoticed for up to 45 s. A 20 s outage was never noticed at all: no banner, and the opponent was not told. The 30 s window started only about 33 s after a phone lost its network. **Fixed.** |
+| **Server restart** | Rooms live in memory (Redis only if `REDIS_URL` is set). | After a restart, the page reconnected, got `start_new_game` and stayed frozen on the old table with no message. **Fixed:** a clear message and a way back to the lobby. With Redis, rooms survive: the page resets its counter on reconnect and the turn clock restarts on rejoin. |
+| **Message size** | Every update sends a full view: 1.9–2.2 KB per snapshot, about 1.5 KB/s per player while playing. | Acceptable; see the decision above. Pages already redraw only the zones whose content changed (fingerprints of hand, table and opponent). |
+
+## Part 4: online fixes
+
+### What changed
+
+**Action ids** ([socket-client.js](ui/static/js/socket-client.js), [sockets.py](ui/sockets.py) `_seen_action`).
+- Every `play_card` and `cut_choice` carries a random `action_id`.
+- The room remembers the last 32 in its own record, so this also works after a reconnect and with Redis on several workers.
+- A repeat is ignored without an error.
+
+**Sequence numbers.**
+- One number per logical update: both seats' private snapshots share it, and no number is taken without being sent.
+- The page treats a jump (an update missed) as a reason to ask for the whole state (`request_resync`, at most once per 1.5 s). The event itself still runs.
+
+**Heartbeat** ([app.py](ui/app.py)).
+- The server pings every 5 s and gives up after 5 s more.
+- The page shows the existing "Connection lost — reconnecting…" banner after 6.5 s without any packet, and Socket.IO reconnects with backoff (0.5 s, then up to 2 s).
+- It reconnects at once when the browser reports it is back online, or when the tab comes back to the front.
+- Every reconnect rejoins and receives the full state.
+
+**Turn clock.**
+- It was already owned by the server; now it also waits during the celebration. A turn that follows a Chkobba gets its deadline 1.8 s later, and one that follows a 7aya 1.0 s later.
+- Pages hold the bar full during that time, then count down the server's remaining time.
+- Both pages start from the same server value, so they differ only by their one-way network delay.
+
+**Gone rooms.** If the server answers that the room no longer exists, the page shows "This game has ended — the server restarted…" with a "Back to the lobby" link (English, French, Derja), and stops reconnecting. A finished match, or the "replaced by a bot" screen, is left as it is.
+
+**Smaller things.**
+- A second "Next round" press, arriving after the other player already started the round, is ignored quietly. It used to come back as an error (200 of them in the load test).
+- The database helper no longer runs `mkdir` on every connection.
+- After a reveal, the opponent's card back is always shown again (a desync found by the state check, below).
+
+### Scenarios (two clients, each behind its own proxy, 390×844)
+
+"Pages agree" means: both show the same table, each one's hand count equals the
+other's opponent count, scores match, the screen matches the state on both,
+nothing is left in flight, and there are no console errors.
+
+| # | Scenario | Before | After |
+|---|---|---|---|
+| 1 | Normal full match (to 11) | – | Played to the end; both pages show the match result; pages agree. |
+| 2 | Fast 3G (563 ms RTT, 1.6 Mb/s down, 750 kb/s up), full match | – | Played to the end; pages agree. |
+| 3a | Connection lost 5 s | Socket survives; nothing visible. | Same: the socket survives, no banner, play goes on. |
+| 3b | Connection lost 20 s | **Not noticed at all**: no banner, opponent not told. | Banner after 6.3 s. Opponent told after about 9.7 s. Back 0.6–1.7 s after the network returns, with a fresh state; pages agree. |
+| 3c | Connection lost 40 s (window is 30 s) | Opponent told after 33.7 s; no bot took over. | Banner after 6.9 s. Opponent told at 5.9 s, then a bot takes the seat at 30 s and the opponent plays on against it. The player who left sees "you were replaced". |
+| 4 | Refresh mid-game | State back in 338 ms. | State back in 279 ms; same game; pages agree. |
+| 5 | Phone app in the background 30 s (page frozen and hidden) | Back in 0.42 s. | Back in 0.66 s, with a fresh state; pages agree. |
+| 6 | Same account in 2 tabs | – | The old tab shows "Open in another tab"; the new tab plays; "Play here" takes the game back. |
+| 7a | Both players send a move at the same instant (4 times) | – | Exactly one move applied each time; pages agree. |
+| 7b | The turn runs out while a move is on its way (7 races, −300 to +300 ms around the deadline, 120 ms RTT, 4 s turns) | – | Exactly one move per turn every time. The player's move or the timer's, never both; a late move is rejected. Pages agree. |
+| 8 | Server restart mid-game | Banner, then **frozen table** for good. | Banner, then after 5.7 s "This game has ended…" with a way back to the lobby. |
+
+The two desyncs the scenarios found are fixed and re-tested:
+1. A resync arriving before the move's own event left one opponent card hidden (7a).
+2. The turn race test itself was wrong at first: it timed the move from a stale value, and the page locks input at 0. It now sends the move over the socket against the server's deadline.
+
+### Load test: 100 concurrent games, locally
+
+200 scripted clients (WebSocket, Engine.IO v4) play legal moves from the
+server's own list. They think 1.5 s ± 30 % per move, for 3 minutes. Server: one
+eventlet worker (as on Render) on this laptop.
+
+| | Before | After |
+|---|---|---|
+| Moves | 10 051 (56/s) | 10 235 (57/s) |
+| Move latency p50 / p95 / p99 / max | 5.1 / 23.2 / 560 / 1413 ms | 5.0 / 11.7 / 49.9 / 405 ms |
+| Server CPU (one core) mean / p95 / max | 24 / 58 / 70 % | 25 / 60 / 75 % |
+| Server memory | 64 → 89 MB | 64 → 89 MB |
+| Data to each client | 1.4 KB/s | 1.5 KB/s |
+| Errors | 200 × `round_not_over` | none |
+
+A profile under the same load (cProfile, 70 s):
+- The worker is idle about half the time.
+- A move costs about 1 ms of server time: checks, the engine, two views, sending.
+- The largest single cost was SQLite during page loads: about 8 short connections per page, each with a `mkdir`. Not on the move path; the `mkdir` is now done once.
+- No bottleneck at 100 games. The p99 tail comes from moments when many games deal or end a round at the same time.
+
+## Recordings (390×844)
+
+| Normal capture | Chkobba | 7aya |
+|---|---|---|
+| ![A capture](docs/media/capture.gif) | ![A Chkobba](docs/media/chkobba.gif) | ![The 7aya](docs/media/7aya.gif) |
+
+| Reconnect: the player whose network drops for 12 s | Reconnect: the opponent's screen meanwhile |
+|---|---|
+| ![Reconnect, the player](docs/media/reconnect_player_view.gif) | ![Reconnect, the opponent](docs/media/reconnect_opponent_view.gif) |
+
+In the reconnect clips, the player's network dies for 12 s:
+- after about 6 s their page shows "Connection lost — reconnecting…";
+- the opponent sees the grey "away" dot;
+- when the network returns, the page reconnects within about 2 s and gets the full state back.
+
+The GIFs are 12 fps (4 fps for the reconnect clips) to keep them small; the real animations run at 60 fps.
+
+## Not fixed
+
+| Issue | Why it stays |
+|---|---|
+| Deployed server latency | Not measured: the address in `render.yaml` answers 404, so the real URL is unknown. The command is in the checklist. |
+| Games are lost when the server restarts | Production has no Redis and no persistent disk. The page now says so clearly and offers the lobby. Setting `REDIS_URL` (already supported) keeps games across restarts and across workers. |
+| Phone in landscape | At 844×390 the felt fills the height, and part of the hand sits below the screen until you scroll. This is a layout limit, not an animation fault. The rotation test still passes: no stuck or half-moved card, and the state matches the screen. |
+| Only changes are sent | Not adopted, as decided above: snapshots are about 2 KB. |
+| Reconnect time after a long outage | It depends on Socket.IO's backoff: up to 2.5 s after the network returns, or at once if the browser reports "online" or the tab comes back to the front. |
+| The first Chkobba or 7aya on a slow phone (4x CPU) | The first time, it still drops some frames while the GPU sets up the glow and the 3D turn. The warm-up removes most of this, but not all of it at 4x. |
+
+## Checklist to verify yourself
+
+1. **Tests, lint, translations** (from the repo root):
+   - `venv\Scripts\python -m pytest -q` → 111 passed.
+   - `venv\Scripts\python -m ruff check --select E9,F ui engine models services tests tools` → no errors.
+   - `venv\Scripts\python tools\check_locales.py` → OK.
+2. **Animations on a phone.** Open a game vs the bot in Chrome DevTools at 390×844 with CPU 4x slowdown, then:
+   - play a capture, a Chkobba and the 7♦;
+   - check that cards never pass under another element and nothing jumps at the end of a move.
+3. **Robustness by hand:**
+   - double-click a card;
+   - switch tabs during a capture and come back;
+   - rotate the device mode during a deal.
+
+   The table should match the game every time. With DevTools open, the console shows `[chk-check]` if the screen and the state ever differ.
+4. **Reduced motion.** Turn on "Emulate CSS prefers-reduced-motion" in DevTools Rendering: cards fade instead of flying.
+5. **Online drop.** Open two browsers in one online game, then set the first one's network to "Offline" for 20 s:
+   - after about 6 s it shows "Connection lost — reconnecting…";
+   - the other player sees the grey dot;
+   - back online, both pages show the same table within about 2 s.
+6. **Server restart.** Stop and restart the app during an online game: the page shows "This game has ended…" with a link to the lobby.
+7. **Scripted runs** (they start their own server and database), from [tools/perf](tools/perf/README.md):
+   - `robust.py 5790`
+   - `scen.py 5800 check`
+   - `online.py 5810 check 30`
+   - `load.py 5820 check 100 180`
+8. **Deployed latency:** `venv\Scripts\python tools\perf\online.py 5810 deployed 30 remote:https://<your-render-url>`.
+
+## How it was measured
+
+All tools are in [tools/perf](tools/perf/README.md):
+- **Browser:** a Chrome DevTools Protocol harness drives real Chrome windows (headless, real GPU).
+- **Frames and long tasks:** `monitor.js` records every frame, long tasks and long animation frames; `robmon.js` adds the clipping, covering and input-block checks.
+- **Network:** a TCP proxy adds latency, loss and outages.
+- **Load:** scripted Socket.IO clients play the load test.
+- **Before numbers:** the code of `main` before this branch, run from a separate worktree with the same tools.
+
+<!-- NEW-END -->
+
+---
+
+*The reports of earlier work follow, unchanged.*
+
 # Pro upgrade — report
 
 Branch: `pro-upgrade` (from `main`). One commit per part.

@@ -1224,10 +1224,12 @@ function animateBotCapture(st){
         function doAjaxFly(){
             flyEls.forEach(function(e){ e.classList.add('capture-flash'); });
             flyToPile(flyEls, '#bot-cap', flyMs, rects);
+            // The cards finish their trip to the pile on their own (top layer);
+            // the table and the hand come back once the move has been read.
             _botCaptureTimer = setTimeout(function(){
                 _botCaptureTimer = null;
                 _finishBotCaptureSync(true);
-            }, flyMs + CAPTURE_SYNC_PAD_MS);
+            }, window.ChkAnim.captureReadMs(flyMs) + CAPTURE_SYNC_PAD_MS);
         }
         if(st.pending_bot_is_chkobba && window.chkobbaAnimation){
             capEls.forEach(function(e){ e.classList.add('chkobba-glow'); });
@@ -1608,39 +1610,10 @@ function revealBotPendingCard(cardStr, onDone){
         ar = bc.getBoundingClientRect();
     }
     bc.style.visibility = 'hidden';
-    var zr = zone.getBoundingClientRect();
-
-    // Two-faced 3D flip: an inner element rotates rotateY 0deg→180deg, carrying
-    // a back face (card back) and a pre-rotated front face (the card).
-    var reveal = document.createElement('div');
-    reveal.className = 'opp-reveal-card';
-    reveal.style.left = (ar.left - zr.left + ar.width / 2) + 'px';
-    reveal.style.top = (ar.top - zr.top + ar.height / 2) + 'px';
-    reveal.style.setProperty('--flip-ms', BOT_REVEAL_FLIP_MS + 'ms');
-
-    var inner = document.createElement('div');
-    inner.className = 'opp-reveal-inner';
-    var front = document.createElement('div');
-    front.className = 'card-back opp-reveal-face opp-reveal-front';
-    var back = document.createElement('div');
-    back.className = 'card opp-reveal-face opp-reveal-back' + (isRed(pending) ? ' red-suit' : '');
-    back.textContent = pending;
-    enhance(back);
-    inner.appendChild(front);
-    inner.appendChild(back);
-    reveal.appendChild(inner);
-    zone.appendChild(reveal);
-
-    // Begin the flip at the small hand-card size (ar) and grow to full table
-    // size (reveal.offsetWidth) as it turns over — a smooth "card is played" grow.
-    var fullW = reveal.offsetWidth || ar.width;
-    var startScale = (fullW > 0 && ar.width > 0) ? Math.min(1, ar.width / fullW) : 1;
-    inner.style.setProperty('--start-scale', startScale.toFixed(3));
-
-    requestAnimationFrame(function(){
-        if(myToken !== _botRevealToken) return;
+    // The card turns over where it was held (shared with every mode).
+    window.ChkAnim.revealCard(zone, ar, pending, null, function(){
+        if(myToken !== _botRevealToken) return false;
         if(window.playCardPlaySound) window.playCardPlaySound();
-        reveal.classList.add('flipping');
     });
     setTimeout(finishReveal, BOT_REVEAL_FLIP_MS + BOT_REVEAL_SETTLE_MS);
     setTimeout(function(){
@@ -1834,7 +1807,7 @@ function updateCutOverlay(st){
 function bindCutChoiceButtons(){
     function send(keep){
         if(window.Game&&window.Game.socket&&window.Game.socket.connected&&_state&&_state.room_id){
-            window.Game.socket.emit('cut_choice',{room_id:_state.room_id,keep:keep});
+            window.Game.socket.emit('cut_choice',{room_id:_state.room_id,keep:keep,action_id:window.Game.actionId()});
             return;
         }
         var fd=new FormData();
@@ -2707,6 +2680,45 @@ function attachListeners(_captureMapIgnored){
 })();
 
 // ── Expose engine API for socket-client.js ───────────────────────────────
+/* ── Snap to the state ('chk-anim-flush' from chkobba-anim.js): the tab came
+   back or the window was resized mid-animation. Every animation pipeline is
+   dropped and the table is drawn from the latest state (and asked again from
+   the server), so no card is left frozen or half-moved. ── */
+function _snapToState(){
+    clearTimeout(_botCaptureTimer); _botCaptureTimer=null;
+    clearTimeout(_botCaptureFlyWatchdog); _botCaptureFlyWatchdog=null;
+    _botRevealToken++;
+    _isDealing=false; _botAnimating=false;
+    _botRevealPipelineActive=false; _botCaptureFlyPending=false;
+    _botCaptureFlyStarted=false; _botCaptureFlyDone=false;
+    _deferredSocketCapture=null; _pendingPlayStash=null; _botCaptureTableStash=null;
+    _botCaptureIntentStash=null; _pendingBotSnap=null;
+    _pendingCaptureEls=null; _pendingCaptureRects=null;
+    _pendingCaptureHandEl=null; _pendingCaptureHandRect=null;
+    _roundEndWaits=0;
+    _clearOppRevealOverlay();
+    _resetDomFp();
+    if(_state) applyState(_state,null);
+    var G=window.Game;
+    if(G && G.socket && G.socket.connected && G.roomId) G.socket.emit('request_resync',{room_id:G.roomId});
+}
+window.addEventListener('chk-anim-flush', function(e){
+    var why=e.detail && e.detail.reason;
+    if(why==='visible' || why==='resize' || why==='rotate') _snapToState();
+});
+/* Debug check (chkobba-anim.js): when nothing moves, the cards on screen must
+   be the ones in the state; differences are logged as [chk-check]. */
+window.ChkAnim.watchState(function(){
+    var st=_state;
+    if(!st || _isDealing || _botAnimating || _busy || _botRevealPipelineActive || _botCaptureFlyPending) return null;
+    if(st.round_over || st.match_over || st.awaiting_cut_choice || st.has_pending_bot || st.show_start_screen) return null;
+    return {
+        hand: (st.human_hand||[]).slice(),
+        table: (st.table_slots||[]).filter(function(s){ return s && s.card; }).map(function(s){ return s.card; }),
+        opp: st.bot_hand_count||0, oppSel: '#bot-cards .card-back'
+    };
+});
+
 window._gameEngine = {
     applyState:    applyState,
     statesMatch:   statesMatch,

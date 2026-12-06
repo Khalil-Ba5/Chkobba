@@ -147,6 +147,28 @@ def _resync(manager: GameManager, room_id: str, seat: int) -> None:
     emit("state_snapshot", vd)
 
 
+ACTION_MEMORY = 32
+
+
+def _seen_action(room_id: str, blob: dict, data: dict) -> bool:
+    """True if this action id was already handled in this room (a resent move).
+
+    Each page action carries a random ``action_id``.  The room keeps the last
+    few ids in its blob, so a repeat is ignored even after a reconnect or on
+    another worker.  Call inside the room lock.  Actions without an id pass.
+    """
+    action_id = data.get("action_id")
+    if not isinstance(action_id, str) or not 0 < len(action_id) <= 64:
+        return False
+    seen = blob.get("actions") or []
+    if action_id in seen:
+        logger.info("[socket] repeated action ignored  room=%.8s", room_id)
+        return True
+    blob["actions"] = (seen + [action_id])[-ACTION_MEMORY:]
+    app.game_store.set(room_id, blob)
+    return False
+
+
 def _stale_turn(manager: GameManager, data: dict) -> bool:
     """True if a 1v1 action names a turn that is no longer the running one.
 
@@ -679,8 +701,10 @@ def on_play_card(data: dict):
     captures_raw = data.get("captures") or []
 
     with app.game_store.room_lock(room_id):
-        _blob, acting_seat = _authorize(room_id)
+        blob, acting_seat = _authorize(room_id)
         if acting_seat is None:
+            return
+        if _seen_action(room_id, blob, data):
             return
         _play_card_locked(room_id, acting_seat, played_raw, captures_raw, data)
 
@@ -780,8 +804,6 @@ def _perform_play(
             to=room_id,
         )
 
-    seq = _next_seq(room_id)
-
     move_info = _make_move_info(
         played_card_str=played_card_str,
         captured_strs=captured_strs,
@@ -795,7 +817,6 @@ def _perform_play(
     if is_mp:
         vd0 = manager.view_data(viewer_seat=0)
         vd1 = manager.view_data(viewer_seat=1)
-        vd0["seq"] = vd1["seq"] = seq
         private_views: dict | None = {0: vd0, 1: vd1}
         broadcast_vd = vd0
         socketio.start_background_task(
@@ -809,7 +830,7 @@ def _perform_play(
         )
     else:
         broadcast_vd = manager.view_data()
-        broadcast_vd["seq"] = seq
+        broadcast_vd["seq"] = _next_seq(room_id)
         # Immediate ack (same timing as /api/play); deltas run in background.
         _emit_immediate_solo_ack(room_id, broadcast_vd)
         socketio.start_background_task(
@@ -959,8 +980,8 @@ def on_cut_choice(data: dict):
         return
 
     with app.game_store.room_lock(room_id):
-        _blob, acting_seat = _authorize(room_id)
-        if acting_seat is None:
+        blob, acting_seat = _authorize(room_id)
+        if acting_seat is None or _seen_action(room_id, blob, data):
             return
         try:
             manager = GameManager.load(room_id, app.game_store)
@@ -1028,6 +1049,10 @@ def on_request_next_round(data: dict):
             emit("error", {"code": "room_not_found"})
             return
         if manager.phase != GamePhase.ROUND_OVER:
+            if manager.phase in (GamePhase.CUT_DECISION, GamePhase.PLAYING_HUMAN):
+                # Both players pressed "Next round": the other one was first, and
+                # everyone already has the new round.  Nothing to say.
+                return
             emit("error", {"code": "round_not_over"})
             return
         manager.next_round()
@@ -1120,11 +1145,12 @@ def _make_move_info(
 def _emit_private_snapshots(room_id: str, private_views: dict) -> None:
     """Send a state_snapshot privately to each connected seat in a 1v1 room."""
     blob = app.game_store.get(room_id)
+    seq = _next_seq(room_id)   # one update, one number: each seat sees the same seq
     for seat_idx, vd in private_views.items():
         sid = _seat_to_sid(room_id, seat_idx, blob)
         if sid:
             out = dict(vd)
-            out["seq"] = _next_seq(room_id)
+            out["seq"] = seq
             socketio.emit("state_snapshot", out, to=sid)
 
 
@@ -1137,13 +1163,7 @@ def _emit_state_snapshot_after_move(
     ``round_over`` / ``match_over`` delta alone is not enough.
     """
     if private_views:
-        blob = app.game_store.get(room_id)
-        for seat_idx, vd in private_views.items():
-            out = dict(vd)
-            out["seq"] = _next_seq(room_id)
-            sid = _seat_to_sid(room_id, seat_idx, blob)
-            if sid:
-                socketio.emit("state_snapshot", out, to=sid)
+        _emit_private_snapshots(room_id, private_views)
         return
     out = dict(view_data)
     out["seq"] = _next_seq(room_id)
