@@ -151,6 +151,7 @@
 {% set sp_chat = true %}
 {% set sp_you = _('common.us') %}
 {% set sp_them = _('common.them') %}
+{% set sp_hello = _('t2.say_hello') %}
 {% include 'partials/side_panels.html' %}
 
 <div class="notebook-overlay" id="team-round-over" style="display:none">
@@ -497,7 +498,7 @@ $('t2-leave-go').addEventListener('click', function(){
     var root = $('side-panels');
     var muteBtn = $('qc-mute'), muted = false;
     try { muted = localStorage.getItem('chk_qc_muted') === '1'; } catch(e){}
-    function paintMute(){ if(muteBtn){ muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false'); muteBtn.textContent = t(muted ? 'chat.opp_muted' : 'chat.mute_opp'); } }
+    function paintMute(){ if(muteBtn){ muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false'); muteBtn.textContent = t(muted ? 't2.muted' : 't2.mute'); } }
     paintMute();
     if(muteBtn) muteBtn.addEventListener('click', function(){
         muted = !muted;

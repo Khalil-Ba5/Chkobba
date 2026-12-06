@@ -22,8 +22,8 @@
 {% if sp_chat %}
     <section class="qc-card qc-talk" aria-label="{{ _('chat.title') }}">
         <h2 class="qc-title">{{ _('chat.title') }}</h2>
-        <p class="qc-latest" id="qc-latest" aria-live="polite">{{ _('chat.say_hello') }}</p>
-        <ol class="qc-log" id="qc-log" aria-live="polite"><li class="qc-empty">{{ _('chat.say_hello') }}</li></ol>
+        <p class="qc-latest" id="qc-latest" aria-live="polite">{{ sp_hello or _('chat.say_hello') }}</p>
+        <ol class="qc-log" id="qc-log" aria-live="polite"><li class="qc-empty">{{ sp_hello or _('chat.say_hello') }}</li></ol>
         <div class="qc-row">
             <div class="qc-emojis">
                 {% for id, face in QUICK_CHAT_EMOJIS.items() %}

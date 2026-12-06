@@ -698,6 +698,9 @@
     "title": {
       "friends": "2v2 entre amis",
       "online": "2v2 en ligne"
-    }
+    },
+    "say_hello": "Dis bonjour à la table.",
+    "mute": "Couper les autres",
+    "muted": "Autres coupés"
   }
 }

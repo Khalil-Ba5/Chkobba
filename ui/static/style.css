@@ -4796,3 +4796,38 @@ html[lang="ar-TN"] body { line-height: 1.6; }
 .t2-dots { display: inline-grid; grid-template-columns: repeat(2, 9px); gap: 3px; flex: none; }
 .t2-dots i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--color-gold); }
 .t2-dots i.on { background: var(--color-gold); }
+
+/* 2v2 bar on phones: brand, scores, sound, leave, language and the player
+   chip must fit one 390px line. The language shows its globe only and the
+   chip its avatar (the level stays in its label). */
+@media (max-width: 520px) {
+    body:has(.team-board) .team-bar .lang-code,
+    body:has(.team-board) .team-bar .hud-user-level,
+    body:has(.team-board) .team-bar .hud-user-chevron { display: none; }
+    body:has(.team-board) .team-bar .lang-trigger { padding-left: .35rem; padding-right: .35rem; }
+    body:has(.team-board) .team-bar .hud-user-trigger { padding-left: .2rem; padding-right: .2rem; }
+}
+/* The room on phones: the side seats get the room the middle column left. */
+@media (max-width: 600px) {
+    .t2-room { width: 100%; box-sizing: border-box; min-width: 0; }
+    .t2-room > * { min-width: 0; }
+    .t2-top, .t2-bottom { width: min(200px, 44vw); }
+    .t2-cross { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+    .t2-mid .t2-vs { font-size: .9rem; }
+    .t2-tools { flex-direction: column; align-items: stretch; width: 100%; }
+    .t2-diff, .t2-mini { width: 100%; }
+    .t2-share .waiting-invite-row { flex-wrap: wrap; }
+    .t2-share .waiting-invite-url { flex: 1 1 100%; }
+    .t2-share .btn-copy-invite { flex: 1 1 0; text-align: center; justify-content: center; }
+}
+/* Phones: the turn clock sits just above the docked reactions bar, not under it. */
+@media (max-width: 600px) {
+    body:has(.team-board) .t2-timer {
+        position: fixed; left: 50%; transform: translateX(-50%); margin: 0;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); min-width: 150px; padding: 3px 12px 4px;
+    }
+}
+/* Seats are places at the table: the room keeps left/right as the table
+   shows them in every language; only the text inside a seat runs RTL. */
+.t2-cross { direction: ltr; }
+[dir="rtl"] .t2-cross > * { direction: rtl; }

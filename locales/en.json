@@ -688,6 +688,9 @@
     "title": {
       "friends": "2v2 with friends",
       "online": "2v2 online"
-    }
+    },
+    "say_hello": "Say hello to the table.",
+    "mute": "Mute the others",
+    "muted": "Others muted"
   }
 }

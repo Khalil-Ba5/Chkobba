@@ -177,12 +177,16 @@ def _seat_public(blob: dict, abs_seat: int, viewer: int | None, now: float) -> d
     if not s:
         return {"abs": abs_seat, "empty": True}
     name = s.get("name") or "?"
+    # In a match a dropped socket shows only once it is announced (after
+    # DISCONNECT_NOTICE_AFTER s): a page reload is not "away".
+    in_match = blob.get("status") != "waiting"
+    connected = bool(s.get("connected")) or bool(s.get("is_bot")) or (in_match and not s.get("disc_announced"))
     out = {
         "abs": abs_seat, "empty": False, "name": name,
         "initial": name[:1].upper(), "color": avatar_color(s.get("guest_id") or name),
         "avatar_url": s.get("avatar_url"), "is_bot": bool(s.get("is_bot")),
         "difficulty": s.get("difficulty") if s.get("is_bot") else None,
-        "connected": bool(s.get("connected")) or bool(s.get("is_bot")),
+        "connected": connected,
         "is_me": viewer is not None and abs_seat == viewer,
         "is_host": bool(blob.get("host")) and s.get("guest_id") == blob.get("host"),
         "guest_id": None if s.get("is_bot") else s.get("guest_id"),
