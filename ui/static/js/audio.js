@@ -232,6 +232,13 @@
   });
   window.addEventListener('chk-audio-change', paintToggles);
 
+  // Mute or volume changed in another tab: follow it here too.
+  window.addEventListener('storage', function (e) {
+    if (e.key !== storeKey()) return;
+    prefs = null; load();
+    try { window.dispatchEvent(new CustomEvent('chk-audio-change', { detail: settings() })); } catch (err) {}
+  });
+
   function ready() { preload(); paintToggles(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
   else ready();
