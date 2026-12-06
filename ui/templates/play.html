@@ -481,7 +481,7 @@
         <p class="nb-match">{{ _('roundover.match_total', a=match_scores[0], b=match_scores[1]) }}</p>
         <div class="nb-continue">
             <!-- In multiplayer, next_round is triggered via SocketIO when server is ready -->
-            <button class="btn-stamp" onclick="var _rm=window.location.pathname.match(/\/play\/([^\/]+)/);window.location.href=_rm?'/play/'+_rm[1]+'?next_round=1':'/'">{{ _('roundover.next_round') }}</button>
+            <button id="ro-next-btn" class="btn-stamp" onclick="var _rm=window.location.pathname.match(/\/play\/([^\/]+)/);window.location.href=_rm?'/play/'+_rm[1]+'?next_round=1':'/'">{{ _('roundover.next_round') }}</button>
         </div>
     </div>
 </div>
@@ -551,6 +551,7 @@
         <p class="nb-match">{{ _('roundover.match_total_html', scores='<span id="rop-scores">—</span>')|safe }}</p>
         <div class="nb-continue">
             <button id="rop-next-btn" class="btn-stamp">{{ _('roundover.next_round') }}</button>
+            <p class="nb-ready-note" aria-live="polite"></p>
         </div>
     </div>
 </div>
@@ -566,6 +567,7 @@
     "show_start_screen":            false,
     "has_pending_bot":              has_pending_bot,
     "turn":                         turn|default(none),
+    "round_wait":                   round_wait|default(none),
     "opp_first_js_deal":            opp_first_js_deal|default(false),
     "human_is_current":             human_is_current,
     "capture_map":                  capture_map,
@@ -1283,6 +1285,68 @@ function scheduleTableColumnAdjustAfterDeal(st){}
 
 
 
+// ── "Next round" in 1v1 ─────────────────────────────────────────────────
+// The next round starts when both players press it. Each page presses it by
+// itself after a short countdown shown on the button (5, 4, …); the server
+// starts the round anyway if a page never answers.
+var _rwIv=null, _rwSent=false, _rwBtn=null;
+function _rwPage(){
+    try{ var el=document.getElementById('page-state'); return el?JSON.parse(el.textContent):null; }catch(e){ return null; }
+}
+function _rwNote(btn){
+    var box=btn&&btn.parentNode; if(!box) return null;
+    var n=box.querySelector('.nb-ready-note');
+    if(!n){ n=document.createElement('p'); n.className='nb-ready-note'; n.setAttribute('aria-live','polite'); box.appendChild(n); }
+    return n;
+}
+function stopRoundWait(){ clearInterval(_rwIv); _rwIv=null; _rwBtn=null; }
+function sendRoundReady(){
+    var btn=_rwBtn, ps=_rwPage();
+    if(_rwSent||!btn||!ps) return;
+    _rwSent=true; clearInterval(_rwIv);
+    btn.disabled=true;
+    btn.textContent=t('roundover.waiting', { name: window.currentOppName() });
+    if(window.Game&&window.Game.socket) window.Game.socket.emit('request_next_round', { room_id: ps.room_id });
+}
+function startRoundWait(btn, rw){
+    var ps=_rwPage();
+    stopRoundWait();
+    if(!btn||!ps||ps.game_mode!=='1v1') return;   // bot rooms: the button starts the round at once
+    _rwBtn=btn; _rwSent=false;
+    var note=_rwNote(btn); if(note) note.textContent='';
+    btn.onclick=function(e){ e.preventDefault(); e.stopImmediatePropagation(); sendRoundReady(); };
+    if(rw&&rw.opp&&note) note.textContent=t('roundover.opp_ready', { name: window.currentOppName() });
+    if(rw&&rw.me){
+        _rwSent=true; btn.disabled=true;
+        btn.textContent=t('roundover.waiting', { name: window.currentOppName() });
+        return;
+    }
+    var end=Date.now()+((rw&&rw.secs)||5)*1000;
+    function tick(){
+        var left=Math.ceil((end-Date.now())/1000);
+        if(left<=0){ sendRoundReady(); return; }
+        btn.textContent=t('roundover.next_in', { s: left });
+    }
+    btn.disabled=false;
+    tick();
+    _rwIv=setInterval(tick, 200);
+}
+window.startRoundWait=startRoundWait;
+window.sendRoundReady=sendRoundReady;
+window.addEventListener('DOMContentLoaded', function(){
+    if(!window.Game||!window.Game.on) return;
+    window.Game.on('round_ready', function(data){
+        var st=window._gameEngine&&window._gameEngine.getState&&window._gameEngine.getState();
+        if(!st||!_rwBtn) return;
+        var mine=window._chkMySeat(st), ready=(data&&data.ready)||[];
+        var note=_rwNote(_rwBtn);
+        if(note&&ready.indexOf(1-mine)!==-1) note.textContent=t('roundover.opp_ready', { name: window.currentOppName() });
+    });
+    // Opened (or refreshed) on the score page: the server-drawn page counts down too.
+    var ro=document.getElementById('ro-next-btn'), ps=_rwPage();
+    if(ro&&ps&&ps.round_wait) startRoundWait(ro, ps.round_wait);
+});
+
 function applyRoundOverPanel(st){
     var rop=document.getElementById('round-over-prompt');
     var ropScores=document.getElementById('rop-scores');
@@ -1291,6 +1355,7 @@ function applyRoundOverPanel(st){
     // a 1v1 match stuck after its second round (no page reload between rounds).
     var ropNext=document.getElementById('rop-next-btn');
     if(ropNext){ ropNext.disabled=false; ropNext.textContent=t('roundover.next_round'); }
+    startRoundWait(ropNext, st.round_wait);
     if(ropScores) ropScores.textContent=(st.match_scores||['?','?']).join(' \u2013 ');
     var ropRows=document.getElementById('rop-rows');
     if(ropRows){
@@ -1945,6 +2010,7 @@ function applyState(st,snap,prevStateOverride){
     if(!st.round_over){
         var _rop=document.getElementById('round-over-prompt');
         if(_rop) _rop.style.display='none';
+        stopRoundWait();
     }
     if(st.round_over){
         _activeHandDealKey=null;
@@ -3151,11 +3217,22 @@ document.addEventListener('DOMContentLoaded', function(){
 
     // ── Turn clock (1v1) ─────────────────────────────────────────────────
     var _turnIv = null;
+    // The clock is also a frame around the avatar of the player whose turn it is.
+    function turnRing(turn){
+        document.querySelectorAll('.zone-identity.tt-on').forEach(function(el){
+            el.classList.remove('tt-on', 'tt-mine', 'tt-urgent');
+        });
+        if(!turn) return null;
+        var el = document.querySelector(turn.mine ? '.zone-identity-player' : '.opp-zone .zone-identity');
+        if(el){ el.classList.add('tt-on'); el.classList.toggle('tt-mine', !!turn.mine); }
+        return el;
+    }
     function showTurnClock(turn){
         var box = document.getElementById('turn-timer');
         if(!box) return;
         clearInterval(_turnIv);
         window.Game.turnKey = turn ? (turn.key || null) : null;
+        var ring = turnRing(turn);
         if(!turn){ box.classList.add('idle'); return; }
         var end = Date.now() + turn.remaining * 1000;
         var label = document.getElementById('turn-timer-label');
@@ -3166,6 +3243,10 @@ document.addEventListener('DOMContentLoaded', function(){
             label.textContent = turn.mine ? t('timer.mine', { s: secs }) : t('timer.theirs', { name: window.currentOppName(), s: secs });
             fill.style.transform = 'scaleX(' + Math.min(1, left / turn.total) + ')';
             box.classList.toggle('urgent', left <= 3);
+            if(ring){
+                ring.style.setProperty('--tt', Math.min(1, left / turn.total).toFixed(3));
+                ring.classList.toggle('tt-urgent', left <= 3);
+            }
             if(left <= 0) clearInterval(_turnIv);
         }
         box.classList.toggle('mine', !!turn.mine);
@@ -3425,10 +3506,8 @@ document.addEventListener('DOMContentLoaded', function(){
             // Use SocketIO for multiplayer (1v1), page reload for solo bot rooms
             var _ps = null;
             try{ var _el = document.getElementById('page-state'); if(_el) _ps = JSON.parse(_el.textContent); }catch(_e){}
-            if(_ps && _ps.game_mode === '1v1' && window.Game && window.Game.socket && window.Game.socket.connected){
-                window.Game.socket.emit('request_next_round', { room_id: _ps.room_id });
-                ropBtn.disabled = true;
-                ropBtn.textContent = t('play.starting_short');
+            if(_ps && _ps.game_mode === '1v1'){
+                window.sendRoundReady();   // waits for the other player (see startRoundWait)
             } else if(_roomId) {
                 window.location.href = '/play/' + _roomId[1] + '?next_round=1';
             } else {

@@ -3640,6 +3640,27 @@ img.team-avatar { object-fit: cover; }
 @keyframes timerPulse { to { opacity: 1; } }
 .turn-timer.urgent #turn-timer-fill { background: #fff; }
 .turn-timer.idle { visibility: hidden; }
+/* The time left is drawn as a frame around the avatar of the player whose
+   turn it is (below), so the pill keeps only the text. */
+.turn-timer-track { display: none; }
+.zone-identity .zone-avatar-inline { position: relative; display: inline-block; border-radius: 50%; }
+.zone-identity.tt-on .zone-avatar-inline::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: conic-gradient(var(--tt-color, #ffb27a) calc(var(--tt, 1) * 1turn), rgba(255,255,255,.16) 0);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+}
+.zone-identity.tt-mine { --tt-color: #7fe0a8; }
+.zone-identity.tt-urgent { --tt-color: #ff5a4f; }
+.zone-identity.tt-urgent .zone-avatar-inline::after { animation: ttPulse .5s ease-in-out infinite alternate; }
+@keyframes ttPulse { to { opacity: .45; } }
+/* Round end: who is ready, under the "Next round" button. */
+/* Its own line under the button, in the notebook's ink. */
+.notebook-card .nb-ready-note { flex-basis: 100%; margin: 0; min-height: 1.2em; font-size: 1rem; color: #5a3010; text-align: center; }
 @media (max-width: 759px) {
     /* The 1v1 table gives up the clock's line, so the page never needs to scroll. */
     body.session-game:has(#turn-timer) .felt {

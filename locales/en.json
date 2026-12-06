@@ -439,6 +439,9 @@
   "roundover": {
     "title": "Round results",
     "next_round": "Next round →",
+    "next_in": "Next round → {{s}}",
+    "waiting": "Waiting for {{name}}…",
+    "opp_ready": "{{name}} is ready",
     "match_total": "Match running total: {{a}} – {{b}}",
     "subtitle": "Round results",
     "match_total_html": "Match running total: {{scores}}"

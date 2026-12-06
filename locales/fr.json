@@ -447,6 +447,9 @@
   "roundover": {
     "title": "Résultats de la manche",
     "next_round": "Manche suivante →",
+    "next_in": "Manche suivante → {{s}}",
+    "waiting": "On attend {{name}}…",
+    "opp_ready": "Prêt : {{name}}",
     "match_total": "Total du match : {{a}} – {{b}}",
     "subtitle": "Résultats de la manche",
     "match_total_html": "Total du match : {{scores}}"

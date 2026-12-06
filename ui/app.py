@@ -59,12 +59,18 @@ BOT_DIFFICULTIES = ("easy", "medium", "hard")
 
 # 1v1 turn clock: seconds a player has to act before the server acts for them
 # (0 turns the clock off).  The grace covers deal and capture animations.
-TURN_SECONDS = int(os.environ.get("TURN_SECONDS", "12"))
+TURN_SECONDS = int(os.environ.get("TURN_SECONDS", "15"))
 TURN_GRACE_SECONDS = 2
 # The clock waits while both pages show a Chkobba or 7aya celebration: the
 # next turn's deadline starts this much later (the page holds the bar full).
 CHKOBBA_PAUSE_SECONDS = 1.8
 HAYA_PAUSE_SECONDS = 1.0
+# After a 1v1 round the score page waits until both players press "Next round".
+# Each page presses it by itself NEXT_ROUND_WAIT_SECONDS after showing the
+# scores (the button counts down); the server starts the round anyway after
+# NEXT_ROUND_BACKSTOP_SECONDS, for a page that is closed or asleep.
+NEXT_ROUND_WAIT_SECONDS = 5
+NEXT_ROUND_BACKSTOP_SECONDS = 15
 
 
 def timeout_move(state):
@@ -1439,8 +1445,15 @@ class GameManager:
         turn = self._turn_record(existing)
         if turn:
             blob["turn"] = turn
+        round_wait = self._round_wait_record(existing)
+        if round_wait:
+            blob["round_wait"] = round_wait
 
         self._store.set(self.room_id, blob, ttl_seconds)
+        if round_wait:
+            from ui.sockets import ensure_round_wait
+
+            ensure_round_wait(self.room_id)
         if turn:
             from ui.sockets import ensure_turn_watch
 
@@ -1467,6 +1480,28 @@ class GameManager:
             return old
         return {"key": key, "seat": seat,
                 "deadline": time() + self._celebration_pause() + TURN_SECONDS + TURN_GRACE_SECONDS}
+
+    def _round_wait_record(self, existing: dict | None) -> dict | None:
+        """Between 1v1 rounds: who pressed "Next round", and the server's backstop."""
+        if self.mode != "1v1" or self.phase != GamePhase.ROUND_OVER:
+            return None
+        key = len(self.round_history)
+        old = (existing or {}).get("round_wait")
+        if old and old.get("key") == key:
+            return old
+        return {"key": key, "ready": [],
+                "deadline": time() + NEXT_ROUND_BACKSTOP_SECONDS}
+
+    def round_wait_view(self, viewer_seat: int, blob: dict | None = None) -> dict | None:
+        """The "Next round" wait from *viewer_seat*'s point of view."""
+        rw = (blob or {}).get("round_wait")
+        if self.mode != "1v1" or not rw:
+            return None
+        ready = set(rw.get("ready") or [])
+        if self.bot_replacement_seat is not None:
+            ready.add(self.bot_replacement_seat)
+        return {"me": viewer_seat in ready, "opp": (1 - viewer_seat) in ready,
+                "secs": NEXT_ROUND_WAIT_SECONDS}
 
     def _celebration_pause(self) -> float:
         """Seconds the last move's celebration lasts on screen (0 if none)."""
@@ -2582,6 +2617,7 @@ class GameManager:
             "game_active": True,
             "round_end_sweep": round_end_sweep_view,
             "turn": self.turn_view(viewer_seat, room_blob),
+            "round_wait": self.round_wait_view(viewer_seat, room_blob),
         }
         return self._from_seat(view, viewer_seat)
 
@@ -3474,6 +3510,11 @@ def _load_play_view(room_id: str, seat: int) -> dict:
         advanced = (
             request.args.get("next_round") == "1" and manager.phase == GamePhase.ROUND_OVER
         )
+        if advanced and manager.mode == "1v1":
+            # Both players must be ready (or the wait runs out): see sockets.
+            from ui.sockets import mark_round_ready
+
+            advanced = mark_round_ready(manager, room_id, seat)
         if advanced:
             manager.next_round()
         view = manager.view_data(viewer_seat=seat)
