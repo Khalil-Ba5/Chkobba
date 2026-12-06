@@ -2290,7 +2290,10 @@ function applyState(st,snap,prevStateOverride){
             if(_bcc0) _bcc0.style.visibility = 'hidden';
         }
         document.documentElement.classList.remove('chk-opp-first-boot');
-        animateDeal(st, dealOnDone, true);
+        // The page's first deal waits (capped) until the card pictures, sounds
+        // and effects are ready (ChkAnim.prepare), so it does not stall.
+        if(window.ChkAnim && ChkAnim.whenPrepared) ChkAnim.whenPrepared(function(){ animateDeal(st, dealOnDone, true); });
+        else animateDeal(st, dealOnDone, true);
         _domFp.table = _fpTable(st);
         _domFp.hand = _fpHand(st);
         _domFp.bot = _fpBot(st);

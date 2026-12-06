@@ -455,7 +455,16 @@
     if (V.moves_played === 0 && !V.round_over && !V.match_over) {
       busy = true;
       render();
-      queue = animateDealFresh().then(function () { busy = false; render(); });
+      // Pictures, sounds and effects ready first (ChkAnim.prepare, capped), so
+      // the first deal does not stall; the cards stay hidden until it starts.
+      var waiting = _collectDealEls(true);
+      waiting.forEach(function (it) { it.el.style.visibility = 'hidden'; });
+      var bootGen = _gen;
+      queue = (A.prepare ? A.prepare() : Promise.resolve()).then(function () {
+        waiting.forEach(function (it) { it.el.style.visibility = ''; });
+        if (bootGen !== _gen) return;              // a newer view took over meanwhile
+        return animateDealFresh().then(function () { busy = false; render(); });
+      });
     } else {
       render();
     }

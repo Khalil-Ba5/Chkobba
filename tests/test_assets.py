@@ -77,6 +77,9 @@ class VersionTests(unittest.TestCase):
         m = re.search(r"window\.CHK_ASSET_URLS=(\{.*?\});", html)
         self.assertIsNotNone(m)
         self.assertIn("img/court/KS.webp?v=", m.group(1))
+        # Decoded by ChkAnim.prepare() before the first deal.
+        self.assertIn("oc-card-back.svg?v=", m.group(1))
+        self.assertIn("img/wood-table.webp?v=", m.group(1))
 
 
 if __name__ == "__main__":

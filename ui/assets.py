@@ -86,3 +86,6 @@ def dir_version(directory: Path, pattern: str) -> str:
 
 # Picture cards, built by js/chkobba-anim.js from rank and suit.
 COURT_FILES = [f"img/court/{r}{s}.webp" for r in "KQJ" for s in "SHDC"]
+# Handed to page scripts (window.CHK_ASSET_URLS): the picture cards, plus the
+# images ChkAnim.prepare() decodes before the first deal.
+PAGE_ASSET_FILES = COURT_FILES + ["oc-card-back.svg", "img/wood-table.webp"]

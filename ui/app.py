@@ -606,8 +606,9 @@ def _static_url(filename: str) -> str:
 
 
 def _asset_urls() -> dict[str, str]:
-    """Versioned URLs that page scripts build from parts (the picture cards)."""
-    return {f: assets.url(f) for f in assets.COURT_FILES}
+    """Versioned URLs for page scripts: picture cards (built from rank and suit)
+    and the images decoded before the first deal (ChkAnim.prepare)."""
+    return {f: assets.url(f) for f in assets.PAGE_ASSET_FILES}
 
 
 app.jinja_env.globals["asset_urls"] = _asset_urls

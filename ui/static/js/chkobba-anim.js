@@ -1363,23 +1363,61 @@
     haya.style.cssText = 'position:fixed;left:240px;top:40px;transform-style:preserve-3d;transform:perspective(800px) rotateY(150deg);';
     var hb = document.createElement('div'); hb.className = 'haya-back'; haya.appendChild(hb);
     box.appendChild(haya);
-    var label = document.createElement('div');
-    label.className = 'fx-banner fx-chkobba';
-    label.textContent = 'Chkobba';
-    label.style.cssText = 'left:50%;top:50%;';
-    box.appendChild(label);
+    ['fx-banner fx-chkobba', 'fx-banner fx-chkobba fx-small', 'fx-banner fx-haya'].forEach(function (cls, i) {
+      var label = document.createElement('div');
+      label.className = cls;
+      label.textContent = i === 2 ? '7aya' : 'Chkobba';
+      label.style.cssText = 'left:50%;top:' + (30 + i * 20) + '%;';
+      box.appendChild(label);
+    });
     document.body.appendChild(box);
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () { if (box.parentNode) box.parentNode.removeChild(box); });
+    return new Promise(function (done) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { if (box.parentNode) box.parentNode.removeChild(box); done(); });
+      });
     });
   }
-  function _scheduleWarmUp() {
-    var go = function () { try { _warmUp(); } catch (e) {} };
-    if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 1500 });
-    else setTimeout(go, 400);
+
+  /* ── Ready for the first deal ───────────────────────────────────────────
+     prepare(maxMs): decodes the card pictures, card back and table texture,
+     waits for the fonts and the sounds, and runs the GPU warm-up, so the
+     opening deal does not stall on first use. Started as soon as the page is
+     parsed; the 2v2 table waits for it before dealing. Resolves after maxMs
+     (default 1200) at the latest, whatever is still loading. */
+  var _prepared = null, _prepDone = false;
+  function _decode(src) {
+    var img = new Image(); img.src = src;
+    return img.decode ? img.decode().catch(function () {}) : Promise.resolve();
   }
-  if (document.readyState === 'complete') _scheduleWarmUp();
-  else window.addEventListener('load', _scheduleWarmUp);
+  function _prepareAll() {
+    var urls = window.CHK_ASSET_URLS || {};
+    var pics = _courtCache.map(function (img) { return img.decode ? img.decode().catch(function () {}) : null; });
+    ['oc-card-back.svg', 'img/wood-table.webp'].forEach(function (p) { pics.push(_decode(urls[p] || '/static/' + p)); });
+    var fonts = document.fonts && document.fonts.ready ? document.fonts.ready.catch(function () {}) : null;
+    var sounds = window.ChkAudio && window.ChkAudio.ready ? Promise.resolve(window.ChkAudio.ready()).catch(function () {}) : null;
+    var warm = null;
+    // Never in the middle of a flight (a page that dealt without waiting).
+    if (!_live.length) { try { warm = _warmUp(); } catch (e) {} }
+    return Promise.all(pics.concat([fonts, sounds, warm]));
+  }
+  function prepare(maxMs) {
+    if (!_prepared) {
+      _prepared = new Promise(function (done) {
+        var fin = function () { _prepDone = true; done(true); };
+        var start = function () { _prepareAll().then(fin, fin); };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+        else start();
+      });
+    }
+    var cap = maxMs == null ? 1200 : maxMs;
+    return Promise.race([_prepared, new Promise(function (done) { setTimeout(function () { done(false); }, cap); })]);
+  }
+  // fn() now if the page is ready, else once prepare() settles (capped).
+  function whenPrepared(fn, maxMs) {
+    if (_prepDone) return fn();
+    prepare(maxMs).then(function () { fn(); });
+  }
+  prepare();
 
   /* ── End every flight when its positions can no longer be right ─────────
      A real resize (not a mobile URL bar sliding), a rotation, or the tab
@@ -1511,7 +1549,7 @@
     // opponent card reveal (every mode)
     revealCard: revealCard, floatingCard: floatingCard,
     // live flights + state check
-    finishAll: finishAll, flightsActive: flightsActive,
+    finishAll: finishAll, flightsActive: flightsActive, prepare: prepare, whenPrepared: whenPrepared,
     watchState: watchState, checkDom: checkDom, mismatches: mismatches,
     REDUCED_MOTION: REDUCED_MOTION,
     // celebration + feedback
