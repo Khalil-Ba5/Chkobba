@@ -81,6 +81,25 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Us / Them (2v2 teams) | Us / Them | Nous / Eux | إحنا / هوما |
 | Friend / friends | friend / friends | ami / amis | صاحب / صحاب |
 
+## 2v2 rooms and tables
+
+| Concept | en | fr | ar-TN |
+|---|---|---|---|
+| Room host (made the room) | Host | Hôte | صاحب البيت |
+| Seat at the table | seat | place | بلاصة |
+| Empty seat | Empty seat | Place libre | بلاصة فارغة |
+| Fill a seat with a bot | Add a bot | Ajouter un bot | زيد بوت |
+| Move a player to another seat | Move | Déplacer | بدّل البلاصة |
+| Connected (seat status) | Here | Présent | موجود |
+| Disconnected (seat status) | Away | Absent | غايب |
+| Fill the empty seats with bots (queue offer) | Fill with bots | Compléter avec des bots | عمّر ببوتات |
+| Your partner left, a bot finished (history tag) | partner left | partenaire parti | صاحبك خرج |
+| 2v2 tables in the lobby | 2v2 tables | Tables 2v2 | طاولات 2v2 |
+
+A 2v2 game counts in **Online** stats only when both opponents are people;
+otherwise it counts in **Vs bots**. The texts say it the same way in all three
+languages (`home.practice.info`, `stats.cat_note.*`).
+
 ## Table talk
 
 Commentary toasts and quick-chat phrases keep their Tunisian flavour.
