@@ -65,6 +65,10 @@ TURN_GRACE_SECONDS = 2
 # next turn's deadline starts this much later (the page holds the bar full).
 CHKOBBA_PAUSE_SECONDS = 1.8
 HAYA_PAUSE_SECONDS = 1.0
+# Deals go card by card (0.3 s apart): the first turn after a deal starts this
+# much later, on top of the grace, so the clock does not run while cards fly.
+HAND_DEAL_PAUSE_SECONDS = 1.2      # 3 cards each
+OPENING_DEAL_PAUSE_SECONDS = 2.0   # both hands and the table
 # After a 1v1 round the score page waits until both players press "Next round".
 # Each page presses it by itself NEXT_ROUND_WAIT_SECONDS after showing the
 # scores (the button counts down); the server starts the round anyway after
@@ -1504,17 +1508,23 @@ class GameManager:
                 "secs": NEXT_ROUND_WAIT_SECONDS}
 
     def _celebration_pause(self) -> float:
-        """Seconds the last move's celebration lasts on screen (0 if none)."""
-        history = self.state.move_history if self.state else []
+        """Extra seconds before the turn clock runs: a deal and/or a celebration."""
+        if self.state is None:
+            return 0.0
+        history = self.state.move_history
+        deal = 0.0
+        if self.phase == GamePhase.PLAYING_HUMAN and all(len(p.hand) == 3 for p in self.state.players):
+            # Fresh hands: the card-by-card deal is still on screen.
+            deal = HAND_DEAL_PAUSE_SECONDS if history else OPENING_DEAL_PAUSE_SECONDS
         last = history[-1] if history else None
         if last is None or not last.is_capture:
-            return 0.0
+            return deal
         if not self.state.table_cards:
-            return CHKOBBA_PAUSE_SECONDS
+            return deal + CHKOBBA_PAUSE_SECONDS
         haya = Card(Suit.DENARI, Rank(7))
         if last.played_card == haya or haya in last.captured_cards:
-            return HAYA_PAUSE_SECONDS
-        return 0.0
+            return deal + HAYA_PAUSE_SECONDS
+        return deal
 
     def turn_view(self, viewer_seat: int, blob: dict | None = None) -> dict | None:
         """The running turn clock from *viewer_seat*'s point of view."""

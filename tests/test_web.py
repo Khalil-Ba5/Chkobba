@@ -636,11 +636,15 @@ class OnlineRobustnessTests(WebTestCase):
         from engine.game_state import Card, Move, Rank, Suit
         _a, _b, _room_id, manager = self.room_1v1()
         st = manager.state
-        self.assertEqual(manager._celebration_pause(), 0.0)
+        # Right after the opening deal the clock waits for the deal to finish.
+        self.assertEqual(manager._celebration_pause(), web.OPENING_DEAL_PAUSE_SECONDS)
         seven = Card(Suit.DENARI, Rank.SEVEN)
         st.move_history.append(Move(Card(Suit.CUPS, Rank.SEVEN), (seven,)))
         if not st.table_cards:
             st.table_cards.append(Card(Suit.CLUBS, Rank.ACE))
+        # Fresh hands after a move: a mid-round deal, plus the 7aya.
+        self.assertEqual(manager._celebration_pause(), web.HAND_DEAL_PAUSE_SECONDS + web.HAYA_PAUSE_SECONDS)
+        st.players[0].hand.pop()                      # mid-hand: no deal
         self.assertEqual(manager._celebration_pause(), web.HAYA_PAUSE_SECONDS)
         st.table_cards.clear()
         self.assertEqual(manager._celebration_pause(), web.CHKOBBA_PAUSE_SECONDS)
