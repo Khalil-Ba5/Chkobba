@@ -2855,7 +2855,7 @@ document.addEventListener('DOMContentLoaded', function(){
             if(!s.src) return;
             var a = new Audio(s.src);
             a.loop    = true;
-            a.volume  = s.vol;
+            window.ChkAudio.setElementVolume(a, s.vol);
             a.onerror = function(){
                 setTimeout(function(){ if(enabled) a.play().catch(function(){}); }, 2000);
             };
@@ -2870,7 +2870,7 @@ document.addEventListener('DOMContentLoaded', function(){
         FX.forEach(function(s){
             if(!s.src) return;
             var a = new Audio(s.src);
-            a.volume   = s.vol;
+            window.ChkAudio.setElementVolume(a, s.vol);
             a.onerror  = function(){ this._broken = true; };
             a._minGap  = s.minGap;
             a._maxGap  = s.maxGap;
@@ -2939,10 +2939,10 @@ document.addEventListener('DOMContentLoaded', function(){
         v = v * DEFAULT_VOL / 0.8;
         // Scale each sound relative to its desired default volume
         audios.forEach(function(a, i){
-            a.volume = Math.min(v / DEFAULT_VOL * SOUNDS[i].vol, LOOP_MAX);
+            window.ChkAudio.setElementVolume(a, Math.min(v / DEFAULT_VOL * SOUNDS[i].vol, LOOP_MAX));
         });
         fxAudios.forEach(function(a, i){
-            a.volume = Math.min(v / DEFAULT_VOL * FX[i].vol, FX_MAX);
+            window.ChkAudio.setElementVolume(a, Math.min(v / DEFAULT_VOL * FX[i].vol, FX_MAX));
         });
     }
 
