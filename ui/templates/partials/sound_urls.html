@@ -7,13 +7,13 @@ window.CHK_SOUND_URLS={{ {
     "deal": static_url("assets/sounds/deal.mp3"),
     "deal_start": static_url("assets/sounds/deal_start.mp3"),
     "thud": static_url("sounds/background/playzz-thud-491559.mp3"),
-    "bg_cafe": static_url("sounds/background/bustling-cafe-ambience-27898.mp3"),
-    "bg_oud": static_url("sounds/background/oud-c-arabian-400521.mp3"),
-    "bg_shisha": static_url("sounds/background/shisha-bubbling-47717.mp3"),
-    "bg_tea": static_url("sounds/background/pouring-tea-70635.mp3")
+    "music_menu": static_url("sounds/background/cairomusic-arabian-lounge-353872.mp3"),
+    "music_game": static_url("sounds/background/hitslab-arabic-islamic-ramadan-music-292981.mp3")
 } | tojson }};
 </script>
 <script src="{{ static_url('js/audio.js') }}"></script>
+{# Background music: the page picks the track with <body data-music="menu|game">. #}
+<script src="{{ static_url('js/music.js') }}"></script>
 <script>
 /* Old call sites: _chkAudio(kind).play() now goes through ChkAudio (mute,
    volume and no-stacking apply). */

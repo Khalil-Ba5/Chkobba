@@ -25,7 +25,7 @@
     <script src="{{ static_url('js/side-panels.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
 </head>
-<body class="{% if not room_not_found and not room_full %}session-game table-3d{% endif %}">
+<body class="{% if not room_not_found and not room_full %}session-game table-3d{% endif %}" data-music="{{ 'game' if game_active|default(false) else 'menu' }}">
 {% from 'partials/icons.html' import icon %}
 
 {% from 'partials/player_avatar.html' import player_avatar %}
@@ -2901,6 +2901,7 @@ document.addEventListener('DOMContentLoaded', function(){
 
     // ── 3-2-1 Countdown before game starts ───────────────────────────────
     window.Game.on('match_starting', function(data){
+        if(window.ChkMusic) window.ChkMusic.switchTo('game');   // the waiting room had the menu music
         var ws  = document.getElementById('waiting-screen');
         var cdo = document.getElementById('countdown-overlay');
         if(ws) ws.classList.add('hidden');
