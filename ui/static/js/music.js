@@ -1,29 +1,31 @@
 /* Background music (window.ChkMusic).
 
-   One loop per page, chosen by <body data-music="menu|game">:
-   - menu: the lounge track (home, lobby, profile, the 2v2 start page);
-   - game: the game track (solo, online and 2v2 tables).
+   One track on every page: the first minute of Saliha, "Bakhnoug Bent
+   Elmhamid", looped with a short fade where it starts again.
+   <body data-music="menu|game"> only sets its level: a little lower at the
+   tables (solo, online, 2v2), under the card sounds, than on the menu pages.
 
    - Follows the player's mute and volume (static/js/audio.js), so the sound
      button and the slider work on it, on iPhones too, and in every open tab.
    - Starts muted and is unmuted once Web Audio can carry its volume: an
      iPhone never plays it at full level.
-   - Each track keeps its own place from page to page (and across a refresh):
-     it goes on where it was, with a short fade, instead of starting again.
+   - The track keeps its place from page to page (and across a refresh), menu
+     and tables alike: it goes on where it was, with a short fade.
    - Pauses while the tab is hidden. Nothing is downloaded while muted. */
 (function () {
   'use strict';
 
-  // Base volume before the player's volume. Both files are mastered about
-  // 16-18 dB louder than the card sounds: the music sits under them.
+  // Base volume before the player's volume. The file (RMS -19 dB) is 4 dB
+  // quieter than the old lounge track: these give the same levels as before.
   var TRACKS = {
-    menu: { url: 'music_menu', vol: 0.045 },
-    game: { url: 'music_game', vol: 0.035 }
+    menu: { url: 'music', vol: 0.07 },
+    game: { url: 'music', vol: 0.045 }
   };
   var FADE_MS = 1200;        // first start of a track
   var FADE_GO_ON_MS = 350;   // the same track going on after a page change
   var GO_ON_WINDOW = 15000;  // a saved place this recent counts as "going on"
   var POS_KEY = 'chk_music_pos:';
+  var LOOP_FADE_MS = 1500;   // fade out before the end, in after the restart
 
   var A = window.ChkAudio, urls = window.CHK_SOUND_URLS || {};
   var kind = null, track = null, a = null, fadeIv = null;
@@ -43,12 +45,11 @@
     }, 50);
   }
 
-  // Each track's place is kept on its own (menu -> game -> menu goes on where
-  // the menu track was), for this tab only.
+  // The place is kept per file (menu and tables share it), for this tab only.
   function savePos() {
     if (!a || !a.currentTime || !placed) return;
     try {
-      sessionStorage.setItem(POS_KEY + kind, JSON.stringify({ pos: a.currentTime, at: Date.now() }));
+      sessionStorage.setItem(POS_KEY + track.url, JSON.stringify({ pos: a.currentTime, at: Date.now() }));
     } catch (e) {}
   }
   // Move to the saved place (plus the time spent away) before the first sound.
@@ -56,7 +57,7 @@
     if (placed || !a) return;
     placed = true;
     try {
-      var s = JSON.parse(sessionStorage.getItem(POS_KEY + kind) || 'null');
+      var s = JSON.parse(sessionStorage.getItem(POS_KEY + track.url) || 'null');
       if (s && a.duration) {
         var away = Math.max(0, Date.now() - s.at);
         a.currentTime = (s.pos + away / 1000) % a.duration;
@@ -100,6 +101,14 @@
     else unmute();
   }
 
+  // The clip is cut mid-phrase: soften the jump back to its start.
+  function loopFade() {
+    if (this !== a || a.paused || a.muted || A.isMuted() || !a.duration) return;
+    var left = a.duration - a.currentTime, win = LOOP_FADE_MS / 1000;
+    if (!a._out && left < win) { a._out = true; fadeTo(0, left * 1000); }
+    else if (a._out && a.currentTime < win) { a._out = false; fadeTo(target(), LOOP_FADE_MS); }
+  }
+
   function stop() {
     if (!a || a.paused) return;
     savePos();
@@ -117,14 +126,21 @@
     a.preload = A.isMuted() ? 'none' : 'auto';
     a.muted = true;
     a.addEventListener('error', function () { this._broken = true; });
+    a.addEventListener('timeupdate', loopFade);
     a.src = urls[track.url];
     A.setElementVolume(a, 0);
   }
 
   // The page changes without a reload (the online waiting room becomes the
-  // game): fade the old track out and start the other one.
+  // game): the same file only moves to the new level; another file fades the
+  // old one out and starts.
   function switchTo(k) {
     if (k === kind || !TRACKS[k]) return;
+    if (a && track && TRACKS[k].url === track.url) {
+      kind = k; track = TRACKS[k];
+      if (!a.paused && !a.muted) fadeTo(target(), 600);
+      return;
+    }
     var old = a;
     clearInterval(fadeIv);
     if (old && !old.paused) {

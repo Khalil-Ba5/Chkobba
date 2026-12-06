@@ -7,12 +7,11 @@ window.CHK_SOUND_URLS={{ {
     "deal": static_url("assets/sounds/deal.mp3"),
     "deal_start": static_url("assets/sounds/deal_start.mp3"),
     "thud": static_url("sounds/background/playzz-thud-491559.mp3"),
-    "music_menu": static_url("sounds/background/cairomusic-arabian-lounge-353872.mp3"),
-    "music_game": static_url("sounds/background/hitslab-arabic-islamic-ramadan-music-292981.mp3")
+    "music": static_url("sounds/background/saliha-bakhnoug-1min.ogg")
 } | tojson }};
 </script>
 <script src="{{ static_url('js/audio.js') }}"></script>
-{# Background music: the page picks the track with <body data-music="menu|game">. #}
+{# Background music: one track everywhere; <body data-music="menu|game"> sets its level. #}
 <script src="{{ static_url('js/music.js') }}"></script>
 <script>
 /* Old call sites: _chkAudio(kind).play() now goes through ChkAudio (mute,
