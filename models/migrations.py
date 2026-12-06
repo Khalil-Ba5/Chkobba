@@ -121,10 +121,25 @@ def _m0003_guest_tokens(cur: sqlite3.Cursor) -> None:
     cur.execute("CREATE INDEX IF NOT EXISTS idx_guest_tokens_guest ON guest_tokens(guest_id)")
 
 
+def _m0004_guest_gender(cur: sqlite3.Cursor) -> None:
+    """Grammatical gender from the chosen picture: male / female / neutral.
+
+    Existing players start neutral, except those who picked the woman's
+    portrait. The man's portrait was everyone's default, so it says nothing.
+    """
+    cols = {r[1] for r in cur.execute("PRAGMA table_info(guests)")}
+    if not cols:
+        return
+    if "gender" not in cols:
+        cur.execute("ALTER TABLE guests ADD COLUMN gender TEXT NOT NULL DEFAULT 'neutral'")
+    cur.execute("UPDATE guests SET gender = 'female' WHERE avatar_key = 'female'")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
     ("0003_guest_tokens", _m0003_guest_tokens),
+    ("0004_guest_gender", _m0004_guest_gender),
 ]
 
 

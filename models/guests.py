@@ -97,7 +97,6 @@ def sync_guest_identity(guest_id: str) -> Optional[dict]:
             return None
 
         pn = row["player_number"]
-        psd = int(row["profile_setup_done"] or 0)
         dn = (row["display_name"] or "").strip()
         changed = False
 
@@ -109,7 +108,9 @@ def sync_guest_identity(guest_id: str) -> Optional[dict]:
             )
             changed = True
 
-        if not psd and pn is not None:
+        # Only a blank name is filled in: a new guest's "#" + 4 random digits
+        # and every chosen name are kept as they are.
+        if pn is not None and (not dn or dn == "Guest"):
             id_name = _default_display_name_for_number(int(pn))
             if dn != id_name:
                 conn.execute(
@@ -154,7 +155,7 @@ def sync_all_guest_identities() -> None:
             pn = int(row["player_number"])
             id_name = _default_display_name_for_number(pn)
             dn = (row["display_name"] or "").strip()
-            if dn != id_name:
+            if dn != id_name and (not dn or dn == "Guest"):
                 conn.execute(
                     "UPDATE guests SET display_name = ? WHERE guest_id = ?",
                     (id_name, row["guest_id"]),
@@ -294,6 +295,20 @@ def update_avatar_key(guest_id: str, avatar_key: str | None) -> None:
         conn.close()
     except Exception:
         logger.exception("Failed to update avatar for guest %s", guest_id)
+
+
+def update_gender(guest_id: str, gender: str) -> None:
+    """Store the grammatical gender that goes with the chosen picture
+    (male / female / neutral); kept for translations, not shown."""
+    if gender not in ("male", "female", "neutral"):
+        gender = "neutral"
+    try:
+        conn = get_connection()
+        conn.execute("UPDATE guests SET gender = ? WHERE guest_id = ?", (gender, guest_id))
+        conn.commit()
+        conn.close()
+    except Exception:
+        logger.exception("Failed to update gender for guest %s", guest_id)
 
 
 def get_guest_locale(guest_id: str) -> Optional[str]:

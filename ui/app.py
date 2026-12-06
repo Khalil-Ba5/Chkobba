@@ -117,6 +117,7 @@ from services.game_store import GameStore, get_game_store
 from services.names import ensure_default_display_name, avatar_color, is_clean
 from services.avatars import (
     DEFAULT_PLAYER_AVATAR_KEY,
+    avatar_gender,
     bot_avatar_file_exists,
     bot_avatar_static_path,
     is_valid_player_avatar_key,
@@ -408,7 +409,9 @@ def _create_guest() -> str:
     from models import identity
 
     guest_id = secrets.token_hex(16)
-    name = ensure_default_display_name(guest_id, profile_setup_done=0)
+    # The "#1234" the home page already showed this visitor, if any.
+    name = ensure_default_display_name(guest_id, profile_setup_done=0,
+                                       display_name=session.pop("pending_name", None))
     if is_valid_player_avatar_key(DEFAULT_PLAYER_AVATAR_KEY):
         _update_avatar_key(guest_id, DEFAULT_PLAYER_AVATAR_KEY)
         session["avatar_key"] = DEFAULT_PLAYER_AVATAR_KEY
@@ -941,9 +944,14 @@ def _apply_guest_profile(ctx: dict) -> None:
     if guest:
         dn = (guest.get("display_name") or "").strip() or "Guest"
         session["display_name"] = dn
+        avatar_key = _resolve_guest_avatar_key(gid)
     else:
-        dn = session.get("display_name", "Guest")
-    avatar_key = _resolve_guest_avatar_key(gid)
+        # No account yet (the home page on a first visit): show the "#1234"
+        # the account will get, with the default picture.
+        from services.names import random_guest_name
+        dn = session.get("pending_name") or random_guest_name()
+        session["pending_name"] = dn
+        avatar_key = DEFAULT_PLAYER_AVATAR_KEY if is_valid_player_avatar_key(DEFAULT_PLAYER_AVATAR_KEY) else None
     pn = int(guest["player_number"]) if guest and guest.get("player_number") is not None else None
     pid = player_id_label(pn) if pn is not None else ""
     ctx["display_name"] = dn
@@ -3033,6 +3041,8 @@ def api_update_name():
         avatar_key = str(avatar_key_raw)
         session["avatar_key"] = avatar_key
         _update_avatar_key(guest_id, avatar_key)
+        from models.guests import update_gender
+        update_gender(guest_id, avatar_gender(avatar_key))
     else:
         return jsonify({"error": "invalid_avatar"}), 400
 
@@ -3058,6 +3068,13 @@ def api_update_name():
         "avatar_initial": name[0].upper() if name else "G",
         "avatar_color": avatar_color(guest_id),
     })
+
+
+@app.route("/api/profile/suggestions")
+def api_profile_suggestions():
+    """Four nickname ideas in the page's language (the 🎲 button)."""
+    from services.nicknames import suggest
+    return jsonify({"names": suggest(get_locale(), 4)})
 
 
 @app.route("/api/identity/migrate", methods=["POST"])

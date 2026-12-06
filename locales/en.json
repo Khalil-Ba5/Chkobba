@@ -271,7 +271,13 @@
     "choose_avatar": "Choose a picture",
     "avatar": {
       "male": "Man",
-      "female": "Woman"
+      "female": "Woman",
+      "diamond": "Gold diamond",
+      "jasmine": "Jasmine",
+      "tea": "Tea glass",
+      "door": "Sidi Bou Said door",
+      "olive": "Olive branch",
+      "boat": "Fishing boat"
     },
     "display_name": "Display name",
     "name_placeholder": "Enter a name…",

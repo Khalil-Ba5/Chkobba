@@ -273,7 +273,13 @@
     "choose_avatar": "Choisis une image",
     "avatar": {
       "male": "Homme",
-      "female": "Femme"
+      "female": "Femme",
+      "diamond": "Carreau doré",
+      "jasmine": "Jasmin",
+      "tea": "Verre de thé",
+      "door": "Porte de Sidi Bou Saïd",
+      "olive": "Rameau d’olivier",
+      "boat": "Barque de pêche"
     },
     "display_name": "Nom affiché",
     "name_placeholder": "Entre un nom…",

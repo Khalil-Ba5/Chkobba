@@ -279,7 +279,13 @@
     "choose_avatar": "اختار تصويرة",
     "avatar": {
       "male": "راجل",
-      "female": "مرا"
+      "female": "مرا",
+      "diamond": "ديناري ذهبي",
+      "jasmine": "ياسمين",
+      "tea": "كاس تاي",
+      "door": "باب سيدي بوسعيد",
+      "olive": "غصن زيتون",
+      "boat": "فلوكة"
     },
     "display_name": "الاسم اللي يظهر",
     "name_placeholder": "اكتب اسم…",
