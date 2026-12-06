@@ -31,9 +31,10 @@
   /* A card played to the table, and the others making room for it. */
   var PLAY_MS = animMs(380);
   var SHIFT_MS = animMs(260);
-  /* Deals overlap: the next card leaves while the previous one is airborne. */
+  /* Deals go card by card: 0.3 s between cards, so each one lands about as
+     the next leaves the deck. */
   var DEAL_FLY_MS = animMs(320);
-  var DEAL_STEP_MS = animMs(80);
+  var DEAL_STEP_MS = animMs(300);
   var CAPTURE_SYNC_PAD_MS = 80;             // sync buffer, not motion
   var OPP_CAPTURE_REVEAL_MS = animMs(180);
   var BOT_REVEAL_FLIP_MS = animMs(340);     // must match CSS --flip-ms
@@ -1048,9 +1049,7 @@
         if (botPendingCard) botPendingCard.style.visibility = 'hidden';
 
         seq.forEach(function (item) { item.el.style.visibility = 'hidden'; });
-        // A full deal (table + both hands, 10 cards) steps a little faster so
-        // input is back within 1.5 s; a 6-card hand deal keeps the usual step.
-        var step = seq.length > 7 ? animMs(70) : DEAL_STEP_MS;
+        var step = DEAL_STEP_MS;
 
         seq.forEach(function (item, idx) {
           var clone = null, landed = false;
@@ -1113,7 +1112,7 @@
       if (window.playCardDealStartSound) window.playCardDealStartSound(); else _sfx('dealing_middle', 0.25);
       var DUR = DEAL_FLY_MS;
       var STAG = DEAL_STEP_MS;
-      var GAP = dealMs(90);    // pause between groups (hand, opponent, table): the whole deal stays under ~1.3 s
+      var GAP = dealMs(90);    // a short extra pause between groups (hand, opponent, table)
       var humanCards = Array.from(document.querySelectorAll('#hand-cards .hand-card'));
       var botCards = Array.from(document.querySelectorAll('#bot-cards .card:not(.bot-capture-card)'));
       var tableCards = Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
