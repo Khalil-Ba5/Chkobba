@@ -396,7 +396,7 @@
     "games": "Games",
     "win_rate": "Win rate",
     "streak": "Streak",
-    "best_streak": "Best streak",
+    "best_streak": "Best",
     "cat": {
       "online": "Online",
       "bot": "Vs bots"
@@ -413,7 +413,8 @@
       "all": "All",
       "online": "Online",
       "bot": "Vs bots"
-    }
+    },
+    "best_streak_long": "Best streak"
   },
   "history": {
     "date": "Date",

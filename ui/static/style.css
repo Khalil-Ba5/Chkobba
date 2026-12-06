@@ -4397,6 +4397,9 @@ button.seg-btn { background: transparent; border: 0; cursor: pointer; font-famil
 .stat-grid div { background: var(--color-surface); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-2); text-align: center; }
 .stat-grid dt { font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); }
 .stat-grid dd { font-size: var(--text-xl); font-weight: var(--weight-bold); color: var(--color-text); margin-top: 2px; }
+/* Values on one line even when a label wraps: each tile is a column, the value at its foot. */
+.stat-grid div { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; }
+.stat-grid dd { margin-top: auto; }
 .recent-list { list-style: none; display: flex; flex-direction: column; gap: var(--space-1); }
 .recent-list li {
     display: grid;
@@ -4439,7 +4442,9 @@ button.seg-btn { background: transparent; border: 0; cursor: pointer; font-famil
     .play-card-lead { min-height: 0; }
     .play-card-extra:empty { display: none; }
     .play-settings { inset: calc(var(--space-4) + 48px) 0 0 0; padding: var(--space-2) var(--space-4) var(--space-4); }
-    .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat-grid { gap: 6px; }
+    .stat-grid div { padding: var(--space-2) 4px; }
+    .stat-grid dt { letter-spacing: .02em; }
     .recent-list li { grid-template-columns: 28px minmax(0, 1fr) auto; }
     .rg-date { display: none; }
 }
@@ -4701,3 +4706,6 @@ html[lang="ar-TN"] body { line-height: 1.6; }
 .rules-modal-box .name-modal-save { align-self: stretch; min-height: 44px; }
 .rules-modal-body { display: flex; flex-direction: column; gap: .6rem; }
 .rules-modal-body .qc-note, .rules-modal-body .qc-points, .rules-modal-body .qc-sub { font-size: .92rem; }
+.nick-head { display: flex; align-items: center; gap: .5rem; }
+.nick-head .name-modal-field-label { margin-bottom: 0; }
+.nick-head .nick-dice { margin-inline-start: auto; padding: .15rem .55rem; font-size: .95rem; }

@@ -15,12 +15,14 @@
                value="{{ display_name }}">
 
         <div class="nick-row">
-            <span class="name-modal-field-label">{{ _('profile_modal.ideas') }}</span>
+            <div class="nick-head">
+                <span class="name-modal-field-label">{{ _('profile_modal.ideas') }}</span>
+                <button type="button" class="nick-dice" id="nick-dice" aria-label="{{ _('profile_modal.more_ideas') }}" title="{{ _('profile_modal.more_ideas') }}">🎲</button>
+            </div>
             <div class="nick-chips" id="nick-chips" role="group" aria-label="{{ _('profile_modal.ideas') }}">
                 {% for n in nickname_suggestions|default([]) %}
                 <button type="button" class="nick-chip" dir="auto">{{ n }}</button>
                 {% endfor %}
-                <button type="button" class="nick-dice" id="nick-dice" aria-label="{{ _('profile_modal.more_ideas') }}" title="{{ _('profile_modal.more_ideas') }}">🎲</button>
             </div>
         </div>
 
@@ -151,11 +153,11 @@
     }
 
     function fillChips(names){
-        chips.querySelectorAll('.nick-chip').forEach(function(b){ b.remove(); });
+        chips.innerHTML = '';
         names.forEach(function(n){
             var b = document.createElement('button');
             b.type = 'button'; b.className = 'nick-chip'; b.dir = 'auto'; b.textContent = n;
-            chips.insertBefore(b, dice);
+            chips.appendChild(b);
         });
     }
     if (chips) {

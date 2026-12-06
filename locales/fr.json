@@ -404,7 +404,7 @@
     "games": "Parties",
     "win_rate": "Taux de victoire",
     "streak": "Série",
-    "best_streak": "Meilleure série",
+    "best_streak": "Record",
     "cat": {
       "online": "En ligne",
       "bot": "Contre les bots"
@@ -421,7 +421,8 @@
       "all": "Tout",
       "online": "En ligne",
       "bot": "Contre les bots"
-    }
+    },
+    "best_streak_long": "Meilleure série"
   },
   "history": {
     "date": "Date",

@@ -1,7 +1,8 @@
 """Nickname suggestions for the profile popup.
 
 Gender-neutral only: a Tunisian place and a game word, sometimes with a
-number ("Djerba Dinari", "Kairouan Karta 27", "Carthage Chkobba"). No
+number ("Djerba Dinari", "Kairouan Karta 27", "Carthage Chkobba"), or the
+7aya with a number only ("7aya 27"). No
 personal names and no gendered words (no King, Lion, Prince...). Every
 suggestion goes through the same filter as typed names (services.names).
 
@@ -31,16 +32,23 @@ TERMS = {
 }
 
 
+# The 7aya (7♦) never goes with a place ("7aya Sfax" reads badly): it only
+# takes a number, "7aya 27" / "حيّة 27".
+NUMBER_ONLY = {"en": "7aya", "fr": "7aya", "ar-TN": "حيّة"}
+
+
 def _compose(lang: str, place: str, term: str, number: int | None) -> str:
+    if term == NUMBER_ONLY[lang]:
+        return f"{term} {number if number is not None else 7}"
     # Derja puts the game word first ("ديناري جربة"), as in "Dinari of Djerba".
     name = f"{term} {place}" if lang == "ar-TN" else f"{place} {term}"
     return f"{name} {number}" if number is not None else name
 
 
 def combinations(lang: str) -> int:
-    """How many place + word pairs a language has (numbers not counted)."""
+    """How many place + word pairs a language has (numbers and the 7aya not counted)."""
     lang = lang if lang in PLACES else "en"
-    return len(PLACES[lang]) * len(TERMS[lang])
+    return len(PLACES[lang]) * (len(TERMS[lang]) - 1)
 
 
 def suggest(lang: str, n: int = 4, rng: random.Random | None = None) -> list[str]:
@@ -53,12 +61,19 @@ def suggest(lang: str, n: int = 4, rng: random.Random | None = None) -> list[str
         if len(out) >= n:
             break
         place, term = rng.choice(PLACES[lang]), rng.choice(TERMS[lang])
-        if place in used_places:           # four different places: more variety
+        number_only = term == NUMBER_ONLY[lang]
+        if number_only and any(n.startswith(term + " ") for n in out):
+            continue                       # one 7aya at most
+        if not number_only and place in used_places:   # four different places: more variety
             continue
-        number = rng.randint(2, 99) if rng.random() < 0.35 else None
+        if number_only:
+            number = rng.randint(2, 99)
+        else:
+            number = rng.randint(2, 99) if rng.random() < 0.35 else None
         name = _compose(lang, place, term, number)
         if len(name) > MAX_LEN or not is_clean(name) or name in out:
             continue
         out.append(name)
-        used_places.add(place)
+        if not number_only:
+            used_places.add(place)
     return out

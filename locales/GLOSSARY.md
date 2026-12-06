@@ -121,6 +121,7 @@ ar-TN writes them in Arabic script.
 | Profile picture (avatar) | picture | image | تصويرة |
 | Nickname ideas (chips) | Ideas | Idées | أفكار |
 | Postpone (keep the #number) | Later | Plus tard | من بعد |
+| Best streak (stat tile, short) | Best | Record | أحسن سلسلة |
 | Rules / How to play | Rules / How to play | Règles / Comment jouer | القواعد / كيفاش تلعب |
 | Nice game! (after a game) | Nice game! | Belle partie ! | طرح باهي! |
 
@@ -139,7 +140,8 @@ Pictures (keys in `services/avatars.py`; the six neutral ones are placeholders):
 Nickname ideas (`services/nicknames.py`) join a Tunisian place and a game
 word, sometimes with a number: "Djerba Dinari", "Kairouan Karta 27". They
 stay gender-neutral: no personal names, no gendered words (King, Lion…).
-Derja puts the game word first: "ديناري جربة". The places:
+Derja puts the game word first: "ديناري جربة". The 7aya never takes a place,
+only a number: "7aya 27" / "حيّة 27". The places:
 
 | en / fr | ar-TN |
 |---|---|

@@ -87,6 +87,18 @@ class NicknameTests(unittest.TestCase):
                     self.assertLessEqual(len(n), 30)
                     self.assertFalse(set(n.lower().split()) & GENDERED, n)
 
+    def test_7aya_only_with_a_number(self):
+        seen = 0
+        for lang, word in (("en", "7aya"), ("fr", "7aya"), ("ar-TN", "حيّة")):
+            places = nicknames.PLACES[lang]
+            for seed in range(200):
+                for n in nicknames.suggest(lang, 4, rng=random.Random(seed)):
+                    if word in n:
+                        seen += 1
+                        self.assertRegex(n, r"^%s \d{1,2}$" % re.escape(word), n)
+                        self.assertFalse(any(p in n for p in places), n)
+        self.assertGreater(seen, 0)
+
     def test_enough_combinations(self):
         for lang in ("en", "fr", "ar-TN"):
             self.assertGreaterEqual(nicknames.combinations(lang), 40, lang)
