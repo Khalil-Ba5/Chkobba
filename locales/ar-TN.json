@@ -473,7 +473,8 @@
     "left": "خرج",
     "forfeit": "فورفي",
     "empty": "مازال ما فمّا حتى طرح هوني.",
-    "play_a_game": "العب طرح"
+    "play_a_game": "العب طرح",
+    "partner_left": "صاحبك خرج"
   },
   "team": {
     "page_title": "شكبّة · 2v2",

@@ -446,7 +446,8 @@
     "left": "abandon",
     "forfeit": "forfait",
     "empty": "Aucune partie ici pour l’instant.",
-    "play_a_game": "Jouer une partie"
+    "play_a_game": "Jouer une partie",
+    "partner_left": "partenaire parti"
   },
   "team": {
     "page_title": "Chkobba · 2v2",

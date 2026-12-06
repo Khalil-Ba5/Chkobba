@@ -437,7 +437,8 @@
     "left": "left",
     "forfeit": "forfeit",
     "empty": "No games here yet.",
-    "play_a_game": "Play one"
+    "play_a_game": "Play one",
+    "partner_left": "partner left"
   },
   "team": {
     "page_title": "Chkobba · 2v2",
