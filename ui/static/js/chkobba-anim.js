@@ -95,7 +95,11 @@
   var _PIP_COUNT = { 'A': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7 };
   /* Picture cards: static/img/court/<rank><suit letter>.webp */
   var _COURT_SUIT = { '♠': 'S', '♥': 'H', '♦': 'D', '♣': 'C' };
-  function courtSrc(rank, suit) { return '/static/img/court/' + rank + _COURT_SUIT[suit] + '.webp'; }
+  // Versioned URLs from the page (partials/i18n_head.html), so a changed picture is fetched again.
+  function courtSrc(rank, suit) {
+    var path = 'img/court/' + rank + _COURT_SUIT[suit] + '.webp';
+    return (window.CHK_ASSET_URLS && window.CHK_ASSET_URLS[path]) || '/static/' + path;
+  }
   // Fetched up front, so a court never appears blank as it is dealt.
   var _courtCache = [];
   ['K', 'Q', 'J'].forEach(function (rank) {

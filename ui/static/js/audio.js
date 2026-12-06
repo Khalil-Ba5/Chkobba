@@ -142,10 +142,23 @@
     if (pools[name]) return pools[name];
     var u = urlFor(name);
     if (!u) return null;
-    var first = new Audio(u);
+    var first = new Audio();
     first.preload = 'auto';
     first.onerror = function () { this._broken = true; };
     pools[name] = [first];
+    // The whole file in one request, which the browser keeps (versioned URL,
+    // cached a year). Given the URL, a media element asks for byte ranges and
+    // a half-loaded file is fetched again on every page.
+    if (window.fetch && window.URL && URL.createObjectURL) {
+      fetch(u).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+        .then(function (b) {
+          var src = URL.createObjectURL(b);
+          pools[name].forEach(function (a) { a.src = src; });
+        })
+        .catch(function () { pools[name].forEach(function (a) { if (!a.getAttribute('src')) a.src = u; }); });
+    } else {
+      first.src = u;
+    }
     return pools[name];
   }
 

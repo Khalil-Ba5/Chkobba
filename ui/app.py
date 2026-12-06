@@ -143,6 +143,7 @@ from models.guests import (
     update_guest_locale as _update_guest_locale,
 )
 from ui import i18n
+from ui import assets
 _init_models()
 
 
@@ -472,6 +473,40 @@ def _identify_request():
     return None
 
 
+_send_static = app.view_functions["static"]
+
+
+def _serve_static(filename: str):
+    """Static files; a stylesheet is served with its url()s versioned (ui/assets.py)."""
+    if filename.endswith(".css"):
+        from flask import abort
+        text = assets.css_text(filename)
+        if text is None:
+            abort(404)
+        resp = app.response_class(text, mimetype="text/css")
+        resp.set_etag(assets.version(filename) or "")
+        return resp.make_conditional(request)
+    return _send_static(filename=filename)
+
+
+app.view_functions["static"] = _serve_static
+
+YEAR_IMMUTABLE = "public, max-age=31536000, immutable"
+
+
+@app.after_request
+def _cache_headers(response):
+    """Versioned static files (``?v=`` matching their content) are kept a year;
+    everything else, pages and API answers included, is revalidated."""
+    if request.endpoint == "static":
+        v = request.args.get("v")
+        fresh = v and v == assets.version(request.view_args.get("filename", "") if request.view_args else "")
+        response.headers["Cache-Control"] = YEAR_IMMUTABLE if fresh else "no-cache"
+    elif "Cache-Control" not in response.headers:
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 @app.after_request
 def _persist_guest_cookie(response):
     """Set, renew or clear chk_id, and drop the old identity cookies."""
@@ -562,28 +597,20 @@ app.jinja_env.globals["QUICK_CHAT_PHRASES"] = QUICK_CHAT_PHRASES
 
 
 def _static_url(filename: str) -> str:
-    """Return a versioned URL for a static file using its mtime as cache-buster.
+    """The URL of a static file with a hash of its content (``?v=``), so the
+    browser may keep it for a year and a changed file gets a new URL.
 
-    If the file doesn't exist (e.g. in test), falls back to the plain URL.
-    Works outside Flask app/request context (e.g. eventlet background tasks).
+    A missing file gets the plain URL. Works outside a request (background tasks).
     """
-    from flask import has_app_context, url_for as _url_for
-
-    fpath = Path(__file__).parent / "static" / filename
-    try:
-        v = int(fpath.stat().st_mtime)
-    except OSError:
-        v = None
-
-    if has_app_context():
-        if v is None:
-            return _url_for("static", filename=filename)
-        return _url_for("static", filename=filename, v=v)
-
-    base = f"/static/{filename}"
-    return base if v is None else f"{base}?v={v}"
+    return assets.url(filename)
 
 
+def _asset_urls() -> dict[str, str]:
+    """Versioned URLs that page scripts build from parts (the picture cards)."""
+    return {f: assets.url(f) for f in assets.COURT_FILES}
+
+
+app.jinja_env.globals["asset_urls"] = _asset_urls
 app.jinja_env.globals["static_url"] = _static_url
 
 
@@ -662,7 +689,7 @@ def i18n_bundle(lang: str):
     resp = Response("window.CHK_I18N=" + json.dumps(payload, ensure_ascii=False) + ";",
                     mimetype="application/javascript")
     if request.args.get("v"):
-        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        resp.headers["Cache-Control"] = YEAR_IMMUTABLE if request.args.get("v") == i18n.version() else "no-cache"
     return resp
 
 
