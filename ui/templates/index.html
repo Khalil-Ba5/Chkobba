@@ -144,12 +144,11 @@
                 <button type="button" class="play-card-icon-btn play-gear" aria-label="{{ _('home.friends.settings') }}" title="{{ _('home.settings') }}"
                         aria-expanded="false" aria-controls="friends-settings">{{ icon('settings', 18) }}</button>
             </header>
-            <p class="play-card-lead">{{ _('home.friends.lead') }}</p>
+            <p class="play-card-lead" data-lead-1v1="{{ _('home.friends.lead') }}" data-lead-2v2="{{ _('home.friends.lead_2v2') }}">{{ _('home.friends.lead') }}</p>
             <div class="play-card-toggle">
                 <div class="seg seg-toggle" role="group" aria-label="{{ _('home.table_size') }}">
                     <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">{{ _('mode.1v1') }}</button>
-                    <button type="button" class="seg-btn seg-soon" data-size="2v2" aria-pressed="false" disabled
-                            aria-label="{{ _('home.2v2_soon') }}">{{ _('mode.2v2') }} <span class="soon-badge">{{ _('home.soon') }}</span></button>
+                    <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">{{ _('mode.2v2') }}</button>
                 </div>
             </div>
             <p class="play-card-extra play-steps" aria-label="{{ _('home.friends.steps_label') }}">
@@ -3011,13 +3010,15 @@ document.addEventListener('DOMContentLoaded', function(){
             }).catch(function(){ idle(findBtn); });
         });
 
-        // Play with friends 1v1: a private room; its waiting screen has the link
-        // (copy, WhatsApp) and the host's options.
+        // Play with friends: a private room; its waiting screen has the link
+        // (copy, WhatsApp) and the host's options. 2v2: four seats, the host
+        // places players and bots (ui/team_online.py).
         roomBtn.addEventListener('click', function(){
             busy(roomBtn, t('common.creating'));
-            doPost('/api/rooms/invite', {target_score: +pref.friendsTarget})
+            var two = pref.friends === '2v2';
+            doPost(two ? '/api/t/create' : '/api/rooms/invite', {target_score: +pref.friendsTarget})
             .then(function(d){
-                if(d.room_id) window.location.href = '/play/' + d.room_id;
+                if(d.room_id) window.location.href = (two ? '/t/' : '/play/') + d.room_id;
                 else{ idle(roomBtn); alert(ChkI18n.err(d.error || 'create_room_failed')); }
             }).catch(function(){ idle(roomBtn); });
         });

@@ -1,0 +1,471 @@
+/* The 2v2 table (window.ChkTeamTable): rendering, card movement and input,
+   shared by the bot table (team.html, over HTTP) and the online table
+   (team_online.html, over sockets).
+
+   Seats are relative to this page: 0 = you (bottom), 1 = left, 2 = partner
+   (top), 3 = right. Teams: 0 & 2 (us) against 1 & 3 (them). Every card that
+   moves goes through the shared animation module (chkobba-anim.js), from or
+   to the seat that played it.
+
+   ChkTeamTable.create({
+     view,                       the first view (server-rendered)
+     nameOf(rel)    -> string    a seat's name (default: view.names)
+     play(handIdx, tableIdxs)    send the move; call table.run(events, view)
+                                 with the answer (or table.fail(view))
+     onRender(view)              after each full render (seat heads, clock)
+     onMatchOver(view)           the match-over panel opened
+   }) -> { run, setView, freshRound, fail, view, busy, render } */
+(function () {
+  'use strict';
+
+  function create(opts) {
+    var A = window.ChkAnim;
+    var P = window.ChkPanels;
+    var V = opts.view;
+    var busy = false, sending = false;
+    var selIdx = null, selSet = [];
+    var PILE = { us: '#team-cap-us', them: '#team-cap-them' };
+    var queue = Promise.resolve();
+    var _gen = 0, _target = null;   // _target: the view the running animations lead to
+
+    function nameOf(rel) {
+      if (rel === 0) return t('common.you');
+      if (opts.nameOf) return opts.nameOf(rel, V) || t('common.player');
+      return (V.names && V.names[rel]) || t('common.bot');
+    }
+    function sfx(kind) { window.ChkAudio.play(window.ChkAudio.legacy(kind)); }
+    function el(id) { return document.getElementById(id); }
+
+    /* ── Rendering (stable column slots + FLIP, same as solo) ─────────── */
+    function renderTable(slots, sel, flyCard, snap) {
+      var tc = el('table-cards');
+      tc.innerHTML = A.buildTable(slots || [], sel, flyCard || null, flyCard ? 'bot' : null);
+      tc.querySelectorAll('.table-card:not(.table-slot-empty)').forEach(A.enhance);
+      if (!sel) tc.querySelectorAll('.table-card').forEach(function (c) { c.classList.remove('selectable'); });
+      A.scatterAndFlip(tc, snap || null);
+    }
+
+    function _lmwCard(cardStr) {
+      if (!cardStr || cardStr.length < 2) return '';
+      var suit = cardStr.slice(-1), rank = cardStr.slice(0, -1);
+      return '<div class="lmw-card' + (A.isRed(cardStr) ? ' red' : '') + '">' +
+             '<span class="lmw-r">' + rank + '</span><span class="lmw-s">' + suit + '</span></div>';
+    }
+    var _lmwPrevKey = '', _lmwTimer = null;
+    function renderLastMove(action) {
+      var box = el('last-move-window');
+      if (!box) return;
+      if (!action || !action.played || V.round_over || V.match_over) {
+        if (_lmwTimer) { clearTimeout(_lmwTimer); _lmwTimer = null; }
+        box.style.display = 'none'; return;
+      }
+      var key = JSON.stringify(action);
+      if (key === _lmwPrevKey) return;
+      _lmwPrevKey = key;
+      var cap = (action.captured && action.captured.length)
+        ? '<div class="lmw-sep">' + t('lastmove.captured') + '</div><div class="lmw-cards lmw-cap">' + action.captured.map(_lmwCard).join('') + '</div>'
+        : '';
+      box.className = 'last-move-window ' + ((action.seat % 2 === 0) ? 'lmw-you' : 'lmw-bot');
+      box.classList.remove('lmw-hide');
+      box.innerHTML = '<div class="lmw-head"><span class="lmw-who"></span></div><div class="lmw-cards">' + _lmwCard(action.played) + '</div>' + cap;
+      box.querySelector('.lmw-head').textContent = t(action.seat === 0 ? 'lastmove.you_played' : 'lastmove.played',
+                                                     { name: nameOf(action.seat) });
+      box.style.display = 'none';
+      void box.offsetWidth;
+      box.style.display = '';
+      if (_lmwTimer) { clearTimeout(_lmwTimer); _lmwTimer = null; }
+      if (window.matchMedia && window.matchMedia('(max-width: 600px)').matches) {
+        _lmwTimer = setTimeout(function () {
+          _lmwTimer = null;
+          box.classList.add('lmw-hide');
+          setTimeout(function () {
+            if (box.classList.contains('lmw-hide')) { box.style.display = 'none'; box.classList.remove('lmw-hide'); }
+          }, 320);
+        }, 2500);
+      }
+    }
+    function renderSeat(n, count) {
+      var h = '';
+      for (var i = 0; i < count; i++) h += '<div class="card card-back"></div>';
+      el('seat-cards-' + n).innerHTML = h || '<span class="zone-empty">—</span>';
+    }
+    function renderPiles() {
+      var chk = V.team_chkobbas || [0, 0];
+      var us = el('team-cap-us'), them = el('team-cap-them');
+      us.innerHTML = A.buildCapPile(V.team_captured[0]) + (chk[0] ? '<span class="cap-chk">' + chk[0] + '✦</span>' : '');
+      them.innerHTML = A.buildCapPile(V.team_captured[1]) + (chk[1] ? '<span class="cap-chk">' + chk[1] + '✦</span>' : '');
+      us.classList.toggle('has-cards', V.team_captured[0] > 0);
+      them.classList.toggle('has-cards', V.team_captured[1] > 0);
+      if (P) P.stats({ scores: V.match_scores, target: V.target, cards: V.team_captured, chkobbas: chk });
+    }
+    function renderDeck() {
+      var n = V.deck || 0;
+      el('deck-count').textContent = n;
+      var layers = n >= 20 ? 5 : n >= 12 ? 4 : n >= 6 ? 3 : n >= 2 ? 2 : n >= 1 ? 1 : 0;
+      var h = ''; for (var i = 0; i < layers; i++) h += '<div class="card card-back pile-card"></div>';
+      el('deck-stack').innerHTML = h;
+    }
+    function canAct() { return V.your_turn && !busy && !sending; }
+    function renderHand() {
+      var hc = el('hand-cards');
+      hc.innerHTML = A.buildHand(V.hand, canAct());
+      hc.querySelectorAll('.hand-card').forEach(A.enhance);
+    }
+    function setHint(s) { el('team-hint').textContent = s || ''; }
+    function announce(s) { var a = el('turn-announce'); if (a) a.textContent = s || ''; }
+    function setActiveSeat(seat, playing) {
+      [0, 1, 2, 3].forEach(function (n) {
+        var s = el('seat-' + n);
+        if (s) s.classList.toggle('seat-active', n === seat);
+        var st = el('seat-status-' + n);
+        // Bots "think"; a person's turn shows as the ring around their picture.
+        var isBot = !V.online || (V.seats && V.seats[n] && V.seats[n].is_bot);
+        if (st) {
+          st.innerHTML = (n === seat && n !== 0 && (playing || isBot))
+            ? '<span class="badge thinking">' + t(playing ? 'game.playing_badge' : 'game.thinking_badge') + '</span>'
+            : '';
+        }
+      });
+      var ys = el('your-status');
+      ys.innerHTML = (seat === 0 && canAct()) ? '<span class="badge your-turn-badge">' + t('game.your_turn') + '</span>' : '';
+    }
+    function render() {
+      if (opts.onRender) opts.onRender(V);      // seat heads first: the turn badges go in them
+      renderHand();
+      renderTable(V.table_slots, canAct(), null, null);
+      [1, 2, 3].forEach(function (n) { renderSeat(n, V.counts[String(n)] || 0); });
+      renderPiles(); renderDeck();
+      renderLastMove(V.last_action);
+      el('score-us').textContent = V.match_scores[0];
+      el('score-them').textContent = V.match_scores[1];
+      setActiveSeat(V.current_seat);
+      if (V.match_over) showMatchOver();
+      else if (V.round_over) showRoundOver();
+      else {
+        el('team-round-over').style.display = 'none';
+        el('team-match-over').style.display = 'none';
+        if (V.your_turn) { setHint(''); announce(t('game.your_turn_sr')); }
+        else setHint(t(V.online ? 'team.waiting_for' : 'game.is_thinking', { name: nameOf(V.current_seat) }));
+      }
+    }
+
+    /* ── A seat's card is turned over before it moves ─────────────────── */
+    function revealAt(seatNo, cardStr) {
+      return new Promise(function (resolve) {
+        var zone = el('seat-' + seatNo);
+        var anchor = zone.querySelector('.card-back') || zone;
+        var ar = anchor.getBoundingClientRect(), zr = zone.getBoundingClientRect();
+        zone.style.position = 'relative';
+        var pos;
+        if (seatNo === 1) pos = { x: zr.width + 34, y: ar.top - zr.top + ar.height / 2 };
+        else if (seatNo === 3) pos = { x: -34, y: ar.top - zr.top + ar.height / 2 };
+        else pos = { x: ar.left - zr.left + ar.width / 2, y: ar.top - zr.top + ar.height / 2 + 14 };
+        var reveal = A.revealCard(zone, ar, cardStr, pos, function () { sfx('play', .4); });
+        setTimeout(function () { resolve(reveal); }, A.BOT_REVEAL_FLIP_MS);
+      });
+    }
+
+    /* ── One move → its animation (a promise) ──────────────────────────── */
+    function animateEvent(ev) {
+      return new Promise(function (resolve) {
+        var seat = ev.seat;
+        var ours = seat % 2 === 0;
+        renderLastMove(ev.last_action);
+        setHint(seat === 0 ? '' : t('game.is_playing', { name: nameOf(seat) }));
+        setActiveSeat(seat, true);
+        if (opts.onMoveStart) opts.onMoveStart(ev);
+        var isCapture = ev.captured && ev.captured.length;
+        var pileSel = ours ? PILE.us : PILE.them;
+
+        function afterMove() {
+          V.hand = ev.your_hand; V.counts = ev.counts;
+          if (ev.dealt) {
+            animateDealTeam().then(resolve);
+          } else {
+            [1, 2, 3].forEach(function (n) { renderSeat(n, V.counts[String(n)] || 0); });
+            renderHand();
+            resolve();
+          }
+        }
+
+        function doCapture(sourceEl, sourceRect) {
+          var tc = el('table-cards');
+          var capEls = [];
+          ev.captured.forEach(function (cs) {
+            tc.querySelectorAll('.table-card:not(.table-slot-empty)').forEach(function (c) {
+              if (A.cardStrOnEl(c) === cs && capEls.indexOf(c) < 0) capEls.push(c);
+            });
+          });
+          var temp = A.floatingCard(ev.played, sourceRect);
+          if (sourceEl && sourceEl.parentNode) sourceEl.parentNode.removeChild(sourceEl);
+
+          function fly() {
+            var flyEls = capEls.concat([temp]);
+            var rects = A.snapshotFlyRects(flyEls);
+            var flyMs = A.pileFlyDurationMs(A.CAPTURE_FLY_BASE_MS, flyEls.length);
+            // Our team's 7aya gets the full show; theirs a small one.
+            A.flyToPile(flyEls, pileSel, flyMs, rects, { small: !ours });
+            setTimeout(function () {
+              if (temp.parentNode) temp.parentNode.removeChild(temp);
+              renderTable(ev.table_slots, false, null, null);
+              V.team_captured[seat % 2] += ev.captured.length + 1;
+              if (ev.chkobba && V.team_chkobbas) V.team_chkobbas[seat % 2]++;
+              renderPiles();
+              afterMove();
+            }, A.captureReadMs(flyMs) + A.CAPTURE_SYNC_PAD_MS);
+          }
+
+          if (ev.chkobba) {
+            capEls.forEach(function (c) { c.classList.add('chkobba-glow'); });
+            var felt = document.querySelector('.felt-cards') || document.querySelector('.felt');
+            // Our team's Chkobba (mine or my partner's): the full celebration.
+            // The other team's: a small one.
+            setTimeout(function () { A.chkobbaAnimation(felt || document.body, fly, { small: !ours }); },
+                       A.BOT_CHKOBBA_PRE_ANIM_MS - A.BOT_POST_REVEAL_CAPTURE_MS);
+          } else {
+            capEls.forEach(function (c) { c.classList.add('capture-flash'); });
+            fly();
+          }
+        }
+
+        function doTrail(sourceEl) {
+          var snap = A.takeSnap(sourceEl, true);
+          if (sourceEl && sourceEl.parentNode) sourceEl.parentNode.removeChild(sourceEl);
+          renderTable(ev.table_slots, false, ev.played, snap);
+          setTimeout(afterMove, A.PLAY_MS + 60);
+        }
+
+        if (seat === 0) {
+          var hc = el('hand-cards');
+          var src = null;
+          hc.querySelectorAll('.hand-card').forEach(function (c) { if (!src && A.cardStrOnEl(c) === ev.played) src = c; });
+          V.hand = V.hand.filter(function (c) { return c !== ev.played; });
+          sfx('play', .4);
+          if (isCapture) {
+            var r = src ? src.getBoundingClientRect() : hc.getBoundingClientRect();
+            renderHand();
+            doCapture(src, r);
+          } else {
+            var snap0 = A.takeSnap(src, true);
+            renderHand();
+            renderTable(ev.table_slots, false, ev.played, snap0);
+            setTimeout(afterMove, A.PLAY_MS + 60);
+          }
+        } else {
+          revealAt(seat, ev.played).then(function (revealEl) {
+            V.counts[String(seat)] = Math.max(0, (V.counts[String(seat)] || 0) - 1);
+            renderSeat(seat, V.counts[String(seat)]);
+            setTimeout(function () {
+              var r = revealEl.getBoundingClientRect();
+              if (isCapture) doCapture(revealEl, r);
+              else doTrail(revealEl);
+            }, A.BOT_POST_REVEAL_CAPTURE_MS);
+          });
+        }
+      });
+    }
+
+    /* Moves are shown one after another, in the order they came. */
+    function run(events, view) {
+      var g = _gen;
+      busy = true; sending = false;
+      _target = view;
+      clearSelection();
+      queue = queue.then(function () {
+        return (events || []).reduce(function (p, ev) {
+          return p.then(function () { if (g === _gen) return animateEvent(ev); }).then(function () {
+            if (g !== _gen) return;
+            if (P) P.move(nameOf(ev.seat), ev, ev.seat === 0);   // listed once the card has landed
+          });
+        }, Promise.resolve());
+      }).then(function () {
+        if (g !== _gen) return;
+        if (_target === view) { _target = null; busy = false; }   // nothing newer on its way
+        V = view; render();
+      });
+      return queue;
+    }
+    /* A view with no moves in it (a seat changed, someone is ready…): shown
+       after the moves already on their way. */
+    function setView(view) {
+      var g = _gen;
+      queue = queue.then(function () {
+        if (g !== _gen) return;
+        V = view; _target = null; busy = false; render();
+      });
+      return queue;
+    }
+    function fail(view) { sending = false; if (view) setView(view); else render(); }
+
+    /* ── Deals ─────────────────────────────────────────────────────────── */
+    function _collectDealEls(includeTable) {
+      var items = [];
+      if (includeTable) {
+        document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').forEach(function (e, r) {
+          items.push({ el: e, rot: 0, round: r });
+        });
+      }
+      [1, 2, 3].forEach(function (n) {
+        document.querySelectorAll('#seat-cards-' + n + ' .card-back').forEach(function (e, r) {
+          items.push({ el: e, rot: -8, round: r });
+        });
+      });
+      document.querySelectorAll('#hand-cards .hand-card').forEach(function (e, r) {
+        items.push({ el: e, rot: 8, round: r });
+      });
+      return items;
+    }
+    function animateDealTeam() {
+      return new Promise(function (resolve) {
+        renderHand(); [1, 2, 3].forEach(function (n) { renderSeat(n, V.counts[String(n)] || 0); });
+        V.deck = Math.max(0, (V.deck || 0) - 12);
+        renderDeck();
+        setTimeout(resolve, A.dealItems(_collectDealEls(false)));
+      });
+    }
+    function animateDealFresh() {
+      return new Promise(function (resolve) { setTimeout(resolve, A.dealItems(_collectDealEls(true))); });
+    }
+    /* A new round: the first view, the deal, then any moves already made. */
+    function freshRound(viewPre, events, view) {
+      var g = ++_gen;
+      busy = true; sending = false;
+      _target = view;
+      queue = Promise.resolve().then(function () {
+        el('team-round-over').style.display = 'none';
+        el('team-match-over').style.display = 'none';
+        V = viewPre; render();
+        return animateDealFresh();
+      }).then(function () {
+        if (g !== _gen) return;
+        busy = false;
+        if ((events || []).length) return run(events, view);
+        V = view; _target = null; render();
+      });
+      return queue;
+    }
+
+    /* ── Round and match panels (the notebook scorecard) ───────────────── */
+    function _nbScore(v) { return v > 0 ? '+' + v : '—'; }
+    function fillRound(rowsId, usId, themId) {
+      el(rowsId).innerHTML = (V.round_breakdown || []).map(function (r) {
+        return '<div class="nb-row"><span class="nb-label">' + ChkI18n.tx(r.label) + '</span>' +
+               '<span class="nb-score' + (r.us ? '' : ' zero') + '">' + _nbScore(r.us) + '</span>' +
+               '<span class="nb-score nb-score-right' + (r.them ? '' : ' zero') + '">' + _nbScore(r.them) + '</span></div>';
+      }).join('') || '';
+      var rp = V.round_points || [0, 0];
+      el(usId).textContent = rp[0];
+      el(themId).textContent = rp[1];
+    }
+    function showRoundOver() {
+      fillRound('team-breakdown', 'tro-us', 'tro-them');
+      el('tro-match').textContent = t('roundover.match_total', { a: V.match_scores[0], b: V.match_scores[1] });
+      el('team-round-over').style.display = 'flex';
+      if (opts.onRoundOver) opts.onRoundOver(V);
+    }
+    var _celebrated = false;
+    function showMatchOver() {
+      el('team-round-over').style.display = 'none';
+      var win = V.match_winner === 0;
+      el('team-match-over').classList.toggle('lose', !win);
+      el('tmo-title').textContent = win ? t('team.we_win') : t('team.they_win', { a: nameOf(1), b: nameOf(3) });
+      el('tmo-score').textContent = V.match_scores[0] + ' – ' + V.match_scores[1];
+      fillRound('tmo-breakdown', 'tmo-us', 'tmo-them');
+      el('team-match-over').style.display = 'flex';
+      if (win && !_celebrated) { _celebrated = true; A.matchWinCelebration(); }
+      if (opts.onMatchOver) opts.onMatchOver(V);
+      document.dispatchEvent(new CustomEvent('chk-match-over'));   // the post-game name popup
+    }
+
+    /* ── Input: the same taps as solo ──────────────────────────────────── */
+    function clearSelection() {
+      selIdx = null; selSet = [];
+      window.ChkCapture.hide();
+      document.querySelectorAll('#table-cards .table-card').forEach(function (c) {
+        c.classList.remove('valid-capture', 'highlighted', 'selected');
+      });
+      document.querySelectorAll('#hand-cards .hand-card').forEach(function (c) { c.classList.remove('selected'); });
+    }
+    function _capOpts(idx) {
+      var o = (V.capture_map && V.capture_map[String(idx)]) || [];
+      return o.filter(function (x) { return x.is_capture; });
+    }
+    function _sortJoin(a) { return a.slice().sort(function (x, y) { return x - y; }).join(','); }
+    function submit(handIdx, tableIdxs) {
+      if (!canAct()) return;
+      sending = true; clearSelection();
+      renderHand();
+      setHint('');
+      opts.play(handIdx, tableIdxs || []);
+    }
+
+    el('hand-cards').addEventListener('click', function (e) {
+      var c = e.target.closest('.hand-card');
+      if (!c || !canAct()) return;
+      var idx = parseInt(c.dataset.handIndex, 10);
+      if (selIdx === idx) { clearSelection(); setHint(''); return; }
+      var caps = _capOpts(idx);
+      if (caps.length === 0) { submit(idx, []); return; }
+      if (caps.length === 1) { submit(idx, caps[0].table_indices); return; }
+      clearSelection();
+      selIdx = idx; c.classList.add('selected');
+      var involved = {};
+      caps.forEach(function (o) { o.table_indices.forEach(function (ti) { involved[ti] = true; }); });
+      document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)').forEach(function (tc) {
+        if (involved[parseInt(tc.dataset.tableIndex, 10)]) tc.classList.add('highlighted', 'valid-capture');
+      });
+      window.ChkCapture.show(caps, function (o) { if (canAct()) submit(idx, o.table_indices); });
+      setHint(t('capture.choose_hint'));
+    });
+    el('table-cards').addEventListener('click', function (e) {
+      var c = e.target.closest('.table-card');
+      if (!c || !canAct() || selIdx === null || !c.classList.contains('valid-capture')) return;
+      var ti = parseInt(c.dataset.tableIndex, 10);
+      var pos = selSet.indexOf(ti);
+      if (pos >= 0) { selSet.splice(pos, 1); c.classList.remove('selected'); }
+      else { selSet.push(ti); c.classList.add('selected'); }
+      window.ChkCapture.narrow(selSet);
+      var want = _sortJoin(selSet), caps = _capOpts(selIdx);
+      for (var i = 0; i < caps.length; i++) {
+        if (_sortJoin(caps[i].table_indices) === want) { submit(selIdx, caps[i].table_indices); return; }
+      }
+    });
+
+    /* Back from a hidden tab, or a resize mid-animation: drop the running
+       animations and show the state they were leading to. */
+    window.addEventListener('chk-anim-flush', function (e) {
+      var why = e.detail && e.detail.reason;
+      if (why !== 'visible' && why !== 'resize' && why !== 'rotate') return;
+      if (!busy && !_target) { render(); return; }
+      _gen++;
+      queue = Promise.resolve();
+      document.querySelectorAll('.opp-reveal-card').forEach(function (n) { n.remove(); });
+      if (_target) { V = _target; _target = null; }
+      busy = false; render();
+    });
+    A.watchState(function () {
+      if (busy || V.round_over || V.match_over) return null;
+      return {
+        hand: (V.hand || []).slice(),
+        table: (V.table_slots || []).filter(function (s) { return s && s.card; }).map(function (s) { return s.card; })
+      };
+    });
+
+    /* ── Boot: a fresh round animates its opening deal ────────────────── */
+    if (V.moves_played === 0 && !V.round_over && !V.match_over) {
+      busy = true;
+      render();
+      queue = animateDealFresh().then(function () { busy = false; render(); });
+    } else {
+      render();
+    }
+
+    return {
+      run: run, setView: setView, freshRound: freshRound, fail: fail, render: render,
+      view: function () { return V; }, busy: function () { return busy || sending; },
+      setHint: setHint, nameOf: nameOf
+    };
+  }
+
+  window.ChkTeamTable = { create: create };
+})();

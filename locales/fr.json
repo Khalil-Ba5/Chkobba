@@ -454,7 +454,8 @@
     "round_results": "Résultats de la manche · 2v2",
     "match_results": "Fin du match · 2v2",
     "we_win": "Ton équipe gagne !",
-    "they_win": "{{a}} et {{b}} gagnent"
+    "they_win": "{{a}} et {{b}} gagnent",
+    "waiting_for": "On attend {{name}}…"
   },
   "roundover": {
     "title": "Résultats de la manche",
@@ -517,7 +518,8 @@
       "step_create": "Créer",
       "step_share": "Partager",
       "step_play": "Jouer",
-      "create": "Créer et partager"
+      "create": "Créer et partager",
+      "lead_2v2": "Quatre places, deux équipes, un lien. Complète avec des bots si tu veux."
     },
     "settings": "Réglages",
     "practice": {
@@ -638,5 +640,58 @@
     "yes": "Oui, on joue",
     "rules": "Montre-moi les règles",
     "got_it": "C’est compris"
+  },
+  "t2": {
+    "seats_label": "Places à la table",
+    "looking": "Recherche de joueurs… {{n}}/4 à la table",
+    "waiting_players": "{{n}}/4 places prises. Partage le lien ou ajoute des bots.",
+    "ready_to_start": "Les quatre places sont prises. Lance la partie quand tu veux.",
+    "waiting_host": "On attend que l’hôte lance la partie.",
+    "host_hint": "Tu es l’hôte : déplace les joueurs d’une équipe à l’autre, ou complète avec des bots.",
+    "move_hint": "Touche maintenant « Déplacer ici » sur la place à prendre.",
+    "tag_you": "Toi",
+    "tag_partner": "Ton partenaire",
+    "tag_opponent": "Adversaire",
+    "host": "Hôte",
+    "empty_seat": "Place libre",
+    "here": "Présent",
+    "away": "Absent",
+    "away_secs": "Absent · {{s}} s",
+    "bot_level": "Bot · {{level}}",
+    "add_bot": "Ajouter un bot",
+    "remove_bot": "Retirer",
+    "move": "Déplacer",
+    "move_here": "Déplacer ici",
+    "join": "Rejoindre la table",
+    "start": "Lancer la partie",
+    "leave_room": "Quitter",
+    "cancel_room": "Fermer la salle",
+    "offer_q": "La table n’est pas encore complète. Compléter avec des bots ?",
+    "offer_yes": "Compléter avec des bots",
+    "offer_wait": "Attendre encore",
+    "share_label": "Partage le lien : tes amis rejoignent en invités, sans inscription.",
+    "disc": "Connexion perdue pour {{name}}, on attend… ({{s}} s)",
+    "back": "{{name}} est de retour.",
+    "replaced": "Pas de retour de {{name}} : {{bot}} (bot) joue cette place jusqu’à la fin.",
+    "left_bot": "{{name}} a quitté la partie : {{bot}} (bot) joue cette place jusqu’à la fin.",
+    "ready_line": "Prêts : {{names}}",
+    "rematch_q": "Rejouer à la même table ?",
+    "rematch_no": "Quitter",
+    "rematch_wait": "On attend les autres… Prêts : {{names}}",
+    "leave_title": "Quitter la partie ?",
+    "leave_body": "Tu perds par forfait et un bot joue ta place jusqu’à la fin. Le résultat de ton partenaire compte quand même.",
+    "closed": {
+      "room_not_found": "Cette salle n’existe plus.",
+      "host_left": "L’hôte a fermé la salle.",
+      "rematch_declined": "Tout le monde ne voulait pas rejouer : la table est fermée.",
+      "you_declined": "Tu as quitté la table.",
+      "replaced_by_bot": "Absent trop longtemps : un bot a pris ta place pour le reste de la partie.",
+      "game_started": "Cette partie a déjà commencé sans toi.",
+      "moved": "Cette partie est ouverte dans un autre onglet."
+    },
+    "title": {
+      "friends": "2v2 entre amis",
+      "online": "2v2 en ligne"
+    }
   }
 }

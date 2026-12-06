@@ -446,7 +446,8 @@
     "round_results": "Round results · 2v2",
     "match_results": "Match over · 2v2",
     "we_win": "Your team wins!",
-    "they_win": "{{a}} & {{b}} win"
+    "they_win": "{{a}} & {{b}} win",
+    "waiting_for": "Waiting for {{name}}…"
   },
   "roundover": {
     "title": "Round results",
@@ -508,7 +509,8 @@
       "step_create": "Create",
       "step_share": "Share",
       "step_play": "Play",
-      "create": "Create room & share"
+      "create": "Create room & share",
+      "lead_2v2": "Four seats, two teams, one link. Fill empty seats with bots if you like."
     },
     "settings": "Settings",
     "practice": {
@@ -629,5 +631,58 @@
     "yes": "Yes, let’s play",
     "rules": "Show me the rules",
     "got_it": "Got it"
+  },
+  "t2": {
+    "seats_label": "Seats at the table",
+    "looking": "Looking for players… {{n}}/4 at the table",
+    "waiting_players": "{{n}}/4 seats filled. Share the link or add bots.",
+    "ready_to_start": "All four seats are filled. Start when you’re ready.",
+    "waiting_host": "Waiting for the host to start the game.",
+    "host_hint": "You’re the host: move players between teams, or fill empty seats with bots.",
+    "move_hint": "Now tap “Move here” on the seat they should take.",
+    "tag_you": "You",
+    "tag_partner": "Your partner",
+    "tag_opponent": "Opponent",
+    "host": "Host",
+    "empty_seat": "Empty seat",
+    "here": "Here",
+    "away": "Away",
+    "away_secs": "Away · {{s}} s",
+    "bot_level": "Bot · {{level}}",
+    "add_bot": "Add a bot",
+    "remove_bot": "Remove",
+    "move": "Move",
+    "move_here": "Move here",
+    "join": "Join this table",
+    "start": "Start the game",
+    "leave_room": "Leave",
+    "cancel_room": "Close the room",
+    "offer_q": "No full table yet. Fill the empty seats with bots?",
+    "offer_yes": "Fill with bots",
+    "offer_wait": "Keep waiting",
+    "share_label": "Share the link: friends join as guests, no signup.",
+    "disc": "{{name}} disconnected, waiting… ({{s}} s)",
+    "back": "{{name}} is back.",
+    "replaced": "{{name}} didn’t come back: {{bot}} (bot) plays that seat to the end.",
+    "left_bot": "{{name}} left the match: {{bot}} (bot) plays that seat to the end.",
+    "ready_line": "Ready: {{names}}",
+    "rematch_q": "Play again at the same table?",
+    "rematch_no": "Leave",
+    "rematch_wait": "Waiting for the others… Ready: {{names}}",
+    "leave_title": "Leave the match?",
+    "leave_body": "You lose by forfeit and a bot plays your seat to the end. Your partner’s result still counts.",
+    "closed": {
+      "room_not_found": "This room no longer exists.",
+      "host_left": "The host closed the room.",
+      "rematch_declined": "Not everyone wanted to play again: the table is closed.",
+      "you_declined": "You left the table.",
+      "replaced_by_bot": "You were away too long: a bot took your seat for the rest of the match.",
+      "game_started": "This game has already started without you.",
+      "moved": "This game is open in another tab."
+    },
+    "title": {
+      "friends": "2v2 with friends",
+      "online": "2v2 online"
+    }
   }
 }

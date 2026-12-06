@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}" dir="{{ text_dir }}">
+<head>
+    <meta charset="UTF-8">
+    {% include 'partials/i18n_head.html' %}
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>{{ _('team.page_title') }}</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='%231c1008' stroke='%23d4af37' stroke-width='2'/%3E%3Cpath d='M16 5l2.6 3.8L16 12.6l-2.6-3.8z' fill='%23c1272d'/%3E%3Ctext x='16' y='25.5' font-family='Georgia,serif' font-size='14' font-weight='bold' fill='%23d4af37' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ static_url('style.css') }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
+    <script src="{{ static_url('js/chkobba-anim.js') }}"></script>
+    <script src="{{ static_url('js/capture-picker.js') }}"></script>
+    <script src="{{ static_url('js/side-panels.js') }}"></script>
+    <script src="{{ static_url('js/team-table.js') }}"></script>
+    {% include 'partials/sound_urls.html' %}
+</head>
+{% set active = tview and tview.active %}
+<body class="session-game table-3d t2-page" data-music="{{ 'game' if active else 'menu' }}">
+{% from 'partials/icons.html' import icon %}
+{% from 'partials/player_avatar.html' import player_avatar %}
+
+<header class="hud team-bar">
+    {% include 'partials/hud_brand.html' %}
+    <span class="team-mode-tag">{{ _('mode.2v2') }}</span>
+    <div class="hud-spacer"></div>
+    {% if active %}
+    <div class="hud-scores team-scores">
+        <span class="hud-score you"><span class="hs-label">{{ _('common.us') }}</span><span class="hs-val" id="score-us">{{ tview.match_scores[0] }}</span></span>
+        <span class="hud-score bot"><span class="hs-label">{{ _('common.them') }}</span><span class="hs-val" id="score-them">{{ tview.match_scores[1] }}</span></span>
+        <span class="hud-score target"><span class="hs-label">{{ _('score.to') }}</span><span class="hs-val gold">{{ tview.target }}</span></span>
+    </div>
+    <button class="hud-icon-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
+    <button class="hud-btn" id="t-leave-btn" type="button">{{ _('leave.go') }}</button>
+    {% endif %}
+    {% include 'partials/hud_user_menu.html' %}
+</header>
+
+{% if gone %}
+<!-- ════════════════ THE ROOM IS GONE / NOT YOURS ════════════════ -->
+<main class="landing">
+    <div class="landing-content">
+        <div class="landing-box t2-gone">
+            <p>{{ _('t2.closed.' ~ gone) }}</p>
+            <a href="{{ url_for('index') }}" class="btn-deal">{{ _('nav.home_short') }}</a>
+        </div>
+    </div>
+</main>
+
+{% elif not active %}
+<!-- ════════════════ THE ROOM: FOUR SEATS ════════════════ -->
+{% set room = tview.room %}
+<main class="t2-room" id="t2-room">
+    <h1 class="t2-title">{{ _('t2.title.' ~ room.kind) }}</h1>
+    <p class="t2-sub" id="t2-sub" aria-live="polite"></p>
+
+    <div class="t2-cross" id="t2-seats" aria-label="{{ _('t2.seats_label') }}">
+        <div class="t2-slot t2-top" data-rel="2"></div>
+        <div class="t2-slot t2-left" data-rel="1"></div>
+        <div class="t2-mid" aria-hidden="true"><span class="t2-vs">{{ _('play.vs') }}</span></div>
+        <div class="t2-slot t2-right" data-rel="3"></div>
+        <div class="t2-slot t2-bottom" data-rel="0"></div>
+    </div>
+    <p class="t2-hint" id="t2-hint" aria-live="polite"></p>
+
+    <div class="t2-offer" id="t2-offer" role="group" aria-labelledby="t2-offer-q" hidden>
+        <p id="t2-offer-q">{{ _('t2.offer_q') }}</p>
+        <div class="t2-row">
+            <button type="button" class="btn-deal" id="t2-fill">{{ _('t2.offer_yes') }}</button>
+            <button type="button" class="btn-copy-invite" id="t2-keep">{{ _('t2.offer_wait') }}</button>
+        </div>
+    </div>
+
+    {% if room.kind == 'friends' %}
+    <div class="waiting-invite t2-share" id="t2-share">
+        <p class="waiting-invite-label">{{ _('t2.share_label') }}</p>
+        <div class="waiting-invite-row">
+            <input id="invite-url-input" class="waiting-invite-url" type="text" readonly value="{{ invite_url }}" aria-label="{{ _('play.copy_link') }}">
+            <button id="copy-invite-btn" class="btn-copy-invite" type="button">{{ icon('copy', 14, 'ic-inline') }}{{ _('play.copy') }}</button>
+            <a id="whatsapp-invite-btn" class="btn-copy-invite btn-whatsapp" target="_blank" rel="noopener"
+               href="https://wa.me/?text={{ _('play.whatsapp_text', url=invite_url)|urlencode }}">{{ _('play.whatsapp') }}</a>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="t2-row t2-actions">
+        <button type="button" class="btn-deal" id="t2-join" hidden>{{ _('t2.join') }}</button>
+        <button type="button" class="btn-deal" id="t2-start" hidden>{{ _('t2.start') }}</button>
+        <button type="button" class="btn-waiting-cancel" id="t2-leave" hidden>{{ _('t2.leave_room') }}</button>
+    </div>
+</main>
+
+{% else %}
+<!-- ════════════════ THE TABLE ════════════════ -->
+<div class="board team-board" dir="ltr" role="application" aria-label="{{ _('team.table_label') }}">
+    <div id="turn-announce" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div class="t2-banner" id="t2-banner" role="status" aria-live="polite" hidden></div>
+    <p class="selection-hint team-hint" id="team-hint" aria-live="polite"></p>
+
+    <div class="team-row-top">
+        <div class="team-seat team-partner" id="seat-2" data-seat="2">
+            <div class="seat-head t2-head" id="seat-head-2"></div>
+            <div class="seat-cards" id="seat-cards-2"></div>
+        </div>
+    </div>
+
+    <div class="team-row-mid">
+        <div class="team-seat team-side team-side-left" id="seat-1" data-seat="1">
+            <div class="seat-head t2-head" id="seat-head-1"></div>
+            <div class="seat-cards" id="seat-cards-1"></div>
+        </div>
+        <div class="felt team-felt">
+            <div class="felt-logo" aria-hidden="true"></div>
+            <div class="felt-cards" id="table-cards"></div>
+            <div class="deck-badge">
+                <div class="deck-stack" id="deck-stack" aria-hidden="true"></div>
+                <span class="deck-count" id="deck-count">0</span>
+            </div>
+        </div>
+        <div class="team-seat team-side team-side-right" id="seat-3" data-seat="3">
+            <div class="seat-head t2-head" id="seat-head-3"></div>
+            <div class="seat-cards" id="seat-cards-3"></div>
+            <div class="cap-pile team-cap team-cap-them" id="team-cap-them" data-label="{{ _('common.them') }}" title="{{ _('team.their_captures') }}"></div>
+        </div>
+    </div>
+
+    <div class="zone player-zone team-you" id="seat-0">
+        <div class="zone-hand-row">
+            <div class="cap-pile team-cap" id="team-cap-us" data-label="{{ _('common.us') }}" title="{{ _('team.our_captures') }}"></div>
+            <div class="zone-cards" id="hand-cards"></div>
+            <div class="zone-side zone-side-player">
+                <div class="zone-identity zone-identity-player" id="my-identity">
+                    <div class="zone-avatar-inline human-avatar-slot">
+                        {{ player_avatar(avatar_initial|default('Y'), avatar_color|default('#1e7d45'), human_avatar_url|default(none), false, 'zone-avatar-sm') }}
+                    </div>
+                    <span class="zone-name player-name"><span>{{ display_name or _('common.you') }}</span></span>
+                    <span class="zone-status" id="your-status"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="turn-timer" class="turn-timer t2-timer idle"><span id="turn-timer-label"></span></div>
+</div>
+
+<div class="last-move-window" id="last-move-window" style="display:none" aria-live="polite"></div>
+
+{% set sp_chat = true %}
+{% set sp_you = _('common.us') %}
+{% set sp_them = _('common.them') %}
+{% include 'partials/side_panels.html' %}
+
+<div class="notebook-overlay" id="team-round-over" style="display:none">
+    <div class="notebook-card">
+        <div class="nb-title">{{ _('roundover.title') }}</div>
+        <div class="nb-subtitle">{{ _('team.round_results') }}</div>
+        <div class="nb-columns"><span>{{ _('common.us') }}</span><span class="nb-opp-col">{{ _('common.them') }}</span></div>
+        <div id="team-breakdown"></div>
+        <div class="nb-divider"></div>
+        <div class="nb-total-row">
+            <span class="nb-total-label">{{ _('score.total') }}</span>
+            <span class="nb-total-score" id="tro-us">0</span>
+            <span class="nb-total-score nb-total-right" id="tro-them">0</span>
+        </div>
+        <p class="nb-match" id="tro-match"></p>
+        <div class="nb-continue">
+            <button class="btn-stamp" id="team-next-round" type="button">{{ _('roundover.next_round') }}</button>
+        </div>
+        <p class="nb-ready" id="tro-ready" aria-live="polite"></p>
+    </div>
+</div>
+
+<div class="notebook-overlay" id="team-match-over" style="display:none">
+    <div class="notebook-card">
+        <div class="nb-badge" id="tmo-icon"><span class="tmo-win">{{ icon('trophy', 40) }}</span><span class="tmo-lose">{{ icon('frown', 40) }}</span></div>
+        <div class="nb-title" id="tmo-title">{{ _('matchover.title') }}</div>
+        <div class="nb-subtitle">{{ _('team.match_results') }}</div>
+        <div class="nb-columns"><span>{{ _('common.us') }}</span><span class="nb-opp-col">{{ _('common.them') }}</span></div>
+        <div id="tmo-breakdown"></div>
+        <div class="nb-divider"></div>
+        <div class="nb-total-row">
+            <span class="nb-total-label">{{ _('score.round_total') }}</span>
+            <span class="nb-total-score" id="tmo-us">0</span>
+            <span class="nb-total-score nb-total-right" id="tmo-them">0</span>
+        </div>
+        <p class="nb-final">{{ _('matchover.final_score') }} <b id="tmo-score">—</b></p>
+        <p class="nb-match">{{ _('t2.rematch_q') }}</p>
+        <div class="nb-continue">
+            <button class="btn-stamp" id="t2-again" type="button">{{ _('matchover.play_again') }}</button>
+            <button class="btn-stamp" id="t2-no-again" type="button">{{ _('t2.rematch_no') }}</button>
+        </div>
+        <p class="nb-ready" id="tmo-wait" aria-live="polite"></p>
+    </div>
+</div>
+
+<div id="t2-leave-modal" class="leave-game-backdrop" role="dialog" aria-modal="true" aria-labelledby="t2-leave-title" hidden>
+    <div class="leave-game-box" role="document">
+        <h2 id="t2-leave-title" class="leave-game-title">{{ _('t2.leave_title') }}</h2>
+        <p class="leave-game-message">{{ _('t2.leave_body') }}</p>
+        <div class="leave-game-actions">
+            <button type="button" class="btn-deal leave-game-stay" id="t2-leave-stay">{{ _('leave.stay') }}</button>
+            <button type="button" class="btn-deal btn-secondary leave-game-go" id="t2-leave-go">{{ _('leave.go') }}</button>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if not gone %}
+<script type="application/json" id="t2-state">{{ tview | tojson | safe }}</script>
+<script>
+(function(){
+'use strict';
+var ROOM = {{ room_id|tojson }};
+var S0 = JSON.parse(document.getElementById('t2-state').textContent);
+var CSRF = (document.querySelector('meta[name="csrf-token"]')||{}).getAttribute('content')||'';
+var socket = io({ transports: ['websocket', 'polling'], reconnectionDelay: 500, reconnectionDelayMax: 2000 });
+var lastSeq = 0;
+function $(id){ return document.getElementById(id); }
+function post(url, body){
+    return fetch(url, { method: 'POST', headers: {'Content-Type': 'application/json'}, credentials: 'same-origin',
+                        body: JSON.stringify(Object.assign({_csrf_token: CSRF}, body || {})) })
+        .then(function(r){ return r.json().then(function(d){ d._ok = r.ok; return d; }); });
+}
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; }); }
+function avatarHtml(s, cls){
+    if(s.avatar_url) return '<img class="avatar-img ' + cls + '" src="' + esc(s.avatar_url) + '" alt="">';
+    return '<span class="avatar-dot ' + cls + '" style="background:' + esc(s.color || '#888') + '">' + esc(s.initial || '?') + '</span>';
+}
+function seatStatus(s){
+    if(s.is_bot) return t('t2.bot_level', { level: t('options.diff.' + (s.difficulty || 'medium')) });
+    if(s.disc_left != null) return t('t2.away_secs', { s: s.disc_left });
+    return s.connected ? t('t2.here') : t('t2.away');
+}
+var closedOnce = false;
+function closed(reason){
+    if(closedOnce) return; closedOnce = true;
+    var msg = t('t2.closed.' + (reason || 'room_not_found'));
+    var box = $('t2-banner') || $('t2-sub');
+    if(box){ box.hidden = false; box.textContent = msg; }
+    else alert(msg);
+    setTimeout(function(){ location.href = '/'; }, 2600);
+}
+socket.on('connect', function(){ lastSeq = 0; socket.emit('t_join', { room_id: ROOM }); });
+socket.on('t_closed', function(d){ closed(d && d.reason); });
+socket.on('t_started', function(){ location.reload(); });
+socket.on('t_back_to_room', function(){ location.reload(); });
+socket.on('session_moved', function(){ closed('moved'); });
+
+{% if not active %}
+/* ── The room: four seats in their team places ─────────────────────── */
+var R = S0.room, moving = null;
+var KIND = R.kind;
+function relTag(rel){ return rel === 0 ? t('t2.tag_you') : rel === 2 ? t('t2.tag_partner') : t('t2.tag_opponent'); }
+function seatCard(s, rel){
+    var team = (rel % 2 === 0) ? 'us' : 'them';
+    var h = '<div class="t2-seat t2-' + team + (s.empty ? ' t2-empty' : '') + (moving != null && moving !== s.abs ? ' t2-target' : '') + '">';
+    if(s.empty){
+        h += '<span class="avatar-dot avatar-lg t2-empty-dot">?</span><span class="t2-name">' + t('t2.empty_seat') + '</span>';
+    } else {
+        h += avatarHtml(s, 'avatar-lg') + '<span class="t2-name" dir="auto">' + esc(s.name) + '</span>';
+    }
+    var tags = [];
+    if(R.seated) tags.push(relTag(rel));
+    if(s.is_host) tags.push(t('t2.host'));
+    h += '<span class="t2-tag">' + esc(tags.join(' · ')) + '</span>';
+    if(!s.empty) h += '<span class="t2-status' + (s.is_bot ? ' t2-bot' : (s.connected ? ' t2-on' : ' t2-off')) + '">' + esc(seatStatus(s)) + '</span>';
+    if(R.is_host){
+        h += '<span class="t2-tools">';
+        if(moving != null){
+            if(moving !== s.abs) h += '<button type="button" class="t2-mini" data-act="here" data-abs="' + s.abs + '">' + t('t2.move_here') + '</button>';
+            else h += '<button type="button" class="t2-mini" data-act="cancel">' + t('common.cancel') + '</button>';
+        } else if(s.empty){
+            h += '<select class="t2-diff" aria-label="' + esc(t('options.difficulty')) + '">' +
+                 ['easy','medium','hard'].map(function(d){ return '<option value="' + d + '"' + (d === 'medium' ? ' selected' : '') + '>' + esc(t('options.diff.' + d)) + '</option>'; }).join('') +
+                 '</select><button type="button" class="t2-mini" data-act="bot" data-abs="' + s.abs + '">' + t('t2.add_bot') + '</button>';
+        } else {
+            h += '<button type="button" class="t2-mini" data-act="move" data-abs="' + s.abs + '">' + t('t2.move') + '</button>';
+            if(s.is_bot) h += '<button type="button" class="t2-mini" data-act="remove" data-abs="' + s.abs + '">' + t('t2.remove_bot') + '</button>';
+        }
+        h += '</span>';
+    }
+    return h + '</div>';
+}
+function renderRoom(){
+    document.querySelectorAll('#t2-seats .t2-slot').forEach(function(slot){
+        var rel = +slot.dataset.rel;
+        slot.innerHTML = seatCard(R.seats[rel], rel);
+    });
+    var sub = $('t2-sub');
+    if(KIND === 'online') sub.textContent = t('t2.looking', { n: R.humans });
+    else if(R.full) sub.textContent = R.is_host ? t('t2.ready_to_start') : t('t2.waiting_host');
+    else sub.textContent = t('t2.waiting_players', { n: R.filled });
+    $('t2-hint').textContent = moving != null ? t('t2.move_hint') : (R.is_host && !R.full ? t('t2.host_hint') : '');
+    $('t2-join').hidden = R.seated;
+    $('t2-start').hidden = !R.is_host;
+    $('t2-start').disabled = !R.full;
+    $('t2-leave').hidden = !R.seated;
+    $('t2-leave').textContent = R.is_host ? t('t2.cancel_room') : t('t2.leave_room');
+    var share = $('t2-share'); if(share) share.hidden = !R.seated;
+    $('t2-offer').hidden = !(R.offer_bots && R.seated && !keepWaiting);
+}
+var keepWaiting = false;
+socket.on('t_room', function(d){
+    if(!d || !d.room || d.seq < lastSeq) return;
+    lastSeq = d.seq; R = d.room;
+    if(R.status !== 'waiting'){ location.reload(); return; }
+    renderRoom();
+});
+$('t2-seats').addEventListener('click', function(e){
+    var b = e.target.closest('.t2-mini'); if(!b) return;
+    var act = b.dataset.act, abs = +b.dataset.abs;
+    if(act === 'move'){ moving = abs; renderRoom(); return; }
+    if(act === 'cancel'){ moving = null; renderRoom(); return; }
+    var body = act === 'here' ? { action: 'swap', a: moving, b: abs }
+             : act === 'remove' ? { action: 'remove_bot', seat: abs }
+             : { action: 'bot', seat: abs, difficulty: b.parentNode.querySelector('.t2-diff').value };
+    moving = null;
+    b.disabled = true;
+    post('/api/t/' + ROOM + '/seat', body).then(function(d){ if(!d._ok) alert(ChkI18n.err(d.error)); renderRoom(); });
+});
+$('t2-join').addEventListener('click', function(){
+    this.disabled = true;
+    post('/api/t/' + ROOM + '/join').then(function(d){
+        if(!d._ok){ alert(ChkI18n.err(d.error)); $('t2-join').disabled = false; return; }
+        location.reload();
+    });
+});
+$('t2-start').addEventListener('click', function(){
+    this.disabled = true;
+    post('/api/t/' + ROOM + '/start').then(function(d){ if(!d._ok){ alert(ChkI18n.err(d.error)); renderRoom(); } });
+});
+$('t2-leave').addEventListener('click', function(){
+    post('/api/t/' + ROOM + '/leave').then(function(){ location.href = '/'; });
+});
+$('t2-fill').addEventListener('click', function(){
+    this.disabled = true;
+    post('/api/t/' + ROOM + '/fill_bots').then(function(d){ if(!d._ok) alert(ChkI18n.err(d.error)); });
+});
+$('t2-keep').addEventListener('click', function(){ keepWaiting = true; renderRoom(); });
+var copyBtn = $('copy-invite-btn');
+if(copyBtn) copyBtn.addEventListener('click', function(){
+    var inp = $('invite-url-input');
+    (navigator.clipboard ? navigator.clipboard.writeText(inp.value) : Promise.reject()).catch(function(){ inp.select(); document.execCommand('copy'); });
+    copyBtn.classList.add('copied');
+    setTimeout(function(){ copyBtn.classList.remove('copied'); }, 1500);
+});
+// The online wait: the count goes up on screen (the offer comes from the server).
+setInterval(function(){ if(KIND === 'online' && R.status === 'waiting'){ R.waited++; } }, 1000);
+renderRoom();
+
+{% else %}
+/* ── The table ───────────────────────────────────────────────────────── */
+var P = window.ChkPanels;
+P.init();
+var V = S0;
+function seatsOf(v){ return (v && v.seats) || V.seats || []; }
+function nameOfRel(rel, v){ var s = seatsOf(v)[rel]; return s && s.name ? s.name : t('common.player'); }
+
+/* Each seat: picture, name, team tag, bot label, connection, the turn ring. */
+function renderHeads(v){
+    var seats = seatsOf(v);
+    [1, 2, 3].forEach(function(rel){
+        var s = seats[rel] || {}, box = $('seat-head-' + rel);
+        if(!box) return;
+        var tag = rel === 2 ? t('t2.tag_partner') : t('t2.tag_opponent');
+        box.className = 'seat-head t2-head ' + (rel === 2 ? 'ally' : 'opp') + (s.connected === false ? ' t2-away' : '');
+        box.innerHTML =
+            '<span class="t2-ava">' + avatarHtml(s, 'team-avatar ' + (rel === 2 ? 'ally' : 'opp')) + '</span>' +
+            '<span class="seat-titles"><span class="team-name ' + (rel === 2 ? 'team-ally' : 'team-opp') + '" dir="auto">' + esc(s.name || '') + '</span>' +
+            '<span class="team-tag">' + esc(tag) + (s.is_bot ? ' <span class="bot-tag">' + esc(t('common.bot')) + '</span>' : '') +
+            (s.connected === false ? ' <span class="t2-conn">' + esc(seatStatus(s)) + '</span>' : '') + '</span></span>' +
+            '<span class="seat-status" id="seat-status-' + rel + '"></span>';
+    });
+}
+
+/* The turn clock: a ring around the picture of the player whose turn it
+   is, and "Your turn · 9s" / "Sami · 9s" under the table. */
+var _turnIv = null;
+function showClock(turn){
+    clearInterval(_turnIv);
+    document.querySelectorAll('.tt-on').forEach(function(e){ e.classList.remove('tt-on', 'tt-mine', 'tt-urgent'); });
+    var box = $('turn-timer');
+    if(!turn || turn.paused){ box.classList.add('idle'); return; }
+    var ring = turn.seat === 0 ? $('my-identity') : $('seat-head-' + turn.seat);
+    if(ring){ ring.classList.add('tt-on'); ring.classList.toggle('tt-mine', !!turn.mine); }
+    var end = Date.now() + turn.remaining * 1000;
+    function tick(){
+        var left = Math.max(0, (end - Date.now()) / 1000);
+        var secs = Math.ceil(Math.min(left, turn.total));
+        $('turn-timer-label').textContent = turn.mine ? t('timer.mine', { s: secs }) : t('timer.theirs', { name: nameOfRel(turn.seat), s: secs });
+        box.classList.toggle('urgent', left <= 3);
+        if(ring){ ring.style.setProperty('--tt', Math.min(1, left / turn.total).toFixed(3)); ring.classList.toggle('tt-urgent', left <= 3); }
+        if(left <= 0) clearInterval(_turnIv);
+    }
+    box.classList.toggle('mine', !!turn.mine);
+    box.classList.remove('idle');
+    tick();
+    _turnIv = setInterval(tick, 250);
+}
+
+var nextBtn = $('team-next-round');
+var _autoNext = null;
+function readyLine(v){
+    var names = (v.round_ready || []).map(function(rel){ return rel === 0 ? t('common.you') : nameOfRel(rel, v); });
+    $('tro-ready').textContent = names.length ? t('t2.ready_line', { names: names.join(', ') }) : '';
+    var mine = (v.round_ready || []).indexOf(0) >= 0;
+    nextBtn.disabled = mine;
+}
+function rematchLine(v){
+    var rm = v.rematch || {};
+    var names = (rm.accepted || []).map(function(rel){ return rel === 0 ? t('common.you') : nameOfRel(rel, v); });
+    $('tmo-wait').textContent = rm.me ? t('t2.rematch_wait', { names: names.join(', ') }) : '';
+    $('t2-again').disabled = !!rm.me;
+}
+
+var table = window.ChkTeamTable.create({
+    view: V,
+    nameOf: function(rel, v){ return nameOfRel(rel, v); },
+    play: function(handIdx, tableIdxs){
+        var cur = table.view();
+        socket.emit('t_play', { room_id: ROOM, hand_index: handIdx, table_indices: tableIdxs,
+                                key: cur.turn ? cur.turn.key : null,
+                                action_id: Math.random().toString(36).slice(2) + Date.now().toString(36) });
+    },
+    onRender: function(v){ V = v; renderHeads(v); showClock(v.turn); },
+    onMoveStart: function(){ showClock(null); },
+    onRoundOver: function(v){
+        readyLine(v);
+        // Like 1v1: the page says "ready" by itself after a few seconds.
+        clearTimeout(_autoNext);
+        _autoNext = setTimeout(function(){ if(!nextBtn.disabled) nextBtn.click(); }, 6000);
+    },
+    onMatchOver: function(v){ rematchLine(v); }
+});
+renderHeads(V); showClock(V.turn);
+if(P.seed){ (V.moves || []).forEach(function(m){ if(m && m.played) P.move(m.seat === 0 ? t('common.you') : m.name, m, m.seat === 0); }); }
+
+function fresh(d){ if(!d || d.seq < lastSeq) return false; lastSeq = d.seq; return true; }
+socket.on('t_event', function(d){ if(fresh(d)) table.run([d.event], d.view); });
+socket.on('t_state', function(d){
+    if(!fresh(d)) return;
+    renderHeads(d.view);                       // who is away shows at once
+    if(!d.view.active){ location.reload(); return; }
+    table.setView(d.view);
+});
+socket.on('t_round', function(d){ if(fresh(d)){ clearTimeout(_autoNext); table.freshRound(d.view, [], d.view); } });
+socket.on('t_room', function(){ location.reload(); });
+socket.on('t_error', function(d){
+    table.fail();
+    if(d && d.code && d.code !== 'stale_turn') table.setHint(ChkI18n.err(d.code));
+});
+
+/* Someone left, came back, or a bot took a seat: a line over the table. */
+var _bannerT = null;
+socket.on('t_notice', function(d){
+    var b = $('t2-banner');
+    var key = d.kind === 'disconnected' ? 't2.disc' : d.kind === 'reconnected' ? 't2.back'
+            : (d.reason === 'left' ? 't2.left_bot' : 't2.replaced');
+    b.textContent = t(key, { name: d.name, s: d.secs || 30, bot: d.bot || t('common.bot') });
+    b.hidden = false;
+    b.className = 't2-banner t2-' + d.kind;
+    clearTimeout(_bannerT);
+    if(d.kind !== 'disconnected') _bannerT = setTimeout(function(){ b.hidden = true; }, 5000);
+});
+
+nextBtn.addEventListener('click', function(){
+    if(nextBtn.disabled) return;
+    nextBtn.disabled = true;
+    socket.emit('t_next_round', { room_id: ROOM });
+});
+$('t2-again').addEventListener('click', function(){
+    this.disabled = true;
+    socket.emit('t_rematch', { room_id: ROOM, accept: true });
+});
+$('t2-no-again').addEventListener('click', function(){
+    socket.emit('t_rematch', { room_id: ROOM, accept: false });
+    setTimeout(function(){ location.href = '/'; }, 300);
+});
+
+/* Leaving mid-match: a forfeit, and a bot plays the seat. */
+var modal = $('t2-leave-modal');
+$('t-leave-btn').addEventListener('click', function(){
+    if(V.match_over){ $('t2-no-again').click(); return; }
+    modal.hidden = false; $('t2-leave-stay').focus();
+});
+$('t2-leave-stay').addEventListener('click', function(){ modal.hidden = true; });
+$('t2-leave-go').addEventListener('click', function(){
+    this.disabled = true;
+    post('/api/t/' + ROOM + '/leave').then(function(){ location.href = '/'; });
+});
+
+/* Quick reactions: to the whole table, with who sent them. */
+(function(){
+    var root = $('side-panels');
+    var muteBtn = $('qc-mute'), muted = false;
+    try { muted = localStorage.getItem('chk_qc_muted') === '1'; } catch(e){}
+    function paintMute(){ if(muteBtn){ muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false'); muteBtn.textContent = t(muted ? 'chat.opp_muted' : 'chat.mute_opp'); } }
+    paintMute();
+    if(muteBtn) muteBtn.addEventListener('click', function(){
+        muted = !muted;
+        try { localStorage.setItem('chk_qc_muted', muted ? '1' : '0'); } catch(e){}
+        paintMute();
+    });
+    root.addEventListener('click', function(e){
+        var item = e.target.closest('.qc-item');
+        if(!item || !socket.connected) return;
+        socket.emit('t_quick', { room_id: ROOM, id: item.dataset.qc });
+        P.close();
+        var items = root.querySelectorAll('.qc-item');
+        items.forEach(function(b){ b.disabled = true; });
+        setTimeout(function(){ items.forEach(function(b){ b.disabled = false; }); }, 2600);
+    });
+    socket.on('t_quick', function(d){
+        var mine = d.seat === 0;
+        if(!mine && muted) return;
+        var src = root.querySelector('.qc-item[data-qc="' + d.id + '"]');
+        if(!src) return;
+        P.add('qc-log', mine ? t('common.you') : d.name, src.textContent.trim(), mine, src.classList.contains('qc-emoji'));
+    });
+})();
+{% endif %}
+})();
+</script>
+{% endif %}
+{% include 'partials/name_modal.html' %}
+</body>
+</html>
