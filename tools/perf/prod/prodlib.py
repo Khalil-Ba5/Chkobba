@@ -2,7 +2,8 @@
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import harness as H
-BASE = "https://chkobba-hyk3.onrender.com"
+# CHK_BASE points the same scripts at a local server (tools/perf/prod/local.py).
+BASE = os.environ.get("CHK_BASE", "https://chkobba-hyk3.onrender.com")
 _orig_browser = H.browser
 
 

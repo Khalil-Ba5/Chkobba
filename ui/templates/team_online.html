@@ -17,6 +17,7 @@
     <script src="{{ static_url('js/capture-picker.js') }}"></script>
     <script src="{{ static_url('js/side-panels.js') }}"></script>
     <script src="{{ static_url('js/team-table.js') }}"></script>
+    <script src="{{ static_url('js/server-clock.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
 </head>
 {% set active = tview and tview.active %}
@@ -218,6 +219,7 @@ var ROOM = {{ room_id|tojson }};
 var S0 = JSON.parse(document.getElementById('t2-state').textContent);
 var CSRF = (document.querySelector('meta[name="csrf-token"]')||{}).getAttribute('content')||'';
 var socket = io({ transports: ['websocket', 'polling'], reconnectionDelay: 500, reconnectionDelayMax: 2000 });
+ChkClock.attach(socket);                 // server time offset for the turn clock
 var lastSeq = 0;
 function $(id){ return document.getElementById(id); }
 function post(url, body){
@@ -380,26 +382,33 @@ function renderHeads(v){
 /* The turn clock: a ring around the picture of the player whose turn it
    is, and "Your turn · 9s" / "Sami · 9s" under the table. */
 var _turnIv = null;
+/* The turn clock counts down to the server's deadline (turn.deadline_ms, server
+   time) through this device's clock offset (js/server-clock.js): every window
+   shows 0 when the server's deadline passes, however long its animations took. */
 function showClock(turn){
-    clearInterval(_turnIv);
+    clearTimeout(_turnIv);
     document.querySelectorAll('.tt-on').forEach(function(e){ e.classList.remove('tt-on', 'tt-mine', 'tt-urgent'); });
     var box = $('turn-timer');
-    if(!turn || turn.paused){ box.classList.add('idle'); return; }
+    if(!turn || turn.paused){ box.classList.add('idle'); delete box.dataset.key; return; }
     var ring = turn.seat === 0 ? $('my-identity') : $('seat-head-' + turn.seat);
     if(ring){ ring.classList.add('tt-on'); ring.classList.toggle('tt-mine', !!turn.mine); }
-    var end = Date.now() + turn.remaining * 1000;
+    // Same turn drawn again: keep its deadline (an old server sends only "remaining").
+    var deadline = (box.dataset.key === turn.key && box.dataset.deadline) ? +box.dataset.deadline : ChkClock.deadlineOf(turn);
+    box.dataset.key = turn.key; box.dataset.deadline = deadline;
     function tick(){
-        var left = Math.max(0, (end - Date.now()) / 1000);
-        var secs = Math.ceil(Math.min(left, turn.total));
-        $('turn-timer-label').textContent = turn.mine ? t('timer.mine', { s: secs }) : t('timer.theirs', { name: nameOfRel(turn.seat), s: secs });
-        box.classList.toggle('urgent', left <= 3);
-        if(ring){ ring.style.setProperty('--tt', Math.min(1, left / turn.total).toFixed(3)); ring.classList.toggle('tt-urgent', left <= 3); }
-        if(left <= 0) clearInterval(_turnIv);
+        var left = ChkClock.leftSecs(deadline), d = ChkClock.display(left, turn.total);
+        box.dataset.end = Math.round(deadline - ChkClock.offset());     // this device's time at 0
+        $('turn-timer-label').textContent = turn.mine ? t('timer.mine', { s: d.secs }) : t('timer.theirs', { name: nameOfRel(turn.seat), s: d.secs });
+        box.classList.toggle('urgent', d.urgent);
+        if(ring){ ring.style.setProperty('--tt', d.frac.toFixed(3)); ring.classList.toggle('tt-urgent', d.urgent); }
+        if(left <= 0) return;
+        // Next draw: when the shown second changes, and at least 4 times a second for the ring.
+        var toNext = (left * 1000) % 1000 || 1000;
+        _turnIv = setTimeout(tick, Math.min(250, toNext + 5));
     }
     box.classList.toggle('mine', !!turn.mine);
     box.classList.remove('idle');
     tick();
-    _turnIv = setInterval(tick, 250);
 }
 
 var nextBtn = $('team-next-round');

@@ -62,6 +62,14 @@ print("  window clock end - server deadline (first start)       ", stats(off_fir
 print("  window clock end - server deadline (after last restart)", stats(off_last), "min", round(min(off_last)) if off_last else None)
 print("  clock restarts within one turn moved the end by        ", stats(restart))
 
+# Clock against the server, measured where the label shows 0 (real time).
+zero = [(w, k, v) for w, s in enumerate(S) for k, v in (s.get("zero") or {}).items()]
+if zero:
+    errs = [real - dl for w, k, (real, dl, end) in zero if dl]
+    print("  label shows 0 - server deadline (all windows, real time)", stats(errs), "min", round(min(errs)),
+          "| within ±150 ms: %d/%d" % (sum(abs(e) <= 150 for e in errs), len(errs)),
+          "| skews", [s.get("skew", 0) for s in S])
+
 # ── On-screen check of each deal ──────────────────────────────────────────
 print("\n[deal on screen]")
 for snap in d["snaps"]:

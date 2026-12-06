@@ -91,6 +91,28 @@ class ClockTests(Base):
         wait = blob["clock"]["ready_at"] - now
         self.assertGreaterEqual(wait, T._CAPTURE_ANIM + web.CHKOBBA_PAUSE_SECONDS)
 
+    def test_every_view_carries_the_absolute_deadline(self):
+        """Pages count down to the server's deadline, not to "now + remaining"."""
+        _players, room_id, seats = self.start4()
+        clock = self.room(room_id)["clock"]
+        for later in (0, 3.7):
+            for seat in range(4):
+                turn = T.view_for(self.room(room_id), seat, self.clock() + later)["turn"]
+                self.assertEqual(turn["deadline_ms"], int(round(clock["deadline"] * 1000)))
+                self.assertEqual(turn["key"], clock["key"])
+        # The same deadline whoever looks and whenever: only "remaining" shrinks.
+        early = T.view_for(self.room(room_id), 0, self.clock())["turn"]["remaining"]
+        late = T.view_for(self.room(room_id), 0, self.clock() + 3.7)["turn"]["remaining"]
+        self.assertAlmostEqual(early - late, 3.7, places=1)
+
+    def test_clock_sync_answers_with_server_time(self):
+        import time
+        _players, _room_id, seats = self.start4()
+        before = time.time() * 1000
+        r = seats[0].sock.emit("clock_sync", {}, callback=True)
+        after = time.time() * 1000
+        self.assertTrue(before - 1 <= r["t"] <= after + 1, r)
+
     def test_quick_reaction_names_the_sender(self):
         players, room_id, seats = self.start4()
         seats[1].sock.emit("t_quick", {"room_id": room_id, "id": "gg"})

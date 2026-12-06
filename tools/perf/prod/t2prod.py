@@ -17,12 +17,28 @@ import prodlib
 import harness as H
 
 CPU = int(sys.argv[1]); MOVES = int(sys.argv[2]); OUTF = sys.argv[3]
+# T2_SKEWS="0,3000,-2000,700": each window's Date.now() is off by that many ms
+# (a wrong device clock). T2_IDLE=<s>: with 0 moves, nobody plays for that
+# long, so every turn's clock runs down to 0 and the server plays.
+SKEWS = [int(x) for x in os.environ.get("T2_SKEWS", "0,0,0,0").split(",")]
+IDLE = float(os.environ.get("T2_IDLE", "0"))
 BASE = prodlib.BASE
 MON = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "monitor.js"), encoding="utf-8").read()
 
 PROBE = r"""(function(){
   if (window.__sync) return;
-  var S = window.__sync = {recv: [], render: [], move: [], ready: null, playable: null, hand: null, t0: performance.timeOrigin};
+  var S = window.__sync = {recv: [], render: [], move: [], ready: null, playable: null, hand: null, t0: performance.timeOrigin,
+                           zero: {}, skew: window.__skew || 0};
+  // The moment the clock label shows 0, in real time, with the server deadline it counts to.
+  (function watchZero(){
+    var lab = document.getElementById('turn-timer-label'), box = document.getElementById('turn-timer');
+    if (!lab || !box) return setTimeout(watchZero, 200);
+    new MutationObserver(function(){
+      var m = (lab.textContent || '').match(/(\d+)\D*$/), key = box.dataset.key;
+      if (!m || +m[1] !== 0 || !key || S.zero[key] || box.classList.contains('idle')) return;
+      S.zero[key] = [Date.now() - (window.__skew || 0), +box.dataset.deadline || null, +box.dataset.end || null];
+    }).observe(lab, {childList: true, characterData: true, subtree: true});
+  })();
   var _io;
   Object.defineProperty(window, 'io', {configurable: true, get: function(){ return _io; }, set: function(v){
     var w = function(){
@@ -97,8 +113,11 @@ return {abs: me?me.abs:null, busy: window.__tt.busy(), hand: hand.map(e=>e.datas
   clipped, table_overlaps: over(tab,0.1), hand_overlaps_half: over(hand,0.5), covered, stray};})()"""
 
 
-def browser():
+def browser(skew=0):
     c = H.browser(w=390, h=844, mobile=True)
+    if skew:
+        c.call("Page.addScriptToEvaluateOnNewDocument", source=(
+            "(function(){window.__skew=%d;var d=Date.now;Date.now=function(){return d()+%d;};})();" % (skew, skew)))
     c.call("Page.addScriptToEvaluateOnNewDocument", source=MON)
     c.call("Page.addScriptToEvaluateOnNewDocument", source=PROBE)
     return c
@@ -106,7 +125,7 @@ def browser():
 
 def main():
     names = ["Perf A", "Perf B", "Perf C", "Perf D"]
-    W = [browser() for _ in names]
+    W = [browser(SKEWS[i]) for i in range(len(names))]
     out = {"cpu": CPU, "snaps": [], "console": {}}
     room = None
     try:
@@ -135,6 +154,7 @@ def main():
             time.sleep(0.3)
         out["snaps"].append({"when": "opening", "windows": [c.js(SNAP) for c in W]})
         last_deck = out["snaps"][0]["windows"][0]["v_deck"] if out["snaps"][0]["windows"][0] else None
+        if IDLE: time.sleep(IDLE)
         moves, t0 = 0, time.time()
         while moves < MOVES and time.time() - t0 < 420:
             acted = False

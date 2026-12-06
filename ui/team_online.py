@@ -245,6 +245,9 @@ def _turn_view(blob: dict, viewer: int, now: float) -> dict | None:
         return None
     return {"seat": _rel(clock["seat"], viewer), "mine": clock["seat"] == viewer,
             "remaining": round(max(0.0, clock["deadline"] - now), 1),
+            # The deadline itself, in server time (epoch ms): pages count down
+            # to it with their clock offset (js/server-clock.js).
+            "deadline_ms": int(round(clock["deadline"] * 1000)),
             "total": TURN_SECONDS, "key": clock["key"],
             "paused": bool(seat.get("disc_announced"))}
 

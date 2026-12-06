@@ -1666,6 +1666,9 @@ class GameManager:
             "mine": turn["seat"] == viewer_seat,
             # May exceed "total" during the grace period; the page holds at total.
             "remaining": round(max(0.0, turn["deadline"] - time()), 1),
+            # The deadline itself, in server time (epoch ms): pages count down
+            # to it with their clock offset (js/server-clock.js).
+            "deadline_ms": int(round(turn["deadline"] * 1000)),
             "total": TURN_SECONDS,
             # Sent back with a move, so a late packet cannot land on a later turn.
             "key": turn["key"],

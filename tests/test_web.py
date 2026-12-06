@@ -577,6 +577,12 @@ class OnlineRobustnessTests(WebTestCase):
         self.assertEqual(manager.view_data(viewer_seat=0)["turn"]["key"],
                          app.game_store.get(room_id)["turn"]["key"])
 
+    def test_turn_view_carries_the_absolute_deadline(self):
+        _a, _b, room_id, manager = self.room_1v1()
+        deadline = app.game_store.get(room_id)["turn"]["deadline"]
+        for seat in (0, 1):
+            self.assertEqual(manager.view_data(viewer_seat=seat)["turn"]["deadline_ms"], int(round(deadline * 1000)))
+
     def test_repeated_play_is_applied_once_with_a_plain_error(self):
         _a, _b, room_id, (sa, _sb) = self.table()
         play = self.move_payload(room_id, with_key=False)

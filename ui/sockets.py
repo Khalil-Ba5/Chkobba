@@ -248,6 +248,14 @@ def on_connect():
     logger.info("[socket] connect  sid=%.8s  guest=%s", request.sid, guest_id)
 
 
+@socketio.on("clock_sync")
+def on_clock_sync(_data=None):
+    """The server's clock (epoch ms) for js/server-clock.js: pages work out
+    their offset from the round trip and count turns down to the server's
+    deadline (turn.deadline_ms)."""
+    return {"t": time.time() * 1000.0}
+
+
 @socketio.on("disconnect")
 def on_disconnect():
     sid     = request.sid

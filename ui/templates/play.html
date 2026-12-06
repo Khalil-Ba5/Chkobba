@@ -20,6 +20,7 @@
     <!-- Socket.IO client v4.7.5 — self-hosted (no CDN dependency) -->
     <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
     <script src="{{ static_url('js/socket-client.js') }}"></script>
+    <script src="{{ static_url('js/server-clock.js') }}"></script>
     <script src="{{ static_url('js/chkobba-anim.js') }}"></script>
     <script src="{{ static_url('js/capture-picker.js') }}"></script>
     <script src="{{ static_url('js/side-panels.js') }}"></script>
@@ -3222,33 +3223,40 @@ document.addEventListener('DOMContentLoaded', function(){
         if(el){ el.classList.add('tt-on'); el.classList.toggle('tt-mine', !!turn.mine); }
         return el;
     }
+    // Counts down to the server's deadline (turn.deadline_ms, server time)
+    // through this device's clock offset (js/server-clock.js).
     function showTurnClock(turn){
         var box = document.getElementById('turn-timer');
         if(!box) return;
-        clearInterval(_turnIv);
+        clearTimeout(_turnIv);
         window.Game.turnKey = turn ? (turn.key || null) : null;
         var ring = turnRing(turn);
-        if(!turn){ box.classList.add('idle'); return; }
-        var end = Date.now() + turn.remaining * 1000;
+        if(!turn){ box.classList.add('idle'); delete box.dataset.key; return; }
+        // Same turn drawn again: keep its deadline (an old server sends only "remaining").
+        var deadline = (box.dataset.key === turn.key && box.dataset.deadline) ? +box.dataset.deadline : ChkClock.deadlineOf(turn);
+        box.dataset.key = turn.key; box.dataset.deadline = deadline;
         var label = document.getElementById('turn-timer-label');
         var fill = document.getElementById('turn-timer-fill');
         function tick(){
-            var left = Math.max(0, (end - Date.now()) / 1000);
-            var secs = Math.ceil(Math.min(left, turn.total));
-            label.textContent = turn.mine ? t('timer.mine', { s: secs }) : t('timer.theirs', { name: window.currentOppName(), s: secs });
-            fill.style.transform = 'scaleX(' + Math.min(1, left / turn.total) + ')';
-            box.classList.toggle('urgent', left <= 3);
+            var left = ChkClock.leftSecs(deadline), d = ChkClock.display(left, turn.total);
+            box.dataset.end = Math.round(deadline - ChkClock.offset());     // this device's time at 0
+            label.textContent = turn.mine ? t('timer.mine', { s: d.secs }) : t('timer.theirs', { name: window.currentOppName(), s: d.secs });
+            fill.style.transform = 'scaleX(' + d.frac + ')';
+            box.classList.toggle('urgent', d.urgent);
             if(ring){
-                ring.style.setProperty('--tt', Math.min(1, left / turn.total).toFixed(3));
-                ring.classList.toggle('tt-urgent', left <= 3);
+                ring.style.setProperty('--tt', d.frac.toFixed(3));
+                ring.classList.toggle('tt-urgent', d.urgent);
             }
-            if(left <= 0) clearInterval(_turnIv);
+            if(left <= 0) return;
+            // Next draw: when the shown second changes, and at least 4 times a second for the ring.
+            var toNext = (left * 1000) % 1000 || 1000;
+            _turnIv = setTimeout(tick, Math.min(250, toNext + 5));
         }
         box.classList.toggle('mine', !!turn.mine);
         box.classList.remove('idle');
         tick();
-        _turnIv = setInterval(tick, 250);
     }
+    if(window.Game.socket) ChkClock.attach(window.Game.socket);
     showTurnClock(ps.turn);
     window.Game.socket.on('state_snapshot', function(data){ showTurnClock(data && data.turn); });
     window.Game.on('turn_timer', function(data){ showTurnClock(data && data.turn); });
