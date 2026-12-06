@@ -1599,3 +1599,73 @@ Caching on the second visit:
 - **Move delay:** the local delay plus the real round trip. The server adds about 3 ms.
 - **Sync, dealing and smoothness:** no local numbers for 4 windows exist. The single-window local 4x numbers are better than the 4-window production run, which shares one machine. At normal CPU, production play, capture and Chkobba run at 58–60 fps, as locally.
 - **Page load:** there are no local numbers. The download sizes above are the same wherever the server runs.
+
+# Fixes from the production measurements (branch `prod-fixes`)
+All numbers are local (a throw-away server, `tools/perf/prod/local.py`), at 390×844. "Before" is the code without the fix.
+
+## 1. Turn clock
+- The server sends each turn's absolute deadline (`turn.deadline_ms`, server time). Pages sync their clock offset with `clock_sync` round trips (5 at connect, then one a minute, keeping the shortest round trip) and count down to that deadline (`static/js/server-clock.js`). The client no longer adds its own wait for animations.
+- Measured with 4 windows whose device clocks were off by 0, +3000, −2000 and +700 ms (`T2_SKEWS`), turns left to run out:
+
+| | before | after, 1x CPU | after, 4x CPU |
+|---|---|---|---|
+| Window shows 0 vs server deadline | +1.06 s p50, +1.29 s p95 (clocks right) | p50 16 ms, max 56 ms | p50 16 ms, max 23 ms |
+| Within ±150 ms | – | 20 / 20 | 20 / 20 |
+
+## 2. Caching
+- Every static URL carries a hash of its content (`?v=<sha1>`). The hash covers scripts, CSS, card images, sounds and avatars. CSS `url(...)` references are rewritten to versioned URLs, so a changed image also changes its stylesheet's URL. The translation bundle is versioned by a hash of the locale files.
+- A URL with the current hash gets `public, max-age=31536000, immutable`. A missing or stale `v`, HTML pages and API responses get `no-cache`.
+- Sounds are fetched once as a whole file and played from that blob. Before, each page made partial (206) `no-cache` requests.
+
+| Second visit, Fast 4G | before | after |
+|---|---|---|
+| Downloaded | 605–626 KB | 176–200 KB (the HTML, plus the translation bundle once) |
+| Sounds downloaded again | 376 KB | 0 KB |
+| Game page load event | 3.2 s | 0.54 s |
+
+- **Left as is:**
+  - The translation bundle is fetched again once when the session cookie changes (`Vary: Cookie`).
+  - Fonts come from Google Fonts, which already caches them.
+
+## 3. Images (WebP)
+
+| File | before | after |
+|---|---|---|
+| `avatar/sidi daoued.png` → `avatar/sidi-daoued.webp` | 1254×1254, 1,366,750 B | 256×256, 9,432 B |
+| `img/wood-table.jpg` → `img/wood-table.webp` | 1920×1711, 602,224 B | 1920×1711, 192,088 B (q60) |
+
+- The largest avatar on screen is 72 px, so 256 px covers 3× screens.
+- The wood is a full-page `cover` background, so it keeps its size. It stays above 150 KB: q50 was still 169 KB, and q60 looks the same as the original side by side.
+- No other image was over 150 KB. No fallback is needed: every browser the site supports shows WebP.
+- **Where `sidi daoued.png` comes from:** commit `5b4e13b` "add avatars" (2026-06-01, barbou01). It was added with `male.webp`, `wom.jpg`, `avatar-men.jpg` and `services/avatars.py`. It is the picture of the bot persona Sidi Daoued, looked up by name at runtime.
+
+## 4. Opening deal
+- `ChkAnim.prepare()` starts when the page is parsed. It:
+  - decodes the picture cards, the card back and the wood texture;
+  - waits for the fonts and every sound;
+  - runs the GPU warm-up: 3D flip, glows, both Chkobba banners, the 7aya banner.
+- `prepare()` settles after 1.2 s at most.
+  - The 2v2 opening deal waits for it, with the cards hidden in the meantime.
+  - Solo and 1v1 wait for it on the page's first deal only.
+- Before, the warm-up ran at idle after load, which came after the 2v2 deal had started.
+- **Worst frame of the opening deal**, one window, a practice game, cut card kept as soon as it shows, 7–8 fresh browsers each (`tools/perf/prod/deal1.py`). "Deal" is up to the bot's first card reveal. "With the reveal" includes the flip that follows the deal.
+
+| | before 1x | after 1x | before 4x | after 4x |
+|---|---|---|---|---|
+| Deal, median / max | 67 / 150 ms | 50 / 217 ms | 17 / 33 ms | 17 / 18 ms |
+| With the reveal, median / max | 200 / 233 ms | 216 / 217 ms | 217 / 233 ms | 217 / 234 ms |
+
+- **Findings:**
+  - One window has no first-deal stall, before or after. Locally the pictures and sounds are already there in time, so preloading changes little here; it matters on slow networks.
+  - The long frame is the bot's card reveal (the 3D flip). It has no script and no layout (GPU time), and it repeats on later reveals (150 ms at 3.6 s), so it is not a first-use cost. Making it cheaper means changing the flip animation, which was not done.
+  - Waiting for `prepare()` added no delay in one window: the deal starts 15–30 ms after the tap, as before.
+- **The 4-window run** (`t2prod.py`, the earlier 1.6 s worst frame) cannot measure this. Four browsers on one PC starve each other: each drew only 0–4 frames in the deal's first 1.6 s, before and after. After the fix it gave 450–2366 ms from run to run. The 1.3 s seen in production came from the same 4-window setup.
+
+## 5. Checks
+- `pytest`: 185 passed. New tests:
+  - the absolute deadline in 1v1 and 2v2 views, and `clock_sync`;
+  - the countdown logic (`tests/test_server_clock_js.py`);
+  - cache headers and versioned URLs (`tests/test_assets.py`);
+  - `prepare()` settling at its cap (`tests/test_prepare_js.py`).
+- `ruff --select E9,F`: clean.
+- Translations: 548 keys in en, fr and ar-TN.
