@@ -20,6 +20,10 @@
     tap:           { vol: 0.25, gap: 60 },
     deal:          { vol: 0.25, gap: 40 },
     deal_start:    { vol: 0.25, gap: 400 },
+    // One card leaving the deck: a single flick cut from deal_start (its first
+    // snap, 0.19-0.45 s). Played as each dealt card leaves, so the sound
+    // follows the cards whatever the deal's length.
+    deal_card:     { vol: 0.32, gap: 90, file: 'deal_start', start: 0.19, fadeAt: 200, fadeMs: 70 },
     // Chkobba and 7aya land with the same heavy thud (its file opens with
     // 0.33 s of silence and rings for 3 s: start on the hit, fade the tail).
     // The file is mastered about 22 dB louder than the card sounds, so its
