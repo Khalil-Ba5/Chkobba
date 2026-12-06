@@ -77,7 +77,10 @@
   "session": {
     "moved_title": "Ouvert dans un autre onglet",
     "moved_body": "Cette partie se joue dans un autre onglet ou une autre fenêtre.",
-    "play_here": "Jouer ici"
+    "play_here": "Jouer ici",
+    "gone_title": "Cette partie est terminée",
+    "gone_body": "Le serveur a redémarré et cette partie n’a pas pu être gardée. Désolé ! Votre profil et votre historique sont intacts.",
+    "to_lobby": "Retour au salon"
   },
   "connection": {
     "lost": "Connexion perdue. Reconnexion…",

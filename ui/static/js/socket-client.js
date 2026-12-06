@@ -36,6 +36,8 @@
   // ------------------------------------------------------------------
   // Game singleton
   // ------------------------------------------------------------------
+  var GONE = { not_in_room: 1, room_not_found: 1, no_active_game: 1, start_new_game: 1 };
+
   var Game = {
     socket:   null,
     roomId:   null,
@@ -166,15 +168,71 @@
       ];
       deltaEvents.forEach(function (evt) {
         self.socket.on(evt, function (data) {
+          data = data || {};
           if (data.seq && data.seq <= self.lastSeq) return; // dedupe
-          if (data.seq) self.lastSeq = data.seq;
+          if (data.seq) {
+            // Every room update carries the next number: a jump means one was
+            // missed, so fetch the whole state (the event itself still runs).
+            if (self.lastSeq && data.seq > self.lastSeq + 1) self._gap(self.lastSeq, data.seq);
+            self.lastSeq = data.seq;
+          }
           if (self.handlers[evt]) self.handlers[evt](data);
         });
       });
 
-      this.socket.on('error', function (data) {
-        console.warn('[socket] server error:', (data || {}).code);
+      // Heartbeat: the server pings every 5 s. More than 6.5 s with no packet
+      // at all means the link is down: show the banner now, before the socket
+      // itself gives up (~10 s) and starts reconnecting.
+      var lastPacket = Date.now(), silent = false;
+      function beat() {
+        lastPacket = Date.now();
+        if (silent) { silent = false; if (self.socket.connected) self._setStatus('connected'); }
+      }
+      this.socket.io.on('open', function () {
+        beat();
+        self.socket.io.engine.on('packet', beat);
       });
+      setInterval(function () {
+        if (!self.socket.connected || self._gone || document.hidden) { lastPacket = Date.now(); return; }
+        if (!silent && Date.now() - lastPacket > 6500) { silent = true; self._setStatus('disconnected'); }
+      }, 1000);
+
+      // Back online or back in front: reconnect now rather than at the next retry.
+      function wake() {
+        if (self.socket && !self.socket.connected && !self._moved) self.socket.connect();
+      }
+      window.addEventListener('online', wake);
+      window.addEventListener('offline', function () { self._setStatus('disconnected'); });
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') wake();
+      });
+
+      this.socket.on('error', function (data) {
+        var code = (data || {}).code;
+        console.warn('[socket] server error:', code);
+        // The room is gone (the server restarted without a shared store, or the
+        // game was cleaned up): say so instead of leaving a frozen table.
+        if (GONE[code] && self.roomId) self._showGone();
+      });
+    },
+
+    gaps: 0,
+    _gapAt: 0,
+    _gap: function (had, got) {
+      this.gaps++;
+      console.warn('[socket] missed update(s) ' + (had + 1) + '-' + (got - 1) + ', resyncing');
+      var now = Date.now();
+      if (now - this._gapAt < 1500) return;      // one resync covers a burst
+      this._gapAt = now;
+      if (this.socket && this.socket.connected)
+        this.socket.emit('request_resync', { room_id: this.roomId });
+    },
+
+    // A random id per action: the server ignores one it has already handled.
+    actionId: function () {
+      var a = new Uint32Array(3);
+      (window.crypto || window.msCrypto).getRandomValues(a);
+      return Array.prototype.map.call(a, function (n) { return n.toString(36); }).join('');
     },
 
     // Register a handler for a specific delta event
@@ -187,7 +245,8 @@
         room_id:  this.roomId,
         card:     card,
         captures: captures || [],
-        turn_key: this.turnKey || undefined   // 1v1: the turn this move was made in
+        turn_key: this.turnKey || undefined,  // 1v1: the turn this move was made in
+        action_id: this.actionId()
       });
     },
 
@@ -220,6 +279,31 @@
       el.classList.add('show');
       var b = el.querySelector('button');
       if (b) b.focus();
+    },
+
+    _showGone: function () {
+      if (document.getElementById('session-gone')) return;
+      var st = window._gameEngine && window._gameEngine.getState && window._gameEngine.getState();
+      if (st && st.match_over) return;            // a finished match stays on screen
+      var rep = document.getElementById('replaced-overlay');
+      if (rep && !rep.classList.contains('hidden')) return;   // already explained
+      this._gone = true;
+      if (this.socket) this.socket.io.reconnection(false);
+      var bar = document.getElementById('conn-banner');
+      if (bar) bar.classList.remove('show');
+      var el = document.createElement('div');
+      el.id = 'session-gone';
+      el.className = 'session-moved show';
+      el.setAttribute('role', 'alertdialog');
+      el.setAttribute('aria-labelledby', 'session-gone-title');
+      el.innerHTML = '<div class="session-moved-card">' +
+        '<h2 id="session-gone-title"></h2><p></p>' +
+        '<a class="btn-primary" href="/lobby"></a></div>';
+      el.querySelector('h2').textContent = t('session.gone_title');
+      el.querySelector('p').textContent = t('session.gone_body');
+      el.querySelector('a').textContent = t('session.to_lobby');
+      document.body.appendChild(el);
+      el.querySelector('a').focus();
     },
 
     _setStatus: function (status) {

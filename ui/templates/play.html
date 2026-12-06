@@ -1823,7 +1823,7 @@ function updateCutOverlayPlay(st){
 function bindCutChoiceButtonsPlay(){
     function send(keep){
         if(window.Game&&window.Game.socket&&window.Game.socket.connected&&_state&&_state.room_id){
-            window.Game.socket.emit('cut_choice',{room_id:_state.room_id,keep:keep,turn_key:window.Game.turnKey||undefined});
+            window.Game.socket.emit('cut_choice',{room_id:_state.room_id,keep:keep,turn_key:window.Game.turnKey||undefined,action_id:window.Game.actionId()});
             return;
         }
         var fd=new FormData();
