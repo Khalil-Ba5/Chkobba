@@ -1,11 +1,10 @@
 /* The profile page (profile.html): the summary toggle (all / online / vs
-   bots), dates in the player's own time zone and language, the settings, and
+   bots), the settings (dates: js/dates.js), and
    "Delete my account" (typed DELETE, then POST /api/account/delete). */
 (function () {
   'use strict';
   var doc = document;
   function $(id) { return doc.getElementById(id); }
-  var lang = doc.documentElement.lang || 'en';
   function csrf() { var m = doc.querySelector('meta[name="csrf-token"]'); return m ? m.content : ''; }
   function post(url, body) {
     body._csrf_token = csrf();
@@ -23,26 +22,7 @@
     });
   });
 
-  // ── Dates: Today / Yesterday / the date, in the player's own time zone ──
-  function dayStart(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
-  function fmtDate(d, withYear) {
-    try {
-      return d.toLocaleDateString(lang, withYear ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
-    } catch (e) { return d.toISOString().slice(0, 10); }
-  }
-  var now = new Date();
-  doc.querySelectorAll('time.js-day').forEach(function (el) {
-    var d = new Date(el.getAttribute('datetime'));
-    if (isNaN(d)) return;
-    var gap = Math.round((dayStart(now) - dayStart(d)) / 86400000);
-    el.textContent = gap === 0 ? t('history.today') : gap === 1 ? t('history.yesterday')
-      : fmtDate(d, d.getFullYear() !== now.getFullYear());
-    el.title = d.toLocaleString(lang);
-  });
-  doc.querySelectorAll('time.js-date').forEach(function (el) {
-    var d = new Date(el.getAttribute('datetime'));
-    if (!isNaN(d)) el.textContent = fmtDate(d, true);
-  });
+  // Dates (Today / Yesterday / the date): js/dates.js.
 
   // ── Settings ──
   var A = window.ChkAudio;

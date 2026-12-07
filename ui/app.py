@@ -22,7 +22,7 @@ import hmac
 import re
 import secrets
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 from contextlib import contextmanager
 from functools import wraps
@@ -707,6 +707,15 @@ def _inject_player_summary():
             return pref == "on"
         return finished_games(gid) < GOALS_UNTIL_GAMES
 
+    def sound_pref():
+        """The player's sound settings saved on the server (partials/sound_urls.html)."""
+        if not session.get("guest_id"):
+            return {"muted": None, "volume": None}
+        if "sound_pref" not in g:
+            from services.stats import sound_pref as _sp
+            g.sound_pref = _sp(session["guest_id"])
+        return g.sound_pref
+
     def footer_info():
         """Footer: contact address and social links (shown only once configured)."""
         social = []
@@ -728,7 +737,7 @@ def _inject_player_summary():
 
     return {"me_stats": me_stats, "players_online": players_online, "show_online": show_online,
             "player_notices": player_notices, "footer_info": footer_info,
-            "score_help_open": score_help_open}
+            "score_help_open": score_help_open, "sound_pref": sound_pref}
 
 
 # ---------------------------------------------------------------------------
@@ -782,8 +791,12 @@ def api_set_pref():
     if not _json_csrf_ok(data):
         return jsonify({"error": "invalid_csrf"}), 403
     from services.stats import set_pref
-    if not set_pref(session.get("guest_id", ""), str(data.get("key", "")), str(data.get("value", ""))):
+    items = data.get("prefs") if isinstance(data.get("prefs"), dict) else {data.get("key", ""): data.get("value", "")}
+    if not items or len(items) > 5:
         return jsonify({"error": "bad_pref"}), 400
+    for key, value in items.items():
+        if not set_pref(session.get("guest_id", ""), str(key), str(value)):
+            return jsonify({"error": "bad_pref"}), 400
     return jsonify({"ok": True})
 
 
@@ -4498,15 +4511,12 @@ def history():
 def profile():
     """The player's own stats (overall, online, vs bots) and match history."""
     _ensure_guest_session()
-    from services.stats import day_label, feats_summary, get_pref, history as stats_history, summary
+    from services.stats import feats_summary, get_pref, history as stats_history, summary
     guest_id = session.get("guest_id", "")
     filt = request.args.get("filter", "all")
     if filt not in ("all", "online", "bot"):
         filt = "all"
     games = stats_history(guest_id, limit=100, category=None if filt == "all" else filt)
-    today = datetime.now(timezone.utc).date()
-    for gm in games:
-        gm["day"] = day_label(gm["ended_at"], today)
     return render_template(
         "profile.html",
         st=summary(guest_id),

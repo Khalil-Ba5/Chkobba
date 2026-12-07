@@ -9,6 +9,8 @@ window.CHK_SOUND_URLS={{ {
     "thud": static_url("sounds/background/playzz-thud-491559.mp3"),
     "music": static_url("sounds/background/saliha-bakhnoug-1min.ogg")
 } | tojson }};
+{# Sound on/off and volume saved for this player on the server (null: never saved). #}
+window.CHK_SOUND_PREF={{ sound_pref() | tojson }};
 </script>
 <script src="{{ static_url('js/audio.js') }}"></script>
 {# Background music: one track everywhere; <body data-music="menu|game"> sets its level. #}
