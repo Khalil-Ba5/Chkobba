@@ -756,5 +756,9 @@
     "maint_soon_one": "Maintenance in {{count}} minute",
     "maint_soon_other": "Maintenance in {{count}} minutes",
     "maint_soon_body": "Finish your game; new games can't start during maintenance."
+  },
+  "rotate": {
+    "title": "Turn your phone upright to play",
+    "body": "The game keeps going in the meantime: nothing is lost."
   }
 }

@@ -1,0 +1,35 @@
+/* Phones held sideways (js/rotate.js): a friendly "turn your phone" screen.
+   Only on touch screens with a short landscape height (phones); never on
+   tablets (taller than 500 px sideways) or desktops (fine pointer). The page
+   keeps running underneath: the socket stays connected, the game goes on. */
+#chk-rotate { display: none; }
+
+@media (orientation: landscape) and (max-height: 500px) and (hover: none) and (pointer: coarse) {
+  #chk-rotate {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    text-align: center;
+    background: radial-gradient(circle at 50% 40%, #1f4d3a 0%, #0f2a20 70%, #0a1d16 100%);
+    color: #f6efe0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "IBM Plex Sans Arabic", sans-serif;
+  }
+  #chk-rotate svg { width: 84px; height: 84px; animation: chk-rotate-turn 2.4s ease-in-out infinite; }
+  #chk-rotate h2 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.3; }
+  #chk-rotate p { margin: 0; font-size: 15px; opacity: .85; line-height: 1.4; max-width: 34em; }
+  html.chk-rotated, html.chk-rotated body { overflow: hidden; }
+}
+
+@keyframes chk-rotate-turn {
+  0%, 20% { transform: rotate(-90deg); }
+  50%, 100% { transform: rotate(0deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #chk-rotate svg { animation: none; }
+}

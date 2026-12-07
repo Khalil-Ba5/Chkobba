@@ -767,5 +767,9 @@
     "maint_soon_other": "Maintenance dans {{count}} minutes",
     "maint_soon_body": "Termine ta partie : aucune nouvelle partie ne peut commencer pendant la maintenance.",
     "maint_soon_many": "Maintenance dans {{count}} minutes"
+  },
+  "rotate": {
+    "title": "Tourne ton téléphone à la verticale pour jouer",
+    "body": "La partie continue en attendant : rien n’est perdu."
   }
 }
