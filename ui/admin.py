@@ -154,6 +154,41 @@ def render(template: str, **ctx):
 NAV: list[tuple[str, str, str]] = [("admin.dashboard", "Dashboard", "dashboard.view")]
 
 
+def nav(endpoint: str, label: str, perm: str) -> None:
+    NAV.append((endpoint, label, perm))
+
+
+REASON_MIN, REASON_MAX = 3, 300
+
+
+def reason_from(form) -> str | None:
+    """The short reason every moderation action needs (3-300 characters), or None."""
+    r = " ".join((form.get("reason") or "").split())
+    return r[:REASON_MAX] if len(r) >= REASON_MIN else None
+
+
+def page_arg() -> int:
+    try:
+        return max(1, min(10_000, int(request.args.get("page", "1"))))
+    except ValueError:
+        return 1
+
+
+def pager(page: int, total: int, per_page: int) -> dict:
+    pages = max(1, -(-total // per_page))
+    args = {k: v for k, v in request.args.items() if k not in ("page", "msg")}
+    return {"page": page, "pages": pages, "total": total,
+            "prev": url_for(request.endpoint, **(request.view_args or {}), **args, page=page - 1) if page > 1 else None,
+            "next": url_for(request.endpoint, **(request.view_args or {}), **args, page=page + 1) if page < pages else None}
+
+
+@bp.app_template_global("admin_url")
+def _admin_url(endpoint: str, **kw) -> str | None:
+    """url_for, or None while that section does not exist."""
+    from flask import current_app
+    return url_for(endpoint, **kw) if endpoint in current_app.view_functions else None
+
+
 @bp.app_template_global("admin_can")
 def _admin_can(perm: str) -> bool:
     adm = g.get("admin")
@@ -246,6 +281,20 @@ def logout():
     resp = redirect(url_for("admin.login"))
     _drop_cookie(resp, COOKIE)
     return resp
+
+
+# ── Audit log (read only: there is no route that changes it) ────────────────
+
+@bp.route("/audit")
+@require("audit.view")
+def audit_log():
+    page = page_arg()
+    f = {k: (request.args.get(k) or "").strip()[:64] or None for k in ("action", "target_type", "target_id")}
+    rows, total = A.audit_list(page=page, **f)
+    return render("admin/audit.html", rows=rows, f=f, pg=pager(page, total, A.AUDIT_PAGE))
+
+
+nav("admin.audit_log", "Audit log", "audit.view")
 
 
 # ── Dashboard ────────────────────────────────────────────────────────────────

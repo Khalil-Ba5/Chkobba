@@ -1,0 +1,7 @@
+{% if pg.pages > 1 %}
+<nav class="adm-pager" aria-label="Pages">
+  {% if pg.prev %}<a class="adm-btn small" href="{{ pg.prev }}">← Newer</a>{% endif %}
+  <span class="adm-muted">Page {{ pg.page }} of {{ pg.pages }} · {{ pg.total }} in all</span>
+  {% if pg.next %}<a class="adm-btn small" href="{{ pg.next }}">Older →</a>{% endif %}
+</nav>
+{% else %}<p class="adm-muted">{{ pg.total }} in all</p>{% endif %}
