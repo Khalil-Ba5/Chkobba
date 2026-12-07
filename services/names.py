@@ -95,4 +95,9 @@ def is_clean(name: str) -> bool:
     if "<" in name or ">" in name:
         return False
     words = re.findall(r"[a-z]+", name.lower())
-    return not any(w in _BLOCKED for w in words)
+    if any(w in _BLOCKED for w in words):
+        return False
+    # Words the admin added (services/settings.py), any script, whole words.
+    from services.settings import blocklist
+    extra = set(blocklist())
+    return not extra or not any(w in extra for w in re.findall(r"\w+", name.lower()))

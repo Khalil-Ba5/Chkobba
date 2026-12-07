@@ -1,0 +1,25 @@
+{% extends "admin/base.html" %}
+{% block title %}Reports{% endblock %}
+{% block body %}
+<h1>Reports</h1>
+<div class="adm-row adm-tabs" role="tablist">
+  <a class="adm-btn {{ 'primary' if status == 'open' }}" href="{{ url_for('admin.reports') }}" {{ 'aria-current=page' if status == 'open' }}>Open</a>
+  <a class="adm-btn {{ 'primary' if status == 'closed' }}" href="{{ url_for('admin.reports', status='closed') }}" {{ 'aria-current=page' if status == 'closed' }}>Resolved</a>
+</div>
+<table class="adm-table">
+  <thead><tr><th>#</th><th>When</th><th>Reported</th><th>Reason</th><th>By</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td data-label="#"><a href="{{ url_for('admin.report', report_id=r.id) }}">#{{ r.id }}</a></td>
+    <td data-label="When">{{ r.created_at[:16]|replace('T', ' ') }}</td>
+    <td data-label="Reported"><a href="{{ url_for('admin.player', guest_id=r.reported_id) }}">{{ r.reported_name or '?' }}</a></td>
+    <td data-label="Reason"><a href="{{ url_for('admin.report', report_id=r.id) }}">{{ r.reason|replace('_', ' ') }}</a>{% if r.text %}<span class="adm-muted adm-block">“{{ r.text[:60] }}{{ '…' if r.text|length > 60 }}”</span>{% endif %}</td>
+    <td data-label="By"><a href="{{ url_for('admin.player', guest_id=r.reporter_id) }}">{{ r.reporter_name or '?' }}</a></td>
+    <td data-label="Status"><span class="adm-tag {{ 'warn' if r.status == 'open' else ('ok' if r.status == 'resolved' else '') }}">{{ r.status }}</span>{% if r.action and r.action not in ('none', 'dismiss') %} {{ r.action|replace('_', ' ') }}{% endif %}</td>
+  </tr>
+  {% else %}<tr><td>{{ 'No open reports.' if status == 'open' else 'No resolved reports yet.' }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% include "admin/_pager.html" %}
+{% endblock %}

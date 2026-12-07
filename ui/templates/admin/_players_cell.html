@@ -1,0 +1,1 @@
+{% for pl in players %}{% if pl.guest_id %}<a href="{{ url_for('admin.player', guest_id=pl.guest_id) }}">{{ pl.name }}</a>{% else %}{{ pl.name }}{% endif %}{% if teams %} <span class="adm-muted">(team {{ 'A' if pl.team == 0 else 'B' }})</span>{% endif %}{{ ', ' if not loop.last }}{% endfor %}

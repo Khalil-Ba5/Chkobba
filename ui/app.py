@@ -458,11 +458,15 @@ def _identify_request():
     """
     if request.endpoint == "static":
         return
+    if request.blueprint == "admin" or request.path.startswith("/admin"):
+        return                     # the admin area has its own session (ui/admin.py), never a guest
     if request.method == "GET":
         create = request.endpoint not in _ANONYMOUS_GET_ENDPOINTS and request.endpoint is not None             and not _looks_like_a_bot()
     else:
         create = request.endpoint not in ("api_identity_migrate",) and _request_csrf_ok()
     if _ensure_guest_session(create=create):
+        from services import activity
+        activity.seen(g.guest_id)
         return None
     # No guest (a crawler, or a cookie-less script): the pages that need one
     # send it to the home page; the API answers 401.
@@ -470,6 +474,37 @@ def _identify_request():
         if request.path.startswith("/api/"):
             return jsonify({"error": "no_session"}), 401
         return redirect(url_for("index"))
+    return None
+
+
+# Online play that a ban stops (services/moderation.py). Games against bots stay open.
+_BAN_BLOCKED_ENDPOINTS = frozenset({
+    "api_quickmatch", "api_create_invite", "api_create_public_room", "api_join_room",
+    "api_friends_play_invite", "api_friends_play_invite_respond",
+    "api_t_create", "api_t_quickmatch", "api_t_join", "api_t_seat", "api_t_start", "api_t_fill_bots",
+})
+
+
+# Maintenance (services/notices.py): nothing new starts; running games go on.
+_MAINTENANCE_BLOCKED_ENDPOINTS = _BAN_BLOCKED_ENDPOINTS | frozenset({
+    "start", "api_create_bot_room", "team_start",
+})
+
+
+@app.before_request
+def _moderation_gate():
+    if request.endpoint in _MAINTENANCE_BLOCKED_ENDPOINTS:
+        from services import notices
+        if notices.maintenance_active():
+            if request.method == "POST" and not request.is_json and request.endpoint in ("start", "team_start"):
+                return redirect(url_for("index"))          # the home page says why
+            return jsonify({"error": "maintenance"}), 503
+    if request.endpoint not in _BAN_BLOCKED_ENDPOINTS:
+        return None
+    from services import moderation
+    s = moderation.blocked(g.get("guest_id"), "play")
+    if s:
+        return jsonify({"error": "banned", "sanction": moderation.public(s)}), 403
     return None
 
 
@@ -631,7 +666,20 @@ def _inject_player_summary():
         from services.presence import online_count
         return online_count()
 
-    return {"me_stats": me_stats, "players_online": players_online}
+    def show_online(n: int) -> bool:
+        from services.settings import min_online_to_show
+        return n >= min_online_to_show()
+
+    def player_notices():
+        """For js/notices.js: what this player must be told on every page."""
+        from services import moderation
+        gid = session.get("guest_id")
+        from services import notices
+        return {"sanction": moderation.public(moderation.active(gid)["ban"]) if gid else None,
+                **notices.public()}
+
+    return {"me_stats": me_stats, "players_online": players_online, "show_online": show_online,
+            "player_notices": player_notices}
 
 
 # ---------------------------------------------------------------------------
@@ -715,7 +763,9 @@ def api_update_locale():
 @app.route("/api/online")
 def api_online():
     from services.presence import online_count
-    return jsonify({"online": online_count()})
+    from services.settings import min_online_to_show
+    n = online_count()
+    return jsonify({"online": n, "show": n >= min_online_to_show()})
 
 
 def _bot_avatar_url(display_name: str) -> str | None:
@@ -1589,7 +1639,7 @@ class GameManager:
             blob["bot_replacement_seat"] = self.bot_replacement_seat
 
         # Preserve extra blob fields that game logic doesn't manage directly.
-        for _key in ("chat", "disconnect", "actions"):
+        for _key in ("chat", "disconnect", "actions", "source"):
             _val = (existing or {}).get(_key)
             if _val is not None:
                 blob[_key] = _val
@@ -3098,7 +3148,10 @@ def api_update_name():
     else:
         return jsonify({"error": "invalid_avatar"}), 400
 
+    old_name = (_get_guest(guest_id) or {}).get("display_name")
     _update_display_name(guest_id, name)
+    from services.moderation import record_name_change
+    record_name_change(guest_id, old_name, name)       # name history (admin player page)
     session["display_name"] = name
     from models.guests import mark_profile_setup_done
 
@@ -3276,6 +3329,22 @@ def _emit_friend_event(guest_id: str, event: str, payload: dict) -> None:
     from ui.sockets import emit_to_guest
 
     emit_to_guest(guest_id, event, payload)
+
+
+@app.route("/api/reports", methods=["POST"])
+def api_report_player():
+    """A player reports another player (services/reports.py has the rules)."""
+    _ensure_guest_session()
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    from services import reports
+    try:
+        reports.create(session.get("guest_id", ""), str(data.get("guest_id") or ""), str(data.get("reason") or ""),
+                       str(data.get("text") or ""), str(data.get("room_id") or "") or None)
+    except reports.ReportError as e:
+        return jsonify({"error": e.code}), 429 if e.code == "report_rate_limited" else 400
+    return jsonify({"ok": True})
 
 
 @app.route("/api/friends/add", methods=["POST"])
@@ -3566,8 +3635,10 @@ def _create_mp_room(
     guest_id: str,
     display_name: str,
     target_score: int = 11,
+    source: str = "friends",
 ) -> dict:
-    """Create a multiplayer room blob with one player (the creator) and save it."""
+    """Create a multiplayer room blob with one player (the creator) and save it.
+    *source*: "friends" (an invite link), "matchmaking" or "lobby" (a public room)."""
     from datetime import datetime, timezone
 
     room_id = secrets.token_hex(12)
@@ -3577,6 +3648,7 @@ def _create_mp_room(
         "room_id": room_id,
         "mode": "1v1",
         "visibility": visibility,
+        "source": source,
         "created_by": guest_id,
         "target_score_mp": target_score,
         "status": "waiting",
@@ -4069,7 +4141,7 @@ def api_quickmatch():
             return jsonify({"matched": True, "room_id": room_id, "opponent": opponent["display_name"]})
 
     # No opponent — create a waiting room and queue ourselves.
-    blob = _create_mp_room("private", guest_id, display_name, target_score)
+    blob = _create_mp_room("private", guest_id, display_name, target_score, source="matchmaking")
     room_id = blob["room_id"]
     queue.enqueue(guest_id, display_name, room_id)
 
@@ -4126,7 +4198,7 @@ def api_create_public_room():
     if target_score not in MP_TARGET_SCORES:
         target_score = 11
 
-    blob    = _create_mp_room("public", guest_id, display_name, target_score)
+    blob    = _create_mp_room("public", guest_id, display_name, target_score, source="lobby")
     room_id = blob["room_id"]
 
     # Announce to all current lobby viewers.
@@ -4282,13 +4354,14 @@ def admin_cleanup():
 
     Protected by ADMIN_TOKEN env var.  Call with:
         curl -X POST -H "X-Admin-Token: <token>" http://host/admin/cleanup
+    Without the right token it answers 404, like every /admin URL.
     """
     from datetime import datetime, timezone, timedelta
 
     expected = os.environ.get("ADMIN_TOKEN", "")
     provided = request.headers.get("X-Admin-Token", "") or request.form.get("admin_token", "")
     if not expected or not hmac.compare_digest(expected, provided):
-        return jsonify({"error": "not_authorized"}), 403
+        return "", 404
 
     cutoff = datetime.now(timezone.utc) - timedelta(hours=1)
     deleted: list[str] = []
@@ -4760,6 +4833,11 @@ if test_hooks.enabled(IS_PRODUCTION):
 
 import ui.sockets  # noqa: F401, E402
 import ui.team_online  # noqa: F401, E402  (online 2v2: rooms, matchmaking, the 4-seat match)
+
+# The admin area (/admin): 404 unless ADMIN_USERNAME, ADMIN_PASSWORD_HASH and
+# ADMIN_TOTP_SECRET are set (services/admin_auth.py).
+from ui.admin import bp as _admin_bp  # noqa: E402
+app.register_blueprint(_admin_bp)
 
 # ---------------------------------------------------------------------------
 # Entry point

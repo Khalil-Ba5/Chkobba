@@ -1,0 +1,35 @@
+{% extends "admin/base.html" %}
+{% block title %}Maintenance{% endblock %}
+{% block body %}
+<h1>Maintenance</h1>
+<section class="adm-panel">
+  <dl class="adm-dl">
+    <dt>Now</dt><dd><span class="adm-tag {{ 'bad' if m.phase == 'active' else ('warn' if m.phase == 'warning' else 'ok') }}">{{ {'active': 'on: no new games', 'warning': 'warning shown', 'off': 'off'}[m.phase] }}</span></dd>
+    {% if m.starts_at %}<dt>Starts</dt><dd>{{ m.starts_at[:16]|replace('T', ' ') }} UTC</dd>{% endif %}
+    <dt>Games running</dt><dd>{{ live }} (they can finish)</dd>
+  </dl>
+  {% if m.env %}<p class="adm-toast bad">MAINTENANCE_MODE=1 is set on the server: maintenance stays on until that variable is removed.</p>{% endif %}
+</section>
+<div class="adm-grid2">
+  <section class="adm-panel">
+    <h2>{{ 'Change the start' if m.phase != 'off' else 'Start maintenance' }}</h2>
+    <form method="post" class="adm-form" data-confirm="Start maintenance? New games will be refused when it begins.">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="on" value="1">
+      <label for="min">Starts in (minutes; 0 = now). Players see "Maintenance in N minutes" until then.</label>
+      <input id="min" type="number" name="minutes" min="0" max="{{ max_minutes }}" value="10" inputmode="numeric">
+      {% include "admin/_reason.html" %}
+      <button class="adm-btn danger">Start maintenance</button>
+    </form>
+  </section>
+  {% if m.phase != 'off' and not m.env %}
+  <section class="adm-panel">
+    <h2>End maintenance</h2>
+    <form method="post" class="adm-form" data-confirm="End maintenance? New games can start again.">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="on" value="0">
+      {% include "admin/_reason.html" %}
+      <button class="adm-btn primary">End maintenance</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

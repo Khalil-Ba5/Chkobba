@@ -1,0 +1,38 @@
+{% extends "admin/base.html" %}
+{% block title %}Settings{% endblock %}
+{% block body %}
+<h1>Settings</h1>
+<div class="adm-grid2">
+  <section class="adm-panel">
+    <h2>Name filter</h2>
+    <p class="adm-muted">Words refused in new player names (whole words, any language). Applies at once to new names; existing names are not changed (use "Reset name" on a player).</p>
+    <form method="post" class="adm-row">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="what" value="add_word">
+      <input name="word" required minlength="2" maxlength="40" pattern="[^\s]+" placeholder="One word" aria-label="Word to block">
+      <button class="adm-btn primary">Add</button>
+    </form>
+    <table class="adm-table">
+      <thead><tr><th>Word</th><th></th></tr></thead>
+      <tbody>
+      {% for w in words %}
+      <tr><td data-label="Word">{{ w }}</td>
+        <td data-label=""><form method="post" class="adm-inline" data-confirm="Allow “{{ w }}” in names again?">
+          <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="what" value="remove_word"><input type="hidden" name="word" value="{{ w }}">
+          <button class="adm-btn small">Remove</button></form></td></tr>
+      {% else %}<tr><td>No words added yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    <details><summary class="adm-muted">Built-in words ({{ builtin|length }}, always on)</summary><p class="adm-muted">{{ builtin|join(', ') }}</p></details>
+  </section>
+  <section class="adm-panel">
+    <h2>Players online pill</h2>
+    <p class="adm-muted">The home page shows "N players online" only from this many players (0 = always).</p>
+    <form method="post" class="adm-form">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="what" value="min_online">
+      <label for="mo">MIN_ONLINE_TO_SHOW</label>
+      <input id="mo" type="number" name="value" min="0" max="{{ max_min }}" value="{{ min_online }}" inputmode="numeric" required>
+      <button class="adm-btn primary">Save</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

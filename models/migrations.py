@@ -153,6 +153,174 @@ def _m0006_partner_left(cur: sqlite3.Cursor) -> None:
         cur.execute("ALTER TABLE player_matches ADD COLUMN partner_left INTEGER NOT NULL DEFAULT 0")
 
 
+# ── Admin area (0007 onwards) ───────────────────────────────────────────────
+# Written in SQL that SQLite and Postgres both accept: TEXT / INTEGER columns,
+# ISO-8601 UTC times as TEXT (compared as strings), no SQLite-only functions.
+# Only the auto-numbered id differs; _id_column() picks it per database.
+
+def _is_sqlite(cur) -> bool:
+    return isinstance(cur, sqlite3.Cursor)
+
+
+def _id_column(cur) -> str:
+    return "INTEGER PRIMARY KEY AUTOINCREMENT" if _is_sqlite(cur) else "BIGSERIAL PRIMARY KEY"
+
+
+def _add_column(cur, table: str, column: str, ddl: str) -> None:
+    """Add a column if the table exists and lacks it (Postgres: IF NOT EXISTS)."""
+    if not _is_sqlite(cur):
+        cur.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {ddl}")
+        return
+    cols = {r[1] for r in cur.execute(f"PRAGMA table_info({table})")}
+    if cols and column not in cols:          # no table at all (tests): nothing to add
+        cur.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+
+
+def _m0007_admin_core(cur) -> None:
+    """Admin sessions, the append-only audit log and admin settings."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS admin_sessions (
+            token_hash   TEXT PRIMARY KEY,         -- SHA-256 of the chk_admin cookie
+            username     TEXT NOT NULL,
+            role         TEXT NOT NULL,            -- 'owner' (later: 'moderator')
+            stage        TEXT NOT NULL,            -- 'pending' (password given) | 'active'
+            password_ok  INTEGER NOT NULL DEFAULT 0,
+            csrf         TEXT NOT NULL,
+            created_at   TEXT NOT NULL,
+            last_seen_at TEXT NOT NULL
+        )
+    """)
+    cur.execute(f"""
+        CREATE TABLE IF NOT EXISTS admin_audit (
+            id          {_id_column(cur)},
+            at          TEXT NOT NULL,
+            admin       TEXT NOT NULL,             -- admin username, or the name tried at login
+            action      TEXT NOT NULL,
+            target_type TEXT,                      -- 'player' | 'game' | 'report' | 'setting' | ...
+            target_id   TEXT,
+            reason      TEXT,
+            old_value   TEXT,
+            new_value   TEXT,
+            ip          TEXT,                      -- the admin's IP (players' IPs are never stored)
+            detail      TEXT
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_admin_audit_at ON admin_audit(at)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_admin_audit_target ON admin_audit(target_type, target_id)")
+    if _is_sqlite(cur):
+        # Append-only, enforced by the database itself.
+        cur.execute("""
+            CREATE TRIGGER IF NOT EXISTS admin_audit_no_update BEFORE UPDATE ON admin_audit
+            BEGIN SELECT RAISE(ABORT, 'admin_audit is append-only'); END
+        """)
+        cur.execute("""
+            CREATE TRIGGER IF NOT EXISTS admin_audit_no_delete BEFORE DELETE ON admin_audit
+            BEGIN SELECT RAISE(ABORT, 'admin_audit is append-only'); END
+        """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS admin_settings (
+            key        TEXT PRIMARY KEY,
+            value      TEXT NOT NULL,              -- JSON
+            updated_at TEXT NOT NULL,
+            updated_by TEXT
+        )
+    """)
+
+
+def _m0008_player_activity(cur) -> None:
+    """When players were last seen, which days they were active (no IPs, no
+    times of day), and test accounts (left out of numbers and leaderboards)."""
+    _add_column(cur, "guests", "last_seen_at", "TEXT")
+    _add_column(cur, "guests", "is_test", "INTEGER NOT NULL DEFAULT 0")
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS player_activity (
+            day      TEXT NOT NULL,              -- YYYY-MM-DD (UTC)
+            guest_id TEXT NOT NULL,
+            PRIMARY KEY (day, guest_id)
+        )
+    """)
+
+
+def _m0009_moderation(cur) -> None:
+    """Bans and mutes, name changes, and deleted accounts (GDPR)."""
+    cur.execute(f"""
+        CREATE TABLE IF NOT EXISTS sanctions (
+            id          {_id_column(cur)},
+            guest_id    TEXT NOT NULL,
+            kind        TEXT NOT NULL CHECK (kind IN ('ban', 'mute')),
+            category    TEXT NOT NULL,             -- reason category shown to the player
+            reason      TEXT NOT NULL,             -- the admin's note (admins only)
+            starts_at   TEXT NOT NULL,
+            ends_at     TEXT,                      -- NULL: permanent
+            created_by  TEXT NOT NULL,
+            created_at  TEXT NOT NULL,
+            lifted_at   TEXT,
+            lifted_by   TEXT,
+            lift_reason TEXT
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_sanctions_guest ON sanctions(guest_id, kind)")
+    cur.execute(f"""
+        CREATE TABLE IF NOT EXISTS name_history (
+            id         {_id_column(cur)},
+            guest_id   TEXT NOT NULL,
+            old_name   TEXT,
+            new_name   TEXT NOT NULL,
+            changed_by TEXT,                        -- NULL: the player; else the admin's name
+            changed_at TEXT NOT NULL
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_name_history_guest ON name_history(guest_id, changed_at)")
+    _add_column(cur, "guests", "deleted_at", "TEXT")
+
+
+def _m0010_reports(cur) -> None:
+    """Reports by players about players. ``evidence`` (the reported name and
+    the game's last chat lines, JSON) is emptied 90 days after the report."""
+    cur.execute(f"""
+        CREATE TABLE IF NOT EXISTS reports (
+            id              {_id_column(cur)},
+            reporter_id     TEXT NOT NULL,
+            reported_id     TEXT NOT NULL,
+            reason          TEXT NOT NULL CHECK (reason IN
+                                ('offensive_name', 'abusive_chat', 'cheating', 'leaving', 'other')),
+            text            TEXT,
+            game_id         TEXT,
+            evidence        TEXT,
+            evidence_until  TEXT,
+            status          TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved', 'dismissed')),
+            created_at      TEXT NOT NULL,
+            resolved_at     TEXT,
+            resolved_by     TEXT,
+            resolution      TEXT,
+            action          TEXT
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status, id)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_reports_reported ON reports(reported_id, status)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_reports_reporter ON reports(reporter_id, created_at)")
+
+
+def _m0011_announcements(cur) -> None:
+    """Banners for every player (text per language), shown between starts_at and ends_at."""
+    cur.execute(f"""
+        CREATE TABLE IF NOT EXISTS announcements (
+            id          {_id_column(cur)},
+            text_en     TEXT NOT NULL,
+            text_fr     TEXT NOT NULL,
+            text_ar     TEXT NOT NULL,
+            kind        TEXT NOT NULL CHECK (kind IN ('info', 'warning')),
+            starts_at   TEXT NOT NULL,
+            ends_at     TEXT,                       -- NULL: until ended by an admin
+            created_by  TEXT NOT NULL,
+            created_at  TEXT NOT NULL,
+            ended_at    TEXT,
+            ended_by    TEXT
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_announcements_live ON announcements(ended_at, starts_at)")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -160,6 +328,11 @@ MIGRATIONS = [
     ("0004_guest_gender", _m0004_guest_gender),
     ("0005_rules_banner", _m0005_rules_banner),
     ("0006_partner_left", _m0006_partner_left),
+    ("0007_admin_core", _m0007_admin_core),
+    ("0008_player_activity", _m0008_player_activity),
+    ("0009_moderation", _m0009_moderation),
+    ("0010_reports", _m0010_reports),
+    ("0011_announcements", _m0011_announcements),
 ]
 
 

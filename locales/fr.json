@@ -59,7 +59,14 @@
     "not_a_bot": "Cette place n’est pas un bot.",
     "not_offered": "Les bots ne peuvent compléter la table qu’après l’attente.",
     "seat_taken": "Cette place est déjà prise.",
-    "seats_empty": "Remplis d’abord les quatre places : invite des amis ou ajoute des bots."
+    "seats_empty": "Remplis d’abord les quatre places : invite des amis ou ajoute des bots.",
+    "banned": "Ton compte est suspendu : tu ne peux pas jouer en ligne, rejoindre une table ni discuter pour le moment.",
+    "muted": "Ton chat est coupé. Les réactions rapides marchent toujours.",
+    "report_invalid": "Choisis une raison (et garde le texte sous 300 caractères).",
+    "report_self": "Tu ne peux pas te signaler toi-même.",
+    "report_rate_limited": "Tu as envoyé beaucoup de signalements. Réessaie dans une heure.",
+    "report_already_open": "Tu as déjà signalé ce joueur. Un modérateur va regarder.",
+    "maintenance": "Maintenance en cours : impossible de lancer une nouvelle partie pour le moment."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -137,7 +144,8 @@
     "create": "Créer",
     "sending": "Envoi…",
     "us": "Nous",
-    "done": "OK"
+    "done": "OK",
+    "ok": "OK"
   },
   "capture": {
     "choose": "Choisis quoi prendre",
@@ -702,5 +710,57 @@
     "say_hello": "Dis bonjour à la table.",
     "mute": "Couper les autres",
     "muted": "Autres coupés"
+  },
+  "moderation": {
+    "ban_title": "Ton compte est suspendu",
+    "ban_until": "Tu ne peux pas jouer en ligne, créer ou rejoindre une table, ni discuter jusqu’au {{date}}.",
+    "ban_permanent": "Tu ne peux pas jouer en ligne, créer ou rejoindre une table, ni discuter.",
+    "ban_bots": "Les parties contre les bots restent ouvertes.",
+    "mute_title": "Ton chat est coupé",
+    "mute_until": "Tu ne peux pas envoyer de messages jusqu’au {{date}}. Les réactions rapides marchent toujours.",
+    "mute_permanent": "Tu ne peux pas envoyer de messages. Les réactions rapides marchent toujours.",
+    "reason": "Motif : {{reason}}",
+    "category": {
+      "offensive_name": "nom offensant",
+      "abusive_chat": "messages injurieux",
+      "cheating": "triche",
+      "leaving": "abandons volontaires",
+      "other": "non-respect des règles"
+    },
+    "ok": "OK",
+    "dismiss": "Fermer ce message",
+    "notices": "Messages",
+    "game_ended_title": "Cette partie a été arrêtée par un modérateur",
+    "game_cancelled": "Elle est annulée : elle ne compte dans les statistiques de personne.",
+    "game_forfeit_you": "Elle compte comme une défaite par forfait pour toi.",
+    "game_forfeit_won": "{{name}} a déclaré forfait : elle compte comme une victoire pour ton camp.",
+    "back_home": "Retour à l’accueil"
+  },
+  "report": {
+    "button": "Signaler ce joueur",
+    "title": "Signaler un joueur",
+    "title_name": "Signaler {{name}}",
+    "why": "Que s’est-il passé ?",
+    "details": "Détails (facultatif)",
+    "details_hint": "300 caractères au plus",
+    "send": "Envoyer le signalement",
+    "pick_reason": "Choisis une raison.",
+    "thanks": "Merci, on va regarder.",
+    "thanks_body": "Un modérateur va examiner ce signalement. L’autre joueur ne saura pas qui l’a signalé.",
+    "reason": {
+      "offensive_name": "Nom offensant",
+      "abusive_chat": "Chat insultant",
+      "cheating": "Triche",
+      "leaving": "Quitte les parties exprès",
+      "other": "Autre chose"
+    }
+  },
+  "notices": {
+    "maint_title": "Maintenance en cours",
+    "maint_body": "On améliore Chkobba. Les parties en cours peuvent se terminer ; les nouvelles parties reviennent très bientôt. Merci de ta patience !",
+    "maint_soon_one": "Maintenance dans {{count}} minute",
+    "maint_soon_other": "Maintenance dans {{count}} minutes",
+    "maint_soon_body": "Termine ta partie : aucune nouvelle partie ne peut commencer pendant la maintenance.",
+    "maint_soon_many": "Maintenance dans {{count}} minutes"
   }
 }

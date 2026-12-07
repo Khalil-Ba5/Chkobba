@@ -29,6 +29,7 @@
         <p id="player-profile-invite-hint" class="player-profile-invite-hint" hidden>
             {{ _('friends.invite_hint') }}
         </p>
+        <button type="button" id="player-profile-report-btn" class="player-profile-report-btn">{{ _('report.button') }}</button>
         <div class="player-profile-request-row" id="player-profile-request-row" hidden>
             <button type="button" id="player-profile-accept-btn" class="btn-deal">{{ _('friends.accept_request') }}</button>
             <button type="button" id="player-profile-decline-btn" class="btn-deal btn-secondary">{{ _('common.decline') }}</button>
@@ -257,6 +258,13 @@
     });
 
     if (closeBtn) closeBtn.addEventListener('click', close);
+    var reportBtn = document.getElementById('player-profile-report-btn');
+    if (reportBtn) reportBtn.addEventListener('click', function(){
+        if (!currentGuestId || !window.ChkReport) return;
+        var who = { guest_id: currentGuestId, name: nameEl ? nameEl.textContent : '', room_id: getRoomId() };
+        close();
+        window.ChkReport.open(who);
+    });
 
     document.addEventListener('keydown', function(e){
         if (e.key === 'Escape' && !modal.hidden) close();

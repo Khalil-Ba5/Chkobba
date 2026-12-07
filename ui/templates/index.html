@@ -60,7 +60,8 @@
                 </form>
             </div>
             {% endif %}
-            <p class="online-pill" aria-live="polite"><span class="online-dot" aria-hidden="true"></span><span id="online-label">{{ _('home.online_html', count=players_online())|safe }}</span></p>
+            {% set n_online = players_online() %}
+            <p class="online-pill" id="online-pill" aria-live="polite"{{ ' hidden' if not show_online(n_online) }}><span class="online-dot" aria-hidden="true"></span><span id="online-label">{{ _('home.online_html', count=n_online)|safe }}</span></p>
         </div>
         <div class="landing-preview hero-cards" aria-hidden="true">
             <div class="prev-card red-suit" style="--r:-16deg;--y: 8px">7♦</div>
@@ -3050,6 +3051,8 @@ document.addEventListener('DOMContentLoaded', function(){
         setInterval(function(){
             fetch('/api/online').then(function(r){ return r.json(); }).then(function(d){
                 onlineEl.innerHTML = t('home.online_html', { count: +d.online || 0 });
+                var pill = document.getElementById('online-pill');
+                if (pill) pill.hidden = d.show === false;
             }).catch(function(){});
         }, 30000);
     }

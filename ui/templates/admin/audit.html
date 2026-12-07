@@ -1,0 +1,30 @@
+{% extends "admin/base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block body %}
+<h1>Audit log</h1>
+<p class="adm-muted">Every admin action and sign-in attempt. Entries can't be edited or deleted.</p>
+<form method="get" class="adm-row adm-panel">
+  <input name="action" placeholder="Action (e.g. ban)" value="{{ f.action or '' }}" aria-label="Action">
+  <input name="target_type" placeholder="Target type (player, game…)" value="{{ f.target_type or '' }}" aria-label="Target type">
+  <input name="target_id" placeholder="Target id" value="{{ f.target_id or '' }}" aria-label="Target id">
+  <button class="adm-btn">Filter</button>
+  <a class="adm-btn ghost" href="{{ url_for('admin.audit_log') }}">Clear</a>
+</form>
+<table class="adm-table">
+  <thead><tr><th>Time (UTC)</th><th>Admin</th><th>Action</th><th>Target</th><th>Reason</th><th>Old → new</th><th>IP</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td data-label="Time">{{ r.at[:19]|replace('T', ' ') }}</td>
+    <td data-label="Admin">{{ r.admin }}</td>
+    <td data-label="Action"><span class="adm-tag {{ 'bad' if r.action in ('login_failed','login_locked','denied') }}">{{ r.action }}</span></td>
+    <td data-label="Target">{% set link = admin_url('admin.player', guest_id=r.target_id) if r.target_type == 'player' and r.target_id else (admin_url('admin.game', room_id=r.target_id) if r.target_type == 'game' and r.target_id else (admin_url('admin.report', report_id=r.target_id) if r.target_type == 'report' and r.target_id else None)) %}{% if link %}<a href="{{ link }}">{{ r.target_type }} {{ (r.target_id or '')[:10] }}</a>{% elif r.target_type %}{{ r.target_type }} {{ (r.target_id or '')[:24] }}{% endif %}</td>
+    <td data-label="Reason">{{ r.reason or '' }}</td>
+    <td data-label="Old → new">{% if r.old_value or r.new_value %}{{ (r.old_value or '–')[:120] }} → {{ (r.new_value or '–')[:120] }}{% endif %}{% if r.detail %} <span class="adm-muted">{{ r.detail[:160] }}</span>{% endif %}</td>
+    <td data-label="IP">{{ r.ip or '' }}</td>
+  </tr>
+  {% else %}<tr><td>No entries.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% include "admin/_pager.html" %}
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "admin/base.html" %}
+{% block title %}Finished game{% endblock %}
+{% block body %}
+<p><a href="{{ url_for('admin.games') }}">← Games</a></p>
+<h1>Finished game <span class="adm-muted">{{ m.match_key }}</span></h1>
+<section class="adm-panel">
+  <dl class="adm-dl">
+    <dt>Mode</dt><dd>{{ m.mode }} · {{ m.category }}</dd>
+    <dt>Ended</dt><dd>{{ m.ended_at[:16]|replace('T', ' ') }}</dd>
+    <dt>Duration</dt><dd>{% if m.duration_s %}{{ m.duration_s // 60 }} min {{ '%02d' % (m.duration_s % 60) }} s{% else %}–{% endif %}</dd>
+    <dt>End</dt><dd>{{ m.end_reason }}</dd>
+  </dl>
+</section>
+<table class="adm-table">
+  <thead><tr><th>Player</th><th>Result</th><th>Score</th><th>Opponents</th><th>Notes</th></tr></thead>
+  <tbody>
+  {% for p in m.players %}
+  <tr>
+    <td data-label="Player">{% if p.guest_id %}<a href="{{ url_for('admin.player', guest_id=p.guest_id) }}">{{ p.display_name or '?' }}</a>{% else %}?{% endif %}</td>
+    <td data-label="Result">{{ {'W': 'won', 'L': 'lost', 'D': 'draw'}.get(p.result, p.result) }}</td>
+    <td data-label="Score">{{ p.my_score }} – {{ p.opp_score }}</td>
+    <td data-label="Opponents">{{ p.opponents }}</td>
+    <td data-label="Notes">{% if p.abandoned %}<span class="adm-tag bad">left / forfeited</span>{% endif %}{% if p.forfeit_win %}<span class="adm-tag ok">won by forfeit</span>{% endif %}{% if p.partner_left %}<span class="adm-tag">partner left</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="adm-muted">Chat is kept only while the game is live (and with reports); the score per round is not stored after the game.</p>
+{% endblock %}

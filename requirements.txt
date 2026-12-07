@@ -15,3 +15,6 @@ redis>=5.0.0            # Python client; also used as SocketIO message broker
 
 # Languages: CLDR plural rules and locale data for the server-side texts
 Babel==2.19.0
+
+# Admin sign-in: the owner's password hash (argon2id)
+argon2-cffi==25.1.0

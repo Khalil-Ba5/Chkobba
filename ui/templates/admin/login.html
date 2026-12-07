@@ -1,0 +1,25 @@
+{% extends "admin/base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body %}
+<section class="adm-login">
+  <h1>Chkobba <span>admin</span></h1>
+  {% if error %}<div class="adm-toast bad" role="alert">{{ error }}</div>{% endif %}
+  {% if step == 'code' %}
+  <form method="post" action="{{ url_for('admin.login_code') }}" class="adm-form">
+    <input type="hidden" name="_pre" value="{{ pre_csrf }}">
+    <label for="code">6-digit code from your authenticator app</label>
+    <input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus>
+    <button class="adm-btn primary">Sign in</button>
+  </form>
+  {% else %}
+  <form method="post" action="{{ url_for('admin.login') }}" class="adm-form">
+    <input type="hidden" name="_pre" value="{{ pre_csrf }}">
+    <label for="username">Username</label>
+    <input id="username" name="username" autocomplete="username" autocapitalize="off" required autofocus>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button class="adm-btn primary">Continue</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

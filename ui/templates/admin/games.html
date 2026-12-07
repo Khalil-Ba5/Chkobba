@@ -1,0 +1,41 @@
+{% extends "admin/base.html" %}
+{% block title %}Games{% endblock %}
+{% block body %}
+<h1>Games</h1>
+<h2>Live now ({{ live|length }})</h2>
+<table class="adm-table">
+  <thead><tr><th>Mode</th><th>Players</th><th>Started</th><th>Score</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for s in live %}
+  <tr>
+    <td data-label="Mode"><a href="{{ url_for('admin.game', room_id=s.room_id) }}">{{ s.mode_label }}</a> <span class="adm-muted">{{ s.room_id[:8] }}</span></td>
+    <td data-label="Players">{% set players = s.players %}{% set teams = s.teams %}{% include "admin/_players_cell.html" %}</td>
+    <td data-label="Started">{{ (s.created_at or '–')[:16]|replace('T', ' ') }}</td>
+    <td data-label="Score">{{ s.score[0] }} – {{ s.score[1] }}{% if s.target %} <span class="adm-muted">/ {{ s.target }}</span>{% endif %}</td>
+    <td data-label="Status">{{ s.status|replace('_', ' ') }}</td>
+  </tr>
+  {% else %}<tr><td>No game is being played.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Recently finished</h2>
+<form method="get" class="adm-row">
+  <input name="q" value="{{ q }}" placeholder="Player name or internal id" aria-label="Search by player">
+  <button class="adm-btn primary">Search</button>
+</form>
+<table class="adm-table">
+  <thead><tr><th>Ended</th><th>Mode</th><th>Players</th><th>Score</th><th>End</th></tr></thead>
+  <tbody>
+  {% for m in done %}
+  <tr>
+    <td data-label="Ended"><a href="{{ url_for('admin.match', match_key=m.match_key) }}">{{ (m.ended_at or '')[:16]|replace('T', ' ') }}</a></td>
+    <td data-label="Mode">{{ m.mode }} · {{ m.category }}</td>
+    <td data-label="Players">{% for p in m.players %}{% if p.guest_id %}<a href="{{ url_for('admin.player', guest_id=p.guest_id) }}">{{ p.display_name or '?' }}</a>{% endif %} <span class="adm-muted">{{ p.result }}</span>{{ ', ' if not loop.last }}{% endfor %}</td>
+    <td data-label="Score">{% set p0 = m.players[0] %}{{ p0.my_score }} – {{ p0.opp_score }}</td>
+    <td data-label="End">{{ m.end_reason }}</td>
+  </tr>
+  {% else %}<tr><td>No games found.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% include "admin/_pager.html" %}
+{% endblock %}
