@@ -36,6 +36,26 @@ class RigTests(unittest.TestCase):
         finally:
             os.environ.pop("CHKOBBA_TEST_HOOKS", None)
 
+    def test_production_with_hooks_refuses_to_start(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"RENDER": "true", "CHKOBBA_TEST_HOOKS": "1"}):
+            with self.assertRaises(SystemExit) as e:
+                test_hooks.check_production()
+            self.assertIn("CHKOBBA_TEST_HOOKS", str(e.exception))
+        with mock.patch.dict(os.environ, {"CHKOBBA_TEST_HOOKS": "1"}):
+            os.environ.pop("RENDER", None)
+            test_hooks.check_production()               # locally: allowed
+
+    def test_the_server_process_does_not_start(self):
+        import subprocess
+        root = Path(__file__).resolve().parent.parent
+        env = dict(os.environ, RENDER="true", CHKOBBA_TEST_HOOKS="1", SECRET_KEY="x",
+                   DATABASE_URL="postgresql://u:p@127.0.0.1:1/x")
+        r = subprocess.run([sys.executable, "-c", "import ui.app"], cwd=root, env=env,
+                           capture_output=True, text=True, timeout=120)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("CHKOBBA_TEST_HOOKS is set in production", r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

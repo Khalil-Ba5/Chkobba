@@ -66,7 +66,8 @@
     "report_self": "You can't report yourself.",
     "report_rate_limited": "You've sent a lot of reports. Try again in an hour.",
     "report_already_open": "You already reported this player. A moderator will look at it.",
-    "maintenance": "Maintenance in progress: new games can't start right now."
+    "maintenance": "Maintenance in progress: new games can't start right now.",
+    "rate_limited": "You're going a bit fast. Wait a moment and try again."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",

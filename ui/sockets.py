@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import logging
 import os
-import random
+from engine.game_state import deal_rng
 import time
 
 from flask import session, request
@@ -108,6 +108,16 @@ def _sanctioned(what: str) -> bool:
         return False
     emit("sanction", moderation.public(s))
     emit("error", {"code": "banned" if s["kind"] == "ban" else "muted"})
+    return True
+
+
+def _too_fast(error_event: str = "error") -> bool:
+    """Game actions over the rate limit (services/rate_limit.py): the page is
+    told "rate_limited" and shows a friendly message; the action is dropped."""
+    from services import rate_limit
+    if rate_limit.hit("game", session.get("guest_id")):
+        return False
+    emit(error_event, {"code": "rate_limited"})
     return True
 
 
@@ -430,6 +440,8 @@ def on_room_chat(data: dict):
 def on_rematch_offer(data: dict):
     """Player who just finished a match offers a rematch."""
     data = data if isinstance(data, dict) else {}
+    if _too_fast():
+        return
     old_room_id = _rid(data.get("room_id")) or _sid_to_room.get(request.sid)
     if not old_room_id:
         return
@@ -508,6 +520,8 @@ def on_rematch_offer(data: dict):
 def on_rematch_response(data: dict):
     """Opponent responds to a rematch offer."""
     data     = data if isinstance(data, dict) else {}
+    if _too_fast():
+        return
     room_id  = _rid(data.get("room_id"))   # the NEW rematch room
     accepted = bool(data.get("accepted"))
     guest_id = session.get("guest_id", "")
@@ -768,6 +782,8 @@ def on_game_join(data: dict):
 @socketio.on("play_card")
 def on_play_card(data: dict):
     data = data if isinstance(data, dict) else {}
+    if _too_fast():
+        return
     room_id = _rid(data.get("room_id")) or session.get("solo_room_id")
     if not room_id:
         emit("error", {"code": "room_not_found"})
@@ -1045,6 +1061,8 @@ def on_quick_chat(data: dict):
 def on_cut_choice(data: dict):
     """Opening round: cutter chooses keep (Path A) or discard to table (Path B)."""
     data = data if isinstance(data, dict) else {}
+    if _too_fast():
+        return
     room_id = _rid(data.get("room_id")) or session.get("solo_room_id")
     if not room_id:
         emit("error", {"code": "room_not_found"})
@@ -1093,6 +1111,8 @@ def on_cut_choice(data: dict):
 @socketio.on("request_resync")
 def on_request_resync(data: dict):
     data = data if isinstance(data, dict) else {}
+    if _too_fast():
+        return
     room_id = _rid(data.get("room_id")) or session.get("solo_room_id")
     if not room_id:
         return
@@ -1115,6 +1135,8 @@ def on_request_resync(data: dict):
 def on_request_next_round(data: dict):
     """Client requests the next round after round_over (multiplayer or solo bot)."""
     data = data if isinstance(data, dict) else {}
+    if _too_fast():
+        return
     room_id = _rid(data.get("room_id")) or _sid_to_room.get(request.sid)
     if not room_id:
         return
@@ -1744,7 +1766,7 @@ def _start_mp_game(room_id: str, store) -> None:
         store.set(room_id, blob)
 
     # ── Pick a random first player ──
-    first_seat = random.randint(0, 1)
+    first_seat = deal_rng().randint(0, 1)
     target_score = blob.get("target_score_mp", 11)
 
     try:

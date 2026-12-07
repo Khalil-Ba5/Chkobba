@@ -30,7 +30,6 @@ their own clock.
 from __future__ import annotations
 
 import logging
-import random
 import secrets
 import time
 from datetime import datetime, timezone
@@ -59,6 +58,7 @@ from ui.app import (
     _move_to_indices,
     _player_presence_fields,
     _safe_int,
+    rate_limited,
     _tslot_populate,
     _tslot_view,
     app,
@@ -66,7 +66,7 @@ from ui.app import (
     socketio,
     timeout_move,
 )
-from engine.game_state import create_team_initial_state
+from engine.game_state import create_team_initial_state, deal_rng
 
 logger = logging.getLogger(__name__)
 
@@ -389,12 +389,12 @@ def _snapshot_lineup(blob: dict) -> None:
 def start_match(blob: dict, now: float, *, shuffle: bool = False) -> None:
     """All four seats are filled: deal the first round (call under the room lock)."""
     if shuffle:
-        random.shuffle(blob["seats"])
+        deal_rng().shuffle(blob["seats"])
     blob["match_no"] = int(blob.get("match_no") or 0) + 1
     _snapshot_lineup(blob)
     g = TeamGame(blob["room_id"])
     g.target = blob.get("target", 11)
-    g.opener = random.randrange(4)
+    g.opener = deal_rng().randrange(4)
     g.state = create_team_initial_state(opener=g.opener)
     g.table_slots = _tslot_populate(list(g.state.table_cards))
     g.started_at = now
@@ -869,6 +869,7 @@ def _bad_csrf():
 
 
 @app.route("/api/t/create", methods=["POST"])
+@rate_limited("room_create")
 def api_t_create():
     """Play with friends, 2v2: a private room with a link to share."""
     _ensure_guest_session()
@@ -881,6 +882,7 @@ def api_t_create():
 
 
 @app.route("/api/t/quickmatch", methods=["POST"])
+@rate_limited("matchmaking")
 def api_t_quickmatch():
     """Play online, 2v2: sit at the oldest table looking for players, or open one."""
     _ensure_guest_session()
@@ -1123,6 +1125,9 @@ def on_t_join(data):
 
 @socketio.on("t_play")
 def on_t_play(data):
+    from ui.sockets import _too_fast
+    if _too_fast("t_error"):
+        return
     blob, seat, room_id = _socket_seat(data)
     if seat is None:
         emit("t_error", {"code": "not_in_room"})
@@ -1158,6 +1163,9 @@ def on_t_play(data):
 
 @socketio.on("t_next_round")
 def on_t_next_round(data):
+    from ui.sockets import _too_fast
+    if _too_fast("t_error"):
+        return
     blob, seat, room_id = _socket_seat(data)
     from ui.sockets import _sanctioned
     if seat is None or _sanctioned("play"):
@@ -1170,6 +1178,9 @@ def on_t_next_round(data):
 
 @socketio.on("t_rematch")
 def on_t_rematch(data):
+    from ui.sockets import _too_fast
+    if _too_fast("t_error"):
+        return
     blob, seat, room_id = _socket_seat(data)
     from ui.sockets import _maintenance, _sanctioned
     accept = bool((data or {}).get("accept"))

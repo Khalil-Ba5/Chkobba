@@ -49,6 +49,7 @@ from engine.game_state import (
     full_deck,
     apply_opening_deal_from_cut,
     choose_opening_cut_index,
+    deal_rng,
     OPENING_CUT_MARGIN,
 )
 from engine.heuristic_bot import get_heuristic_move, get_greedy_move
@@ -133,6 +134,8 @@ logger = logging.getLogger(__name__)
 
 # Production keeps its data in Postgres (DATABASE_URL); refuse to start without it.
 from models import dbapi as _dbapi  # noqa: E402
+from ui import test_hooks as _test_hooks  # noqa: E402
+_test_hooks.check_production()          # CHKOBBA_TEST_HOOKS=1 in production: refuse to start
 _dbapi.check_production_config()
 logger.info("database: %s", _dbapi.describe())
 
@@ -587,6 +590,23 @@ def generate_csrf_token():
         import secrets
         session['_csrf_token'] = secrets.token_hex(32)
     return session['_csrf_token']
+
+
+def rate_limited(bucket: str):
+    """Route decorator: at most services.rate_limit.LIMITS[bucket] calls per player.
+    Over it, a 429 with the error code "rate_limited" (shown localized by the page)."""
+    def deco(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            from services import rate_limit
+            key = session.get("guest_id")
+            if not rate_limit.hit(bucket, key):
+                logger.info("[rate] %s limit hit  guest=%.8s", bucket, key or "")
+                return jsonify({"error": "rate_limited",
+                                "retry_after": rate_limit.retry_after(bucket, key)}), 429
+            return fn(*args, **kwargs)
+        return wrapper
+    return deco
 
 
 def _json_csrf_ok(data: dict) -> bool:
@@ -1347,7 +1367,7 @@ class GameManager:
 
     def _setup_opening_cut(self, starting_seat: int, rng: random.Random | None = None) -> None:
         """Shuffle deck and enter CUT_DECISION; *starting_seat* is the cutter (plays first)."""
-        rng = rng or random.Random()
+        rng = rng or deal_rng()
         deck = full_deck()
         rng.shuffle(deck)
         self.state = GameState(
@@ -1442,7 +1462,7 @@ class GameManager:
         self._clear_move_state()
         self.first_opener = starting_seat
 
-        self._setup_opening_cut(starting_seat, random.Random())
+        self._setup_opening_cut(starting_seat, deal_rng())
         if self.mode == "solo" and solo_debug_bot_starts_first():
             logger.info(
                 "Started new solo game (debug: bot opens) target=%d cutter_seat=%d",
@@ -1476,7 +1496,7 @@ class GameManager:
         if mode == "bot":
             return self.bot_id
         if mode == "random":
-            return random.Random().randint(0, 1)
+            return deal_rng().randint(0, 1)
         # "alternate": you open round 0, then alternate each round.
         return self.human_id if round_index % 2 == 0 else self.bot_id
 
@@ -1498,7 +1518,7 @@ class GameManager:
         self.last_played_by = None
         # Who cuts / plays first this round, per the opener policy.
         next_opener = self._solo_round_opener(len(self.round_history))
-        self._setup_opening_cut(next_opener, random.Random())
+        self._setup_opening_cut(next_opener, deal_rng())
         self.messages.append("New round — cut the deck.")
         self.save()
 
@@ -2978,6 +2998,7 @@ def index():
 
 
 @app.route("/move/<int:move_index>", methods=["POST"])
+@rate_limited("game")
 @csrf_protect
 def move(move_index: int):
     with _locked_solo_manager() as manager:
@@ -2986,6 +3007,7 @@ def move(move_index: int):
 
 
 @app.route("/play_selected", methods=["POST"])
+@rate_limited("game")
 @csrf_protect
 def play_selected():
     hand_index_str = request.form.get("hand_index", "")
@@ -3011,6 +3033,7 @@ def play_selected():
 
 
 @app.route("/start", methods=["POST"])
+@rate_limited("room_create")
 @csrf_protect
 def start():
     target_score = request.form.get("target_score", type=int)
@@ -3042,6 +3065,7 @@ def resume():
 
 
 @app.route("/commit_bot", methods=["POST"])
+@rate_limited("game")
 @csrf_protect
 def commit_bot():
     with _locked_solo_manager() as manager:
@@ -3054,6 +3078,7 @@ def commit_bot():
 # ---------------------------------------------------------------------------
 
 @app.route("/api/play", methods=["POST"])
+@rate_limited("game")
 @csrf_protect
 def api_play():
     """Process a human move and return JSON immediately (bot AI runs in background)."""
@@ -3094,6 +3119,7 @@ def api_bot_status():
 
 
 @app.route("/api/bot_move", methods=["POST"])
+@rate_limited("game")
 @csrf_protect
 def api_bot_move():
     """Commit the pending bot move (HTTP path). Never runs heuristic AI here."""
@@ -3105,6 +3131,7 @@ def api_bot_move():
 
 
 @app.route("/api/cut_choice", methods=["POST"])
+@rate_limited("game")
 @csrf_protect
 def api_cut_choice():
     """Solo: cutter commits keep (Path A) or discard to table (Path B)."""
@@ -3124,6 +3151,7 @@ def api_cut_choice():
 
 
 @app.route("/api/profile/name", methods=["POST"])
+@rate_limited("name")
 def api_update_name():
     """Update the guest's display name.  Accepts JSON: {name, _csrf_token}."""
     data = request.get_json(force=True, silent=True) or {}
@@ -3360,6 +3388,7 @@ def api_report_player():
 
 
 @app.route("/api/friends/add", methods=["POST"])
+@rate_limited("friend")
 def api_friends_add():
     """Send a friend request (other player must accept)."""
     _ensure_guest_session()
@@ -3492,6 +3521,7 @@ def api_friends_list():
 
 
 @app.route("/api/friends/play-invite", methods=["POST"])
+@rate_limited("friend")
 def api_friends_play_invite():
     """Invite a friend to a private 1v1 room."""
     _ensure_guest_session()
@@ -3630,6 +3660,7 @@ def api_friends_remove():
 
 
 @app.route("/next_round", methods=["POST"])
+@rate_limited("game")
 @csrf_protect
 def next_round():
     with _locked_solo_manager() as manager:
@@ -4076,6 +4107,7 @@ def _empty_game_ctx() -> dict:
 
 
 @app.route("/api/rooms/quickmatch", methods=["POST"])
+@rate_limited("matchmaking")
 def api_quickmatch():
     """Join the matchmaking queue or pair with a waiting opponent."""
     _ensure_guest_session()
@@ -4175,6 +4207,7 @@ def api_cancel_queue():
 
 
 @app.route("/api/rooms/invite", methods=["POST"])
+@rate_limited("room_create")
 def api_create_invite():
     """Create a private room and return the invite URL."""
     _ensure_guest_session()
@@ -4196,6 +4229,7 @@ def api_create_invite():
 
 
 @app.route("/api/rooms/public", methods=["POST"])
+@rate_limited("room_create")
 def api_create_public_room():
     """Create a public room visible in the lobby."""
     _ensure_guest_session()
@@ -4232,6 +4266,7 @@ def api_create_public_room():
 
 
 @app.route("/api/rooms/create-bot", methods=["POST"])
+@rate_limited("room_create")
 def api_create_bot_room():
     """Create a solo-vs-bot room and return its ID.
 
@@ -4347,6 +4382,7 @@ def _abandon_solo(room_id: str) -> None:
 
 
 @app.route("/restart", methods=["POST"])
+@rate_limited("room_create")
 @csrf_protect
 def restart():
     room_id = session.pop("solo_room_id", None)
@@ -4754,6 +4790,7 @@ def team_page():
 
 
 @app.route("/team/start", methods=["POST"])
+@rate_limited("room_create")
 @csrf_protect
 def team_start():
     _ensure_guest_session()
@@ -4769,6 +4806,7 @@ def team_start():
 
 
 @app.route("/team/restart", methods=["POST"])
+@rate_limited("room_create")
 @csrf_protect
 def team_restart():
     rid = session.pop("team_room_id", None)
@@ -4781,6 +4819,7 @@ def team_restart():
 
 
 @app.route("/api/team/play", methods=["POST"])
+@rate_limited("game")
 @csrf_protect
 def api_team_play():
     with app.game_store.room_lock(session.get("team_room_id", "")):
@@ -4807,6 +4846,7 @@ def _team_play():
 
 
 @app.route("/api/team/next_round", methods=["POST"])
+@rate_limited("game")
 @csrf_protect
 def api_team_next_round():
     with app.game_store.room_lock(session.get("team_room_id", "")):

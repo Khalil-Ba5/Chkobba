@@ -17,6 +17,7 @@ os.environ["CHKOBBA_DB_PATH"] = str(Path(_TMP) / "test.db")
 os.environ.setdefault("SECRET_KEY", "test-secret")
 os.environ.pop("REDIS_URL", None)
 os.environ.pop("RENDER", None)
+os.environ["CHKOBBA_RATE_LIMITS"] = "0"     # tests/test_rate_limits.py turns them on
 
 _TEST_PG = os.environ.get("CHKOBBA_TEST_DATABASE_URL", "").strip()
 os.environ.pop("DATABASE_URL", None)
