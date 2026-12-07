@@ -1,0 +1,17 @@
+{% extends "admin/base.html" %}
+{% block title %}Game {{ room_id[:8] }}{% endblock %}
+{% block body %}
+<p><a href="{{ url_for('admin.games') }}">← Games</a></p>
+<h1>Game {{ room_id[:8] }} <span class="adm-tag">ended by an admin</span></h1>
+<section class="adm-panel">
+  {% for e in ends %}
+  <dl class="adm-dl">
+    <dt>When</dt><dd>{{ e.at[:16]|replace('T', ' ') }}</dd>
+    <dt>By</dt><dd>{{ e.admin }}</dd>
+    <dt>Outcome</dt><dd>{{ e.new_value|replace('"', '') }}</dd>
+    <dt>Reason</dt><dd>{{ e.reason }}</dd>
+    <dt>Before</dt><dd>{{ e.old_value }}</dd>
+  </dl>
+  {% endfor %}
+</section>
+{% endblock %}

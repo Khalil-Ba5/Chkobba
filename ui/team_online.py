@@ -521,7 +521,7 @@ def counts_online(blob: dict, seat: int) -> bool:
 
 
 def _record(blob: dict, g: TeamGame, seat: int, guest_id: str, result: str, now: float, *,
-            abandoned: bool = False, partner_left: bool = False) -> None:
+            abandoned: bool = False, partner_left: bool = False, forfeit_win: bool = False) -> None:
     from services.stats import record_game
     team = seat % 2
     orig = blob.get("orig") or []
@@ -530,7 +530,7 @@ def _record(blob: dict, g: TeamGame, seat: int, guest_id: str, result: str, now:
                 category="online" if counts_online(blob, seat) else "bot",
                 opponents=opponents, my_score=g.match_scores[team], opp_score=g.match_scores[1 - team],
                 result=result, duration_s=int(now - g.started_at) if g.started_at else None,
-                abandoned=abandoned, partner_left=partner_left)
+                abandoned=abandoned, partner_left=partner_left, forfeit_win=forfeit_win)
 
 
 def _record_results(blob: dict, g: TeamGame, now: float) -> None:

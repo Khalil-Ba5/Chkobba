@@ -451,3 +451,74 @@ def dashboard():
     from services import admin_stats
     from services.admin_games import MODE_LABELS
     return render("admin/dashboard.html", s=admin_stats.dashboard(STARTED_AT), mode_labels=MODE_LABELS)
+
+
+# ── Games ────────────────────────────────────────────────────────────────────
+
+@bp.route("/games")
+@require("games.view")
+def games():
+    from services import admin_games as G
+    page = page_arg()
+    q = (request.args.get("q") or "").strip()[:64]
+    done, total = G.finished(q, page)
+    return render("admin/games.html", live=G.live_games(), done=done, q=q,
+                  pg=pager(page, total, G.FINISHED_PER_PAGE))
+
+
+nav("admin.games", "Games", "games.view")
+
+
+@bp.route("/games/<room_id>")
+@require("games.view")
+def game(room_id: str):
+    from services import admin_games as G
+    d = G.detail(room_id[:64])
+    if not d:
+        ends, _n = A.audit_list(page=1, action="end_game", target_type="game", target_id=room_id[:64], per_page=5)
+        if ends:
+            return render("admin/game_gone.html", room_id=room_id, ends=ends)
+        return redirect(url_for("admin.games", msg="gone"))
+    if not auth.can(g.admin["role"], "games.debug"):
+        d["state"] = None                                   # hands and deck: owner only
+    return render("admin/game.html", d=d)
+
+
+@bp.route("/api/games/<room_id>/state")
+@require("games.debug")
+def game_state(room_id: str):
+    """The whole stored room, for debugging. Admin sessions only (the gate
+    above answers 401 to everyone else); never sent on a socket."""
+    import json
+    from services import admin_games as G
+    d = G.detail(room_id[:64])
+    if not d:
+        return jsonify({"error": "not_found"}), 404
+    return jsonify({"room_id": d["room_id"], "state": json.loads(d["state"])})
+
+
+@bp.route("/games/<room_id>/end", methods=["POST"])
+@require("games.end")
+def game_end(room_id: str):
+    from services import admin_games as G
+    reason = reason_from(request.form)
+    if not reason:
+        return redirect(url_for("admin.game", room_id=room_id, msg="need_reason"))
+    outcome = request.form.get("outcome", "")
+    loser = request.form.get("loser") or None if outcome == "forfeit" else None
+    res = G.end_game(room_id[:64], outcome, loser, admin=g.admin["username"], reason=reason, ip=client_ip())
+    if res == "bad":
+        return redirect(url_for("admin.game", room_id=room_id, msg="bad_input"))
+    if res == "gone":
+        return redirect(url_for("admin.games", msg="gone"))
+    return redirect(url_for("admin.games", msg="ended"))
+
+
+@bp.route("/matches/<path:match_key>")
+@require("games.view")
+def match(match_key: str):
+    from services import admin_games as G
+    m = G.match(match_key[:128])
+    if not m:
+        return redirect(url_for("admin.games", msg="not_found"))
+    return render("admin/match.html", m=m)

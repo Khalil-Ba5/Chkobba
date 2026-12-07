@@ -51,7 +51,7 @@ PERMISSIONS: dict[str, set[str]] = {
     "owner": {"*"},
     "moderator": {
         "dashboard.view", "audit.view", "players.view", "players.rename", "players.mute",
-        "players.ban", "games.view", "reports.view", "reports.resolve",
+        "players.ban", "games.view", "games.end", "reports.view", "reports.resolve",
     },
 }
 

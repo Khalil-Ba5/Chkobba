@@ -115,6 +115,15 @@
     sock.on('sanction', showSanction);
     // The account was deleted by an admin: this browser starts over as a new guest.
     sock.on('account_deleted', function () { location.href = '/'; });
+    // A moderator ended the game this player is in.
+    sock.on('admin_game_ended', function (d) {
+      d = d || {};
+      var line = d.outcome !== 'forfeit' ? t('moderation.game_cancelled')
+        : d.you === 'lost' ? t('moderation.game_forfeit_you')
+        : t('moderation.game_forfeit_won', { name: d.loser_name || '' });
+      dialog(t('moderation.game_ended_title'), [line], t('moderation.back_home'),
+             function () { location.href = '/'; });
+    });
   });
 
   // API answers: a refused action shows why.

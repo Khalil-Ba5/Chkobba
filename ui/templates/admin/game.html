@@ -1,0 +1,76 @@
+{% extends "admin/base.html" %}
+{% block title %}Game {{ d.room_id[:8] }}{% endblock %}
+{% block body %}
+<p><a href="{{ url_for('admin.games') }}">← Games</a></p>
+<h1>{{ d.mode_label }} <span class="adm-muted">{{ d.room_id }}</span></h1>
+<div class="adm-grid2">
+  <section class="adm-panel">
+    <h2>Table</h2>
+    <dl class="adm-dl">
+      <dt>Status</dt><dd>{{ d.status|replace('_', ' ') }}{% if d.phase and d.phase != d.status %} · {{ d.phase|replace('_', ' ') }}{% endif %}</dd>
+      <dt>Score</dt><dd>{{ d.score[0] }} – {{ d.score[1] }}{% if d.target %} (to {{ d.target }}){% endif %}</dd>
+      <dt>Started</dt><dd>{{ (d.created_at or '–')[:16]|replace('T', ' ') }}</dd>
+      <dt>Duration</dt><dd>{% if d.duration_s %}{{ d.duration_s // 60 }} min {{ '%02d' % (d.duration_s % 60) }} s{% else %}–{% endif %}</dd>
+    </dl>
+  </section>
+  <section class="adm-panel">
+    <h2>Players</h2>
+    <table class="adm-table">
+      <thead><tr><th>Seat</th><th>Name</th>{% if d.teams %}<th>Team</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for pl in d.players %}
+      <tr><td data-label="Seat">{{ pl.seat }}</td>
+        <td data-label="Name">{% if pl.guest_id %}<a href="{{ url_for('admin.player', guest_id=pl.guest_id) }}">{{ pl.name }}</a>{% else %}{{ pl.name }}{% endif %}{% if pl.is_bot %} <span class="adm-tag">bot</span>{% endif %}</td>
+        {% if d.teams %}<td data-label="Team">{{ 'A' if pl.team == 0 else 'B' }}</td>{% endif %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<section class="adm-panel">
+  <h2>Rounds</h2>
+  {% if d.rounds %}
+  <table class="adm-table">
+    <thead><tr><th>Round</th><th>Seat 0</th><th>Seat 1</th></tr></thead>
+    <tbody>{% for r in d.rounds %}<tr><td data-label="Round">{{ loop.index }}</td><td data-label="Seat 0">{{ r[0] }}</td><td data-label="Seat 1">{{ r[1] }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% elif d.last_round %}
+  <p>Last round: {{ d.last_round[0] }} – {{ d.last_round[1] }} <span class="adm-muted">(2v2 tables keep only the last round)</span></p>
+  {% else %}<p class="adm-muted">No round finished yet.</p>{% endif %}
+</section>
+
+<section class="adm-panel">
+  <h2>Chat</h2>
+  {% for c in d.chat %}
+  <p><span class="adm-muted">{{ c.ts[11:16] }}</span> {% if c.guest_id %}<a href="{{ url_for('admin.player', guest_id=c.guest_id) }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}: {{ c.message }}</p>
+  {% else %}<p class="adm-muted">No chat messages (2v2 tables only have quick reactions, which are not stored).</p>{% endfor %}
+</section>
+
+{% if admin_can('games.end') and d.live %}
+<section class="adm-panel">
+  <h2>End game</h2>
+  <form method="post" action="{{ url_for('admin.game_end', room_id=d.room_id) }}" class="adm-form" data-confirm="End this game now? The players will be told.">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <label class="adm-check"><input type="radio" name="outcome" value="cancel" checked> Cancel: no stats for anyone</label>
+    {% set people = d.players|selectattr('guest_id')|list %}
+    {% if people %}
+    <label class="adm-check"><input type="radio" name="outcome" value="forfeit"> Forfeit: this player loses, the other side wins</label>
+    <select name="loser" aria-label="Player who forfeits">
+      {% for pl in people %}<option value="{{ pl.guest_id }}">{{ pl.name }}{% if d.teams %} (team {{ 'A' if pl.team == 0 else 'B' }}){% endif %}</option>{% endfor %}
+    </select>
+    {% endif %}
+    {% include "admin/_reason.html" %}
+    <button class="adm-btn danger">End game</button>
+  </form>
+</section>
+{% endif %}
+
+{% if d.state %}
+<section class="adm-panel">
+  <h2>Full state (debugging)</h2>
+  <p class="adm-muted">Hands and deck included. Shown only to admins; also at <a href="{{ url_for('admin.game_state', room_id=d.room_id) }}">the JSON API</a>.</p>
+  <details><summary>Show</summary><pre>{{ d.state }}</pre></details>
+</section>
+{% endif %}
+{% endblock %}

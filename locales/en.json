@@ -713,6 +713,11 @@
     },
     "ok": "OK",
     "dismiss": "Close this message",
-    "notices": "Messages"
+    "notices": "Messages",
+    "game_ended_title": "This game was ended by a moderator",
+    "game_cancelled": "It was cancelled: it doesn't count in anyone's stats.",
+    "game_forfeit_you": "It counts as a loss by forfeit for you.",
+    "game_forfeit_won": "{{name}} forfeited: it counts as a win for your side.",
+    "back_home": "Back to the home page"
   }
 }

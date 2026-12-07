@@ -723,6 +723,11 @@
     },
     "ok": "OK",
     "dismiss": "Fermer ce message",
-    "notices": "Messages"
+    "notices": "Messages",
+    "game_ended_title": "Cette partie a été arrêtée par un modérateur",
+    "game_cancelled": "Elle est annulée : elle ne compte dans les statistiques de personne.",
+    "game_forfeit_you": "Elle compte comme une défaite par forfait pour toi.",
+    "game_forfeit_won": "{{name}} a déclaré forfait : elle compte comme une victoire pour ton camp.",
+    "back_home": "Retour à l’accueil"
   }
 }
