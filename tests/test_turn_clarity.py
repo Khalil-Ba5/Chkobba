@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import unittest
 
 from tests.test_web import Player, WebTestCase, app, web  # noqa: F401  (sets up the test DB)
 from services import stats
@@ -75,3 +76,30 @@ class NoDuplicatesTests(WebTestCase):
         js = src("ui", "static", "js", "team-table.js")
         self.assertNotIn("your-turn-badge", js)
         self.assertNotIn("'game.is_thinking'", js)
+
+
+class ScoreChipTests(WebTestCase):
+    def test_you_them_and_the_target_no_names(self):
+        p = Player()
+        p.post("/api/profile/name", name="Karim")
+        p.http.post("/start", data={"target_score": 11, "_csrf_token": p.csrf})
+        html = p.http.get("/").get_data(as_text=True)
+        chips = re.search(r'id="table-match-scores".*?</div>\s*</div>\s*</div>', html, re.S).group(0)
+        self.assertNotIn("table-opp-name", chips)
+        for label in (">You<", ">Target<", ">Them<"):
+            self.assertIn(label, chips)
+
+    def test_team_tables_say_us_and_them(self):
+        for name in ("team.html", "team_online.html"):
+            html = src("ui", "templates", name)
+            self.assertIn("{{ _('common.us') }}</span><span class=\"hs-val\" id=\"score-us\"", html)
+            self.assertIn("{{ _('common.them') }}</span><span class=\"hs-val\" id=\"score-them\"", html)
+
+
+class HelloHintTests(unittest.TestCase):
+    def test_only_before_the_first_move(self):
+        panels = src("ui", "templates", "partials", "side_panels.html")
+        self.assertIn('class="qc-latest qc-hello"', panels)
+        js = src("ui", "static", "js", "side-panels.js")
+        self.assertIn("root.classList.add('qc-moved')", js)
+        self.assertIn(".qc.qc-moved .qc-latest.qc-hello", src("ui", "static", "css", "turn.css"))

@@ -26,7 +26,8 @@
 {% if sp_chat %}
     <section class="qc-card qc-talk" aria-label="{{ _('chat.title') }}">
         <h2 class="qc-title">{{ _('chat.title') }}</h2>
-        <p class="qc-latest" id="qc-latest" aria-live="polite">{{ sp_hello or _('chat.say_hello') }}</p>
+        {# The hello hint: only before the first move of the match (js/side-panels.js). #}
+        <p class="qc-latest qc-hello" id="qc-latest" aria-live="polite">{{ sp_hello or _('chat.say_hello') }}</p>
         <ol class="qc-log" id="qc-log" aria-live="polite"><li class="qc-empty">{{ sp_hello or _('chat.say_hello') }}</li></ol>
         <div class="qc-row">
             <button type="button" class="qc-match-btn" id="qc-match-btn" aria-controls="qc-match" aria-expanded="false">{{ _('panels.this_match') }}</button>

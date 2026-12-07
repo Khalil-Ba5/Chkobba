@@ -96,3 +96,7 @@ body.turn-final .turn-edge { opacity: 1; }
     .turn-cue { transform: translate(-50%, 0); }
     body.turn-final .turn-edge { opacity: 1; }
 }
+
+/* ── Part 2: the hello hint only before the first move ─────────────── */
+.qc.qc-moved .qc-latest.qc-hello,
+.qc.qc-moved .qc-log .qc-empty { display: none; }

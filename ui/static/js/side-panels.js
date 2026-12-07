@@ -117,6 +117,7 @@
   /* a: {played, captured:[...], chkobba} */
   function move(who, a, mine) {
     if (!a || !a.played) return;
+    if (root) root.classList.add('qc-moved');        // the hello hint is for before the first move
     var chk = a.chkobba || a.is_chkobba;
     // Your moves and theirs are separate texts: verbs agree with the subject.
     var k = mine ? 'moves.mine.' : 'moves.theirs.';
