@@ -1,0 +1,26 @@
+{% extends "admin/base.html" %}
+{% block title %}Feedback{% endblock %}
+{% block body %}
+<h1>Feedback</h1>
+<div class="adm-row adm-tabs" role="tablist">
+  <a class="adm-btn {{ 'primary' if status == 'new' }}" href="{{ url_for('admin.feedback_list') }}" {{ 'aria-current=page' if status == 'new' }}>New</a>
+  <a class="adm-btn {{ 'primary' if status == 'done' }}" href="{{ url_for('admin.feedback_list', status='done') }}" {{ 'aria-current=page' if status == 'done' }}>Done</a>
+</div>
+<table class="adm-table">
+  <thead><tr><th>#</th><th>When (UTC)</th><th>Type</th><th>Message</th><th>Player</th><th>Page</th><th>Version</th></tr></thead>
+  <tbody>
+  {% for f in rows %}
+  <tr>
+    <td data-label="#"><a href="{{ url_for('admin.feedback_entry', fid=f.id) }}">#{{ f.id }}</a></td>
+    <td data-label="When">{{ f.created_at[:16]|replace('T', ' ') }}</td>
+    <td data-label="Type"><span class="adm-tag {{ 'bad' if f.kind == 'bug' else ('ok' if f.kind == 'idea' else '') }}">{{ f.kind }}</span></td>
+    <td data-label="Message"><a href="{{ url_for('admin.feedback_entry', fid=f.id) }}">{{ f.message[:80] }}{{ '…' if f.message|length > 80 }}</a></td>
+    <td data-label="Player">{% if f.guest_id %}<a href="{{ url_for('admin.player', guest_id=f.guest_id) }}">{{ f.player_name or '?' }}</a>{% else %}<span class="adm-muted">–</span>{% endif %}</td>
+    <td data-label="Page">{{ f.page or '–' }}</td>
+    <td data-label="Version">{{ f.app_version or '–' }}</td>
+  </tr>
+  {% else %}<tr><td>{{ 'No new feedback.' if status == 'new' else 'Nothing marked done yet.' }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% include "admin/_pager.html" %}
+{% endblock %}

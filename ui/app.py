@@ -4540,6 +4540,29 @@ def profile():
     )
 
 
+@app.route("/api/feedback", methods=["POST"])
+def api_feedback():
+    """"Feedback / Report a bug" (js/feedback.js): stored for the admins
+    (services/feedback.py), with the page, browser, screen, language, app
+    version and current game attached. At most 3 in 10 minutes per player."""
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    guest_id = _ensure_guest_session(create=True)
+    from services import feedback, rate_limit
+    from services.admin_stats import version
+    if not rate_limit.hit("feedback", guest_id):
+        return jsonify({"error": "rate_limited", "retry_after": rate_limit.retry_after("feedback", guest_id)}), 429
+    entry, err = feedback.validate(data)
+    if err:
+        return jsonify({"error": err}), 400
+    game_id = feedback.game_id_from(entry["page"], [session.get("solo_room_id"), session.get("team_room_id")])
+    fid = feedback.add(guest_id, entry, browser=request.headers.get("User-Agent", ""), version=version(),
+                       game_id=game_id)
+    logger.info("[feedback] #%d %s", fid, entry["kind"])
+    return jsonify({"ok": True})
+
+
 DELETE_WORD = "DELETE"      # typed by the player to confirm, the same in every language
 
 

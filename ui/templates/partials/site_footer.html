@@ -10,6 +10,7 @@
             <a href="{{ url_for('legal_page', kind='privacy') }}">{{ _('footer.privacy') }}</a>
             <a href="{{ url_for('legal_page', kind='terms') }}">{{ _('footer.terms') }}</a>
             <a href="mailto:{{ fi.contact }}">{{ _('footer.contact') }}</a>
+            <button type="button" class="footer-feedback" data-feedback-open>{{ _('feedback.open') }}</button>
         </nav>
         <div class="footer-lang" role="group" aria-label="{{ _('footer.language') }}">
             {% for code in LOCALES %}

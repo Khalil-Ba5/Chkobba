@@ -70,7 +70,11 @@
     "rate_limited": "Tu vas un peu vite. Attends un instant et réessaie.",
     "chat_friends_only": "Le chat libre est réservé aux tables entre amis. Utilise les phrases rapides ici.",
     "bad_pref": "Ce réglage n’a pas pu être enregistré.",
-    "confirm_delete": "Tape DELETE pour confirmer."
+    "confirm_delete": "Tape DELETE pour confirmer.",
+    "feedback_kind": "Choisis un type.",
+    "feedback_empty": "Écris d’abord un message.",
+    "feedback_too_long": "Le message est trop long (1000 caractères au maximum).",
+    "feedback_email": "Cette adresse e-mail ne semble pas correcte."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -844,5 +848,23 @@
     "language": "Langue",
     "score_help": "Panneau « Comment marquer »",
     "score_help_note": "À côté de la table, dans les parties contre les bots"
+  },
+  "feedback": {
+    "open": "Avis / Signaler un bug",
+    "title": "Ton avis",
+    "intro": "Un bug ou une idée ? Dis-le-nous en quelques mots.",
+    "type_label": "Type",
+    "type": {
+      "bug": "Bug",
+      "idea": "Idée",
+      "other": "Autre"
+    },
+    "message_label": "Message",
+    "message_placeholder": "Que s’est-il passé, ou qu’aimerais-tu ?",
+    "email_label": "E-mail (facultatif, si tu veux une réponse)",
+    "attached": "On envoie aussi la page, ton navigateur, la taille de l’écran, la langue, la version de l’app et la partie en cours, pour nous aider à corriger.",
+    "send": "Envoyer",
+    "sending": "Envoi…",
+    "thanks": "Merci ! On lit chaque message."
   }
 }

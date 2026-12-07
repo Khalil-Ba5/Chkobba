@@ -540,6 +540,42 @@ def reports():
 nav("admin.reports", "Reports", "reports.view")
 
 
+# ── Feedback ─────────────────────────────────────────────────────────────────
+
+@bp.route("/feedback")
+@require("feedback.view")
+def feedback_list():
+    from services import feedback as F
+    page = page_arg()
+    status = "done" if request.args.get("status") == "done" else "new"
+    rows, total = F.queue(status, page)
+    return render("admin/feedback.html", rows=rows, status=status, pg=pager(page, total, F.PER_PAGE))
+
+
+nav("admin.feedback_list", "Feedback", "feedback.view")
+
+
+@bp.route("/feedback/<int:fid>")
+@require("feedback.view")
+def feedback_entry(fid: int):
+    from services import feedback as F
+    f = F.get(fid)
+    if not f:
+        return redirect(url_for("admin.feedback_list", msg="not_found"))
+    return render("admin/feedback_entry.html", f=f)
+
+
+@bp.route("/feedback/<int:fid>/status", methods=["POST"])
+@require("feedback.manage")
+def feedback_status(fid: int):
+    from services import feedback as F
+    status = request.form.get("status", "")
+    if not F.set_status(fid, status, g.admin["username"]):
+        return redirect(url_for("admin.feedback_entry", fid=fid, msg="bad_input"))
+    audit("feedback_" + status, target_type="feedback", target_id=str(fid))
+    return redirect(url_for("admin.feedback_list", status="new" if status == "done" else "done"))
+
+
 @bp.route("/reports/<int:report_id>")
 @require("reports.view")
 def report(report_id: int):
