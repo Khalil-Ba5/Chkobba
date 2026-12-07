@@ -1800,3 +1800,9 @@ One commit per part:
 
 If the service was created by hand rather than from `render.yaml`, Render uses the Start Command set in the dashboard. Open `chkobba-app` → **Settings** → **Start Command**, set it to `python serve.py`, save, and deploy. Then the log should show `database: Postgres …` and no `RLock(s) were not greened` line.
 
+## Follow-up: the warning came from Python 3.13 (branch `python-version`)
+
+After the switch to `python serve.py`, Render still printed "1 RLock(s) were not greened". Render was running Python 3.13: the repo asked for 3.11 only in `runtime.txt`, a file Render doesn't read. Tested in Docker on Linux, `import eventlet; eventlet.monkey_patch()` alone, with nothing before it, prints the warning on 3.13, with eventlet 0.40.3 and with the latest 0.41.4. It prints nothing on 3.11 or 3.12, where `serve.py` starts cleanly too.
+
+The fix is to pin Python 3.11.11, the version used in development and the tests: `.python-version` (read by Render) replaces `runtime.txt`, and `render.yaml` sets `PYTHON_VERSION`. A test keeps these in step.
+

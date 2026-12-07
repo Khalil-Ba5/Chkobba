@@ -8,6 +8,10 @@ services:
     # One process only, until Redis (REDIS_URL) is added.
     startCommand: python serve.py
     envVars:
+      # Python 3.11, as in development and the tests (also in .python-version).
+      # On 3.13, eventlet warns "1 RLock(s) were not greened" at every start.
+      - key: PYTHON_VERSION
+        value: 3.11.11
       - key: SECRET_KEY
         generateValue: true
       # Postgres (Neon, EU): set its connection string in the dashboard (docs/DATABASE.md).
