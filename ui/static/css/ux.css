@@ -96,3 +96,126 @@ main.simple-page {
 .goal-state { font-size: var(--text-xs); color: var(--color-text-muted); }
 .goal-done .goal-state { color: #a6f0c6; }
 .goals-note { font-size: var(--text-sm); color: var(--color-text-muted); }
+
+/* ── 1v1 waiting screens (play.html #waiting-screen, js/wait-screen.js) ──
+   mode/target → players → status → main action → secondary actions. */
+.waiting-box.wait-panel {
+    max-width: 560px;
+    padding: var(--space-6) var(--space-6) var(--space-5);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-5);
+}
+.wait-mode {
+    align-self: center;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    background: var(--color-gold-soft);
+    border: 1px solid var(--color-border-gold);
+    color: var(--color-gold);
+    font-weight: var(--weight-bold);
+    font-size: var(--text-sm);
+    letter-spacing: .02em;
+}
+.wait-title { font-family: var(--font-display); font-size: var(--text-xl); color: var(--color-text); margin: calc(-1 * var(--space-3)) 0 0; }
+.wait-panel .waiting-players { margin-bottom: 0; }
+.wait-seek { position: relative; display: inline-flex; }
+.wait-seek::after {                    /* a soft ring that keeps looking */
+    content: ''; position: absolute; inset: -6px; border-radius: 50%;
+    border: 2px solid rgba(var(--gold-rgb), .55);
+    animation: waitRing 1.8s ease-out infinite;
+}
+@keyframes waitRing { from { transform: scale(.85); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+
+.wait-status { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.wait-pulse {
+    position: relative;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 76px; height: 76px; border-radius: 50%;
+    background: rgba(var(--gold-rgb), .08);
+    border: 2px solid rgba(var(--gold-rgb), .35);
+}
+.wait-pulse::before {
+    content: ''; position: absolute; inset: -2px; border-radius: 50%;
+    border: 2px solid transparent; border-top-color: var(--color-gold);
+    animation: waitSpin 1.4s linear infinite;
+}
+.wait-matched .wait-pulse::before { animation: none; border-color: var(--color-success); }
+.wait-pulse .waiting-timer { font-size: var(--text-lg); font-weight: var(--weight-bold); color: var(--color-text); font-variant-numeric: tabular-nums; }
+/* Normal text: no yellow italics. */
+.waiting-box .waiting-status-msg.waiting-status-msg { font-style: normal; color: var(--color-text); font-size: var(--text-md); margin: 0; }
+.wait-online { margin-top: 0; }
+
+.wait-bot-offer {
+    display: flex; flex-direction: column; align-items: center; gap: var(--space-3);
+    padding: var(--space-4); border-radius: var(--radius-md);
+    background: var(--color-surface); border: 1px solid var(--color-border);
+    color: var(--color-text);
+}
+.wait-bot-offer[hidden] { display: none; }
+.wait-btn { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-5); border-radius: var(--radius-md); font-weight: var(--weight-bold); }
+
+.wait-share { display: flex; flex-direction: column; gap: var(--space-2); }
+.wait-whatsapp {
+    display: flex; align-items: center; justify-content: center; gap: var(--space-2);
+    min-height: 56px; border-radius: var(--radius-md);
+    background: #25d366; color: #06371b;
+    font-size: var(--text-lg); font-weight: var(--weight-bold); text-decoration: none;
+    box-shadow: var(--shadow-1);
+}
+.wait-whatsapp:hover { background: #2ee070; }
+.wait-copy {
+    display: flex; align-items: center; justify-content: center; gap: var(--space-2);
+    min-height: 44px; border-radius: var(--radius-md);
+    background: var(--color-surface); color: var(--color-text);
+    border: 1px solid var(--color-border-gold); font: inherit; font-weight: var(--weight-semibold); cursor: pointer;
+}
+.wait-copied { color: #a6f0c6; font-weight: var(--weight-semibold); font-size: var(--text-sm); text-align: center; margin: 0; }
+.wait-copied[hidden] { display: none; }
+.wait-link {                         /* the whole link, wrapped, never cut */
+    margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: var(--text-xs); color: var(--color-text-muted);
+    overflow-wrap: anywhere; word-break: break-all; text-align: center; user-select: all;
+}
+.wait-sub { font-size: var(--text-sm); color: var(--color-text-muted); margin: 0 0 var(--space-2); text-align: start; }
+
+.waiting-actions.wait-actions { margin: 0; gap: var(--space-2); }
+.wait-cancel {
+    min-width: 200px; min-height: 48px; border-radius: var(--radius-md);
+    background: var(--color-surface); color: var(--color-text);
+    border: 1px solid var(--color-border); font: inherit; font-weight: var(--weight-bold); cursor: pointer;
+}
+.wait-cancel:hover { border-color: var(--color-border-gold); }
+.wait-link-btn {
+    background: none; border: 0; padding: var(--space-1); font: inherit; font-size: var(--text-sm);
+    color: var(--color-gold); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.waiting-box .waiting-chat { border-top: 0; padding-top: 0; margin-top: 0; max-width: none; }
+.waiting-chat[hidden] { display: none; }
+.wait-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1); margin-top: var(--space-2); }
+.wait-quick-btn {
+    min-height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-pill);
+    background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border);
+    font: inherit; font-size: var(--text-sm); cursor: pointer;
+}
+.wait-quick-emoji { font-size: var(--text-md); padding: 0 var(--space-2); }
+.wait-quick-btn:disabled { opacity: .5; cursor: default; }
+@media (max-width: 640px) {
+    .waiting-box.wait-panel { padding: var(--space-5) var(--space-4); gap: var(--space-4); }
+    .play-waiting { padding: var(--space-4) var(--space-3); align-items: flex-start; }
+}
+/* Gold main button, anywhere (lobby Join, bot offer). */
+.btn-gold:not(.btn-play-card) {
+    background: linear-gradient(180deg, var(--color-gold-light), var(--color-gold) 55%, var(--color-gold-strong));
+    color: var(--color-on-gold);
+    border: 0;
+    cursor: pointer;
+    box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+.btn-gold:not(.btn-play-card):hover:not(:disabled) { filter: brightness(1.06); }
+/* 2v2 tables: same header and share block as the 1v1 waiting screens. */
+.t2-room .t2-mode { align-self: center; margin: 0; }
+.t2-room .wait-share { width: 100%; max-width: 460px; align-self: center; }
+.t2-room .wait-share[hidden] { display: none; }
+.wait-btn .bot-tag { background: rgba(0, 0, 0, .18); color: var(--color-on-gold); border-color: rgba(0, 0, 0, .25); }

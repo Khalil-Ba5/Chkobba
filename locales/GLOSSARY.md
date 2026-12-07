@@ -106,6 +106,11 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Fill the empty seats with bots (queue offer) | Fill with bots | Compléter avec des bots | عمّر ببوتات |
 | Your partner left, a bot finished (history tag) | partner left | partenaire parti | صاحبك خرج |
 | 2v2 tables in the lobby | 2v2 tables | Tables 2v2 | طاولات 2v2 |
+| Random matchmaking (waiting screen title) | Find a game | Trouver une partie | لوّج على طرح |
+| Table for friends (invite link) | Friends table | Table entre amis | طاولة الصحاب |
+| Table open in the lobby | Public table | Table publique | طاولة عامّة |
+| Mode and target line | `{{mode}} · to {{n}}` (1v1 · to 11) | `{{mode}} · en {{n}}` | `{{mode}} · على {{n}}` |
+| Link copied (confirmation) | Link copied ✓ | Lien copié ✓ | الرابط تكوبيا ✓ |
 
 ## Home, footer and account
 

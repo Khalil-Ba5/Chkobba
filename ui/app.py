@@ -3696,6 +3696,32 @@ def next_round():
 # Multiplayer lobby routes (Phase 4 — Break 2)
 # ---------------------------------------------------------------------------
 
+WAIT_BOT_OFFER_S = 20     # Find a game: offer a bot game after this long alone
+
+
+def wait_kind(blob: dict) -> str:
+    """Which waiting screen a 1v1 table shows: 'search' (Find a game),
+    'public' (open in the lobby) or 'friends' (invite link, rematch)."""
+    return {"matchmaking": "search", "lobby": "public"}.get(blob.get("source") or "friends", "friends")
+
+
+def free_chat_allowed(blob: dict) -> bool:
+    """Free-text chat only at friends tables; elsewhere quick phrases and emoji."""
+    return blob.get("mode") == "1v1" and wait_kind(blob) == "friends"
+
+
+def seconds_since(iso: str | None) -> int:
+    """Whole seconds since an ISO time, measured on the server (never negative)."""
+    from datetime import datetime, timezone
+    try:
+        t = datetime.fromisoformat(str(iso))
+    except (TypeError, ValueError):
+        return 0
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    return max(0, int((datetime.now(timezone.utc) - t).total_seconds()))
+
+
 def _create_mp_room(
     visibility: str,
     guest_id: str,
@@ -4067,6 +4093,10 @@ def play_room(room_id: str):
                 "game_active": game_active,
                 "invite_url": invite_url,
                 "friends": _friends_list_for_session(),
+                "wait_kind": wait_kind(blob),
+                "wait_elapsed": seconds_since(blob.get("created_at")),
+                "wait_bot_offer_s": WAIT_BOT_OFFER_S,
+                "free_chat": free_chat_allowed(blob),
             },
             opp_ctx,
             profile,

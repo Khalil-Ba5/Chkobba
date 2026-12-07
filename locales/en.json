@@ -67,7 +67,8 @@
     "report_rate_limited": "You've sent a lot of reports. Try again in an hour.",
     "report_already_open": "You already reported this player. A moderator will look at it.",
     "maintenance": "Maintenance in progress: new games can't start right now.",
-    "rate_limited": "You're going a bit fast. Wait a moment and try again."
+    "rate_limited": "You're going a bit fast. Wait a moment and try again.",
+    "chat_friends_only": "Free chat is only for friends tables. Use the quick phrases here."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -620,7 +621,23 @@
     "go": "Go!",
     "cancelling": "Cancelling…",
     "starting_short": "Starting…",
-    "copied": "Copied!"
+    "copied": "Copied!",
+    "wait": {
+      "mode_target": "{{mode}} · to {{n}}",
+      "searching": "Looking for an opponent…",
+      "play_bot": "Play a bot",
+      "invite_instead": "Invite a friend instead",
+      "public_status": "Your table is open in the lobby ({{mode}}). Waiting for a player…",
+      "share_link": "Share link",
+      "link_copied": "Link copied ✓",
+      "your_friends": "Invite a friend",
+      "nobody_yet": "No one yet. Play a bot while you wait?",
+      "title": {
+        "search": "Find a game",
+        "friends": "Friends table",
+        "public": "Public table"
+      }
+    }
   },
   "time": {
     "seconds_short": "{{s}}s",

@@ -67,7 +67,8 @@
     "report_rate_limited": "Tu as envoyé beaucoup de signalements. Réessaie dans une heure.",
     "report_already_open": "Tu as déjà signalé ce joueur. Un modérateur va regarder.",
     "maintenance": "Maintenance en cours : impossible de lancer une nouvelle partie pour le moment.",
-    "rate_limited": "Tu vas un peu vite. Attends un instant et réessaie."
+    "rate_limited": "Tu vas un peu vite. Attends un instant et réessaie.",
+    "chat_friends_only": "Le chat libre est réservé aux tables entre amis. Utilise les phrases rapides ici."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -630,7 +631,23 @@
     "go": "C’est parti !",
     "cancelling": "Annulation…",
     "starting_short": "Lancement…",
-    "copied": "Copié !"
+    "copied": "Copié !",
+    "wait": {
+      "mode_target": "{{mode}} · en {{n}}",
+      "searching": "Recherche d’un adversaire…",
+      "play_bot": "Jouer contre un bot",
+      "invite_instead": "Inviter plutôt un ami",
+      "public_status": "Ta table est ouverte dans le salon ({{mode}}). En attente d’un joueur…",
+      "share_link": "Partager le lien",
+      "link_copied": "Lien copié ✓",
+      "your_friends": "Inviter un ami",
+      "nobody_yet": "Personne pour l’instant. Jouer contre un bot en attendant ?",
+      "title": {
+        "search": "Trouver une partie",
+        "friends": "Table entre amis",
+        "public": "Table publique"
+      }
+    }
   },
   "time": {
     "seconds_short": "{{s}} s",

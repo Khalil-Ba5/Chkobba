@@ -60,6 +60,7 @@ from ui.app import (
     timeout_move,
     QUICK_CHAT_EMOJIS,
     QUICK_CHAT_PHRASES,
+    free_chat_allowed,
 )
 from engine.utils import card_to_str
 from models.db import record_match
@@ -405,6 +406,11 @@ def on_room_chat(data: dict):
     raw_msg = str(data.get("message", "")).strip()[:200]
     if not raw_msg or _sanctioned("chat"):
         return
+    peek = app.game_store.get(room_id)
+    if peek is not None and not free_chat_allowed(peek):
+        # Random and public tables: quick phrases and emoji only (quick_chat).
+        emit("error", {"code": "chat_friends_only"})
+        return
 
     display_name = session.get("display_name", "Guest")
 
@@ -495,6 +501,7 @@ def on_rematch_offer(data: dict):
             "mode":            "1v1",
             "status":          "waiting",
             "visibility":      "private",
+            "source":          old_blob.get("source") or "friends",   # same chat rules as before
             "created_by":      guest_id,
             "target_score_mp": old_blob.get("target_score_mp", 11),
             "created_at":      now,
@@ -1047,7 +1054,11 @@ def on_quick_chat(data: dict):
     if _sanctioned("react"):
         return
     blob, seat = _authorize(room_id)
-    if seat is None or blob.get("mode") != "1v1" or blob.get("status") not in IN_GAME_STATUSES:
+    if seat is None or blob.get("mode") != "1v1":
+        return
+    # At the table, and on the waiting screen once both players are there.
+    waiting_together = blob.get("status") in ("waiting", "starting") and len(blob.get("players") or []) > 1
+    if blob.get("status") not in IN_GAME_STATUSES and not waiting_together:
         return
     now = time.monotonic()
     if now - _quick_chat_sent.get((room_id, seat), float("-inf")) < QUICK_CHAT_COOLDOWN_S:

@@ -3049,8 +3049,13 @@ document.addEventListener('DOMContentLoaded', function(){
             var two = pref.friends === '2v2';
             doPost(two ? '/api/t/create' : '/api/rooms/invite', {target_score: +pref.friendsTarget})
             .then(function(d){
-                if(d.room_id) window.location.href = (two ? '/t/' : '/play/') + d.room_id;
-                else{ idle(roomBtn); alert(ChkI18n.err(d.error || 'create_room_failed')); }
+                if(!d.room_id){ idle(roomBtn); alert(ChkI18n.err(d.error || 'create_room_failed')); return; }
+                // Phones: the share sheet with the link; desktop: the link is copied
+                // and the table says "Link copied ✓".
+                var path = (two ? '/t/' : '/play/') + d.room_id;
+                window.ChkShare.shareOrCopy(window.location.origin + path).then(function(how){
+                    window.location.href = path + (how === 'copied' ? '?copied=1' : '');
+                });
             }).catch(function(){ idle(roomBtn); });
         });
 
