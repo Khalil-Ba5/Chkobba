@@ -122,3 +122,15 @@ body.adm {
 .adm-hl { background: rgba(240, 165, 74, .12); border-inline-start: 3px solid var(--color-warning); padding-inline-start: var(--space-2); }
 .adm-tabs { margin-bottom: var(--space-3); }
 .adm-block { display: block; }
+
+/* Player metrics (dashboard): daily active players chart. */
+.adm-chart { width: 100%; height: auto; max-height: 240px; display: block; }
+.adm-chart-axis { stroke: var(--color-border); stroke-width: 1; }
+.adm-chart-fill { fill: var(--color-gold); }
+.adm-chart-hit { fill: transparent; }
+.adm-chart-bar:hover .adm-chart-fill { fill: var(--color-gold-light); }
+.adm-chart-bar:hover .adm-chart-hit { fill: rgba(255, 255, 255, .05); }
+.adm-chart-lbl { fill: var(--color-text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.adm-chart-val { fill: var(--color-text); font-size: 12px; font-weight: 600; }
+.adm-scroll { overflow-x: auto; }
+.adm-pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }

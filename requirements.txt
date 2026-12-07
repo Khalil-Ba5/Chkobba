@@ -22,3 +22,6 @@ argon2-cffi==25.1.0
 
 # Postgres in production (DATABASE_URL): pure-Python driver, green under eventlet
 pg8000==1.31.8
+
+# Error tracking, on only when SENTRY_DSN is set (services/errors.py, docs/OPERATIONS.md)
+sentry-sdk[flask]==2.77.0

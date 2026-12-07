@@ -22,7 +22,7 @@ import hmac
 import re
 import secrets
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 from contextlib import contextmanager
 from functools import wraps
@@ -127,6 +127,10 @@ from services.matchmaking import MatchmakingQueue, get_matchmaking_queue
 # Setup logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Error tracking (Sentry): on only when SENTRY_DSN is set; never sends personal data.
+from services import errors as _errors  # noqa: E402
+SENTRY_ON = _errors.init_backend()
 
 # Production keeps its data in Postgres (DATABASE_URL); refuse to start without it.
 from models import dbapi as _dbapi  # noqa: E402
@@ -296,6 +300,13 @@ socketio = SocketIO(
     ping_timeout=5,
 )
 
+
+@socketio.on_error_default
+def _socket_error(exc):
+    """An exception in a Socket.IO handler: logged, so it reaches the logs and,
+    when SENTRY_DSN is set, Sentry (through its logging integration)."""
+    logger.error("socket handler failed: %s", type(exc).__name__, exc_info=exc)
+
 # Game-state store — must be created after app so _get_manager() can reference
 # app.game_store.  The factory reads REDIS_URL; logs which backend is active.
 app.game_store = get_game_store()
@@ -460,8 +471,8 @@ def _identify_request():
     POST needs one only when it carries this session's CSRF token, so a bot
     posting blindly makes nothing.
     """
-    if request.endpoint == "static":
-        return
+    if request.endpoint in ("static", "health"):
+        return                     # /health: uptime monitors are never guests or "active players"
     if request.blueprint == "admin" or request.path.startswith("/admin"):
         return                     # the admin area has its own session (ui/admin.py), never a guest
     if request.method == "GET":
@@ -707,6 +718,15 @@ def _inject_player_summary():
             return pref == "on"
         return finished_games(gid) < GOALS_UNTIL_GAMES
 
+    def sound_pref():
+        """The player's sound settings saved on the server (partials/sound_urls.html)."""
+        if not session.get("guest_id"):
+            return {"muted": None, "volume": None}
+        if "sound_pref" not in g:
+            from services.stats import sound_pref as _sp
+            g.sound_pref = _sp(session["guest_id"])
+        return g.sound_pref
+
     def footer_info():
         """Footer: contact address and social links (shown only once configured)."""
         social = []
@@ -728,7 +748,7 @@ def _inject_player_summary():
 
     return {"me_stats": me_stats, "players_online": players_online, "show_online": show_online,
             "player_notices": player_notices, "footer_info": footer_info,
-            "score_help_open": score_help_open}
+            "score_help_open": score_help_open, "sound_pref": sound_pref}
 
 
 # ---------------------------------------------------------------------------
@@ -771,6 +791,7 @@ def _inject_i18n():
         "LOCALES": i18n.LOCALES,
         "LOCALE_NAMES": i18n.LOCALE_NAMES,
         "i18n_version": i18n.version(),
+        "error_tracking": _errors.browser_config(),
     }
 
 
@@ -782,8 +803,12 @@ def api_set_pref():
     if not _json_csrf_ok(data):
         return jsonify({"error": "invalid_csrf"}), 403
     from services.stats import set_pref
-    if not set_pref(session.get("guest_id", ""), str(data.get("key", "")), str(data.get("value", ""))):
+    items = data.get("prefs") if isinstance(data.get("prefs"), dict) else {data.get("key", ""): data.get("value", "")}
+    if not items or len(items) > 5:
         return jsonify({"error": "bad_pref"}), 400
+    for key, value in items.items():
+        if not set_pref(session.get("guest_id", ""), str(key), str(value)):
+            return jsonify({"error": "bad_pref"}), 400
     return jsonify({"ok": True})
 
 
@@ -4498,15 +4523,12 @@ def history():
 def profile():
     """The player's own stats (overall, online, vs bots) and match history."""
     _ensure_guest_session()
-    from services.stats import day_label, feats_summary, get_pref, history as stats_history, summary
+    from services.stats import feats_summary, get_pref, history as stats_history, summary
     guest_id = session.get("guest_id", "")
     filt = request.args.get("filter", "all")
     if filt not in ("all", "online", "bot"):
         filt = "all"
     games = stats_history(guest_id, limit=100, category=None if filt == "all" else filt)
-    today = datetime.now(timezone.utc).date()
-    for gm in games:
-        gm["day"] = day_label(gm["ended_at"], today)
     return render_template(
         "profile.html",
         st=summary(guest_id),
@@ -4516,6 +4538,56 @@ def profile():
         score_help_pref=get_pref(guest_id, "score_help"),
         **_guest_profile_kwargs(),
     )
+
+
+@app.route("/health")
+def health():
+    """For an external uptime monitor (docs/OPERATIONS.md): 200 when the app
+    answers and the database answers a query, else 503. No cookies, no guest,
+    nothing personal; never cached."""
+    import time as _t
+    t0 = _t.monotonic()
+    db_ok = True
+    try:
+        from models.db import get_connection
+        conn = get_connection()
+        try:
+            conn.execute("SELECT 1").fetchone()
+        finally:
+            conn.close()
+    except Exception:
+        db_ok = False
+        logger.exception("[health] database check failed")
+    from services.admin_stats import version
+    body = {"status": "ok" if db_ok else "error", "database": "ok" if db_ok else "error",
+            "version": version(), "ms": round((_t.monotonic() - t0) * 1000)}
+    resp = jsonify(body)
+    resp.status_code = 200 if db_ok else 503
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/api/feedback", methods=["POST"])
+def api_feedback():
+    """"Feedback / Report a bug" (js/feedback.js): stored for the admins
+    (services/feedback.py), with the page, browser, screen, language, app
+    version and current game attached. At most 3 in 10 minutes per player."""
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    guest_id = _ensure_guest_session(create=True)
+    from services import feedback, rate_limit
+    from services.admin_stats import version
+    if not rate_limit.hit("feedback", guest_id):
+        return jsonify({"error": "rate_limited", "retry_after": rate_limit.retry_after("feedback", guest_id)}), 429
+    entry, err = feedback.validate(data)
+    if err:
+        return jsonify({"error": err}), 400
+    game_id = feedback.game_id_from(entry["page"], [session.get("solo_room_id"), session.get("team_room_id")])
+    fid = feedback.add(guest_id, entry, browser=request.headers.get("User-Agent", ""), version=version(),
+                       game_id=game_id)
+    logger.info("[feedback] #%d %s", fid, entry["kind"])
+    return jsonify({"ok": True})
 
 
 DELETE_WORD = "DELETE"      # typed by the player to confirm, the same in every language

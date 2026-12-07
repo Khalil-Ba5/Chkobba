@@ -440,6 +440,44 @@ def _m0015_early_abandon(cur) -> None:
         logger.info("0015: bot stats recomputed for %d player(s)", len(gids))
 
 
+def _m0016_player_sessions(cur) -> None:
+    """Play time per player and day, for the admin dashboard (services/sessions.py).
+    Totals only: no time of day, no IP."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS player_sessions (
+            day      TEXT    NOT NULL,           -- YYYY-MM-DD (UTC) the session started
+            guest_id TEXT    NOT NULL,
+            sessions INTEGER NOT NULL DEFAULT 0,
+            seconds  INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (day, guest_id)
+        )
+    """)
+
+
+def _m0017_feedback(cur) -> None:
+    """Feedback and bug reports from players (services/feedback.py)."""
+    cur.execute(f"""
+        CREATE TABLE IF NOT EXISTS feedback (
+            id          {_id_column(cur)},
+            created_at  TEXT NOT NULL,
+            guest_id    TEXT,                       -- NULL: no guest yet, or the account was deleted
+            kind        TEXT NOT NULL,              -- bug | idea | other
+            message     TEXT NOT NULL,
+            email       TEXT,                       -- optional, given by the player
+            page        TEXT,
+            browser     TEXT,
+            screen      TEXT,
+            lang        TEXT,
+            app_version TEXT,
+            game_id     TEXT,
+            status      TEXT NOT NULL DEFAULT 'new', -- new | done
+            done_by     TEXT,
+            done_at     TEXT
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status, id)")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -456,6 +494,8 @@ MIGRATIONS = [
     ("0013_game_rooms", _m0013_game_rooms),
     ("0014_goals_feats_prefs", _m0014_goals_feats_prefs),
     ("0015_early_abandon", _m0015_early_abandon),
+    ("0016_player_sessions", _m0016_player_sessions),
+    ("0017_feedback", _m0017_feedback),
 ]
 
 

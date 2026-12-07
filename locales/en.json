@@ -70,7 +70,11 @@
     "rate_limited": "You're going a bit fast. Wait a moment and try again.",
     "chat_friends_only": "Free chat is only for friends tables. Use the quick phrases here.",
     "bad_pref": "This setting could not be saved.",
-    "confirm_delete": "Type DELETE to confirm."
+    "confirm_delete": "Type DELETE to confirm.",
+    "feedback_kind": "Choose a type.",
+    "feedback_empty": "Write a message first.",
+    "feedback_too_long": "The message is too long (1000 characters at most).",
+    "feedback_email": "This e-mail address doesn’t look right."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -834,5 +838,23 @@
     "language": "Language",
     "score_help": "“How to score” panel",
     "score_help_note": "Beside the table in games against bots"
+  },
+  "feedback": {
+    "open": "Feedback / Report a bug",
+    "title": "Feedback",
+    "intro": "Found a bug or have an idea? Tell us in a few words.",
+    "type_label": "Type",
+    "type": {
+      "bug": "Bug",
+      "idea": "Idea",
+      "other": "Other"
+    },
+    "message_label": "Message",
+    "message_placeholder": "What happened, or what would you like?",
+    "email_label": "E-mail (optional, if you want an answer)",
+    "attached": "We also send the page, your browser, screen size, language, app version and current game, to help us fix it.",
+    "send": "Send",
+    "sending": "Sending…",
+    "thanks": "Thank you! We read every message."
   }
 }

@@ -25,6 +25,7 @@ LIMITS: dict[str, tuple[int, float]] = {
     "matchmaking": (20, 60.0),     # quick match requests (1v1 and 2v2)
     "friend":      (10, 60.0),     # friend requests and play invitations
     "name":        (5, 600.0),     # name changes
+    "feedback":    (3, 600.0),     # feedback / bug reports
 }
 
 _hits: dict[tuple[str, str], deque] = {}

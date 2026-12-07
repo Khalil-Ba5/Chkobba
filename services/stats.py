@@ -232,6 +232,8 @@ def _row_view(r) -> dict:
         "duration_s": r["duration_s"],
         "duration": _fmt_duration(r["duration_s"]),
         "date": (r["ended_at"] or "")[:10],
+        # 'today' / 'yesterday' / '' in UTC; js/dates.js redoes it in the player's time zone.
+        "day": day_label(r["ended_at"], datetime.now(timezone.utc).date()),
         "ended_at": r["ended_at"],
     }
 
@@ -362,7 +364,39 @@ def goals(guest_id: str) -> dict:
     return out
 
 
-PREFS = {"score_help": ("auto", "on", "off")}
+# Allowed values per setting; the first one is the default ("" = never set:
+# the page then keeps the browser's own copy, e.g. on a first visit).
+PREFS = {
+    "score_help": ("auto", "on", "off"),
+    "sound": ("", "on", "off"),
+    "volume": ("",) + tuple(str(v) for v in range(101)),      # percent
+}
+
+
+def get_prefs(guest_id: str) -> dict:
+    """Every setting of this player in one query (defaults for the rest)."""
+    out = {k: v[0] for k, v in PREFS.items()}
+    if not guest_id:
+        return out
+    try:
+        from models.db import get_connection
+        conn = get_connection()
+        try:
+            for k, v in conn.execute("SELECT key, value FROM player_prefs WHERE guest_id = ?", (guest_id,)):
+                if k in PREFS and v in PREFS[k]:
+                    out[k] = v
+        finally:
+            conn.close()
+    except Exception:
+        logger.exception("[stats] get_prefs failed")
+    return out
+
+
+def sound_pref(guest_id: str) -> dict:
+    """{"muted": bool|None, "volume": 0..1|None} saved on the server (None: not saved)."""
+    p = get_prefs(guest_id)
+    return {"muted": None if not p["sound"] else p["sound"] == "off",
+            "volume": None if not p["volume"] else int(p["volume"]) / 100}
 
 
 def get_pref(guest_id: str, key: str) -> str:
@@ -385,7 +419,7 @@ def get_pref(guest_id: str, key: str) -> str:
 
 
 def set_pref(guest_id: str, key: str, value: str) -> bool:
-    if not guest_id or key not in PREFS or value not in PREFS[key]:
+    if not guest_id or key not in PREFS or not value or value not in PREFS[key]:
         return False
     from models.db import get_connection
     now = datetime.now(timezone.utc).isoformat()

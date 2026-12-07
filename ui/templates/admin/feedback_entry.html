@@ -1,0 +1,33 @@
+{% extends "admin/base.html" %}
+{% block title %}Feedback #{{ f.id }}{% endblock %}
+{% block body %}
+<p><a href="{{ url_for('admin.feedback_list', status=f.status) }}">← Feedback</a></p>
+<h1>Feedback #{{ f.id }} <span class="adm-tag {{ 'bad' if f.kind == 'bug' else ('ok' if f.kind == 'idea' else '') }}">{{ f.kind }}</span>
+  <span class="adm-tag {{ 'warn' if f.status == 'new' else 'ok' }}">{{ f.status }}</span></h1>
+<section class="adm-panel">
+  <h2>Message</h2>
+  <p class="adm-pre">{{ f.message }}</p>
+</section>
+<section class="adm-panel">
+  <h2>Details</h2>
+  <dl class="adm-dl">
+    <dt>Sent (UTC)</dt><dd>{{ f.created_at|replace('T', ' ') }}</dd>
+    <dt>Player</dt><dd>{% if f.guest_id %}<a href="{{ url_for('admin.player', guest_id=f.guest_id) }}">{{ f.player_name or '?' }}</a>{% else %}–{% endif %}</dd>
+    <dt>E-mail</dt><dd>{% if f.email %}<a href="mailto:{{ f.email }}">{{ f.email }}</a>{% else %}–{% endif %}</dd>
+    <dt>Page</dt><dd>{{ f.page or '–' }}</dd>
+    <dt>Game</dt><dd>{% if f.game_id %}{% if admin_can('games.view') %}<a href="{{ url_for('admin.game', room_id=f.game_id) }}">{{ f.game_id }}</a>{% else %}{{ f.game_id }}{% endif %}{% else %}–{% endif %}</dd>
+    <dt>Browser</dt><dd>{{ f.browser or '–' }}</dd>
+    <dt>Screen</dt><dd>{{ f.screen or '–' }}</dd>
+    <dt>Language</dt><dd>{{ f.lang or '–' }}</dd>
+    <dt>App version</dt><dd>{{ f.app_version or '–' }}</dd>
+    {% if f.done_by %}<dt>Done by</dt><dd>{{ f.done_by }} · {{ (f.done_at or '')[:16]|replace('T', ' ') }}</dd>{% endif %}
+  </dl>
+</section>
+{% if admin_can('feedback.manage') %}
+<form method="post" action="{{ url_for('admin.feedback_status', fid=f.id) }}" class="adm-row">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  {% if f.status == 'new' %}<button class="adm-btn primary" name="status" value="done">Mark as done</button>
+  {% else %}<button class="adm-btn" name="status" value="new">Back to new</button>{% endif %}
+</form>
+{% endif %}
+{% endblock %}

@@ -463,3 +463,16 @@ main.simple-page {
     .set-row { flex-wrap: wrap; }
 }
 .res-A { background: var(--color-surface-hover); color: var(--color-text-muted); }
+
+/* ── Feedback / Report a bug (js/feedback.js) ── */
+.feedback-dialog textarea { min-height: 110px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--color-border); background: var(--color-bg); color: var(--color-text); font: inherit; resize: vertical; }
+.feedback-dialog label { font-size: var(--text-sm); color: var(--color-text); font-weight: var(--weight-semibold); }
+.feedback-types { display: flex; flex-wrap: wrap; gap: var(--space-2); border: 0; padding: 0; margin: 0; }
+.feedback-types legend { font-size: var(--text-sm); font-weight: var(--weight-semibold); margin-bottom: var(--space-2); }
+.feedback-type { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--color-border); cursor: pointer; font-weight: var(--weight-regular) !important; }
+.feedback-type:has(input:checked) { border-color: var(--color-gold); background: var(--color-gold-soft); }
+.feedback-type input { accent-color: var(--color-gold); }
+.feedback-count { align-self: flex-end; color: var(--color-text-muted); font-size: var(--text-xs); margin-top: calc(-1 * var(--space-2)); }
+.feedback-note { color: var(--color-text-muted); font-size: var(--text-xs); }
+.feedback-done { color: var(--color-success) !important; font-weight: var(--weight-semibold); }
+.footer-links button.footer-feedback { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: inherit; }

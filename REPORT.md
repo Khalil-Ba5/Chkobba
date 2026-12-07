@@ -1869,3 +1869,78 @@ clean. Translations OK (666 keys, en / fr / ar-TN).
 4. "Delete my account" on a test account, then that its name shows as
    "Deleted player" in an opponent's history.
 5. The game drawers ("This match", "Rules") on a real phone.
+
+# Operations and beta readiness (branch `ops`)
+
+One commit per part. Setup steps for you: `docs/OPERATIONS.md`.
+
+## What changed
+
+- **Leftovers:** already done on main before this branch: `engine/persistence.py`
+  and the local SQLite file (branch `prod-db-cleanup`) and the eventlet warning
+  (`serve.py` + Python 3.11, branch `python-version`). I checked again: on
+  Render, SQLite refuses to open, and `python serve.py` starts with no
+  "not greened" line.
+  - **New:** sound on/off and volume are saved on the server per player, like the
+    language; the browser's copy is only used before anything is saved.
+  - **New:** the home page's "Recent games" shows Today / Yesterday / the date.
+- **Sentry** (server and browser), only when `SENTRY_DSN` is set. Errors come
+  with the release (`chkobba@<commit>`). No user, IP, cookies, headers, request
+  bodies, chat text or tokens are sent: a filter runs on every event (tested).
+- **Player metrics** on the admin dashboard, last 30 days, without test accounts:
+  - daily active players (chart + table);
+  - new players;
+  - return rate after 1 and 7 days per signup day;
+  - games per player per day;
+  - average session length;
+  - games by mode.
+- **Feedback / Report a bug** in the footer and the account menu (the menu on game
+  pages too); admin section "Feedback" (new / done).
+- **`/health`** (app + database) for an uptime monitor.
+
+## Decisions
+
+- **Day 7 return** = came back 7 or more days after signing up (an exact day 7 is
+  too noisy for a small beta). "–" until that day has come.
+- **Sessions** did not exist in the database. They come from socket connections:
+  - leaving and coming back within 5 minutes is one session;
+  - only per-day totals are stored (no times, no IP), kept 35 days;
+  - numbers start with this version.
+- **Sentry browser SDK** is a pinned copy in the repo (`js/vendor/sentry.min.js`,
+  8.55.0), not a CDN, so no third party is called unless Sentry is on.
+  Admin pages report through the server only.
+- **Feedback:** at most 3 in 10 minutes per player. Deleting an account removes
+  its feedback e-mail and message.
+- **`/health`** never creates a guest, so uptime checks don't count as players.
+- **Socket.IO connect and disconnect handlers** now accept the argument Flask-SocketIO passes;
+  this was required once an error handler is installed.
+
+## Checks run
+
+- Tests: SQLite 413 passed, 1 skipped; Postgres 414 passed.
+- Lint: clean.
+- Translations: OK (684 keys).
+
+## Steps for you
+
+1. **Sentry:**
+   - create the account and a Flask project (EU region);
+   - turn on "Prevent Storing of IP Addresses";
+   - add `SENTRY_DSN` on Render.
+
+   Details: `docs/OPERATIONS.md`.
+2. **Uptime:** an UptimeRobot (or Better Stack) monitor on `https://<app>/health`,
+   with the phone app for alerts (`docs/OPERATIONS.md`).
+3. After deploying, open `/health` once: it should show `"status": "ok"`.
+
+## Please check
+
+1. After deploying with `SENTRY_DSN`: the Render log line `error tracking: Sentry on`,
+   then an event in Sentry. To make one, open the browser console on the site and run
+   `Sentry.captureException(new Error("test"))`.
+2. The admin dashboard numbers once a few days of real players exist
+   (session length starts from this deploy).
+3. Send yourself a feedback from a phone game page; check page, game id and
+   screen size in Admin → Feedback.
+4. Sound settings follow you to another browser (same player).
+5. The Derja texts of the feedback form.

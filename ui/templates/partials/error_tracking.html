@@ -1,0 +1,31 @@
+{# Browser error tracking (Sentry), only when SENTRY_DSN is set (services/errors.py).
+   No personal data: no user, no IP, no cookies, no query strings; long tokens,
+   e-mail addresses and IPs are filtered out of every text before sending. #}
+{% if error_tracking %}
+<script src="{{ static_url('js/vendor/sentry.min.js') }}"></script>
+<script>
+(function(){
+  if(!window.Sentry) return;
+  var C={{ error_tracking|tojson }};
+  var RX=[/[\w.+-]+@[\w-]+\.[\w.-]+/g,/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,
+          /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g,/[A-Za-z0-9_-]{16,}/g];
+  function clean(s){ if(typeof s!=='string') return s; RX.forEach(function(r){ s=s.replace(r,'[filtered]'); }); return s; }
+  function deep(v,d){ d=d||0; if(d>8) return '[filtered]'; if(typeof v==='string') return clean(v);
+    if(Array.isArray(v)) return v.map(function(x){return deep(x,d+1);});
+    if(v&&typeof v==='object'){ var o={}; for(var k in v) if(Object.prototype.hasOwnProperty.call(v,k)) o[k]=deep(v[k],d+1); return o; } return v; }
+  Sentry.init({
+    dsn:C.dsn, release:C.release, environment:C.environment,
+    sendDefaultPii:false, tracesSampleRate:0, autoSessionTracking:false,
+    integrations:function(all){ return all.filter(function(i){ return i.name!=='Breadcrumbs'; }); },
+    beforeSend:function(e){
+      delete e.user;
+      if(e.request){ e.request={ url: clean(String(e.request.url||'').split('?')[0].split('#')[0]),
+        headers: e.request.headers&&e.request.headers['User-Agent'] ? {'User-Agent':e.request.headers['User-Agent']} : {} }; }
+      ['message','exception','extra','contexts','tags','transaction'].forEach(function(k){ if(e[k]) e[k]=deep(e[k]); });
+      delete e.breadcrumbs;
+      return e;
+    }
+  });
+})();
+</script>
+{% endif %}

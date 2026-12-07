@@ -1,3 +1,4 @@
+{% include 'partials/error_tracking.html' %}
 {# Page texts (i18next) — before any other script, so every script can call t(). #}
 <script src="{{ static_url('js/vendor/i18next.min.js') }}"></script>
 <script src="{{ url_for('i18n_bundle', lang=lang, v=i18n_version) }}"></script>
@@ -12,6 +13,8 @@
 {# UX polish: footer, home goals, waiting screens, lobby, profile (css/ux.css). #}
 <link rel="stylesheet" href="{{ static_url('css/ux.css') }}">
 <script src="{{ static_url('js/share.js') }}"></script>
+<script src="{{ static_url('js/dates.js') }}" defer></script>
+<script src="{{ static_url('js/feedback.js') }}" defer></script>
 {# Versioned URLs that scripts build from parts (picture cards). #}
 <script>window.CHK_ASSET_URLS={{ asset_urls()|tojson }};</script>
 {% if lang == 'ar-TN' %}

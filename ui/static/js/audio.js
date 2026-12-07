@@ -95,9 +95,10 @@
     }
   }
 
-  // Sound settings belong to this browser. (They used to be keyed by the
-  // guest id read from localStorage; identity is now an HttpOnly cookie that
-  // scripts cannot read, so an older saved copy is picked up once.)
+  // Sound settings are saved on the server for the player (player_prefs,
+  // given to the page as CHK_SOUND_PREF). This browser's copy is only the
+  // fallback, for a first visit before anything was saved on the server.
+  // (Older copies were keyed by the guest id: picked up once.)
   var KEY = 'chk_audio';
   function storeKey() { return KEY; }
   function readSaved() {
@@ -122,7 +123,26 @@
       if (typeof saved.volume === 'number') prefs.volume = Math.max(0, Math.min(1, saved.volume));
       prefs.muted = !!saved.muted;
     } catch (e) {}
+    var server = window.CHK_SOUND_PREF || {};
+    if (typeof server.volume === 'number') prefs.volume = Math.max(0, Math.min(1, server.volume));
+    if (typeof server.muted === 'boolean') prefs.muted = server.muted;
     return prefs;
+  }
+
+  // Save on the server, once the player stops moving the slider.
+  var pushTimer = null;
+  function pushToServer() {
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(function () {
+      var m = document.querySelector('meta[name="csrf-token"]');
+      if (!m || !window.fetch) return;
+      var body = { _csrf_token: m.content, prefs: {} };
+      body.prefs.sound = prefs.muted ? 'off' : 'on';
+      body.prefs.volume = String(Math.round(prefs.volume * 100));
+      window.CHK_SOUND_PREF = { muted: prefs.muted, volume: Math.round(prefs.volume * 100) / 100 };
+      fetch('/api/prefs', { method: 'POST', credentials: 'same-origin', keepalive: true,
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(function () {});
+    }, 600);
   }
 
   function save() {
@@ -130,6 +150,7 @@
       localStorage.setItem(storeKey(), JSON.stringify(prefs));
       localStorage.setItem('chk_sound', prefs.muted ? 'off' : 'on');   // older pages read this
     } catch (e) {}
+    pushToServer();
     try { window.dispatchEvent(new CustomEvent('chk-audio-change', { detail: settings() })); } catch (e) {}
   }
 
