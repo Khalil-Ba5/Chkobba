@@ -3722,6 +3722,80 @@ def seconds_since(iso: str | None) -> int:
     return max(0, int((datetime.now(timezone.utc) - t).total_seconds()))
 
 
+# ── Lobby: waiting tables that nobody will ever join are closed ─────────────
+GHOST_GRACE_S = 15        # the host left the waiting screen (or lost the connection)
+WAITING_MAX_S = 600       # nobody came in 10 minutes
+LOBBY_SWEEP_EVERY_S = 5
+_lobby_sweeper = {"running": False}
+
+
+def waiting_close_reason(blob: dict) -> str | None:
+    """Why a waiting 1v1 table should close now: 'expired', 'host_left' or None.
+
+    Refresh-safe: a page reload reconnects within the grace period, which
+    clears the host's ``disc_at``."""
+    if not blob or blob.get("mode") != "1v1" or blob.get("status") != "waiting":
+        return None
+    if seconds_since(blob.get("created_at")) >= WAITING_MAX_S:
+        return "expired"
+    players = blob.get("players") or []
+    if len(players) != 1:
+        return None
+    host = players[0]
+    if host.get("connected"):
+        return None
+    away_since = host.get("disc_at") or blob.get("created_at")
+    return "host_left" if seconds_since(away_since) >= GHOST_GRACE_S else None
+
+
+def close_waiting_room(room_id: str, reason: str) -> bool:
+    """Close a waiting 1v1 table (checked again under the room lock)."""
+    with app.game_store.room_lock(room_id):
+        blob = app.game_store.get(room_id)
+        if waiting_close_reason(blob) != reason:
+            return False
+        app.game_store.delete(room_id)
+    for p in blob.get("players") or []:
+        app.matchmaking_queue.cancel(p.get("guest_id", ""))
+    socketio.emit("room_closed", {"room_id": room_id, "reason": reason}, to=room_id)
+    socketio.emit("lobby_update", {"action": "remove", "room_id": room_id}, to="lobby")
+    logger.info("[lobby] closed waiting table %.8s (%s)", room_id, reason)
+    return True
+
+
+def sweep_waiting_rooms() -> int:
+    """Close every 1v1 table that is a ghost or waited too long; 2v2 tables
+    are swept by their own clock (ui/team_online.py tick)."""
+    closed = 0
+    for room_id in app.game_store.list_active():
+        blob = app.game_store.get(room_id)
+        reason = waiting_close_reason(blob)
+        if reason and close_waiting_room(room_id, reason):
+            closed += 1
+    return closed
+
+
+def ensure_lobby_sweeper() -> None:
+    """One background loop per process: tables close on time even when
+    nobody looks at the lobby (the lobby and matchmaking also sweep on read)."""
+    if _lobby_sweeper["running"] or os.environ.get("CHKOBBA_LOBBY_SWEEPER") == "0":
+        return
+    _lobby_sweeper["running"] = True
+
+    def loop():
+        try:
+            while True:
+                socketio.sleep(LOBBY_SWEEP_EVERY_S)
+                try:
+                    sweep_waiting_rooms()
+                except Exception:
+                    logger.exception("[lobby] sweep failed")
+        finally:
+            _lobby_sweeper["running"] = False
+
+    socketio.start_background_task(loop)
+
+
 def _create_mp_room(
     visibility: str,
     guest_id: str,
@@ -3760,47 +3834,68 @@ def _create_mp_room(
         "game": {},
     }
     app.game_store.set(room_id, blob, ttl_seconds=7200)
+    ensure_lobby_sweeper()
     return blob
+
+
+def lobby_tables(viewer_id: str) -> list[dict]:
+    """Every table open in the lobby, 1v1 and 2v2, oldest first.
+
+    Only public tables: friends tables and Find a game searches never show.
+    Each row: host (name, picture, level), mode, target, seats taken/total,
+    seconds waited, and whether it is the viewer's own table."""
+    from services.stats import levels_for
+    import ui.team_online as team_online
+    sweep_waiting_rooms()
+    rows = []
+    for room_id in app.game_store.list_active():
+        blob = app.game_store.get(room_id)
+        if (not blob or blob.get("mode") != "1v1" or blob.get("visibility") != "public"
+                or blob.get("status") != "waiting" or len(blob.get("players", [])) >= 2):
+            continue
+        host = blob["players"][0] if blob.get("players") else {}
+        gid = host.get("guest_id", "")
+        rows.append({
+            "room_id": room_id, "mode": "1v1", "target": blob.get("target_score_mp", 11),
+            "host_id": gid, "host_name": host.get("display_name") or "?",
+            "host_avatar_url": host.get("avatar_url"), "host_color": avatar_color(gid),
+            "seats_taken": len(blob.get("players", [])), "seats_total": 2,
+            "waited_s": seconds_since(blob.get("created_at")),
+            "mine": bool(viewer_id) and gid == viewer_id,
+            "url": url_for("play_room", room_id=room_id),
+        })
+    for tb in team_online.lobby_rows(viewer_id):
+        rows.append(tb)
+    levels = levels_for([r["host_id"] for r in rows])
+    for r in rows:
+        r["host_level"] = levels.get(r.pop("host_id"), 1)   # guest ids never leave the server
+    rows.sort(key=lambda r: -r["waited_s"])
+    return rows
 
 
 @app.route("/lobby")
 def lobby():
-    """Public lobby — lists open public rooms."""
+    """Public lobby: one list of open tables (1v1 and 2v2), filled by js."""
     _ensure_guest_session()
-    open_rooms = []
-    for room_id in app.game_store.list_active():
-        blob = app.game_store.get(room_id)
-        if blob is None:
-            continue
-        if blob.get("mode") != "1v1":
-            continue
-        if blob.get("visibility") != "public":
-            continue
-        if blob.get("status") != "waiting":
-            continue
-        if len(blob.get("players", [])) >= 2:
-            continue
-        creator = blob["players"][0] if blob.get("players") else {}
-        dn = creator.get("display_name", "?")
-        open_rooms.append(
-            {
-                "room_id": room_id,
-                "creator_name": dn,
-                "creator_initial": dn[0].upper() if dn else "?",
-                "creator_color": avatar_color(creator.get("guest_id", "")),
-                "created_at": blob.get("created_at", ""),
-                "target_score": blob.get("target_score_mp", 11),
-            }
-        )
+    ensure_lobby_sweeper()
     profile = _guest_profile_kwargs()
     return render_template(
         "lobby.html",
-        **_merge_template_ctx(
-            {"open_rooms": open_rooms, "friends": _friends_list_for_session(),
-             "t2_tables": ui.team_online.open_tables()},
-            profile,
-        ),
+        **_merge_template_ctx({"tables": lobby_tables(session.get("guest_id", ""))}, profile),
     )
+
+
+@app.route("/api/lobby/tables")
+def api_lobby_tables():
+    _ensure_guest_session()
+    return jsonify({"tables": lobby_tables(session.get("guest_id", ""))})
+
+
+@app.route("/friends")
+def friends_page():
+    """Friends: requests, sent requests and the friends list (account menu)."""
+    _ensure_guest_session()
+    return render_template("friends.html", **_guest_profile_kwargs())
 
 
 def _join_mp_room_player(
@@ -4178,8 +4273,16 @@ def api_quickmatch():
 
     queue: MatchmakingQueue = app.matchmaking_queue
 
-    # Try to find an opponent already waiting.
+    # Try to find an opponent already waiting (never a table whose host left).
     opponent = queue.pop_opponent(exclude_guest_id=guest_id)
+    while opponent:
+        waiting = app.game_store.get(opponent["room_id"])
+        reason = waiting_close_reason(waiting)
+        if waiting is not None and reason is None:
+            break
+        if reason:
+            close_waiting_room(opponent["room_id"], reason)
+        opponent = queue.pop_opponent(exclude_guest_id=guest_id)
     if opponent:
         room_id = opponent["room_id"]
         blob = app.game_store.get(room_id)

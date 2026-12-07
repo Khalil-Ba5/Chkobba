@@ -77,6 +77,7 @@ RECONNECT_SECONDS = 30       # same window as 1v1
 DISCONNECT_NOTICE_AFTER = 3  # a page reload is not announced as a disconnect
 BOT_OFFER_AFTER = 20         # online: "Fill empty seats with bots?"
 GHOST_SECONDS = 15           # online, before the start: a closed page frees its seat
+WAITING_MAX = 600            # online: a table nobody filled in 10 minutes closes
 BOT_THINK = 0.9              # a bot's pause before it plays
 NEXT_ROUND_BACKSTOP = 15     # the next round starts even if a page never answers
 REMATCH_SECONDS = 30         # time to answer "Play again?"
@@ -705,6 +706,12 @@ def tick(room_id: str, now: float | None = None) -> bool:
             if not _humans(blob):
                 _store().delete(room_id)
                 return False
+            if now - blob["created_ts"] >= WAITING_MAX:
+                _store().delete(room_id)
+                _to_seats(blob, "t_closed", lambda i: {"reason": "expired"})
+                socketio.emit("t_closed", {"reason": "expired"}, to=f"tw:{room_id}")
+                logger.info("[2v2] waiting table %.8s closed after %d s", room_id, WAITING_MAX)
+                return False
             changed = bool(ghosts)
             if not blob.get("offer_bots") and now - blob["created_ts"] >= BOT_OFFER_AFTER:
                 blob["offer_bots"] = True
@@ -798,10 +805,13 @@ def _drive(room_id: str) -> None:
 def open_tables() -> list[dict]:
     """Online 2v2 tables still looking for players (the lobby lists them)."""
     out = []
+    now = _now()
     for room_id in _store().list_active():
         blob = load_room(room_id)
         if not blob or blob["kind"] != "online" or blob["status"] != "waiting":
             continue
+        if now - blob.get("created_ts", now) >= WAITING_MAX:
+            continue                     # closing (see tick): never offered again
         free = sum(1 for s in blob["seats"] if not s)
         if not free:
             continue
@@ -902,6 +912,44 @@ def api_t_quickmatch():
                 return jsonify({"room_id": blob["room_id"], "url": url_for("team_room", room_id=blob["room_id"])})
     blob = new_room("online", gid, name, 11)
     ensure_driver(blob["room_id"])
+    return jsonify({"room_id": blob["room_id"], "url": url_for("team_room", room_id=blob["room_id"])})
+
+
+def lobby_rows(viewer_id: str) -> list[dict]:
+    """Rows for the lobby list (app.lobby_tables): same fields as a 1v1 table."""
+    rows = []
+    now = _now()
+    for t in open_tables():
+        blob = load_room(t["room_id"])
+        if not blob:
+            continue
+        humans = [blob["seats"][i] for i in _humans(blob)]
+        host = humans[0] if humans else {}
+        gid = host.get("guest_id", "")
+        rows.append({
+            "room_id": t["room_id"], "mode": "2v2", "target": blob.get("target", 11),
+            "host_id": gid, "host_name": host.get("name") or "?",
+            "host_avatar_url": host.get("avatar_url"), "host_color": avatar_color(gid or "?"),
+            "seats_taken": 4 - t["open_seats"], "seats_total": 4,
+            "waited_s": max(0, int(now - blob.get("created_ts", now))),
+            "mine": seat_of(blob, viewer_id) is not None,
+            "url": url_for("team_room", room_id=t["room_id"]),
+        })
+    return rows
+
+
+@app.route("/api/t/public", methods=["POST"])
+@rate_limited("room_create")
+def api_t_public():
+    """Create a table (lobby), 2v2: open to anyone, at the chosen target."""
+    _ensure_guest_session()
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return _bad_csrf()
+    gid, name = _me()
+    blob = new_room("online", gid, name, _safe_int(data.get("target_score"), 11))
+    ensure_driver(blob["room_id"])
+    socketio.emit("lobby_update", {"action": "refresh"}, to="lobby")
     return jsonify({"room_id": blob["room_id"], "url": url_for("team_room", room_id=blob["room_id"])})
 
 

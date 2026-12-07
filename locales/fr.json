@@ -389,20 +389,21 @@
     "page_title": "Salon · Chkobba",
     "title": "Salon public",
     "subtitle": "Rejoins une table ouverte ou crée la tienne",
-    "friends_hint": "Une fois une demande d’ami acceptée, invite ton ami ici pour un 1v1 privé.",
-    "create_public": "+ Créer une table publique",
     "to_points_one": "en {{count}} point",
     "to_points_many": "en {{count}} points",
     "to_points_other": "en {{count}} points",
     "join": "Rejoindre",
-    "empty": "Aucune table ouverte pour l’instant.",
-    "empty_sub": "Sois le premier à en créer une !",
-    "t2_title": "Tables 2v2",
-    "t2_open_one": "{{count}} place libre",
-    "t2_open_many": "{{count}} places libres",
-    "t2_open_other": "{{count}} places libres",
-    "t2_join": "S’asseoir",
-    "t2_empty": "Aucune table 2v2 n’attend."
+    "empty": "Aucune table ouverte pour le moment.",
+    "create": "Créer une table",
+    "mode": "Mode",
+    "tab_all": "Toutes",
+    "tabs_label": "Afficher les tables",
+    "your_table": "Ta table",
+    "back_to_table": "Retour à la table",
+    "live": "En direct",
+    "live_label": "Cette liste se met à jour toute seule",
+    "seats_label": "{{taken}} places prises sur {{total}}",
+    "waited_label": "En attente depuis {{time}}"
   },
   "mode": {
     "1v1": "1v1",
@@ -721,7 +722,8 @@
       "replaced_by_bot": "Absent trop longtemps : un bot a pris ta place pour le reste de la partie.",
       "game_started": "Cette partie a déjà commencé sans toi.",
       "moved": "Cette partie est ouverte dans un autre onglet.",
-      "banned": "Un modérateur t’a retiré de cette partie."
+      "banned": "Un modérateur t’a retiré de cette partie.",
+      "expired": "Personne n’a rejoint en 10 minutes : la table est fermée."
     },
     "title": {
       "friends": "2v2 entre amis",
@@ -820,5 +822,9 @@
     "todo": "Pas encore",
     "progress": "{{n}}/3 faits",
     "note": "Tous les modes comptent, bots compris. Tes statistiques s’affichent ici après 3 parties terminées."
+  },
+  "friends_page": {
+    "page_title": "Amis · Chkobba",
+    "lead": "Accepte les demandes et invite tes amis à une table."
   }
 }

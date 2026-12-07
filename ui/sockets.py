@@ -333,6 +333,11 @@ def _start_away(room_id: str, seat: int, match) -> None:
         player["connected"] = False
         player["sid"] = None
         in_match = blob.get("mode") == "1v1" and blob.get("status") in ("active", "round_over")
+        if blob.get("status") == "waiting":
+            # Left the waiting screen: the table closes after a short grace
+            # unless they come back (a reload does) - app.waiting_close_reason.
+            from datetime import datetime, timezone
+            player["disc_at"] = datetime.now(timezone.utc).isoformat()
         if in_match:
             from datetime import datetime, timezone, timedelta
             deadline = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
@@ -635,6 +640,7 @@ def on_game_join(data: dict):
                     old_sid = p.get("sid")
                     p["connected"] = True
                     p["sid"] = request.sid
+                    p.pop("disc_at", None)          # back within the grace: the table stays open
                     break
             away = _resume_if_restored(room_id, latest_blob, my_seat)
             app.game_store.set(room_id, latest_blob)

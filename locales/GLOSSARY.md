@@ -111,6 +111,10 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Table open in the lobby | Public table | Table publique | طاولة عامّة |
 | Mode and target line | `{{mode}} · to {{n}}` (1v1 · to 11) | `{{mode}} · en {{n}}` | `{{mode}} · على {{n}}` |
 | Link copied (confirmation) | Link copied ✓ | Lien copié ✓ | الرابط تكوبيا ✓ |
+| Create a table (lobby) | Create a table | Créer une table | حلّ طاولة |
+| The player's own table (lobby) | Your table | Ta table | طاولتك |
+| Back to your waiting table | Back to table | Retour à la table | ارجع للطاولة |
+| The list updates by itself | Live | En direct | مباشر |
 
 ## Home, footer and account
 

@@ -345,3 +345,26 @@ def set_pref(guest_id: str, key: str, value: str) -> bool:
         return True
     finally:
         conn.close()
+
+
+def levels_for(guest_ids: list[str]) -> dict:
+    """{guest_id: level} for several players at once (lobby rows)."""
+    ids = sorted({g for g in guest_ids if g})
+    out = {g: 1 for g in ids}
+    if not ids:
+        return out
+    try:
+        from models.db import get_connection
+        conn = get_connection()
+        try:
+            marks = ",".join("?" * len(ids))
+            rows = conn.execute(
+                f"SELECT guest_id, SUM(games), SUM(wins) FROM player_stats WHERE guest_id IN ({marks}) "
+                "GROUP BY guest_id", ids).fetchall()
+        finally:
+            conn.close()
+        for r in rows:
+            out[r[0]] = level(int(r[1] or 0), int(r[2] or 0))["level"]
+    except Exception:
+        logger.exception("[stats] levels_for failed")
+    return out

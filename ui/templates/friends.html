@@ -1,0 +1,17 @@
+{% extends 'page_base.html' %}
+{# Friends (account menu): the same requests / sent / friends lists as the
+   friends window, shown on the page itself. #}
+{% block title %}{{ _('friends_page.page_title') }}{% endblock %}
+{% block body_class %}friends-page{% endblock %}
+{% block content %}
+<p class="friends-page-lead">{{ _('friends_page.lead') }}</p>
+{% include 'partials/friends_hub_modal.html' %}
+<script>
+(function(){
+    if (typeof window.openFriendsHub === 'function') window.openFriendsHub();
+    var close = document.getElementById('friends-hub-close');
+    if (close) close.hidden = true;
+})();
+</script>
+{% endblock %}
+{% block friends_hub %}{% endblock %}

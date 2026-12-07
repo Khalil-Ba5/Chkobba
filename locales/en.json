@@ -382,18 +382,20 @@
     "page_title": "Lobby · Chkobba",
     "title": "Public lobby",
     "subtitle": "Join an open table or create your own",
-    "friends_hint": "Once you accept a friend request, invite them here to play a private 1v1.",
-    "create_public": "+ Create a public table",
     "to_points_one": "to {{count}} point",
     "to_points_other": "to {{count}} points",
     "join": "Join",
-    "empty": "No open tables yet.",
-    "empty_sub": "Be the first to create one!",
-    "t2_title": "2v2 tables",
-    "t2_open_one": "{{count}} seat open",
-    "t2_open_other": "{{count}} seats open",
-    "t2_join": "Sit down",
-    "t2_empty": "No 2v2 table is waiting."
+    "empty": "No open tables right now.",
+    "create": "Create a table",
+    "mode": "Mode",
+    "tab_all": "All",
+    "tabs_label": "Show tables",
+    "your_table": "Your table",
+    "back_to_table": "Back to table",
+    "live": "Live",
+    "live_label": "This list updates by itself",
+    "seats_label": "{{taken}} of {{total}} seats taken",
+    "waited_label": "Waiting for {{time}}"
   },
   "mode": {
     "1v1": "1v1",
@@ -711,7 +713,8 @@
       "replaced_by_bot": "You were away too long: a bot took your seat for the rest of the match.",
       "game_started": "This game has already started without you.",
       "moved": "This game is open in another tab.",
-      "banned": "A moderator removed you from this match."
+      "banned": "A moderator removed you from this match.",
+      "expired": "Nobody joined in 10 minutes: the table is closed."
     },
     "title": {
       "friends": "2v2 with friends",
@@ -809,5 +812,9 @@
     "todo": "Not yet",
     "progress": "{{n}}/3 done",
     "note": "Every mode counts, bots included. Your stats show up here after 3 finished games."
+  },
+  "friends_page": {
+    "page_title": "Friends · Chkobba",
+    "lead": "Accept requests and invite your friends to a table."
   }
 }

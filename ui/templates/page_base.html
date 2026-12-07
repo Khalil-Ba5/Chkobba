@@ -15,7 +15,7 @@
     <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
 </head>
-<body data-music="menu">
+<body class="{% block body_class %}{% endblock %}" data-music="menu">
 {% from 'partials/icons.html' import icon %}
 {% from 'partials/player_avatar.html' import player_avatar %}
 <header class="hud hud-contained">
@@ -33,7 +33,7 @@
 </main>
 {% include 'partials/site_footer.html' %}
 {% include 'partials/name_modal.html' %}
-{% include 'partials/friends_hub_modal.html' %}
+{% block friends_hub %}{% include 'partials/friends_hub_modal.html' %}{% endblock %}
 {% if guest_id %}{% include 'partials/friend_social.html' %}{% endif %}
 {% include 'partials/guest_persist.html' %}
 </body>
