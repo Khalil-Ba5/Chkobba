@@ -1,0 +1,256 @@
+"""The admin area (/admin): sign-in, dashboard, players, games, reports,
+announcements, maintenance, settings and the audit log.
+
+Every route is checked here, on the server:
+- the area exists only when the owner account is configured
+  (services/admin_auth.py); otherwise every /admin URL is a 404;
+- every page and API needs a live admin session (its own cookie,
+  chk_admin, never the players' cookies); pages without one go to the
+  sign-in page, APIs answer 401;
+- every POST needs the session's CSRF token (form field _csrf or header
+  X-CSRF-Token);
+- every action checks the session role's permission (require(...));
+- every change is written to the audit log with the admin, the target, the
+  reason, the old and new values and the admin's IP.
+There are no admin websocket events: the admin area talks HTTP only, and
+the server pushes what players must see (announcements, maintenance, a ended
+game, a ban) to their own sockets.
+"""
+from __future__ import annotations
+
+import hmac
+import logging
+import secrets
+import time
+from functools import wraps
+
+from flask import (Blueprint, abort, g, jsonify, redirect, render_template, request, url_for)
+
+from models import admin as A
+from services import admin_auth as auth
+
+logger = logging.getLogger(__name__)
+
+bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+COOKIE = "chk_admin"
+PENDING_COOKIE = "chk_admin_pending"
+PRE_CSRF_COOKIE = "chk_admin_pre"
+STARTED_AT = time.time()
+
+# Sign-in pages: reachable without a session.
+_PUBLIC = {"admin.login", "admin.login_code"}
+
+INVALID_LOGIN = "Invalid login"
+
+# Toasts after a redirect: ?msg=<key> (a fixed list, never free text).
+MESSAGES = {
+    "saved": "Saved.", "banned": "Player banned.", "unbanned": "Ban lifted.", "muted": "Player muted.",
+    "unmuted": "Mute lifted.", "renamed": "Name reset.", "deleted": "Account deleted.",
+    "test_on": "Marked as a test account.", "test_off": "No longer a test account.",
+    "ended": "Game ended.", "resolved": "Report resolved.", "dismissed": "Report dismissed.",
+    "announced": "Announcement saved.", "ann_off": "Announcement ended.",
+    "maint_on": "Maintenance scheduled.", "maint_off": "Maintenance off.",
+    "word_added": "Word added.", "word_removed": "Word removed.",
+    "need_reason": "A reason is required.", "bad_input": "Check the form and try again.",
+    "not_found": "Not found.", "gone": "That game has already ended.",
+}
+
+
+def _secure() -> bool:
+    from ui.app import IS_PRODUCTION
+    return IS_PRODUCTION
+
+
+def client_ip() -> str:
+    """The admin's IP. In production the app sits behind Render's proxy: the
+    last X-Forwarded-For entry is the one that proxy added (earlier entries
+    can be written by anyone)."""
+    if _secure():
+        parts = [p.strip() for p in (request.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
+        if parts:
+            return parts[-1][:64]
+    return (request.remote_addr or "?")[:64]
+
+
+def _wants_json() -> bool:
+    return request.path.startswith("/admin/api/")
+
+
+def _set_cookie(resp, name: str, value: str, max_age: int | None = None):
+    resp.set_cookie(name, value, max_age=max_age, path="/admin", httponly=True,
+                    secure=_secure(), samesite="Strict")
+
+
+def _drop_cookie(resp, name: str):
+    resp.delete_cookie(name, path="/admin", httponly=True, secure=_secure(), samesite="Strict")
+
+
+# ── Every request ────────────────────────────────────────────────────────────
+
+@bp.before_request
+def _gate():
+    if not auth.enabled():
+        abort(404)
+    g.admin = auth.session(request.cookies.get(COOKIE))
+    if request.endpoint in _PUBLIC:
+        return None
+    if not g.admin:
+        if _wants_json():
+            return jsonify({"error": "not_signed_in"}), 401
+        return redirect(url_for("admin.login"))
+    if request.method != "GET" and not _csrf_ok(g.admin["csrf"]):
+        logger.warning("[admin] CSRF refused  path=%s", request.path)
+        return (jsonify({"error": "csrf"}), 403) if _wants_json() else ("CSRF check failed", 403)
+    return None
+
+
+def _csrf_ok(expected: str) -> bool:
+    sent = request.headers.get("X-CSRF-Token") or request.form.get("_csrf") or ""
+    if not sent and request.is_json:
+        sent = str((request.get_json(silent=True) or {}).get("_csrf", ""))
+    return bool(expected) and bool(sent) and hmac.compare_digest(expected, sent)
+
+
+@bp.after_request
+def _headers(resp):
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+    return resp
+
+
+def require(perm: str):
+    """The signed-in admin's role must allow *perm* (checked on every call)."""
+    def deco(f):
+        @wraps(f)
+        def inner(*a, **k):
+            if not auth.can(g.admin["role"], perm):
+                A.audit(g.admin["username"], "denied", detail={"perm": perm, "path": request.path},
+                        ip=client_ip())
+                return (jsonify({"error": "forbidden"}), 403) if _wants_json() else ("Forbidden", 403)
+            return f(*a, **k)
+        return inner
+    return deco
+
+
+def audit(action: str, **kw) -> None:
+    A.audit(g.admin["username"], action, ip=client_ip(), **kw)
+
+
+def render(template: str, **ctx):
+    return render_template(template, admin=g.get("admin"), csrf=(g.admin or {}).get("csrf", "") if g.get("admin") else "",
+                           nav=NAV, msg=MESSAGES.get(request.args.get("msg", "")),
+                           msg_bad=request.args.get("msg") in ("need_reason", "bad_input", "not_found", "gone"),
+                           **ctx)
+
+
+# Navigation: (endpoint, label, permission). Filled as the sections exist.
+NAV: list[tuple[str, str, str]] = [("admin.dashboard", "Dashboard", "dashboard.view")]
+
+
+@bp.app_template_global("admin_can")
+def _admin_can(perm: str) -> bool:
+    adm = g.get("admin")
+    return bool(adm) and auth.can(adm["role"], perm)
+
+
+# ── Sign-in ──────────────────────────────────────────────────────────────────
+
+def _login_page(error: str | None = None, step: str = "password", status: int = 200):
+    pre = request.cookies.get(PRE_CSRF_COOKIE) or secrets.token_urlsafe(32)
+    resp = render_template("admin/login.html", step=step, error=error, pre_csrf=pre, admin=None)
+    resp = (resp, status)
+    from flask import make_response
+    r = make_response(*resp)
+    _set_cookie(r, PRE_CSRF_COOKIE, pre, max_age=1800)
+    return r
+
+
+def _pre_csrf_ok() -> bool:
+    c = request.cookies.get(PRE_CSRF_COOKIE) or ""
+    f = request.form.get("_pre") or ""
+    return bool(c) and bool(f) and hmac.compare_digest(c, f)
+
+
+@bp.route("/login", methods=["GET", "POST"])
+def login():
+    if g.admin:
+        return redirect(url_for("admin.dashboard"))
+    if request.method == "GET":
+        return _login_page()
+    cfg = auth.config()
+    ip = client_ip()
+    username = (request.form.get("username") or "").strip()[:64]
+    if not _pre_csrf_ok():
+        A.audit(username or "?", "login_failed", ip=ip, detail={"why": "csrf"})
+        return _login_page(INVALID_LOGIN, status=400)
+    if auth.locked(ip, username):
+        A.audit(username or "?", "login_locked", ip=ip)
+        return _login_page(INVALID_LOGIN, status=429)
+    pw_ok = auth.check_password(cfg, username, request.form.get("password") or "")
+    A.audit(username or "?", "login_password_step", ip=ip, detail={"password_ok": pw_ok})
+    # Right or wrong, the next page asks for the code: the result comes at the end.
+    raw = auth.start_pending(username, pw_ok)
+    resp = redirect(url_for("admin.login_code"))
+    _set_cookie(resp, PENDING_COOKIE, raw, max_age=int(auth.PENDING_MAX_AGE.total_seconds()))
+    return resp
+
+
+@bp.route("/login/code", methods=["GET", "POST"])
+def login_code():
+    if g.admin:
+        return redirect(url_for("admin.dashboard"))
+    raw = request.cookies.get(PENDING_COOKIE)
+    row = auth.pending(raw)
+    if not row:
+        return redirect(url_for("admin.login"))
+    if request.method == "GET":
+        return _login_page(step="code")
+    cfg = auth.config()
+    ip = client_ip()
+    if not _pre_csrf_ok():
+        auth.end(raw)
+        A.audit(row["username"] or "?", "login_failed", ip=ip, detail={"why": "csrf"})
+        return _login_page(INVALID_LOGIN, status=400)
+    if auth.locked(ip, row["username"]):
+        auth.end(raw)
+        A.audit(row["username"] or "?", "login_locked", ip=ip)
+        return _login_page(INVALID_LOGIN, status=429)
+    code = (request.form.get("code") or "").strip()
+    ok = bool(row["password_ok"]) and auth.check_totp(cfg, code)
+    if not ok:
+        auth.end(raw)
+        A.audit(row["username"] or "?", "login_failed", ip=ip,
+                detail={"why": "password" if not row["password_ok"] else "code"})
+        resp = _login_page(INVALID_LOGIN, status=401)
+        _drop_cookie(resp, PENDING_COOKIE)
+        return resp
+    session_raw = auth.activate(raw)
+    A.audit(row["username"], "login_success", ip=ip)
+    resp = redirect(url_for("admin.dashboard"))
+    _drop_cookie(resp, PENDING_COOKIE)
+    _set_cookie(resp, COOKIE, session_raw, max_age=int(auth.MAX_AGE.total_seconds()))
+    return resp
+
+
+@bp.route("/logout", methods=["POST"])
+def logout():
+    audit("logout")
+    auth.end(request.cookies.get(COOKIE))
+    resp = redirect(url_for("admin.login"))
+    _drop_cookie(resp, COOKIE)
+    return resp
+
+
+# ── Dashboard ────────────────────────────────────────────────────────────────
+
+@bp.route("/")
+@require("dashboard.view")
+def dashboard():
+    return render("admin/dashboard.html", stats=None)

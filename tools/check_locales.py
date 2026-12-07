@@ -85,9 +85,16 @@ def group(flat: dict) -> dict:
     return groups
 
 
+# The admin area is English only (its texts are not in locales/*.json).
+ADMIN_ONLY = ("ui/admin.py", "ui/templates/admin/", "ui/static/js/admin.js")
+
+
 def files(dirs, pattern):
     for d in dirs:
         for p in (ROOT / d).rglob(pattern):
+            rel = p.relative_to(ROOT).as_posix()
+            if rel.startswith(ADMIN_ONLY):
+                continue
             if p.is_file() and not any(part in IGNORE_DIRS for part in p.parts):
                 yield p
 

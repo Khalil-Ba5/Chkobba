@@ -153,6 +153,70 @@ def _m0006_partner_left(cur: sqlite3.Cursor) -> None:
         cur.execute("ALTER TABLE player_matches ADD COLUMN partner_left INTEGER NOT NULL DEFAULT 0")
 
 
+# ── Admin area (0007 onwards) ───────────────────────────────────────────────
+# Written in SQL that SQLite and Postgres both accept: TEXT / INTEGER columns,
+# ISO-8601 UTC times as TEXT (compared as strings), no SQLite-only functions.
+# Only the auto-numbered id differs; _id_column() picks it per database.
+
+def _is_sqlite(cur) -> bool:
+    return isinstance(cur, sqlite3.Cursor)
+
+
+def _id_column(cur) -> str:
+    return "INTEGER PRIMARY KEY AUTOINCREMENT" if _is_sqlite(cur) else "BIGSERIAL PRIMARY KEY"
+
+
+def _m0007_admin_core(cur) -> None:
+    """Admin sessions, the append-only audit log and admin settings."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS admin_sessions (
+            token_hash   TEXT PRIMARY KEY,         -- SHA-256 of the chk_admin cookie
+            username     TEXT NOT NULL,
+            role         TEXT NOT NULL,            -- 'owner' (later: 'moderator')
+            stage        TEXT NOT NULL,            -- 'pending' (password given) | 'active'
+            password_ok  INTEGER NOT NULL DEFAULT 0,
+            csrf         TEXT NOT NULL,
+            created_at   TEXT NOT NULL,
+            last_seen_at TEXT NOT NULL
+        )
+    """)
+    cur.execute(f"""
+        CREATE TABLE IF NOT EXISTS admin_audit (
+            id          {_id_column(cur)},
+            at          TEXT NOT NULL,
+            admin       TEXT NOT NULL,             -- admin username, or the name tried at login
+            action      TEXT NOT NULL,
+            target_type TEXT,                      -- 'player' | 'game' | 'report' | 'setting' | ...
+            target_id   TEXT,
+            reason      TEXT,
+            old_value   TEXT,
+            new_value   TEXT,
+            ip          TEXT,                      -- the admin's IP (players' IPs are never stored)
+            detail      TEXT
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_admin_audit_at ON admin_audit(at)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_admin_audit_target ON admin_audit(target_type, target_id)")
+    if _is_sqlite(cur):
+        # Append-only, enforced by the database itself.
+        cur.execute("""
+            CREATE TRIGGER IF NOT EXISTS admin_audit_no_update BEFORE UPDATE ON admin_audit
+            BEGIN SELECT RAISE(ABORT, 'admin_audit is append-only'); END
+        """)
+        cur.execute("""
+            CREATE TRIGGER IF NOT EXISTS admin_audit_no_delete BEFORE DELETE ON admin_audit
+            BEGIN SELECT RAISE(ABORT, 'admin_audit is append-only'); END
+        """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS admin_settings (
+            key        TEXT PRIMARY KEY,
+            value      TEXT NOT NULL,              -- JSON
+            updated_at TEXT NOT NULL,
+            updated_by TEXT
+        )
+    """)
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -160,6 +224,7 @@ MIGRATIONS = [
     ("0004_guest_gender", _m0004_guest_gender),
     ("0005_rules_banner", _m0005_rules_banner),
     ("0006_partner_left", _m0006_partner_left),
+    ("0007_admin_core", _m0007_admin_core),
 ]
 
 

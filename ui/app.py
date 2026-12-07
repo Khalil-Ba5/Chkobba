@@ -458,6 +458,8 @@ def _identify_request():
     """
     if request.endpoint == "static":
         return
+    if request.blueprint == "admin" or request.path.startswith("/admin"):
+        return                     # the admin area has its own session (ui/admin.py), never a guest
     if request.method == "GET":
         create = request.endpoint not in _ANONYMOUS_GET_ENDPOINTS and request.endpoint is not None             and not _looks_like_a_bot()
     else:
@@ -4282,13 +4284,14 @@ def admin_cleanup():
 
     Protected by ADMIN_TOKEN env var.  Call with:
         curl -X POST -H "X-Admin-Token: <token>" http://host/admin/cleanup
+    Without the right token it answers 404, like every /admin URL.
     """
     from datetime import datetime, timezone, timedelta
 
     expected = os.environ.get("ADMIN_TOKEN", "")
     provided = request.headers.get("X-Admin-Token", "") or request.form.get("admin_token", "")
     if not expected or not hmac.compare_digest(expected, provided):
-        return jsonify({"error": "not_authorized"}), 403
+        return "", 404
 
     cutoff = datetime.now(timezone.utc) - timedelta(hours=1)
     deleted: list[str] = []
@@ -4760,6 +4763,11 @@ if test_hooks.enabled(IS_PRODUCTION):
 
 import ui.sockets  # noqa: F401, E402
 import ui.team_online  # noqa: F401, E402  (online 2v2: rooms, matchmaking, the 4-seat match)
+
+# The admin area (/admin): 404 unless ADMIN_USERNAME, ADMIN_PASSWORD_HASH and
+# ADMIN_TOTP_SECRET are set (services/admin_auth.py).
+from ui.admin import bp as _admin_bp  # noqa: E402
+app.register_blueprint(_admin_bp)
 
 # ---------------------------------------------------------------------------
 # Entry point

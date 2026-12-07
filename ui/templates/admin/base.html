@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>{% block title %}Admin{% endblock %} · Chkobba admin</title>
+<link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
+<link rel="stylesheet" href="{{ static_url('css/admin.css') }}">
+<script src="{{ static_url('js/admin.js') }}" defer></script>
+</head>
+<body class="adm">
+{% if admin %}
+<header class="adm-top">
+  <a class="adm-brand" href="{{ url_for('admin.dashboard') }}">Chkobba <span>admin</span></a>
+  <nav class="adm-nav" aria-label="Admin sections">
+    {% for ep, label, perm in nav %}{% if admin_can(perm) %}
+    <a href="{{ url_for(ep) }}" class="{{ 'on' if request.endpoint == ep or (request.endpoint.startswith(ep ~ '_')) }}">{{ label }}</a>
+    {% endif %}{% endfor %}
+  </nav>
+  <form method="post" action="{{ url_for('admin.logout') }}" class="adm-logout">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <span class="adm-who">{{ admin.username }} · {{ admin.role }}</span>
+    <button class="adm-btn ghost">Log out</button>
+  </form>
+</header>
+{% endif %}
+<main class="adm-main">
+  {% if msg %}<div class="adm-toast {{ 'bad' if msg_bad else 'ok' }}" role="status">{{ msg }}</div>{% endif %}
+  {% block body %}{% endblock %}
+</main>
+<div class="adm-dialog" id="adm-confirm" hidden role="dialog" aria-modal="true" aria-labelledby="adm-confirm-text">
+  <div class="adm-dialog-box">
+    <p id="adm-confirm-text"></p>
+    <p id="adm-confirm-type" hidden>Type <strong id="adm-confirm-word"></strong> to confirm:
+      <input id="adm-confirm-input" autocomplete="off" autocapitalize="off"></p>
+    <div class="adm-row">
+      <button type="button" class="adm-btn ghost" id="adm-confirm-no">Cancel</button>
+      <button type="button" class="adm-btn danger" id="adm-confirm-yes">Confirm</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
