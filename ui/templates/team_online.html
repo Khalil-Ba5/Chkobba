@@ -468,7 +468,7 @@ var _bannerT = null;
 socket.on('t_notice', function(d){
     var b = $('t2-banner');
     var key = d.kind === 'disconnected' ? 't2.disc' : d.kind === 'reconnected' ? 't2.back'
-            : (d.reason === 'left' ? 't2.left_bot' : 't2.replaced');
+            : (d.reason === 'left' ? 't2.left_bot' : d.reason === 'banned' ? 't2.banned_bot' : 't2.replaced');
     b.textContent = t(key, { name: d.name, s: d.secs || 30, bot: d.bot || t('common.bot') });
     b.hidden = false;
     b.className = 't2-banner t2-' + d.kind;

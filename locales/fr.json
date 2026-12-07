@@ -702,7 +702,8 @@
       "you_declined": "Tu as quitté la table.",
       "replaced_by_bot": "Absent trop longtemps : un bot a pris ta place pour le reste de la partie.",
       "game_started": "Cette partie a déjà commencé sans toi.",
-      "moved": "Cette partie est ouverte dans un autre onglet."
+      "moved": "Cette partie est ouverte dans un autre onglet.",
+      "banned": "Un modérateur t’a retiré de cette partie."
     },
     "title": {
       "friends": "2v2 entre amis",
@@ -710,7 +711,8 @@
     },
     "say_hello": "Dis bonjour à la table.",
     "mute": "Couper les autres",
-    "muted": "Autres coupés"
+    "muted": "Autres coupés",
+    "banned_bot": "Un modérateur a retiré {{name}} : {{bot}} (bot) joue cette place jusqu’à la fin."
   },
   "moderation": {
     "ban_title": "Ton compte est suspendu",
@@ -735,7 +737,9 @@
     "game_cancelled": "Elle est annulée : elle ne compte dans les statistiques de personne.",
     "game_forfeit_you": "Elle compte comme une défaite par forfait pour toi.",
     "game_forfeit_won": "{{name}} a déclaré forfait : elle compte comme une victoire pour ton camp.",
-    "back_home": "Retour à l’accueil"
+    "back_home": "Retour à l’accueil",
+    "opp_banned_title": "Ton adversaire a été retiré",
+    "opp_banned_won": "Un modérateur a retiré {{name}} de la partie. Elle compte comme une victoire pour toi."
   },
   "report": {
     "button": "Signaler ce joueur",

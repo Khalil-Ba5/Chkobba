@@ -112,14 +112,18 @@ class BanTests(PlayersTestCase):
         sock = b.socket()
         sock.emit("game_join", {"room_id": room_id})
         sock.get_received()
-        self.ban(b)
         m = self.load(room_id)
         self.assertEqual(m.state.current_player, 1)                       # the banned player's turn
         move = m.state.legal_moves()[0]                                   # a move that would be played
-        before = m._build_game_data()["state"]
+        turn_key = app.game_store.get(room_id)["turn"]["key"]
+        self.ban(b)
+        # The ban ends the 1v1 at once (tests/test_ban_midgame.py); a move sent
+        # afterwards is refused with the reason, and so are chat and reactions.
+        self.assertIsNone(app.game_store.get(room_id))
+        sock.get_received()
         sock.emit("play_card", {"room_id": room_id, "card": web.card_to_data(move.played_card),
                                 "captures": [web.card_to_data(c) for c in move.captured_cards],
-                                "turn_key": app.game_store.get(room_id)["turn"]["key"]})
+                                "turn_key": turn_key})
         sock.emit("room_chat", {"room_id": room_id, "message": "hello"})
         sock.emit("quick_chat", {"room_id": room_id, "id": "gg"})
         got = names(sock)
@@ -127,8 +131,7 @@ class BanTests(PlayersTestCase):
         self.assertNotIn("chat_message", got)
         self.assertNotIn("quick_chat", got)
         self.assertIn("sanction", got)
-        self.assertEqual(self.load(room_id)._build_game_data()["state"], before)
-        self.assertFalse(app.game_store.get(room_id).get("chat"))
+        self.assertIsNone(app.game_store.get(room_id), "no room was brought back")
 
     def test_a_ban_needs_a_reason_and_a_valid_end(self):
         p = Player()
