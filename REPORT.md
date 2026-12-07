@@ -1944,3 +1944,31 @@ One commit per part. Setup steps for you: `docs/OPERATIONS.md`.
    screen size in Admin → Feedback.
 4. Sound settings follow you to another browser (same player).
 5. The Derja texts of the feedback form.
+
+# Stale games (branch `stale-games`)
+
+A live game where no person has been connected for 15 minutes now ends on its own
+(`services/stale_games.py`).
+
+**When:** at startup, right after the saved rooms are restored, and then every minute.
+
+**"Connected":**
+- 1v1 and vs bot: a socket in the room.
+- Online 2v2: a seat marked connected.
+- 2v2 against three bots (HTTP only): a page load or move in the last 15 minutes.
+
+**Decisions:**
+- A restored room's 15 minutes count from when it was last saved, so a game saved 5 minutes
+  before the restart gets 10 more minutes for its players to come back.
+- **Vs bots:** recorded as "Abandoned": shown in history, never counted, whatever the score.
+  If a bot had already taken over (an online 1v1 the opponent left), nothing is recorded.
+- **Online:** no stats change, except when a reconnect window had already run out. That is the
+  existing forfeit rule: a loss for the leaver and a win for the other player.
+  For a restored room, the window must have run out *before* the server stopped. Being
+  disconnected by the restart is nobody's forfeit.
+- Waiting rooms are left to the lobby sweeper.
+- Count: logged as `[stale] N stale game(s) ended at startup` and on each sweep that ends any.
+  Admin → Games shows "Stale games ended since start" (at startup, and while running).
+  The count resets at each restart.
+
+**Tests:** `tests/test_stale_games.py` (10). SQLite 423 passed, 1 skipped. Postgres 424 passed.
