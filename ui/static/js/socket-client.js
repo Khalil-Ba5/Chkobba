@@ -213,7 +213,27 @@
         // The room is gone (the server restarted without a shared store, or the
         // game was cleaned up): say so instead of leaving a frozen table.
         if (GONE[code] && self.roomId) self._showGone();
+        if (code === 'rate_limited') self._note(window.ChkI18n ? ChkI18n.err(code) : '');
       });
+    },
+
+    // A short line at the top of the page ("You're going a bit fast…").
+    _note: function (text) {
+      if (!text) return;
+      var el = document.getElementById('chk-socket-note');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'chk-socket-note';
+        el.setAttribute('role', 'status');
+        el.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;'
+          + 'max-width:90vw;padding:10px 16px;border-radius:10px;background:rgba(20,20,20,.92);color:#fff;'
+          + 'font:600 15px/1.35 system-ui,sans-serif;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.35)';
+        document.body.appendChild(el);
+      }
+      el.textContent = text;
+      el.hidden = false;
+      clearTimeout(this._noteT);
+      this._noteT = setTimeout(function () { el.hidden = true; }, 3500);
     },
 
     gaps: 0,

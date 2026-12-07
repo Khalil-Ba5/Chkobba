@@ -115,6 +115,111 @@ class MemoryGameStore(GameStore):
 
 
 # ---------------------------------------------------------------------------
+# Database-backed backend  (production, single worker: games survive restarts)
+# ---------------------------------------------------------------------------
+
+class PersistentGameStore(MemoryGameStore):
+    """The in-memory store, written through to the ``game_rooms`` table.
+
+    Reads come from memory.  Every set() saves the room's latest blob to the
+    database (so after every move), every delete() removes its row.  On start,
+    restore() loads the rooms that have not expired: see services/game_restore.py
+    for how their clocks resume.  A database error is logged and never stops
+    the game: the room is then only in memory, as with MemoryGameStore.
+    """
+
+    PRUNE_EVERY = 500          # sets between two clean-ups of expired rows
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._db_locks: dict[str, threading.Lock] = {}
+        self._sets = 0
+
+    def _db_lock(self, room_id: str) -> threading.Lock:
+        with self._lock:
+            return self._db_locks.setdefault(room_id, threading.Lock())
+
+    def set(self, room_id: str, state: dict, ttl_seconds: int = 86400) -> None:
+        super().set(room_id, state, ttl_seconds)
+        self._persist(room_id, ttl_seconds)
+
+    def delete(self, room_id: str) -> None:
+        super().delete(room_id)
+        self._persist(room_id, 0)
+        with self._lock:
+            self._db_locks.pop(room_id, None)
+
+    def _persist(self, room_id: str, ttl_seconds: int) -> None:
+        import time as _time
+        from models.db import get_connection
+        # Saves the room as it is in memory *now*, so two quick saves landing
+        # out of order still leave the newest state in the database.
+        with self._db_lock(room_id):
+            blob = super().get(room_id)
+            try:
+                raw = json.dumps(blob) if blob is not None else None
+            except (TypeError, ValueError):
+                logger.exception("[game_store] room %.8s is not JSON; not saved", room_id)
+                return
+            now = _time.time()
+            try:
+                conn = get_connection()
+                try:
+                    if raw is None:
+                        conn.execute("DELETE FROM game_rooms WHERE room_id = ?", (room_id,))
+                    else:
+                        conn.execute(
+                            "INSERT INTO game_rooms (room_id, blob, saved_at, expires_at) VALUES (?, ?, ?, ?) "
+                            "ON CONFLICT (room_id) DO UPDATE SET blob = excluded.blob, "
+                            "saved_at = excluded.saved_at, expires_at = excluded.expires_at",
+                            (room_id, raw, now, now + max(60, int(ttl_seconds or 86400))))
+                    self._sets += 1
+                    if self._sets % self.PRUNE_EVERY == 0:
+                        conn.execute("DELETE FROM game_rooms WHERE expires_at < ?", (now,))
+                    conn.commit()
+                finally:
+                    conn.close()
+            except Exception:
+                logger.exception("[game_store] could not save room %.8s", room_id)
+
+    def restore(self) -> int:
+        """Load the saved rooms that have not expired (call once, at start).
+
+        Each one is marked for services.game_restore: its clocks move on by the
+        downtime when the first player is back.  Returns the number of rooms.
+        """
+        import time as _time
+        from models.db import get_connection
+        from services.game_restore import mark_restored
+        now = _time.time()
+        try:
+            conn = get_connection()
+            try:
+                conn.execute("DELETE FROM game_rooms WHERE expires_at < ?", (now,))
+                conn.commit()
+                rows = conn.execute("SELECT room_id, blob, saved_at FROM game_rooms").fetchall()
+            finally:
+                conn.close()
+        except Exception:
+            logger.exception("[game_store] could not load saved rooms")
+            return 0
+        count = 0
+        for room_id, raw, saved_at in rows:
+            try:
+                blob = json.loads(raw)
+            except ValueError:
+                logger.error("[game_store] corrupt saved room %.8s skipped", room_id)
+                continue
+            mark_restored(blob, float(saved_at))
+            with self._lock:
+                self._store[room_id] = blob
+            count += 1
+        if count:
+            logger.info("[game_store] %d running game(s) restored from the database", count)
+        return count
+
+
+# ---------------------------------------------------------------------------
 # Redis backend  (production / multi-worker)
 # ---------------------------------------------------------------------------
 
@@ -178,14 +283,18 @@ def get_game_store() -> GameStore:
     """Return the appropriate backend based on environment.
 
     If REDIS_URL is set, a RedisGameStore is returned.
-    Otherwise, a MemoryGameStore is returned (zero external dependencies).
+    Otherwise a PersistentGameStore (memory + the game_rooms table), or a plain
+    MemoryGameStore when CHKOBBA_PERSIST_GAMES=0.
 
-    Call this once at app startup and attach the result to the Flask app:
+    Call this once at app startup (after the tables exist), then restore():
         app.game_store = get_game_store()
     """
     redis_url = os.environ.get("REDIS_URL")
     if redis_url:
         logger.info("[game_store] Using Redis backend (REDIS_URL set)")
         return RedisGameStore(redis_url)
-    logger.info("[game_store] Using in-memory backend (dev mode, no Redis)")
-    return MemoryGameStore()
+    if os.environ.get("CHKOBBA_PERSIST_GAMES", "1") == "0":
+        logger.info("[game_store] Using in-memory backend (CHKOBBA_PERSIST_GAMES=0)")
+        return MemoryGameStore()
+    logger.info("[game_store] Using in-memory backend saved to the database")
+    return PersistentGameStore()

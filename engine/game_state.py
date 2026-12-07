@@ -455,6 +455,19 @@ def apply_opening_deal_from_cut(
     )
 
 
+_SECURE_RNG = random.SystemRandom()
+
+
+def deal_rng(seed: Optional[int] = None) -> random.Random:
+    """The random source for shuffling, cutting and who starts.
+
+    Real games (no seed) use the operating system's cryptographically secure
+    generator, so the deck order cannot be predicted from earlier deals.  A
+    seed gives a reproducible random.Random, for tests and simulations only.
+    """
+    return _SECURE_RNG if seed is None else random.Random(seed)
+
+
 def choose_opening_cut_index(rng: random.Random, deck_len: int) -> int:
     """Pick a cut index with OPENING_CUT_MARGIN cards above and below."""
     lo = OPENING_CUT_MARGIN
@@ -471,7 +484,7 @@ def create_initial_state(seed: Optional[int] = None) -> GameState:
     Uses the cut-and-deal rules with a random cut index and keep/discard
     choice derived from *seed* for reproducibility.
     """
-    rng = random.Random(seed)
+    rng = deal_rng(seed)
     deck = full_deck()
     rng.shuffle(deck)
     cut_index = choose_opening_cut_index(rng, len(deck))
@@ -482,7 +495,7 @@ def create_team_initial_state(seed: Optional[int] = None, opener: int = 0) -> Ga
     """Build a fully dealt 2v2 round: 4 players (teams = seat % 2), 3 cards each,
     4 on the table. 40 = 4 + 3×4 + two later re-deals of 12. No cut ceremony —
     the deal is straight from a shuffled deck, *opener* plays first."""
-    rng = random.Random(seed)
+    rng = deal_rng(seed)
     deck = full_deck()
     rng.shuffle(deck)
 

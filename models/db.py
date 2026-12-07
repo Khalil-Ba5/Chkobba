@@ -6,31 +6,20 @@ that engine/persistence.py doesn't know about.
 """
 
 import logging
-import sqlite3
 
-from engine.persistence import DB_PATH
+from models import dbapi
 
 logger = logging.getLogger(__name__)
 
 
-_dir_ready = False
+def _connect():
+    return dbapi.connect()
 
 
-def _connect() -> sqlite3.Connection:
-    global _dir_ready
-    if not _dir_ready:   # once per process: a page load opens several connections
-        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-        _dir_ready = True
-    conn = sqlite3.connect(DB_PATH, timeout=15.0)
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA busy_timeout = 15000")
-    conn.row_factory = sqlite3.Row
-    return conn
-
-
-def get_connection() -> sqlite3.Connection:
-    """Return a raw connection (caller must close)."""
-    return _connect()
+def get_connection():
+    """Return a connection (caller must close): SQLite locally, Postgres with
+    DATABASE_URL (models/dbapi.py: the same API for both)."""
+    return dbapi.connect()
 
 
 def init_models() -> None:
@@ -71,18 +60,20 @@ def init_models() -> None:
         )
     except Exception:
         pass
-    # Backfill numeric IDs for guests created before player_number existed.
-    cur.execute(
-        """
-        UPDATE guests
-        SET player_number = (
-            SELECT COUNT(*) FROM guests AS g2
-            WHERE g2.created_at <= guests.created_at
-              AND g2.rowid <= guests.rowid
+    # Backfill numeric IDs for guests created before player_number existed
+    # (old SQLite files only; sync_all_guest_identities() below numbers any rest).
+    if not dbapi.is_postgres():
+        cur.execute(
+            """
+            UPDATE guests
+            SET player_number = (
+                SELECT COUNT(*) FROM guests AS g2
+                WHERE g2.created_at <= guests.created_at
+                  AND g2.rowid <= guests.rowid
+            )
+            WHERE player_number IS NULL
+            """
         )
-        WHERE player_number IS NULL
-        """
-    )
 
     # The sync opens its own connection: release the write lock first, or it
     # waits out the busy timeout and fails.
@@ -176,7 +167,7 @@ def init_models() -> None:
     from models.migrations import run_migrations
     run_migrations(conn)
     conn.close()
-    logger.info("Multiplayer tables initialised in %s", DB_PATH)
+    logger.info("Multiplayer tables initialised in %s", dbapi.describe())
 
 
 def record_match(

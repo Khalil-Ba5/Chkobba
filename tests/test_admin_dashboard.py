@@ -75,9 +75,10 @@ class DashboardTests(AdminTestCase):
         conn = get_connection()
         self.assertTrue(conn.execute("SELECT last_seen_at FROM guests WHERE guest_id = ?", (p.guest_id,)).fetchone()[0])
         # Only the day is stored: no time, no IP.
-        cols = [r[1] for r in conn.execute("PRAGMA table_info(player_activity)")]
+        from models.dbapi import table_columns
+        cols = table_columns(conn, "player_activity")
         conn.close()
-        self.assertEqual(cols, ["day", "guest_id"])
+        self.assertEqual(cols, {"day", "guest_id"})
         c = self.signed_in()
         self.assertTrue(re.search(today, c.get("/admin/").get_data(as_text=True)))
 

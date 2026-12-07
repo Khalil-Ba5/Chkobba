@@ -66,7 +66,8 @@
     "report_self": "You can't report yourself.",
     "report_rate_limited": "You've sent a lot of reports. Try again in an hour.",
     "report_already_open": "You already reported this player. A moderator will look at it.",
-    "maintenance": "Maintenance in progress: new games can't start right now."
+    "maintenance": "Maintenance in progress: new games can't start right now.",
+    "rate_limited": "You're going a bit fast. Wait a moment and try again."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -691,7 +692,8 @@
       "you_declined": "You left the table.",
       "replaced_by_bot": "You were away too long: a bot took your seat for the rest of the match.",
       "game_started": "This game has already started without you.",
-      "moved": "This game is open in another tab."
+      "moved": "This game is open in another tab.",
+      "banned": "A moderator removed you from this match."
     },
     "title": {
       "friends": "2v2 with friends",
@@ -699,7 +701,8 @@
     },
     "say_hello": "Say hello to the table.",
     "mute": "Mute the others",
-    "muted": "Others muted"
+    "muted": "Others muted",
+    "banned_bot": "A moderator removed {{name}}: {{bot}} (bot) plays that seat to the end."
   },
   "moderation": {
     "ban_title": "Your account is suspended",
@@ -724,7 +727,9 @@
     "game_cancelled": "It was cancelled: it doesn't count in anyone's stats.",
     "game_forfeit_you": "It counts as a loss by forfeit for you.",
     "game_forfeit_won": "{{name}} forfeited: it counts as a win for your side.",
-    "back_home": "Back to the home page"
+    "back_home": "Back to the home page",
+    "opp_banned_title": "Your opponent was removed",
+    "opp_banned_won": "A moderator removed {{name}} from the game. It counts as a win for you."
   },
   "report": {
     "button": "Report this player",
@@ -751,5 +756,9 @@
     "maint_soon_one": "Maintenance in {{count}} minute",
     "maint_soon_other": "Maintenance in {{count}} minutes",
     "maint_soon_body": "Finish your game; new games can't start during maintenance."
+  },
+  "rotate": {
+    "title": "Turn your phone upright to play",
+    "body": "The game keeps going in the meantime: nothing is lost."
   }
 }

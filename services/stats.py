@@ -93,9 +93,9 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
     try:
         conn.execute("BEGIN IMMEDIATE")
         cur = conn.execute(
-            "INSERT OR IGNORE INTO player_matches (guest_id, match_key, mode, category, opponents, "
+            "INSERT INTO player_matches (guest_id, match_key, mode, category, opponents, "
             "my_score, opp_score, result, abandoned, forfeit_win, duration_s, ended_at, partner_left) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
             (guest_id, match_key, mode, category, json.dumps(opponents), my_score, opp_score,
              result, int(abandoned), int(forfeit_win),
              None if duration_s is None else max(0, int(duration_s)), now, int(partner_left)))
@@ -107,8 +107,11 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
             "WHERE guest_id = ? AND category = ?", (guest_id, category)).fetchone()
         t = apply_result(dict(row) if row else None, result)
         conn.execute(
-            "INSERT OR REPLACE INTO player_stats (guest_id, category, games, wins, losses, draws, "
-            "current_streak, best_streak, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO player_stats (guest_id, category, games, wins, losses, draws, "
+            "current_streak, best_streak, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT (guest_id, category) DO UPDATE SET games = excluded.games, wins = excluded.wins, "
+            "losses = excluded.losses, draws = excluded.draws, current_streak = excluded.current_streak, "
+            "best_streak = excluded.best_streak, updated_at = excluded.updated_at",
             (guest_id, category, t["games"], t["wins"], t["losses"], t["draws"],
              t["current_streak"], t["best_streak"], now))
         conn.commit()

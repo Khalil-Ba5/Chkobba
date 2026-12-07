@@ -149,7 +149,7 @@ def finished(q: str = "", page: int = 1, per_page: int = FINISHED_PER_PAGE) -> t
     where, args = "", []
     if q:
         where = ("WHERE pm.match_key IN (SELECT p2.match_key FROM player_matches p2 JOIN guests g2 "
-                 "ON g2.guest_id = p2.guest_id WHERE g2.display_name LIKE ? ESCAPE '\\' OR g2.guest_id LIKE ?)")
+                 "ON g2.guest_id = p2.guest_id WHERE LOWER(g2.display_name) LIKE LOWER(?) ESCAPE '\\' OR g2.guest_id LIKE ?)")
         args = [_like(q), q + "%"]
     conn = get_connection()
     try:
@@ -285,3 +285,71 @@ def _tell_table(room_id: str, s: dict, outcome: str, loser_name: str, lost: set[
             emit_to_guest(gid, "admin_game_ended", payload)
         except Exception:
             logger.exception("admin: could not tell %s", gid[:8])
+
+
+# ── A player banned during a game ────────────────────────────────────────────
+
+def end_for_ban(guest_id: str, *, admin: str, ip: str) -> list[str]:
+    """The player was just banned: their online games stop now.
+
+    - 1v1 (online or friends): the game ends at once; the banned player loses by
+      forfeit, the opponent wins. Both pages are told (js/notices.js).
+    - 2v2: a bot takes the seat for the rest of the match (the banned player
+      loses by forfeit); the others see a notice over the table.
+    Games against the bots stay open, as the ban allows them. Returns the rooms.
+    """
+    from models import admin as A
+    from ui import team_online as T
+    from ui.app import GameManager, RoomNotFoundError, socketio
+    from ui.sockets import emit_to_guest
+    store = _store()
+    done: list[str] = []
+    for room_id in store.list_active():
+        tell, what = None, "forfeit"
+        with store.room_lock(room_id):
+            blob = store.get(room_id)
+            s = summary(blob)
+            if not s or s["mode"] == "bots" or guest_id not in humans(s):
+                continue
+            if blob.get("mode") == "2v2":
+                seat = T.seat_of(blob, guest_id)
+                if seat is None:
+                    continue
+                now = T._now()
+                sid = blob["seats"][seat].get("sid")
+                if blob.get("status") in LIVE_STATUSES:
+                    T.replace_with_bot(blob, seat, now, "banned")
+                    what = "bot_takes_seat"
+                elif blob.get("status") == "waiting":
+                    T.leave(blob, guest_id, now)
+                    what = "left_table"
+                else:
+                    continue
+                if sid:
+                    socketio.emit("t_closed", {"reason": "banned"}, to=sid)
+            else:
+                if not s["live"]:
+                    continue
+                try:
+                    m = GameManager.load(room_id, store)
+                    seat = next(p["seat"] for p in s["players"] if p["guest_id"] == guest_id)
+                    m.record_abandon(seat)           # a loss for them, a win for the other
+                except (RoomNotFoundError, StopIteration):
+                    continue
+                store.delete(room_id)
+                tell = s
+        done.append(room_id)
+        A.audit(admin, "end_game", target_type="game", target_id=room_id, reason="player banned",
+                old={"mode": s["mode"], "score": s["score"], "players": [p["name"] for p in s["players"]]},
+                new=what, detail={"loser": guest_id}, ip=ip)
+        if tell:
+            name = next((p["name"] for p in s["players"] if p["guest_id"] == guest_id), "")
+            for gid in humans(s):
+                try:
+                    emit_to_guest(gid, "admin_game_ended", {
+                        "room_id": room_id, "outcome": "banned", "loser_name": name,
+                        "you": "lost" if gid == guest_id else "won"})
+                except Exception:
+                    logger.exception("admin: could not tell %s", gid[:8])
+        logger.info("[ban] %.8s removed from room %.8s", guest_id, room_id)
+    return done

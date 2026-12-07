@@ -159,6 +159,13 @@ def sanction(guest_id: str, kind: str, *, category: str, reason: str, ends_at: s
     finally:
         conn.close()
     _forget(guest_id)
+    if kind == "ban":
+        # Banned during a game: the 1v1 ends (forfeit), a bot takes the 2v2 seat.
+        try:
+            from services.admin_games import end_for_ban
+            end_for_ban(guest_id, admin=admin, ip=ip)
+        except Exception:
+            logger.exception("ban: could not stop the live games of %.8s", guest_id)
     return new
 
 

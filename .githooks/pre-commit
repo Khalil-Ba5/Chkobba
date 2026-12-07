@@ -1,0 +1,25 @@
+#!/bin/sh
+# Blocks a commit when lint or the tests fail. Enable once per clone:
+#     git config core.hooksPath .githooks
+# Skip only in an emergency: git commit --no-verify
+set -u
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+if [ -x venv/Scripts/python.exe ]; then PY=venv/Scripts/python.exe
+elif [ -x venv/bin/python ]; then PY=venv/bin/python
+else PY=python3
+fi
+
+echo "pre-commit: lint (ruff)…"
+if ! "$PY" -m ruff check --select E9,F ui engine models services tests tools; then
+    echo "pre-commit: lint failed, commit blocked." >&2
+    exit 1
+fi
+
+echo "pre-commit: tests (SQLite)…"
+# The suite runs on SQLite here (DATABASE_URL unset); see docs/DATABASE.md for Postgres.
+if ! env -u DATABASE_URL "$PY" -m pytest -q -x -p no:cacheprovider; then
+    echo "pre-commit: tests failed, commit blocked." >&2
+    exit 1
+fi
+echo "pre-commit: OK"

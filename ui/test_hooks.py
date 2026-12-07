@@ -29,6 +29,15 @@ def enabled(is_production: bool) -> bool:
     return os.environ.get("CHKOBBA_TEST_HOOKS") == "1" and not is_production
 
 
+def check_production() -> None:
+    """The hooks can rig the deal: in production (RENDER set) asking for them is
+    a configuration mistake, so the server refuses to start instead of ignoring it."""
+    if os.environ.get("RENDER") and os.environ.get("CHKOBBA_TEST_HOOKS", "").strip() not in ("", "0"):
+        raise SystemExit(
+            "CHKOBBA_TEST_HOOKS is set in production. These test-only routes can rig the deal; "
+            "remove CHKOBBA_TEST_HOOKS from the Render environment and deploy again.")
+
+
 def parse(s: str) -> Card:
     return Card(_SUITS[s[-1]], Rank(_RANKS[s[:-1]]))
 

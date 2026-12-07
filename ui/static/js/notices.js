@@ -119,10 +119,21 @@
     // A moderator ended the game this player is in.
     sock.on('admin_game_ended', function (d) {
       d = d || {};
-      var line = d.outcome !== 'forfeit' ? t('moderation.game_cancelled')
-        : d.you === 'lost' ? t('moderation.game_forfeit_you')
-        : t('moderation.game_forfeit_won', { name: d.loser_name || '' });
-      dialog(t('moderation.game_ended_title'), [line], t('moderation.back_home'),
+      var title = t('moderation.game_ended_title');
+      var line;
+      if (d.outcome === 'banned') {
+        // A player was banned during the game: it ended, they lost by forfeit.
+        if (d.you === 'lost') line = t('moderation.game_forfeit_you');
+        else {
+          title = t('moderation.opp_banned_title');
+          line = t('moderation.opp_banned_won', { name: d.loser_name || '' });
+        }
+      } else {
+        line = d.outcome !== 'forfeit' ? t('moderation.game_cancelled')
+          : d.you === 'lost' ? t('moderation.game_forfeit_you')
+          : t('moderation.game_forfeit_won', { name: d.loser_name || '' });
+      }
+      dialog(title, [line], t('moderation.back_home'),
              function () { location.href = '/'; });
     });
   });

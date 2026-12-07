@@ -10,8 +10,9 @@ from models.db import get_connection
 PER_PAGE = 25
 FILTERS = ("recent", "banned", "muted", "reported", "test")
 
+# Takes two parameters: now, now.
 _ACTIVE = ("EXISTS (SELECT 1 FROM sanctions s WHERE s.guest_id = g.guest_id AND s.kind = '{kind}' "
-           "AND s.lifted_at IS NULL AND s.starts_at <= :now AND (s.ends_at IS NULL OR s.ends_at > :now))")
+           "AND s.lifted_at IS NULL AND s.starts_at <= ? AND (s.ends_at IS NULL OR s.ends_at > ?))")
 
 
 def _like(q: str) -> str:
@@ -22,29 +23,32 @@ def search(q: str = "", filt: str = "", page: int = 1, per_page: int = PER_PAGE)
     """By display name (part of it), by "#1234" (every player with that name or
     that number), or by internal id (or its start); then an optional filter."""
     q = (q or "").strip()[:64]
-    where, args = ["1 = 1"], {"now": A.now_iso()}
+    now = A.now_iso()
+    where, args = ["1 = 1"], []
     if q:
         m = re.fullmatch(r"#?(\d{1,7})", q)
         if m and q.startswith("#"):
-            where.append("(g.display_name = :exact OR g.player_number = :num)")
-            args.update(exact="#" + m.group(1).zfill(4) if len(m.group(1)) < 4 else q, num=int(m.group(1)))
+            where.append("(g.display_name = ? OR g.player_number = ?)")
+            args += ["#" + m.group(1).zfill(4) if len(m.group(1)) < 4 else q, int(m.group(1))]
         elif re.fullmatch(r"[0-9a-f]{6,64}", q):
-            where.append("(g.guest_id LIKE :idp OR g.display_name LIKE :like ESCAPE '\\')")
-            args.update(idp=q + "%", like=_like(q))
+            where.append("(g.guest_id LIKE ? OR LOWER(g.display_name) LIKE LOWER(?) ESCAPE '\\')")
+            args += [q + "%", _like(q)]
         else:
-            where.append("g.display_name LIKE :like ESCAPE '\\'")
-            args["like"] = _like(q)
+            where.append("LOWER(g.display_name) LIKE LOWER(?) ESCAPE '\\'")
+            args.append(_like(q))
     order = "g.created_at DESC"
     conn = get_connection()
     try:
         if filt == "recent":
-            where.append("g.last_seen_at >= :since")
-            args["since"] = A.ago_iso(hours=24)
+            where.append("g.last_seen_at >= ?")
+            args.append(A.ago_iso(hours=24))
             order = "g.last_seen_at DESC"
         elif filt == "banned":
             where.append(_ACTIVE.format(kind="ban"))
+            args += [now, now]
         elif filt == "muted":
             where.append(_ACTIVE.format(kind="mute"))
+            args += [now, now]
         elif filt == "test":
             where.append("g.is_test = 1")
         elif filt == "reported":
@@ -55,8 +59,8 @@ def search(q: str = "", filt: str = "", page: int = 1, per_page: int = PER_PAGE)
             f"SELECT g.guest_id, g.display_name, g.player_number, g.created_at, g.last_seen_at, g.is_test, "
             f"g.deleted_at, g.avatar_key, {_ACTIVE.format(kind='ban')} AS banned, {_ACTIVE.format(kind='mute')} AS muted, "
             f"(SELECT COUNT(*) FROM player_matches pm WHERE pm.guest_id = g.guest_id) AS games "
-            f"FROM guests g WHERE {w} ORDER BY {order} LIMIT :lim OFFSET :off",
-            {**args, "lim": per_page, "off": max(0, page - 1) * per_page}).fetchall()
+            f"FROM guests g WHERE {w} ORDER BY {order} LIMIT ? OFFSET ?",
+            [now, now, now, now] + args + [per_page, max(0, page - 1) * per_page]).fetchall()
         return [dict(r) for r in rows], total
     finally:
         conn.close()
