@@ -33,3 +33,8 @@ def online_count() -> int:
     """Distinct players with at least one open connection."""
     with _lock:
         return len(_sockets)
+
+
+def online_ids() -> list[str]:
+    with _lock:
+        return list(_sockets)

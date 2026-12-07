@@ -2,4 +2,39 @@
 {% block title %}Dashboard{% endblock %}
 {% block body %}
 <h1>Dashboard</h1>
+<div class="adm-stats">
+  <div class="adm-stat"><b>{{ s.online }}</b><span>players online now</span></div>
+  <div class="adm-stat"><b>{{ s.live_total }}</b><span>games being played</span></div>
+  <div class="adm-stat"><b>{{ s.finished_today }}</b><span>games finished today</span></div>
+  <div class="adm-stat"><b>{{ s.finished_7d }}</b><span>finished in the last 7 days</span></div>
+  <div class="adm-stat"><b>{{ s.new_today }}</b><span>new players today</span></div>
+  {% if s.open_reports is defined %}<div class="adm-stat"><b><a href="{{ admin_url('admin.reports') or '#' }}">{{ s.open_reports }}</a></b><span>open reports</span></div>{% endif %}
+</div>
+<div class="adm-grid2">
+  <section class="adm-panel">
+    <h2>Games now, by mode</h2>
+    <table class="adm-table">
+      <thead><tr><th>Mode</th><th>Games</th></tr></thead>
+      <tbody>{% for k, label in mode_labels.items() %}<tr><td data-label="Mode">{{ label }}</td><td data-label="Games">{{ s.by_mode.get(k, 0) }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  <section class="adm-panel">
+    <h2>Daily active players</h2>
+    <table class="adm-table">
+      <thead><tr><th>Day (UTC)</th><th>Players</th><th></th></tr></thead>
+      <tbody>{% for day, n, pct in s.dau %}
+      <tr><td data-label="Day">{{ day }}</td><td data-label="Players">{{ n }}</td><td data-label=""><div class="adm-bar" style="width: {{ pct }}%"></div></td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </section>
+  <section class="adm-panel">
+    <h2>Server</h2>
+    <dl class="adm-dl">
+      <dt>Version</dt><dd>{{ s.version }}</dd>
+      <dt>Up for</dt><dd>{{ s.uptime }}</dd>
+      {% if s.maintenance is defined %}<dt>Maintenance</dt><dd><span class="adm-tag {{ 'bad' if s.maintenance.state == 'active' else ('warn' if s.maintenance.state == 'scheduled' else 'ok') }}">{{ s.maintenance.label }}</span></dd>{% endif %}
+    </dl>
+    <p class="adm-muted">Test accounts are left out of every number on this page.</p>
+  </section>
+</div>
 {% endblock %}

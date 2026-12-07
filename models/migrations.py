@@ -217,6 +217,26 @@ def _m0007_admin_core(cur) -> None:
     """)
 
 
+def _m0008_player_activity(cur) -> None:
+    """When players were last seen, which days they were active (no IPs, no
+    times of day), and test accounts (left out of numbers and leaderboards)."""
+    cols = {r[1] for r in cur.execute("PRAGMA table_info(guests)")} if _is_sqlite(cur) else None
+    if cols is not None and not cols:
+        cols = None                     # no guests table in this database (tests)
+    if cols is not None:
+        if "last_seen_at" not in cols:
+            cur.execute("ALTER TABLE guests ADD COLUMN last_seen_at TEXT")
+        if "is_test" not in cols:
+            cur.execute("ALTER TABLE guests ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0")
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS player_activity (
+            day      TEXT NOT NULL,              -- YYYY-MM-DD (UTC)
+            guest_id TEXT NOT NULL,
+            PRIMARY KEY (day, guest_id)
+        )
+    """)
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -225,6 +245,7 @@ MIGRATIONS = [
     ("0005_rules_banner", _m0005_rules_banner),
     ("0006_partner_left", _m0006_partner_left),
     ("0007_admin_core", _m0007_admin_core),
+    ("0008_player_activity", _m0008_player_activity),
 ]
 
 

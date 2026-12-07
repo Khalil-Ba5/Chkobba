@@ -245,6 +245,8 @@ def on_connect():
         _guest_to_sid[guest_id] = request.sid
         join_room(f"guest:{guest_id}")
         presence.connected(guest_id)
+        from services import activity
+        activity.seen(guest_id)
     logger.info("[socket] connect  sid=%.8s  guest=%s", request.sid, guest_id)
 
 

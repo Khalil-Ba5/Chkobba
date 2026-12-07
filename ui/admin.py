@@ -302,4 +302,6 @@ nav("admin.audit_log", "Audit log", "audit.view")
 @bp.route("/")
 @require("dashboard.view")
 def dashboard():
-    return render("admin/dashboard.html", stats=None)
+    from services import admin_stats
+    from services.admin_games import MODE_LABELS
+    return render("admin/dashboard.html", s=admin_stats.dashboard(STARTED_AT), mode_labels=MODE_LABELS)

@@ -465,6 +465,8 @@ def _identify_request():
     else:
         create = request.endpoint not in ("api_identity_migrate",) and _request_csrf_ok()
     if _ensure_guest_session(create=create):
+        from services import activity
+        activity.seen(g.guest_id)
         return None
     # No guest (a crawler, or a cookie-less script): the pages that need one
     # send it to the home page; the API answers 401.
@@ -1591,7 +1593,7 @@ class GameManager:
             blob["bot_replacement_seat"] = self.bot_replacement_seat
 
         # Preserve extra blob fields that game logic doesn't manage directly.
-        for _key in ("chat", "disconnect", "actions"):
+        for _key in ("chat", "disconnect", "actions", "source"):
             _val = (existing or {}).get(_key)
             if _val is not None:
                 blob[_key] = _val
@@ -3568,8 +3570,10 @@ def _create_mp_room(
     guest_id: str,
     display_name: str,
     target_score: int = 11,
+    source: str = "friends",
 ) -> dict:
-    """Create a multiplayer room blob with one player (the creator) and save it."""
+    """Create a multiplayer room blob with one player (the creator) and save it.
+    *source*: "friends" (an invite link), "matchmaking" or "lobby" (a public room)."""
     from datetime import datetime, timezone
 
     room_id = secrets.token_hex(12)
@@ -3579,6 +3583,7 @@ def _create_mp_room(
         "room_id": room_id,
         "mode": "1v1",
         "visibility": visibility,
+        "source": source,
         "created_by": guest_id,
         "target_score_mp": target_score,
         "status": "waiting",
@@ -4071,7 +4076,7 @@ def api_quickmatch():
             return jsonify({"matched": True, "room_id": room_id, "opponent": opponent["display_name"]})
 
     # No opponent — create a waiting room and queue ourselves.
-    blob = _create_mp_room("private", guest_id, display_name, target_score)
+    blob = _create_mp_room("private", guest_id, display_name, target_score, source="matchmaking")
     room_id = blob["room_id"]
     queue.enqueue(guest_id, display_name, room_id)
 
@@ -4128,7 +4133,7 @@ def api_create_public_room():
     if target_score not in MP_TARGET_SCORES:
         target_score = 11
 
-    blob    = _create_mp_room("public", guest_id, display_name, target_score)
+    blob    = _create_mp_room("public", guest_id, display_name, target_score, source="lobby")
     room_id = blob["room_id"]
 
     # Announce to all current lobby viewers.
