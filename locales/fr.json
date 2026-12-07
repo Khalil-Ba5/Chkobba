@@ -263,7 +263,7 @@
     "point_bermila_html": "<b>Bermila :</b> trois 7 ou plus. Si les 7 sont partagés 2–2, trois 6 ou plus",
     "point_chkobba_html": "<b>Chaque Chkobba :</b> vider la table (pas avec la dernière carte de la manche)",
     "taking_title": "Prendre des cartes",
-    "taking_body": "Prends une carte de même valeur. S’il n’y en a pas, prends des cartes dont la somme est égale. Si tu peux prendre, tu dois prendre.",
+    "taking_body": "Prends une carte de même valeur. S’il n’y en a pas, prends des cartes dont la somme est égale. Si la carte que tu joues peut prendre, elle doit prendre. Tu peux aussi jouer une carte qui ne prend rien.",
     "values_html": "A = 1 · 2–7 comme indiqué<br>Q = 8 · J = 9 · K = 10"
   },
   "leave": {

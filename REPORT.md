@@ -1751,14 +1751,14 @@ One commit per part:
 - **The rate limits are kept in memory.** A restart resets them, and they count per player id, not per IP address, so the privacy notes stay true. They are off in the tests (`CHKOBBA_RATE_LIMITS=0`) and always on when `RENDER` is set.
 - **One old test changed.** It checked that a banned player's move is refused in a running 1v1. The ban now ends that game, so the test checks that the room is gone and that later moves are still refused.
 
-## Rules tests: behavior to decide (nothing was changed)
+## Rules tests: your decisions
 
-`tests/test_rules_engine.py` (28 tests) passes on today's engine. These points look deliberate but are yours to confirm:
+`tests/test_rules_engine.py` passes on the engine as it is. You decided (branch `rules-decisions`):
 
-1. **Capture is forced per card, not per turn.** A card that can capture must capture, but a player holding a capturing card may still lay down a different card that captures nothing. Some house rules force a capture whenever any card in hand can make one.
-2. **Bermila when the sevens are not split 2–2.** If no side has 3 sevens, the engine goes straight to the sixes, assuming 2–2. That only matters in a round where nobody captured at all (sevens left on the table). A 2–1 split with a seven on the table is then decided by the sixes, not by the sevens.
-3. **No sweep when nobody captured.** If nobody captured all round, the cards left on the table belong to nobody.
-4. **Above the target.** If both sides pass the target in the same round, the higher score wins. A tie at or above the target plays another round, in 1v1 and in 2v2.
+1. **Capture is forced for the card played, not for the turn.** This is correct as implemented. The rules text (`guide.taking_body`, the only place that states the rule) now says it in en, fr and ar-TN: if the card you play can take, it must take, and you may also play a card that takes nothing.
+2. **Bermila: unchanged.** My concern was wrong: a round always has at least one capture, because a played card must take a table card of the same value, so all four sevens always end up with the players and a 2–1 split cannot happen. The reasoning is now a comment next to the Bermila code, and a test plays 300 random rounds (1v1 and 2v2) and checks that all 40 cards are always taken.
+3. **No sweep when nobody captured: unchanged.** For the same reason, that case never happens.
+4. **Above the target: unchanged.** The higher score wins, and a tie at or above the target plays another round.
 
 ## Checks run
 

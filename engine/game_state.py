@@ -385,7 +385,13 @@ def tunisian_barmila_points(cards0: List[Card], cards1: List[Card]) -> Tuple[int
     if p1_7 >= 3:
         return (0, 1)
 
-    # here it must be 2-2 on sevens, so check sixes
+    # Here it must be 2-2 on sevens, so check sixes.
+    # Why no 2-1 (or 1-1) split is possible: every round has at least one
+    # capture. A played card must take a table card of the same value, so two
+    # cards of the same value never stay on the table together, and 40 cards
+    # cannot all be laid down without a capture. The cards left at the end
+    # then go to the last capturer, so all four sevens (and all four sixes)
+    # always end up with the players: either one side has 3+, or it is 2-2.
     p0_6 = sum(1 for c in cards0 if c.rank == Rank.SIX)
     p1_6 = sum(1 for c in cards1 if c.rank == Rank.SIX)
 

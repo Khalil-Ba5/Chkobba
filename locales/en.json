@@ -261,7 +261,7 @@
     "point_bermila_html": "<b>Bermila:</b> three or more 7s. If the 7s are split 2–2, three or more 6s",
     "point_chkobba_html": "<b>Each Chkobba:</b> clearing the table (not with the last card of the round)",
     "taking_title": "Taking cards",
-    "taking_body": "Take a card of the same value. If there is none, take cards that add up to it. If you can take, you must.",
+    "taking_body": "Take a card of the same value. If there is none, take cards that add up to it. If the card you play can take, it must take. You may also play a card that takes nothing.",
     "values_html": "A = 1 · 2–7 as shown<br>Q = 8 · J = 9 · K = 10"
   },
   "leave": {
