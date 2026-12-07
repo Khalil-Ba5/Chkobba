@@ -57,8 +57,8 @@ class PrepareJsTests(unittest.TestCase):
         self.assertEqual(self.c.js("window.__n"), 1)
 
     def test_warm_up_leaves_nothing_behind(self):
-        time.sleep(0.2)
-        self.assertEqual(self.c.js("document.querySelectorAll('.fx-banner,.opp-reveal-card').length"), 0)
+        # Removed two animation frames after it is drawn (a busy machine may take a while).
+        self.assertEqual(self.wait("document.querySelectorAll('.fx-banner,.opp-reveal-card').length === 0 || null"), True)
 
 
 if __name__ == "__main__":
