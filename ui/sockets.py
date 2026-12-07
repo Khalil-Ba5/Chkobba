@@ -259,7 +259,7 @@ def _seat_to_sid(room_id: str, seat: int, blob: dict | None = None) -> str | Non
 
 
 @socketio.on("connect")
-def on_connect():
+def on_connect(_auth=None):                # Flask-SocketIO passes the auth data
     # The socket proves who it is with the same chk_id cookie as the pages;
     # the session copy is replaced with what the cookie says. No valid
     # cookie: the connection is refused (the page makes the guest first).
@@ -291,7 +291,7 @@ def on_clock_sync(_data=None):
 
 
 @socketio.on("disconnect")
-def on_disconnect():
+def on_disconnect(_reason=None):          # Flask-SocketIO 5.5 passes the reason
     sid     = request.sid
     guest_id = session.get("guest_id", "")
     if guest_id and _guest_to_sid.get(guest_id) == sid:

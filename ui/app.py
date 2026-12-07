@@ -128,6 +128,10 @@ from services.matchmaking import MatchmakingQueue, get_matchmaking_queue
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Error tracking (Sentry): on only when SENTRY_DSN is set; never sends personal data.
+from services import errors as _errors  # noqa: E402
+SENTRY_ON = _errors.init_backend()
+
 # Production keeps its data in Postgres (DATABASE_URL); refuse to start without it.
 from models import dbapi as _dbapi  # noqa: E402
 from ui import test_hooks as _test_hooks  # noqa: E402
@@ -295,6 +299,13 @@ socketio = SocketIO(
     ping_interval=5,
     ping_timeout=5,
 )
+
+
+@socketio.on_error_default
+def _socket_error(exc):
+    """An exception in a Socket.IO handler: logged, so it reaches the logs and,
+    when SENTRY_DSN is set, Sentry (through its logging integration)."""
+    logger.error("socket handler failed: %s", type(exc).__name__, exc_info=exc)
 
 # Game-state store — must be created after app so _get_manager() can reference
 # app.game_store.  The factory reads REDIS_URL; logs which backend is active.
@@ -780,6 +791,7 @@ def _inject_i18n():
         "LOCALES": i18n.LOCALES,
         "LOCALE_NAMES": i18n.LOCALE_NAMES,
         "i18n_version": i18n.version(),
+        "error_tracking": _errors.browser_config(),
     }
 
 

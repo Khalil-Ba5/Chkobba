@@ -1,3 +1,4 @@
+{% include 'partials/error_tracking.html' %}
 {# Page texts (i18next) — before any other script, so every script can call t(). #}
 <script src="{{ static_url('js/vendor/i18next.min.js') }}"></script>
 <script src="{{ url_for('i18n_bundle', lang=lang, v=i18n_version) }}"></script>
