@@ -77,6 +77,14 @@ class EntryPointTests(unittest.TestCase):
         self.assertIn("eventlet.monkey_patch()", ast.unparse(code[1]))
         self.assertIn("python serve.py", (ROOT / "render.yaml").read_text(encoding="utf-8"))
 
+    def test_render_runs_python_3_11(self):
+        """On Python 3.13 eventlet itself warns "RLock(s) were not greened" (checked in
+        Docker: a bare monkey_patch() does it); 3.11 is what the tests run on."""
+        version = (ROOT / ".python-version").read_text(encoding="utf-8").strip()
+        self.assertRegex(version, r"^3\.11\.\d+$")
+        self.assertIn(f"value: {version}", (ROOT / "render.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(sys.version_info[:2], (3, 11), "the tests run on the same Python")
+
     def test_serves_pages_without_the_rlock_warning(self):
         db = Path(tempfile.mkdtemp(prefix="chk-serve-")) / "dev.db"
         statuses, err = _serve({"CHKOBBA_DB_PATH": str(db)})
