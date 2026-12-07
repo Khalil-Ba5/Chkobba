@@ -238,7 +238,8 @@ def delete_account(guest_id: str, *, reason: str, admin: str, ip: str) -> bool:
 
     Kept: the random guest id (it identifies nobody once the rest is gone),
     the player's own results and totals (anonymous), sanctions and reports
-    about them (moderation records), and the audit log (append-only).
+    (moderation records; their chat lines and report texts are removed from
+    them), and the audit log (append-only).
     """
     conn = get_connection()
     try:
@@ -277,6 +278,8 @@ def delete_account(guest_id: str, *, reason: str, admin: str, ip: str) -> bool:
                 if p.get("guest_id") == guest_id:
                     p["display_name"] = DELETED_NAME
             conn.execute("UPDATE mp_matches SET players_json = ? WHERE id = ?", (json.dumps(players), row["id"]))
+        from services.reports import scrub_guest
+        scrub_guest(conn, guest_id, DELETED_NAME)
         A.audit(admin, "delete_account", target_type="player", target_id=guest_id, reason=reason,
                 old={"name": g["display_name"]}, new={"name": DELETED_NAME}, ip=ip, conn=conn)
         conn.commit()

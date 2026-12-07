@@ -3310,6 +3310,22 @@ def _emit_friend_event(guest_id: str, event: str, payload: dict) -> None:
     emit_to_guest(guest_id, event, payload)
 
 
+@app.route("/api/reports", methods=["POST"])
+def api_report_player():
+    """A player reports another player (services/reports.py has the rules)."""
+    _ensure_guest_session()
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    from services import reports
+    try:
+        reports.create(session.get("guest_id", ""), str(data.get("guest_id") or ""), str(data.get("reason") or ""),
+                       str(data.get("text") or ""), str(data.get("room_id") or "") or None)
+    except reports.ReportError as e:
+        return jsonify({"error": e.code}), 429 if e.code == "report_rate_limited" else 400
+    return jsonify({"ok": True})
+
+
 @app.route("/api/friends/add", methods=["POST"])
 def api_friends_add():
     """Send a friend request (other player must accept)."""

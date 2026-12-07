@@ -114,3 +114,5 @@ body.adm {
 .adm-dialog-box { background: var(--color-surface-solid); border: 1px solid var(--color-border-gold); border-radius: var(--radius-lg); padding: var(--space-5); max-width: 440px; width: 100%; box-shadow: var(--shadow-3); }
 .adm-dialog-box .adm-row { justify-content: flex-end; margin-top: var(--space-4); }
 .adm-avatar { border-radius: 50%; object-fit: cover; background: var(--color-surface); }
+.adm-hl { background: rgba(240, 165, 74, .12); border-inline-start: 3px solid var(--color-warning); padding-inline-start: var(--space-2); }
+.adm-tabs { margin-bottom: var(--space-3); }

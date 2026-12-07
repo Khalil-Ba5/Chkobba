@@ -61,7 +61,11 @@
     "seat_taken": "Cette place est déjà prise.",
     "seats_empty": "Remplis d’abord les quatre places : invite des amis ou ajoute des bots.",
     "banned": "Ton compte est suspendu : tu ne peux pas jouer en ligne, rejoindre une table ni discuter pour le moment.",
-    "muted": "Ton chat est coupé. Les réactions rapides marchent toujours."
+    "muted": "Ton chat est coupé. Les réactions rapides marchent toujours.",
+    "report_invalid": "Choisis une raison (et garde le texte sous 300 caractères).",
+    "report_self": "Tu ne peux pas te signaler toi-même.",
+    "report_rate_limited": "Tu as envoyé beaucoup de signalements. Réessaie dans une heure.",
+    "report_already_open": "Tu as déjà signalé ce joueur. Un modérateur va regarder."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -139,7 +143,8 @@
     "create": "Créer",
     "sending": "Envoi…",
     "us": "Nous",
-    "done": "OK"
+    "done": "OK",
+    "ok": "OK"
   },
   "capture": {
     "choose": "Choisis quoi prendre",
@@ -729,5 +734,24 @@
     "game_forfeit_you": "Elle compte comme une défaite par forfait pour toi.",
     "game_forfeit_won": "{{name}} a déclaré forfait : elle compte comme une victoire pour ton camp.",
     "back_home": "Retour à l’accueil"
+  },
+  "report": {
+    "button": "Signaler ce joueur",
+    "title": "Signaler un joueur",
+    "title_name": "Signaler {{name}}",
+    "why": "Que s’est-il passé ?",
+    "details": "Détails (facultatif)",
+    "details_hint": "300 caractères au plus",
+    "send": "Envoyer le signalement",
+    "pick_reason": "Choisis une raison.",
+    "thanks": "Merci, on va regarder.",
+    "thanks_body": "Un modérateur va examiner ce signalement. L’autre joueur ne saura pas qui l’a signalé.",
+    "reason": {
+      "offensive_name": "Nom offensant",
+      "abusive_chat": "Chat insultant",
+      "cheating": "Triche",
+      "leaving": "Quitte les parties exprès",
+      "other": "Autre chose"
+    }
   }
 }

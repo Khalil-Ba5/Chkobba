@@ -1,0 +1,68 @@
+{% extends "admin/base.html" %}
+{% block title %}Report #{{ r.id }}{% endblock %}
+{% block body %}
+<p><a href="{{ url_for('admin.reports') }}">← Reports</a></p>
+<div class="adm-row">
+  <h1>Report #{{ r.id }}</h1>
+  <span class="adm-tag {{ 'warn' if r.status == 'open' else ('ok' if r.status == 'resolved' else '') }}">{{ r.status }}</span>
+</div>
+<div class="adm-grid2">
+  <section class="adm-panel">
+    <h2>Report</h2>
+    <dl class="adm-dl">
+      <dt>Reported</dt><dd><a href="{{ url_for('admin.player', guest_id=r.reported_id) }}">{{ r.reported_name or '?' }}</a>
+        {% if active.ban %}<span class="adm-tag bad">banned</span>{% endif %}{% if active.mute %}<span class="adm-tag warn">muted</span>{% endif %}
+        {% if r.others_open %}<span class="adm-tag warn">{{ r.others_open }} other open</span>{% endif %}</dd>
+      <dt>By</dt><dd><a href="{{ url_for('admin.player', guest_id=r.reporter_id) }}">{{ r.reporter_name or '?' }}</a></dd>
+      <dt>Reason</dt><dd>{{ r.reason|replace('_', ' ') }}</dd>
+      <dt>Text</dt><dd>{{ r.text or '–' }}</dd>
+      <dt>When</dt><dd>{{ r.created_at[:16]|replace('T', ' ') }}</dd>
+      <dt>Game</dt><dd>{% if r.game_id %}{% set link = admin_url('admin.game', room_id=r.game_id) %}<a href="{{ link }}">{{ r.game_id[:8] }}</a>{% else %}–{% endif %}</dd>
+      {% if r.status != 'open' %}
+      <dt>Closed</dt><dd>{{ (r.resolved_at or '')[:16]|replace('T', ' ') }} by {{ r.resolved_by }}</dd>
+      <dt>Action</dt><dd>{{ (r.action or '')|replace('_', ' ') }}</dd>
+      <dt>Note</dt><dd>{{ r.resolution }}</dd>
+      {% endif %}
+    </dl>
+  </section>
+  <section class="adm-panel">
+    <h2>Evidence</h2>
+    {% if r.evidence %}
+      <p>Name when reported: <strong>{{ r.evidence.reported_name }}</strong></p>
+      {% if r.evidence.chat is defined %}
+        {% for c in r.evidence.chat %}
+        <p class="{{ 'adm-hl' if c.guest_id == r.reported_id }}"><span class="adm-muted">{{ c.ts[11:16] }}</span> <strong>{{ c.name }}</strong>: {{ c.message }}</p>
+        {% else %}<p class="adm-muted">No chat in that game.</p>{% endfor %}
+      {% else %}<p class="adm-muted">Not made from a game: no chat attached.</p>{% endif %}
+      <p class="adm-muted">Evidence is deleted on {{ (r.evidence_until or '')[:10] }} (90 days).</p>
+    {% else %}<p class="adm-muted">The evidence was deleted after 90 days.</p>{% endif %}
+  </section>
+</div>
+
+{% if r.status == 'open' and admin_can('reports.resolve') %}
+<section class="adm-panel">
+  <h2>Resolve</h2>
+  <form method="post" action="{{ url_for('admin.report_resolve', report_id=r.id) }}" class="adm-form" data-confirm="Apply this and close the report?">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <label for="act">Action on {{ r.reported_name or 'the player' }}</label>
+    <select name="action" id="act">
+      <option value="dismiss">Dismiss (nothing wrong)</option>
+      <option value="none">Resolve, no action</option>
+      {% if admin_can('players.rename') %}<option value="reset_name">Reset name</option>{% endif %}
+      {% if admin_can('players.mute') %}<option value="mute">Mute chat</option>{% endif %}
+      {% if admin_can('players.ban') %}<option value="ban">Ban</option>{% endif %}
+    </select>
+    <label for="cat">For mute / ban: category shown to the player</label>
+    <select name="category" id="cat">{% for c in categories %}<option value="{{ c }}" {{ 'selected' if c == r.reason }}>{{ c|replace('_', ' ') }}</option>{% endfor %}</select>
+    <label for="dur">For mute / ban: how long</label>
+    <select name="duration" id="dur">
+      {% for k in durations %}<option value="{{ k }}" {{ 'selected' if k == '7d' }}>{{ k|replace('d', ' days')|replace('1 days', '1 day') }}</option>{% endfor %}
+      <option value="permanent">Permanent</option>
+    </select>
+    <label for="note">Resolution note (also the reason in the audit log)</label>
+    <textarea id="note" name="reason" required minlength="3" maxlength="300"></textarea>
+    <button class="adm-btn primary">Close the report</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

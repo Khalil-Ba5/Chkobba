@@ -522,3 +522,80 @@ def match(match_key: str):
     if not m:
         return redirect(url_for("admin.games", msg="not_found"))
     return render("admin/match.html", m=m)
+
+
+# ── Reports ──────────────────────────────────────────────────────────────────
+
+@bp.route("/reports")
+@require("reports.view")
+def reports():
+    from services import reports as R
+    page = page_arg()
+    status = "closed" if request.args.get("status") == "closed" else "open"
+    rows, total = R.queue(status, page)
+    return render("admin/reports.html", rows=rows, status=status, pg=pager(page, total, R.PER_PAGE))
+
+
+nav("admin.reports", "Reports", "reports.view")
+
+
+@bp.route("/reports/<int:report_id>")
+@require("reports.view")
+def report(report_id: int):
+    from services import reports as R
+    from services.moderation import CATEGORIES, active
+    r = R.get(report_id)
+    if not r:
+        return redirect(url_for("admin.reports", msg="not_found"))
+    return render("admin/report.html", r=r, active=active(r["reported_id"]), categories=CATEGORIES,
+                  durations=DURATIONS)
+
+
+# action -> the permission it needs on top of reports.resolve
+_REPORT_ACTIONS = {"dismiss": None, "none": None, "reset_name": "players.rename",
+                   "mute": "players.mute", "ban": "players.ban"}
+
+
+@bp.route("/reports/<int:report_id>/resolve", methods=["POST"])
+@require("reports.resolve")
+def report_resolve(report_id: int):
+    """Close a report with a note, after one quick action on the reported player.
+    The note is the reason written to the audit log for both."""
+    from services import moderation
+    from services import reports as R
+    back = redirect(url_for("admin.report", report_id=report_id, msg="bad_input"))
+    action = request.form.get("action", "")
+    if action not in _REPORT_ACTIONS:
+        return back
+    perm = _REPORT_ACTIONS[action]
+    if perm and not auth.can(g.admin["role"], perm):
+        audit("denied", detail={"perm": perm, "path": request.path})
+        return "Forbidden", 403
+    note = reason_from(request.form)
+    if not note:
+        return redirect(url_for("admin.report", report_id=report_id, msg="need_reason"))
+    r = R.get(report_id)
+    if not r:
+        return redirect(url_for("admin.reports", msg="not_found"))
+    if r["status"] != "open":
+        return redirect(url_for("admin.report", report_id=report_id, msg="gone"))
+    gid, who, ip = r["reported_id"], g.admin["username"], client_ip()
+    if action in ("mute", "ban"):
+        category = request.form.get("category") or r["reason"]
+        try:
+            s = moderation.sanction(gid, action, category=category, reason=note, ends_at=_end_from(request.form),
+                                    admin=who, ip=ip)
+        except ValueError:
+            return back
+        _tell_player(gid, "sanction", moderation.public(s))
+    elif action == "reset_name":
+        new = moderation.reset_name(gid, reason=note, admin=who, ip=ip)
+        if new:
+            from services.avatars import DEFAULT_PLAYER_AVATAR_KEY
+            from ui.app import _sync_guest_profile_to_rooms
+            try:
+                _sync_guest_profile_to_rooms(gid, new, DEFAULT_PLAYER_AVATAR_KEY)
+            except Exception:
+                logger.exception("[admin] rooms not updated after a name reset")
+    R.close(report_id, action=action, note=note, admin=who, ip=ip)
+    return redirect(url_for("admin.reports", msg="dismissed" if action == "dismiss" else "resolved"))

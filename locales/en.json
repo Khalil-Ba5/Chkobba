@@ -61,7 +61,11 @@
     "seat_taken": "That seat is already taken.",
     "seats_empty": "Fill the four seats first: invite friends or add bots.",
     "banned": "Your account is suspended: you can't play online, join rooms or chat right now.",
-    "muted": "Your chat is muted. Quick reactions still work."
+    "muted": "Your chat is muted. Quick reactions still work.",
+    "report_invalid": "Choose a reason (and keep the text under 300 characters).",
+    "report_self": "You can't report yourself.",
+    "report_rate_limited": "You've sent a lot of reports. Try again in an hour.",
+    "report_already_open": "You already reported this player. A moderator will look at it."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -138,7 +142,8 @@
     "create": "Create",
     "sending": "Sending…",
     "us": "Us",
-    "done": "Done"
+    "done": "Done",
+    "ok": "OK"
   },
   "capture": {
     "choose": "Choose what to capture",
@@ -719,5 +724,24 @@
     "game_forfeit_you": "It counts as a loss by forfeit for you.",
     "game_forfeit_won": "{{name}} forfeited: it counts as a win for your side.",
     "back_home": "Back to the home page"
+  },
+  "report": {
+    "button": "Report this player",
+    "title": "Report a player",
+    "title_name": "Report {{name}}",
+    "why": "What happened?",
+    "details": "Details (optional)",
+    "details_hint": "Up to 300 characters",
+    "send": "Send report",
+    "pick_reason": "Choose a reason.",
+    "thanks": "Thanks, we'll look at it.",
+    "thanks_body": "A moderator will check this report. The other player is not told who reported them.",
+    "reason": {
+      "offensive_name": "Offensive name",
+      "abusive_chat": "Abusive chat",
+      "cheating": "Cheating",
+      "leaving": "Leaving games on purpose",
+      "other": "Something else"
+    }
   }
 }

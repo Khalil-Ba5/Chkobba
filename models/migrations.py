@@ -274,6 +274,33 @@ def _m0009_moderation(cur) -> None:
     _add_column(cur, "guests", "deleted_at", "TEXT")
 
 
+def _m0010_reports(cur) -> None:
+    """Reports by players about players. ``evidence`` (the reported name and
+    the game's last chat lines, JSON) is emptied 90 days after the report."""
+    cur.execute(f"""
+        CREATE TABLE IF NOT EXISTS reports (
+            id              {_id_column(cur)},
+            reporter_id     TEXT NOT NULL,
+            reported_id     TEXT NOT NULL,
+            reason          TEXT NOT NULL CHECK (reason IN
+                                ('offensive_name', 'abusive_chat', 'cheating', 'leaving', 'other')),
+            text            TEXT,
+            game_id         TEXT,
+            evidence        TEXT,
+            evidence_until  TEXT,
+            status          TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved', 'dismissed')),
+            created_at      TEXT NOT NULL,
+            resolved_at     TEXT,
+            resolved_by     TEXT,
+            resolution      TEXT,
+            action          TEXT
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status, id)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_reports_reported ON reports(reported_id, status)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_reports_reporter ON reports(reporter_id, created_at)")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -284,6 +311,7 @@ MIGRATIONS = [
     ("0007_admin_core", _m0007_admin_core),
     ("0008_player_activity", _m0008_player_activity),
     ("0009_moderation", _m0009_moderation),
+    ("0010_reports", _m0010_reports),
 ]
 
 

@@ -1,0 +1,70 @@
+{# Report a player: window.ChkReport.open({guest_id, name, room_id}). Rules on the server (services/reports.py). #}
+<div id="report-dialog" class="player-profile-backdrop report-dialog" role="dialog" aria-modal="true" aria-labelledby="report-title" hidden>
+  <form class="player-profile-box report-box" id="report-form" novalidate>
+    <button type="button" class="player-profile-close" id="report-close" aria-label="{{ _('common.close') }}">&times;</button>
+    <h2 id="report-title" class="player-profile-name">{{ _('report.title') }}</h2>
+    <fieldset class="report-reasons">
+      <legend>{{ _('report.why') }}</legend>
+      {% for r in ('offensive_name', 'abusive_chat', 'cheating', 'leaving', 'other') %}
+      <label class="report-reason"><input type="radio" name="reason" value="{{ r }}"{{ ' required' if loop.first }}> <span>{{ _('report.reason.' ~ r) }}</span></label>
+      {% endfor %}
+    </fieldset>
+    <label class="report-text-label" for="report-text">{{ _('report.details') }}</label>
+    <textarea id="report-text" name="text" maxlength="300" rows="3" placeholder="{{ _('report.details_hint') }}"></textarea>
+    <p class="report-count" id="report-count" aria-live="polite">0 / 300</p>
+    <p class="player-profile-error" id="report-error" role="alert" hidden></p>
+    <div class="player-profile-actions">
+      <button type="submit" class="btn-deal" id="report-send">{{ _('report.send') }}</button>
+      <button type="button" class="btn-deal btn-secondary" id="report-cancel">{{ _('common.cancel') }}</button>
+    </div>
+  </form>
+  <div class="player-profile-box report-box" id="report-done" hidden>
+    <h2 class="player-profile-name">{{ _('report.thanks') }}</h2>
+    <p>{{ _('report.thanks_body') }}</p>
+    <div class="player-profile-actions"><button type="button" class="btn-deal" id="report-ok">{{ _('common.ok') }}</button></div>
+  </div>
+</div>
+<script>
+(function(){
+  var box = document.getElementById('report-dialog');
+  if (!box) return;
+  var form = document.getElementById('report-form'), done = document.getElementById('report-done');
+  var text = document.getElementById('report-text'), count = document.getElementById('report-count');
+  var err = document.getElementById('report-error'), send = document.getElementById('report-send');
+  var title = document.getElementById('report-title');
+  var target = null, opener = null;
+  function csrf(){ var m = document.querySelector('meta[name="csrf-token"]'); return m ? m.getAttribute('content') : ''; }
+  function close(){ box.hidden = true; target = null; if (opener && opener.focus) opener.focus(); }
+  function open(t){
+    if (!t || !t.guest_id) return;
+    target = t; opener = document.activeElement;
+    form.reset(); count.textContent = '0 / 300'; err.hidden = true; send.disabled = false;
+    title.textContent = t.name ? ChkI18n.t('report.title_name', { name: t.name }) : ChkI18n.t('report.title');
+    form.hidden = false; done.hidden = true; box.hidden = false;
+    var first = form.querySelector('input[name="reason"]'); if (first) first.focus();
+  }
+  text.addEventListener('input', function(){ count.textContent = text.value.length + ' / 300'; });
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var reason = form.querySelector('input[name="reason"]:checked');
+    if (!reason) { err.textContent = ChkI18n.t('report.pick_reason'); err.hidden = false; return; }
+    send.disabled = true;
+    fetch('/api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ _csrf_token: csrf(), guest_id: target.guest_id, reason: reason.value,
+                             text: text.value.slice(0, 300), room_id: target.room_id || '' }) })
+      .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); })
+      .then(function(res){
+        if (!res.ok) { err.textContent = ChkI18n.err(res.d.error || 'request_failed'); err.hidden = false; send.disabled = false; return; }
+        form.hidden = true; done.hidden = false;
+        document.getElementById('report-ok').focus();
+      })
+      .catch(function(){ err.textContent = ChkI18n.err('network'); err.hidden = false; send.disabled = false; });
+  });
+  document.getElementById('report-close').addEventListener('click', close);
+  document.getElementById('report-cancel').addEventListener('click', close);
+  document.getElementById('report-ok').addEventListener('click', close);
+  box.addEventListener('click', function(e){ if (e.target === box) close(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !box.hidden) close(); });
+  window.ChkReport = { open: open };
+})();
+</script>

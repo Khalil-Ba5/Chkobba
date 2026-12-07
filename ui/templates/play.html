@@ -3546,6 +3546,7 @@ document.addEventListener('DOMContentLoaded', function(){
 
 {% if game_mode|default('') == '1v1' %}
 {% include 'partials/player_profile_modal.html' %}
+{% include 'partials/report_dialog.html' %}
 {% endif %}
 {% include 'partials/friends_hub_modal.html' %}
 {% if guest_id %}{% include 'partials/friend_social.html' %}{% endif %}

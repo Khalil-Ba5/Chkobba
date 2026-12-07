@@ -18,13 +18,6 @@ def _like(q: str) -> str:
     return "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
-def _has_reports(conn) -> bool:
-    import sqlite3
-    if not isinstance(conn, sqlite3.Connection):
-        return True
-    return bool(conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'reports'").fetchone())
-
-
 def search(q: str = "", filt: str = "", page: int = 1, per_page: int = PER_PAGE) -> tuple[list[dict], int]:
     """By display name (part of it), by "#1234" (every player with that name or
     that number), or by internal id (or its start); then an optional filter."""
@@ -55,8 +48,6 @@ def search(q: str = "", filt: str = "", page: int = 1, per_page: int = PER_PAGE)
         elif filt == "test":
             where.append("g.is_test = 1")
         elif filt == "reported":
-            if not _has_reports(conn):
-                return [], 0
             where.append("EXISTS (SELECT 1 FROM reports r WHERE r.reported_id = g.guest_id AND r.status = 'open')")
         w = " AND ".join(where)
         total = conn.execute(f"SELECT COUNT(*) FROM guests g WHERE {w}", args).fetchone()[0]
@@ -101,14 +92,12 @@ def profile(guest_id: str) -> dict | None:
             return None
         g = dict(g)
         friends = conn.execute("SELECT COUNT(*) FROM guest_friends WHERE guest_id = ?", (guest_id,)).fetchone()[0]
-        reports_against = reports_by = []
-        if _has_reports(conn):
-            reports_against = [dict(r) for r in conn.execute(
-                "SELECT id, reporter_id, reason, status, created_at FROM reports WHERE reported_id = ? "
-                "ORDER BY id DESC LIMIT 50", (guest_id,))]
-            reports_by = [dict(r) for r in conn.execute(
-                "SELECT id, reported_id, reason, status, created_at FROM reports WHERE reporter_id = ? "
-                "ORDER BY id DESC LIMIT 50", (guest_id,))]
+        reports_against = [dict(r) for r in conn.execute(
+            "SELECT id, reporter_id, reason, status, created_at FROM reports WHERE reported_id = ? "
+            "ORDER BY id DESC LIMIT 50", (guest_id,))]
+        reports_by = [dict(r) for r in conn.execute(
+            "SELECT id, reported_id, reason, status, created_at FROM reports WHERE reporter_id = ? "
+            "ORDER BY id DESC LIMIT 50", (guest_id,))]
     finally:
         conn.close()
     path = player_avatar_static_path(g.get("avatar_key"))
