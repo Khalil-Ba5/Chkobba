@@ -1806,3 +1806,66 @@ After the switch to `python serve.py`, Render still printed "1 RLock(s) were not
 
 The fix is to pin Python 3.11.11, the version used in development and the tests: `.python-version` (read by Render) replaces `runtime.txt`, and `render.yaml` sets `PYTHON_VERSION`. A test keeps these in step.
 
+
+# UX polish (branch `ux-polish`)
+
+One commit per part: terminology, home, waiting screens, lobby, game table,
+profile. Screenshots: `screenshots/ux/` (home 8, waiting 4, lobby 4 + the
+create dialog, game table 4 + the phone drawer, profile 4).
+
+## What changed
+
+- **Words:** "table", never "room"; "Vs bots" for every game against bots.
+- **Home:** footer on public pages (legal pages are placeholders); new players
+  see 3 first goals instead of empty stats until 3 finished games; the online
+  pill sits inside the Play online card; cards of equal height.
+- **Waiting screens:** Find a game, friends table, public table each have their
+  own screen; a timer from the server's clock; a bot offer after 20 s.
+- **Lobby:** one list of 1v1 and 2v2 tables, your own table marked, a create
+  dialog, an empty state; abandoned tables close by themselves.
+- **Game table:** each deck-cut choice explained in one line, the instruction
+  inside the popup; one bigger score above the table; "How to score" open for
+  the first 3 finished games, then behind its Rules button; side panels in
+  three columns on wide screens and as drawers on narrow ones; 6 and 9 underlined.
+- **Profile:** one summary with an All / Online / Vs bots toggle, Chkobba
+  stats, the level line ("150 / 225 XP to Level 4"), history with Today /
+  Yesterday and clear tags (cards on phones), settings, "Save my progress"
+  (coming soon) and "Delete my account".
+
+## Decisions
+
+- **Abandoned:** a bot game left with both scores still 0 (no round finished:
+  every round gives at least one point). It stays in the history and counts
+  nowhere (totals, win rate, streaks, levels, goals, the name popup). Online
+  forfeits stay losses. Migration 0015 marks old records and rebuilds the bot
+  totals of those players from their games; no row is removed.
+- **Free text chat only at friends tables** (checked on the server); public
+  and random tables get quick phrases.
+- **Ghost tables:** a waiting 1v1 table closes 15 s after its host left the
+  page, and any waiting table after 10 minutes.
+- **Settings:** sound and volume stay saved in the browser, as before; the
+  language and the "How to score" choice are saved on the server.
+- **Delete my account** reuses the admin erasure; its audit line says `self`
+  and stores no IP. The word DELETE is the same in every language.
+- Chkobba stats count games from this version on (older games did not store them).
+
+## Not done
+
+- "Save my progress" is only a placeholder.
+- The home page's "Recent games" still shows plain dates (relative dates are
+  on the profile).
+
+## Checks run
+
+Tests: SQLite 386 passed, 1 skipped; Postgres 387 passed. Lint (ruff E9,F)
+clean. Translations OK (666 keys, en / fr / ar-TN).
+
+## Please check
+
+1. The two deck-cut lines match how you explain the cut to players.
+2. The new Derja texts on the profile ("متروك", "فسّخ الكونت متاعي", the settings).
+3. After deploying, players who left bot games at 0–0 will see fewer losses
+   (migration 0015): expected, but worth knowing before someone asks.
+4. "Delete my account" on a test account, then that its name shows as
+   "Deleted player" in an opponent's history.
+5. The game drawers ("This match", "Rules") on a real phone.
