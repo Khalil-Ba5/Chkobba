@@ -307,11 +307,16 @@ def on_disconnect():
 
 def _mark_disconnected(room_id: str, sid: str, seat: int) -> None:
     """Clear this socket's presence; in a live 1v1, start the reconnect window."""
+    _start_away(room_id, seat, lambda p: p.get("sid") == sid)
+
+
+def _start_away(room_id: str, seat: int, match) -> None:
+    """The player *match* picks is gone: in a live 1v1, start the reconnect window."""
     with app.game_store.room_lock(room_id):
         blob = app.game_store.get(room_id)
         if not blob:
             return
-        player = next((p for p in blob.get("players", []) if p.get("sid") == sid), None)
+        player = next((p for p in blob.get("players", []) if match(p)), None)
         if player is None:
             return
         player["connected"] = False
@@ -538,6 +543,19 @@ def _new_room_id() -> str:
 # ---------------------------------------------------------------------------
 
 
+def _resume_if_restored(room_id: str, blob: dict, my_seat: int) -> list[int]:
+    """First player back after a server restart: clocks move on by the downtime
+    (services/game_restore.py). Returns the human seats still away."""
+    from services import game_restore
+    if not game_restore.is_restored(blob):
+        return []
+    away = game_restore.resume_1v1(blob, time.time(), my_seat)
+    # Pages drop events numbered below the last one they saw: start above it.
+    _room_seqs[room_id] = max(_room_seqs.get(room_id, 0), int(time.time() * 1000))
+    logger.info("[restore] room %.8s resumed  seat=%s  away=%s", room_id, my_seat, away)
+    return away
+
+
 @socketio.on("game_join")
 def on_game_join(data: dict):
     data = data if isinstance(data, dict) else {}
@@ -597,7 +615,12 @@ def on_game_join(data: dict):
                     p["connected"] = True
                     p["sid"] = request.sid
                     break
+            away = _resume_if_restored(room_id, latest_blob, my_seat)
             app.game_store.set(room_id, latest_blob)
+        for seat in away:
+            _start_away(room_id, seat, lambda p, s=seat: p.get("seat") == s and not p.get("connected"))
+        if latest_blob.get("round_wait"):
+            ensure_round_wait(room_id)
         if old_sid and old_sid != request.sid:
             # Same player, another tab: this one takes over and the old one
             # stops receiving the game (its page offers "Play here").
@@ -713,6 +736,7 @@ def on_game_join(data: dict):
                 p["connected"] = True
                 p["sid"] = request.sid
                 break
+        _resume_if_restored(room_id, blob, my_seat)
         app.game_store.set(room_id, blob)
 
     if blob.get("status") == "waiting" and blob.get("mode") == "solo":

@@ -1088,12 +1088,21 @@ def on_t_join(data):
             return
         s = blob["seats"][seat]
         old_sid = s.get("sid")
+        from services import game_restore
+        if game_restore.is_restored(blob):
+            # First one back after a server restart: clocks move on by the downtime.
+            away = game_restore.resume_2v2(blob, now, seat, DISCONNECT_NOTICE_AFTER)
+            logger.info("[restore] 2v2 room %.8s resumed  seat=%s  away=%s", room_id, seat, away)
         was_announced = bool(s.get("disc_announced"))
         s.update(connected=True, sid=request.sid)
         s.pop("disc_at", None)
         s.pop("disc_announced", None)
         clock = blob.get("clock")
-        if was_announced and clock and clock["seat"] == seat:
+        if clock and clock["seat"] == seat and "held" in clock:
+            # Back after a server restart: the time the turn had left.
+            clock["deadline"] = max(now, clock.get("ready_at") or now) + clock.pop("held")
+            clock["key"] = secrets.token_hex(4)
+        elif was_announced and clock and clock["seat"] == seat:
             clock["deadline"] = now + TURN_SECONDS      # a fresh clock after a reconnect
             clock["key"] = secrets.token_hex(4)
         _sid_room[request.sid] = room_id

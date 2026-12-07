@@ -344,6 +344,20 @@ def _m0012_postgres_audit_guard(cur) -> None:
     """)
 
 
+def _m0013_game_rooms(cur) -> None:
+    """Running games, saved after every change so they survive a server restart
+    (services/game_store.py, PersistentGameStore). One JSON blob per room."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS game_rooms (
+            room_id     TEXT PRIMARY KEY,
+            blob        TEXT NOT NULL,
+            saved_at    DOUBLE PRECISION NOT NULL,
+            expires_at  DOUBLE PRECISION NOT NULL
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_game_rooms_expires ON game_rooms(expires_at)")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -357,6 +371,7 @@ MIGRATIONS = [
     ("0010_reports", _m0010_reports),
     ("0011_announcements", _m0011_announcements),
     ("0012_postgres_audit_guard", _m0012_postgres_audit_guard),
+    ("0013_game_rooms", _m0013_game_rooms),
 ]
 
 

@@ -302,6 +302,8 @@ socketio = SocketIO(
 # Game-state store — must be created after app so _get_manager() can reference
 # app.game_store.  The factory reads REDIS_URL; logs which backend is active.
 app.game_store = get_game_store()
+if hasattr(app.game_store, "restore"):
+    app.game_store.restore()      # running games saved before a restart (services/game_restore.py)
 app.matchmaking_queue = get_matchmaking_queue()
 
 # Pending direct play invites between friends: invite_id → metadata.
@@ -1644,7 +1646,7 @@ class GameManager:
             blob["bot_replacement_seat"] = self.bot_replacement_seat
 
         # Preserve extra blob fields that game logic doesn't manage directly.
-        for _key in ("chat", "disconnect", "actions", "source"):
+        for _key in ("chat", "disconnect", "actions", "source", "turn_held", "_restored"):
             _val = (existing or {}).get(_key)
             if _val is not None:
                 blob[_key] = _val
@@ -1652,6 +1654,7 @@ class GameManager:
         turn = self._turn_record(existing)
         if turn:
             blob["turn"] = turn
+            blob.pop("turn_held", None)     # used (or out of date) once a clock runs
         round_wait = self._round_wait_record(existing)
         if round_wait:
             blob["round_wait"] = round_wait
@@ -1685,6 +1688,10 @@ class GameManager:
         old = (existing or {}).get("turn")
         if old and old.get("key") == key:
             return old
+        held = (existing or {}).get("turn_held")
+        if held and held.get("key") == key:
+            # The time this turn had left when the server restarted (services/game_restore.py).
+            return {"key": key, "seat": seat, "deadline": time() + float(held.get("remaining") or 0)}
         return {"key": key, "seat": seat,
                 "deadline": time() + self._celebration_pause() + TURN_SECONDS + TURN_GRACE_SECONDS}
 

@@ -15,6 +15,12 @@ The code talks to both databases through `models/dbapi.py`. The Postgres
 driver is `pg8000`, which is pure Python, so it works with eventlet
 without blocking the other players.
 
+Running games are saved too, in the `game_rooms` table, after every
+change, and loaded again when the app starts: a deploy or a crash no longer
+ends the games in progress (`services/game_store.py`,
+`services/game_restore.py`). A finished or expired room's row is deleted.
+`CHKOBBA_PERSIST_GAMES=0` turns this off (games then live in memory only).
+
 ## Connect a Neon database on Render (6 steps)
 
 1. Sign in at https://neon.tech and create a project. Under **Region**,
