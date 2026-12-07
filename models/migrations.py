@@ -301,6 +301,26 @@ def _m0010_reports(cur) -> None:
     cur.execute("CREATE INDEX IF NOT EXISTS idx_reports_reporter ON reports(reporter_id, created_at)")
 
 
+def _m0011_announcements(cur) -> None:
+    """Banners for every player (text per language), shown between starts_at and ends_at."""
+    cur.execute(f"""
+        CREATE TABLE IF NOT EXISTS announcements (
+            id          {_id_column(cur)},
+            text_en     TEXT NOT NULL,
+            text_fr     TEXT NOT NULL,
+            text_ar     TEXT NOT NULL,
+            kind        TEXT NOT NULL CHECK (kind IN ('info', 'warning')),
+            starts_at   TEXT NOT NULL,
+            ends_at     TEXT,                       -- NULL: until ended by an admin
+            created_by  TEXT NOT NULL,
+            created_at  TEXT NOT NULL,
+            ended_at    TEXT,
+            ended_by    TEXT
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_announcements_live ON announcements(ended_at, starts_at)")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -312,6 +332,7 @@ MIGRATIONS = [
     ("0008_player_activity", _m0008_player_activity),
     ("0009_moderation", _m0009_moderation),
     ("0010_reports", _m0010_reports),
+    ("0011_announcements", _m0011_announcements),
 ]
 
 

@@ -485,8 +485,20 @@ _BAN_BLOCKED_ENDPOINTS = frozenset({
 })
 
 
+# Maintenance (services/notices.py): nothing new starts; running games go on.
+_MAINTENANCE_BLOCKED_ENDPOINTS = _BAN_BLOCKED_ENDPOINTS | frozenset({
+    "start", "api_create_bot_room", "team_start",
+})
+
+
 @app.before_request
 def _moderation_gate():
+    if request.endpoint in _MAINTENANCE_BLOCKED_ENDPOINTS:
+        from services import notices
+        if notices.maintenance_active():
+            if request.method == "POST" and not request.is_json and request.endpoint in ("start", "team_start"):
+                return redirect(url_for("index"))          # the home page says why
+            return jsonify({"error": "maintenance"}), 503
     if request.endpoint not in _BAN_BLOCKED_ENDPOINTS:
         return None
     from services import moderation
@@ -658,7 +670,9 @@ def _inject_player_summary():
         """For js/notices.js: what this player must be told on every page."""
         from services import moderation
         gid = session.get("guest_id")
-        return {"sanction": moderation.public(moderation.active(gid)["ban"]) if gid else None}
+        from services import notices
+        return {"sanction": moderation.public(moderation.active(gid)["ban"]) if gid else None,
+                **notices.public()}
 
     return {"me_stats": me_stats, "players_online": players_online, "player_notices": player_notices}
 

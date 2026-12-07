@@ -103,6 +103,11 @@ def uptime(started_at: float) -> str:
     return (f"{d} d " if d else "") + f"{h} h {m:02d} min"
 
 
+def _maintenance() -> dict:
+    from services.notices import maintenance
+    return maintenance()
+
+
 def _open_reports() -> int:
     from services.reports import open_count
     return open_count()
@@ -123,6 +128,7 @@ def dashboard(started_at: float) -> dict:
         "new_today": new_players_since(today),
         "dau": [(d, n, round(100 * n / peak)) for d, n in dau],
         "open_reports": _open_reports(),
+        "maintenance": _maintenance(),
         "version": version(),
         "uptime": uptime(started_at),
     }

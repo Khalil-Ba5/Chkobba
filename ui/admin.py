@@ -599,3 +599,65 @@ def report_resolve(report_id: int):
                 logger.exception("[admin] rooms not updated after a name reset")
     R.close(report_id, action=action, note=note, admin=who, ip=ip)
     return redirect(url_for("admin.reports", msg="dismissed" if action == "dismiss" else "resolved"))
+
+
+# ── Announcements and maintenance ───────────────────────────────────────────
+
+def _utc_field(value: str | None) -> str | None:
+    """A form's YYYY-MM-DDTHH:MM (UTC) as ISO, None when empty. Raises ValueError."""
+    from datetime import datetime, timezone
+    v = (value or "").strip()
+    if not v:
+        return None
+    return A.now_iso(datetime.fromisoformat(v[:16]).replace(tzinfo=timezone.utc))
+
+
+@bp.route("/announcements", methods=["GET", "POST"])
+@require("announcements.manage")
+def announcements():
+    from services import notices
+    if request.method == "POST":
+        try:
+            notices.create({k: request.form.get("text_" + k) for k in notices.LANGS}, request.form.get("kind", ""),
+                           _utc_field(request.form.get("starts_at")), _utc_field(request.form.get("ends_at")),
+                           admin=g.admin["username"], ip=client_ip())
+        except ValueError:
+            return redirect(url_for("admin.announcements", msg="bad_input"))
+        return redirect(url_for("admin.announcements", msg="announced"))
+    page = page_arg()
+    rows, total = notices.all_announcements(page)
+    return render("admin/announcements.html", rows=rows, pg=pager(page, total, 20), text_max=notices.TEXT_MAX)
+
+
+nav("admin.announcements", "Announcements", "announcements.manage")
+
+
+@bp.route("/announcements/<int:aid>/end", methods=["POST"])
+@require("announcements.manage")
+def announcement_end(aid: int):
+    from services import notices
+    ok = notices.end(aid, admin=g.admin["username"], ip=client_ip())
+    return redirect(url_for("admin.announcements", msg="ann_off" if ok else "gone"))
+
+
+@bp.route("/maintenance", methods=["GET", "POST"])
+@require("maintenance.manage")
+def maintenance():
+    from services import notices
+    if request.method == "POST":
+        reason = reason_from(request.form)
+        if not reason:
+            return redirect(url_for("admin.maintenance", msg="need_reason"))
+        on = request.form.get("on") == "1"
+        try:
+            minutes = int(request.form.get("minutes") or 0)
+        except ValueError:
+            return redirect(url_for("admin.maintenance", msg="bad_input"))
+        notices.set_maintenance(on, minutes, admin=g.admin["username"], reason=reason, ip=client_ip())
+        return redirect(url_for("admin.maintenance", msg="maint_on" if on else "maint_off"))
+    from services.admin_games import live_games
+    return render("admin/maintenance.html", m=notices.maintenance(), live=len(live_games()),
+                  max_minutes=notices.MAX_WARN_MINUTES)
+
+
+nav("admin.maintenance", "Maintenance", "maintenance.manage")

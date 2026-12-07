@@ -1,0 +1,42 @@
+{% extends "admin/base.html" %}
+{% block title %}Announcements{% endblock %}
+{% block body %}
+<h1>Announcements</h1>
+<section class="adm-panel">
+  <h2>New banner</h2>
+  <form method="post" class="adm-form wide" data-confirm="Show this banner to every player?">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <label for="t-en">English</label>
+    <textarea id="t-en" name="text_en" required maxlength="{{ text_max }}"></textarea>
+    <label for="t-fr">French</label>
+    <textarea id="t-fr" name="text_fr" required maxlength="{{ text_max }}" lang="fr"></textarea>
+    <label for="t-ar">Tunisian Arabic</label>
+    <textarea id="t-ar" name="text_ar" required maxlength="{{ text_max }}" lang="ar" dir="rtl"></textarea>
+    <div class="adm-grid2">
+      <div class="adm-form"><label for="kind">Type</label>
+        <select id="kind" name="kind"><option value="info">Info (blue)</option><option value="warning">Warning (orange)</option></select></div>
+      <div class="adm-form"><label for="s">Starts (UTC, empty = now)</label><input id="s" type="datetime-local" name="starts_at"></div>
+      <div class="adm-form"><label for="e">Ends (UTC, empty = until ended)</label><input id="e" type="datetime-local" name="ends_at"></div>
+    </div>
+    <button class="adm-btn primary">Publish</button>
+  </form>
+</section>
+<table class="adm-table">
+  <thead><tr><th>#</th><th>Text (en)</th><th>Type</th><th>Shown</th><th>State</th><th></th></tr></thead>
+  <tbody>
+  {% for a in rows %}
+  <tr>
+    <td data-label="#">{{ a.id }}</td>
+    <td data-label="Text">{{ a.text_en }}<br><span class="adm-muted">{{ a.text_fr }}</span><br><span class="adm-muted" dir="rtl" lang="ar">{{ a.text_ar }}</span></td>
+    <td data-label="Type"><span class="adm-tag {{ 'warn' if a.kind == 'warning' }}">{{ a.kind }}</span></td>
+    <td data-label="Shown">{{ a.starts_at[:16]|replace('T', ' ') }} → {{ (a.ended_at or a.ends_at or '…')[:16]|replace('T', ' ') }}</td>
+    <td data-label="State"><span class="adm-tag {{ 'ok' if a.state == 'live' else ('warn' if a.state == 'scheduled' else '') }}">{{ a.state }}</span></td>
+    <td data-label="">{% if a.state != 'ended' %}
+      <form method="post" action="{{ url_for('admin.announcement_end', aid=a.id) }}" class="adm-inline" data-confirm="End this announcement now?">
+        <input type="hidden" name="_csrf" value="{{ csrf }}"><button class="adm-btn small">End now</button></form>{% endif %}</td>
+  </tr>
+  {% else %}<tr><td>No announcements yet.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% include "admin/_pager.html" %}
+{% endblock %}

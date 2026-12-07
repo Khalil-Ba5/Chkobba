@@ -65,7 +65,8 @@
     "report_invalid": "Choisis une raison (et garde le texte sous 300 caractères).",
     "report_self": "Tu ne peux pas te signaler toi-même.",
     "report_rate_limited": "Tu as envoyé beaucoup de signalements. Réessaie dans une heure.",
-    "report_already_open": "Tu as déjà signalé ce joueur. Un modérateur va regarder."
+    "report_already_open": "Tu as déjà signalé ce joueur. Un modérateur va regarder.",
+    "maintenance": "Maintenance en cours : impossible de lancer une nouvelle partie pour le moment."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -753,5 +754,13 @@
       "leaving": "Quitte les parties exprès",
       "other": "Autre chose"
     }
+  },
+  "notices": {
+    "maint_title": "Maintenance en cours",
+    "maint_body": "On améliore Chkobba. Les parties en cours peuvent se terminer ; les nouvelles parties reviennent très bientôt. Merci de ta patience !",
+    "maint_soon_one": "Maintenance dans {{count}} minute",
+    "maint_soon_other": "Maintenance dans {{count}} minutes",
+    "maint_soon_body": "Termine ta partie : aucune nouvelle partie ne peut commencer pendant la maintenance.",
+    "maint_soon_many": "Maintenance dans {{count}} minutes"
   }
 }

@@ -32,7 +32,7 @@
     <dl class="adm-dl">
       <dt>Version</dt><dd>{{ s.version }}</dd>
       <dt>Up for</dt><dd>{{ s.uptime }}</dd>
-      {% if s.maintenance is defined %}<dt>Maintenance</dt><dd><span class="adm-tag {{ 'bad' if s.maintenance.state == 'active' else ('warn' if s.maintenance.state == 'scheduled' else 'ok') }}">{{ s.maintenance.label }}</span></dd>{% endif %}
+      {% if s.maintenance is defined %}<dt>Maintenance</dt><dd>{% set m = s.maintenance %}{% set link = admin_url('admin.maintenance') if admin_can('maintenance.manage') else None %}<span class="adm-tag {{ 'bad' if m.phase == 'active' else ('warn' if m.phase == 'warning' else 'ok') }}">{{ {'active': 'on', 'warning': 'starts ' ~ (m.starts_at or '')[11:16] ~ ' UTC', 'off': 'off'}[m.phase] }}{{ ' (MAINTENANCE_MODE=1)' if m.env }}</span>{% if link %} <a href="{{ link }}">change</a>{% endif %}</dd>{% endif %}
     </dl>
     <p class="adm-muted">Test accounts are left out of every number on this page.</p>
   </section>

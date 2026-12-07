@@ -1162,13 +1162,14 @@ def on_t_next_round(data):
 @socketio.on("t_rematch")
 def on_t_rematch(data):
     blob, seat, room_id = _socket_seat(data)
-    from ui.sockets import _sanctioned
-    if seat is None or _sanctioned("play"):
+    from ui.sockets import _maintenance, _sanctioned
+    accept = bool((data or {}).get("accept"))
+    if seat is None or _sanctioned("play") or (accept and _maintenance()):
         return
     with _store().room_lock(room_id):
         blob = load_room(room_id)
         if blob and seat_of(blob, session.get("guest_id")) == seat:
-            answer_rematch(blob, seat, bool((data or {}).get("accept")), _now())
+            answer_rematch(blob, seat, accept, _now())
 
 
 @socketio.on("t_quick")

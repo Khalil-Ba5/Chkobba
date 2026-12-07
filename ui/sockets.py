@@ -111,6 +111,16 @@ def _sanctioned(what: str) -> bool:
     return True
 
 
+def _maintenance() -> bool:
+    """Maintenance is on: a new game (a rematch) cannot start; the player is told."""
+    from services import notices
+    if not notices.maintenance_active():
+        return False
+    emit("notices", notices.public())
+    emit("error", {"code": "maintenance"})
+    return True
+
+
 def _next_seq(room_id: str) -> int:
     _room_seqs[room_id] = _room_seqs.get(room_id, 0) + 1
     return _room_seqs[room_id]
@@ -421,7 +431,7 @@ def on_rematch_offer(data: dict):
 
     guest_id     = session.get("guest_id", "")
     display_name = session.get("display_name", "Guest")
-    if _sanctioned("play"):
+    if _sanctioned("play") or _maintenance():
         return
 
     with app.game_store.room_lock(old_room_id):
@@ -496,7 +506,7 @@ def on_rematch_response(data: dict):
     room_id  = _rid(data.get("room_id"))   # the NEW rematch room
     accepted = bool(data.get("accepted"))
     guest_id = session.get("guest_id", "")
-    if accepted and _sanctioned("play"):
+    if accepted and (_sanctioned("play") or _maintenance()):
         return
 
     blob, _seat = _authorize(room_id)

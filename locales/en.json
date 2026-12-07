@@ -65,7 +65,8 @@
     "report_invalid": "Choose a reason (and keep the text under 300 characters).",
     "report_self": "You can't report yourself.",
     "report_rate_limited": "You've sent a lot of reports. Try again in an hour.",
-    "report_already_open": "You already reported this player. A moderator will look at it."
+    "report_already_open": "You already reported this player. A moderator will look at it.",
+    "maintenance": "Maintenance in progress: new games can't start right now."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -743,5 +744,12 @@
       "leaving": "Leaving games on purpose",
       "other": "Something else"
     }
+  },
+  "notices": {
+    "maint_title": "Maintenance in progress",
+    "maint_body": "We're improving Chkobba. Games already running can finish; new games will be back shortly. Thanks for your patience!",
+    "maint_soon_one": "Maintenance in {{count}} minute",
+    "maint_soon_other": "Maintenance in {{count}} minutes",
+    "maint_soon_body": "Finish your game; new games can't start during maintenance."
   }
 }

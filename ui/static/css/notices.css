@@ -32,3 +32,6 @@
     border: 0; border-radius: var(--radius-sm, 8px); background: var(--color-gold, #d8b54a); color: var(--color-on-gold, #1a1204);
     font: inherit; font-weight: 600; cursor: pointer;
 }
+.chk-notice-big { padding: var(--space-5, 20px) var(--space-4, 16px); font-size: var(--text-md, 1rem); justify-content: center; text-align: center; }
+.chk-notice-big .chk-notice-body { justify-content: center; max-width: 560px; }
+.chk-notice-big strong { font-size: var(--text-lg, 1.15rem); }
