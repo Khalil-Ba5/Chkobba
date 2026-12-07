@@ -1,13 +1,17 @@
 {# Panels beside the table: "This match" on one side, and either Table talk
-   (online 1v1) or the scoring guide (games against bots) on the other.
+   (another person at the table) or the scoring guide (games against bots).
    Wide screens: three columns (panel | table | panel), never over the table.
-   Narrower ones: a bar under the hand; each panel slides out as a drawer.
+   Narrower ones (css/bar.css): one bar at the bottom, one row:
+     with a person: This match · Rules · emoji reactions · chat
+     against bots:  This match · Rules
+   Each button opens a bottom sheet above the bar; one sheet at a time.
    The score itself is shown once, above the table (table_match_scores.html).
-   Set sp_chat / sp_them before including. #}
+   Set sp_chat (and sp_them, sp_you, sp_free: free text chat) before including. #}
 {% from 'partials/icons.html' import icon %}
+{% from 'partials/rules_guide.html' import rules_guide %}
 {% set guide_open = sp_chat or score_help_open() %}
 <div id="side-panels" class="qc dock{% if not sp_chat %} no-chat{% endif %}{% if not guide_open %} guide-closed{% endif %}">
-    <section class="qc-card qc-match" id="qc-match" aria-labelledby="qc-match-title">
+    <section class="qc-card qc-match qc-sheet" id="qc-match" aria-labelledby="qc-match-title">
         <div class="qc-drawer-head">
             <h2 class="qc-title" id="qc-match-title">{{ _('panels.this_match') }}</h2>
             <button type="button" class="qc-drawer-close" id="qc-match-close" aria-label="{{ _('common.close') }}">&times;</button>
@@ -25,18 +29,24 @@
     </section>
 {% if sp_chat %}
     <section class="qc-card qc-talk" aria-label="{{ _('chat.title') }}">
-        <h2 class="qc-title">{{ _('chat.title') }}</h2>
+        <div class="qc-drawer-head qc-chat-head">
+            <h2 class="qc-title" id="qc-chat-title">{{ _('chat.title') }}</h2>
+            <button type="button" class="qc-drawer-close" id="qc-chat-close" aria-label="{{ _('common.close') }}">&times;</button>
+        </div>
         {# The hello hint: only before the first move of the match (js/side-panels.js). #}
         <p class="qc-latest qc-hello" id="qc-latest" aria-live="polite">{{ sp_hello or _('chat.say_hello') }}</p>
         <ol class="qc-log" id="qc-log" aria-live="polite"><li class="qc-empty">{{ sp_hello or _('chat.say_hello') }}</li></ol>
-        <div class="qc-row">
+        <div class="qc-row qc-bar-row">
             <button type="button" class="qc-match-btn" id="qc-match-btn" aria-controls="qc-match" aria-expanded="false">{{ _('panels.this_match') }}</button>
-            <div class="qc-emojis">
+            <button type="button" class="qc-match-btn qc-rules-btn" id="qc-rules-btn" aria-controls="qc-rules" aria-expanded="false">{{ _('guide.rules') }}</button>
+            <div class="qc-emojis" id="qc-emojis" role="group" aria-label="{{ _('chat.reactions') }}">
                 {% for id, face in QUICK_CHAT_EMOJIS.items() %}
                 <button type="button" class="qc-item qc-emoji" data-qc="{{ id }}" aria-label="{{ _('chat.emoji.' ~ id) }}">{{ face }}</button>
                 {% endfor %}
             </div>
-            <button type="button" id="qc-toggle" class="qc-toggle" aria-expanded="false" aria-controls="qc-more" aria-label="{{ _('chat.phrases_label') }}">{{ icon('chat', 22) }}</button>
+            {# Short bars: the reactions fold behind one button (a small picker). #}
+            <button type="button" class="qc-emoji-more" id="qc-emoji-more" aria-controls="qc-emojis" aria-expanded="false" aria-label="{{ _('chat.reactions') }}">{% for id, face in QUICK_CHAT_EMOJIS.items() %}{% if loop.first %}{{ face }}{% endif %}{% endfor %}</button>
+            <button type="button" id="qc-toggle" class="qc-toggle" aria-expanded="false" aria-controls="qc-more" aria-label="{{ _('chat.open') }}">{{ icon('chat', 22) }}<span class="qc-unread" aria-hidden="true"></span></button>
         </div>
         <div id="qc-more" class="qc-more">
             <div class="qc-phrases">
@@ -44,20 +54,36 @@
                 <button type="button" class="qc-item" data-qc="{{ id }}">{{ _('chat.phrase.' ~ id) }}</button>
                 {% endfor %}
             </div>
+            {% if sp_free %}
+            <form class="qc-input-row" id="qc-form" autocomplete="off">
+                <input type="text" id="qc-input" class="chat-input" placeholder="{{ _('chat.placeholder') }}" maxlength="200" enterkeyhint="send" aria-label="{{ _('chat.placeholder') }}">
+                <button type="submit" class="chat-send" id="qc-send">{{ _('chat.send') }}</button>
+            </form>
+            {% endif %}
             <button type="button" id="qc-mute" class="qc-mute" aria-pressed="false">{{ _('chat.mute') }}</button>
         </div>
     </section>
+    <section class="qc-card qc-rules qc-sheet" id="qc-rules" aria-labelledby="qc-rules-title">
+        <div class="qc-drawer-head">
+            <h2 class="qc-title" id="qc-rules-title">{{ _('guide.title') }}</h2>
+            <button type="button" class="qc-drawer-close" id="qc-rules-close" aria-label="{{ _('common.close') }}">&times;</button>
+        </div>
+        {{ rules_guide() }}
+    </section>
 {% else %}
     <section class="qc-card qc-talk qc-guide" aria-label="{{ _('guide.how_to_play') }}">
-        <h2 class="qc-title">{{ _('guide.title') }}</h2>
-        <div class="qc-row">
+        <div class="qc-drawer-head qc-chat-head">
+            <h2 class="qc-title">{{ _('guide.title') }}</h2>
+            <button type="button" class="qc-drawer-close" id="qc-chat-close" aria-label="{{ _('common.close') }}">&times;</button>
+        </div>
+        <div class="qc-row qc-bar-row">
             <button type="button" class="qc-match-btn" id="qc-match-btn" aria-controls="qc-match" aria-expanded="false">{{ _('panels.this_match') }}</button>
             <p class="qc-latest" id="qc-latest" aria-live="polite">{{ _('panels.moves_empty') }}</p>
             {# Open during the first 3 finished games, then behind this button (saved per player). #}
-            <button type="button" id="qc-toggle" class="qc-toggle" aria-expanded="{{ 'true' if guide_open else 'false' }}" aria-controls="qc-more" data-guide-toggle>{{ _('guide.rules') }}</button>
+            <button type="button" id="qc-toggle" class="qc-toggle qc-match-btn" aria-expanded="{{ 'true' if guide_open else 'false' }}" aria-controls="qc-more" data-guide-toggle>{{ _('guide.rules') }}</button>
         </div>
         <div id="qc-more" class="qc-more">
-            {% from 'partials/rules_guide.html' import rules_guide %}{{ rules_guide() }}
+            {{ rules_guide() }}
         </div>
     </section>
 {% endif %}

@@ -64,8 +64,11 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Game panel: score details | This match | Ce match | الماتش هذا |
 | Game panel: scoring guide (its button: Rules) | How to score | Comment marquer | كيفاش تجمع النقاط |
 | To deal | deal | distribuer | فرّق |
-| Your turn | Your turn | À vous | دورك |
+| Your turn | Your turn | À toi | دورك |
+| Turn cue above the hand | Your turn! | À toi ! | دورك! |
 | Is thinking | is thinking | réfléchit | يخمّم |
+| Bar button: emoji reactions | Reactions | Réactions | ردود الفعل |
+| Bar button: the chat sheet | Chat | Discussion | الدردشة |
 | Round (one deal of the deck) | round | manche | دورة |
 | Match (rounds up to the target) | match | match | ماتش |
 | Game (one sitting, informal) | game | partie | طرح |

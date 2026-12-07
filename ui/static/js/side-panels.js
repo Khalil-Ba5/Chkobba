@@ -85,8 +85,9 @@
     if (d.opp) put('qc-name-opp', d.opp);
   }
 
-  /* One line per event, newest last; the bar shows only the latest. */
-  function add(listId, who, text, mine, big) {
+  /* One line per event, newest last; the bar shows only the latest.
+     *from*: the sender's seat element (talk): a bubble by their avatar for 4 s. */
+  function add(listId, who, text, mine, big, from) {
     var list = $(listId);
     if (!list) return;
     var empty = list.querySelector('.qc-empty');
@@ -105,6 +106,11 @@
       list.appendChild(li);
       while (list.children.length > 30) list.firstChild.remove();
       list.scrollTop = list.scrollHeight;
+      if (root) root.classList.add('qc-moved');
+      if (!mine) {
+        if (from) bubble(from, text, big);
+        if (!root.classList.contains('open')) root.classList.add('has-unread');
+      }
     }
     // Against bots the bar reports moves; with a person it follows the talk too.
     var latest = $('qc-latest');
@@ -165,18 +171,65 @@
     rows.forEach(function (r) { if (r[1] && r[1].played) move(r[0], r[1], r[2]); });
   }
 
-  function setOpen(on) {
-    var toggle = $('qc-toggle');
-    root.classList.toggle('open', on);
-    if (on) setMatch(false);
-    if (toggle) toggle.setAttribute('aria-expanded', on ? 'true' : 'false');
+  /* Narrow screens: three sheets above the bar (chat or the bot guide,
+     "This match", the rules); opening one closes the others. */
+  var SHEETS = { open: 'qc-toggle', 'open-match': 'qc-match-btn', 'open-rules': 'qc-rules-btn' };
+  function sheet(cls, on) {
+    Object.keys(SHEETS).forEach(function (c) {
+      var state = c === cls ? on : (on ? false : root.classList.contains(c));
+      root.classList.toggle(c, state);
+      var b = $(SHEETS[c]);
+      if (b && !(c === 'open' && b.hasAttribute('data-guide-toggle') && root.classList.contains('wide'))) {
+        b.setAttribute('aria-expanded', state ? 'true' : 'false');
+      }
+    });
+    setPicker(false);
+    if (cls === 'open' && on) {
+      root.classList.remove('has-unread');
+      var log = $('qc-log');
+      if (log) log.scrollTop = log.scrollHeight;          // the latest message in view
+    }
   }
-  /* Narrow screens: "This match" slides out from the side. */
-  function setMatch(on) {
-    var b = $('qc-match-btn');
-    root.classList.toggle('open-match', on);
-    if (on) root.classList.remove('open');
+  function setOpen(on) { sheet('open', on); }
+  function setMatch(on) { sheet('open-match', on); }
+  function setRules(on) { sheet('open-rules', on); }
+  /* Short bars: one button opens the reactions as a small picker. */
+  function setPicker(on) {
+    var b = $('qc-emoji-more');
+    root.classList.toggle('picker', on);
     if (b) b.setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+  function anyOpen() {
+    return ['open', 'open-match', 'open-rules', 'picker'].some(function (c) { return root.classList.contains(c); });
+  }
+  function closeAll() { Object.keys(SHEETS).forEach(function (c) { sheet(c, false); }); }
+
+  /* A message or reaction from someone else: a bubble by their avatar for 4 s. */
+  function bubble(from, text, big) {
+    var old = from.querySelector('.qc-bubble');
+    if (old) old.remove();
+    var b = document.createElement('span');
+    b.className = 'qc-bubble' + (big ? ' big' : '');
+    b.setAttribute('dir', 'auto');
+    b.textContent = text;
+    from.appendChild(b);
+    setTimeout(function () { b.classList.add('out'); }, 3700);
+    setTimeout(function () { b.remove(); }, 4000);
+  }
+
+  /* The phone keyboard covers the bottom of the page: the open chat sheet
+     sits on top of it (visualViewport), so its input stays in view. */
+  function keyboard() {
+    var vv = window.visualViewport;
+    if (!vv) return;
+    function fit() {
+      var kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      document.documentElement.style.setProperty('--kb', Math.round(kb) + 'px');
+      document.documentElement.classList.toggle('kb-up', kb > 80);
+    }
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    fit();
   }
   /* Wide screens, games against bots: "How to score" open or folded behind
      its Rules button; the choice is saved for this player (player_prefs). */
@@ -206,17 +259,31 @@
       }
     });
     var mb = $('qc-match-btn'), mc = $('qc-match-close');
+    var rb = $('qc-rules-btn'), rc = $('qc-rules-close'), cc = $('qc-chat-close'), em = $('qc-emoji-more');
     if (mb) mb.addEventListener('click', function () { setMatch(!root.classList.contains('open-match')); });
     if (mc) mc.addEventListener('click', function () { setMatch(false); if (mb) mb.focus(); });
+    if (rb) rb.addEventListener('click', function () { setRules(!root.classList.contains('open-rules')); });
+    if (rc) rc.addEventListener('click', function () { setRules(false); if (rb) rb.focus(); });
+    if (cc) cc.addEventListener('click', function () { setOpen(false); if (toggle) toggle.focus(); });
+    if (em) em.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var on = !root.classList.contains('picker');
+      if (on) closeAll();
+      setPicker(on);
+    });
+    // A reaction picked from the small picker: the picker closes.
+    var emojis = $('qc-emojis');
+    if (emojis) emojis.addEventListener('click', function (e) { if (e.target.closest('.qc-emoji')) setPicker(false); });
     document.addEventListener('click', function (e) {
-      if (root.classList.contains('open') && !root.contains(e.target)) setOpen(false);
-      if (root.classList.contains('open-match') && !root.contains(e.target)) setMatch(false);
+      if (anyOpen() && !root.contains(e.target)) closeAll();
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape') return;
-      if (root.classList.contains('open')) { setOpen(false); if (toggle) toggle.focus(); }
-      if (root.classList.contains('open-match')) { setMatch(false); if (mb) mb.focus(); }
+      if (e.key !== 'Escape' || !anyOpen()) return;
+      var back = root.classList.contains('open-match') ? mb : root.classList.contains('open-rules') ? rb : toggle;
+      closeAll();
+      if (back) back.focus();
     });
+    keyboard();
     window.addEventListener('resize', place);
     var felt = document.querySelector('.felt');
     if (window.ResizeObserver && felt) new ResizeObserver(place).observe(felt);
@@ -228,6 +295,7 @@
 
   window.ChkPanels = {
     init: init, place: place, stats: stats, add: add, move: move, solo: solo, seed: seed,
-    close: function () { if (root) { setOpen(false); setMatch(false); } }
+    close: function () { if (root) closeAll(); },
+    bubble: bubble
   };
 })();

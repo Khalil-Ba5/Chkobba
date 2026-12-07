@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
     <link rel="stylesheet" href="{{ static_url('style.css') }}">
     <link rel="stylesheet" href="{{ static_url('css/turn.css') }}">
+    <link rel="stylesheet" href="{{ static_url('css/bar.css') }}">
     <style>
     html.chk-opp-first-boot #table-cards,
     html.chk-opp-first-boot #hand-cards,
@@ -578,6 +579,7 @@
 </div>
 
 {% set sp_chat = game_mode == '1v1' %}
+{% set sp_free = sp_chat and free_chat|default(false) %}
 {% set sp_them = _('common.opponent') if sp_chat else (bot_name or _('common.bot')) %}
 {% include 'partials/side_panels.html' %}
 </div><!-- /game-board-wrap -->
@@ -3085,6 +3087,13 @@ document.addEventListener('DOMContentLoaded', function(){
 
     // ── Pre-game chat ─────────────────────────────────────────────────────
     window.Game.on('chat_message', function(data){
+        // At the table: in the chat sheet, and a bubble by the sender's avatar.
+        var gameOn = document.getElementById('game-board-wrap');
+        if(window.ChkPanels && document.getElementById('qc-log') && gameOn && !gameOn.classList.contains('hidden')){
+            var self = data.display_name === ps.display_name;
+            window.ChkPanels.add('qc-log', data.display_name || t('common.player'), data.message || '', self, false,
+                                 self ? null : document.querySelector('.opp-zone .zone-identity'));
+        }
         var list = document.getElementById('chat-messages');
         if(!list) return;
         var d = document.createElement('div');
@@ -3111,6 +3120,16 @@ document.addEventListener('DOMContentLoaded', function(){
             inp.value = '';
         }
         if(btn) btn.addEventListener('click', sendChat);
+        // The chat sheet at the table (friends tables: free text).
+        var form = document.getElementById('qc-form'), qin = document.getElementById('qc-input');
+        if(form && qin && sock) form.addEventListener('submit', function(e){
+            e.preventDefault();
+            var msg = qin.value.trim();
+            if(!msg) return;
+            sock.emit('room_chat', {room_id: ps.room_id, message: msg});
+            qin.value = '';
+            qin.focus();
+        });
         if(inp) inp.addEventListener('keydown', function(e){
             if(e.key === 'Enter') { e.preventDefault(); sendChat(); }
         });
@@ -3231,7 +3250,8 @@ document.addEventListener('DOMContentLoaded', function(){
             if(!mine && muted) return;
             var source = root.querySelector('.qc-item[data-qc="' + data.id + '"]');
             if(!source) return;
-            P.add('qc-log', who(data.seat), source.textContent.trim(), mine, source.classList.contains('qc-emoji'));
+            P.add('qc-log', who(data.seat), source.textContent.trim(), mine, source.classList.contains('qc-emoji'),
+                  mine ? null : document.querySelector('.opp-zone .zone-identity'));
         });
     })();
 

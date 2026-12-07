@@ -126,7 +126,7 @@
       var who = !live ? null : seat === 0 ? 'me' : seat === 2 ? 'partner' : 'opp';
       var spot = live ? seatSpot(seat) : null;
       window.ChkTurn.set({ who: who, spot: spot, seats: [0, 1, 2, 3].map(seatSpot),
-                           dotsIn: spot && seat !== 0 ? (spot.querySelector('.team-name') || spot) : null });
+                           dotsAfter: spot && seat !== 0 ? spot.querySelector('.team-name') : null });
     }
     function render() {
       if (opts.onRender) opts.onRender(V);      // seat heads first: the turn badges go in them

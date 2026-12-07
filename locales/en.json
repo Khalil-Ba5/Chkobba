@@ -264,7 +264,9 @@
     "placeholder": "Say something…",
     "send": "Send",
     "opp_muted": "Opponent muted: tap to unmute",
-    "mute_opp": "Mute opponent"
+    "mute_opp": "Mute opponent",
+    "open": "Chat",
+    "reactions": "Reactions"
   },
   "guide": {
     "how_to_play": "How to play",

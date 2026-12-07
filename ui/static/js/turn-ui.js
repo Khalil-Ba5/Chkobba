@@ -5,7 +5,8 @@
      spot     the active seat's identity element (avatar + name)
      seats    every seat identity element (the others are dimmed)
      thinking false to hide the "…" next to the active player
-     dotsIn   where the "…" goes (default: spot), e.g. the name
+     dotsIn   where the "…" goes (default: spot)
+     dotsAfter or right after this element (a name that may be cut short)
      - body.turn-me / body.turn-wait: my hand lifts and lights up, or sinks,
        dims and cannot be tapped (css/turn.css);
      - the active seat gets a gold frame (blue: my partner's turn), "…" for others;
@@ -124,12 +125,12 @@
   }
 
   /* ── The active seat ───────────────────────────────────────────────── */
-  function dots(el) {
+  function dots(el, after) {
     var d = doc.createElement('span');
     d.className = 'turn-dots';
     d.setAttribute('aria-hidden', 'true');
     d.innerHTML = '<i></i><i></i><i></i>';
-    el.appendChild(d);
+    if (after) after.insertAdjacentElement('afterend', d); else el.appendChild(d);
   }
   function set(o) {
     o = o || {};
@@ -146,7 +147,7 @@
       o.spot.classList.remove('turn-dim');
       o.spot.classList.add('turn-spot');
       o.spot.classList.toggle('turn-ally', who === 'partner');
-      if (who !== 'me' && o.thinking !== false) dots(o.dotsIn || o.spot);
+      if (who !== 'me' && o.thinking !== false) dots(o.dotsIn || o.spot, o.dotsAfter);
     }
     if (who !== 'me') body.classList.remove('turn-final');
     if (who === 'me' && cur.who !== 'me') { cur.who = who; cue(++cur.gen); return; }

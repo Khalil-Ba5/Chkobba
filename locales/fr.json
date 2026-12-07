@@ -266,7 +266,9 @@
     "placeholder": "Écris quelque chose…",
     "send": "Envoyer",
     "opp_muted": "Adversaire coupé : touche pour réactiver",
-    "mute_opp": "Couper l’adversaire"
+    "mute_opp": "Couper l’adversaire",
+    "open": "Discussion",
+    "reactions": "Réactions"
   },
   "guide": {
     "how_to_play": "Comment jouer",

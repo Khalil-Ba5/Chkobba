@@ -103,3 +103,49 @@ class HelloHintTests(unittest.TestCase):
         js = src("ui", "static", "js", "side-panels.js")
         self.assertIn("root.classList.add('qc-moved')", js)
         self.assertIn(".qc.qc-moved .qc-latest.qc-hello", src("ui", "static", "css", "turn.css"))
+
+
+class BottomBarTests(WebTestCase):
+    def bar(self, html):
+        return re.search(r'<div class="qc-row qc-bar-row">(.*?)\n        </div>', html, re.S).group(1)
+
+    def test_bot_game_has_this_match_and_rules_only(self):
+        p = Player()
+        room_id = p.post("/api/rooms/create-bot").get_json()["room_id"]
+        bar = self.bar(p.http.get(f"/play/{room_id}").get_data(as_text=True))
+        self.assertIn('id="qc-match-btn"', bar)
+        self.assertIn("data-guide-toggle", bar)                 # Rules
+        for absent in ("qc-emoji", "qc-emoji-more", "qc-unread"):
+            self.assertNotIn(absent, bar)
+
+    def test_online_table_has_rules_reactions_and_chat(self):
+        a, b = Player(), Player()
+        room_id = a.post("/api/rooms/invite").get_json()["room_id"]
+        b.post(f"/api/rooms/{room_id}/join")
+        web.GameManager.create_mp(room_id, 11, app.game_store, 0)
+        html = a.http.get(f"/play/{room_id}").get_data(as_text=True)
+        bar = self.bar(html)
+        for needle in ('id="qc-match-btn"', 'id="qc-rules-btn"', 'class="qc-item qc-emoji"', 'id="qc-emoji-more"',
+                       'id="qc-toggle"', 'class="qc-unread"'):
+            self.assertIn(needle, bar)
+        self.assertIn('id="qc-rules"', html)                    # the rules sheet
+        self.assertIn('id="qc-chat-close"', html)
+        self.assertIn('id="qc-input"', html)                    # friends table: free text
+
+    def test_a_table_of_bots_has_no_chat(self):
+        tpl = src("ui", "templates", "team_online.html")
+        self.assertIn("{% set sp_chat = ns.people %}", tpl)
+
+    def test_one_row_sheets_and_safe_areas(self):
+        css = src("ui", "static", "css", "bar.css")
+        self.assertIn(".qc.dock .qc-talk > * { display: none; }", css)          # closed: one row only
+        self.assertIn("env(safe-area-inset-bottom)", css)
+        self.assertIn("html.kb-up .qc.dock .qc-talk { bottom: var(--kb, 0px)", css)
+        self.assertIn("@media (max-width: 460px)", css)                         # reactions fold
+        self.assertRegex(css, r"\.cap-pile:not\(:has\(\.pile-card\)\)::after \{\s*display: block; border: 1\.5px dashed")
+        js = src("ui", "static", "js", "side-panels.js")
+        for needle in ("'open-match': 'qc-match-btn'", "'open-rules': 'qc-rules-btn'", "visualViewport",
+                       "has-unread", "setTimeout(function () { b.remove(); }, 4000)"):
+            self.assertIn(needle, js)
+        for name in TABLES:
+            self.assertIn("css/bar.css", src("ui", "templates", name), name)
