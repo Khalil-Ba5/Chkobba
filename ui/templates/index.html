@@ -284,9 +284,10 @@
             <ul class="recent-list">
                 {% for g in st.recent %}
                 <li>
-                    <span class="res res-{{ g.result }}" role="img" aria-label="{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}">{{ icon({'W': 'check', 'L': 'x', 'D': 'equal'}[g.result], 16) }}</span>
-                    <span class="rg-main"><b>{{ g.opponents }}</b><small>{{ _(g.label_key) }}{% if g.forfeit %} · {{ _('history.forfeit') }}{% elif g.partner_left %} · {{ _('history.partner_left') }}{% endif %}</small></span>
-                    <span class="rg-score">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</span>
+                    {% if g.uncounted %}<span class="res res-A" role="img" aria-label="{{ _('result.abandoned') }}">{{ icon('flag', 16) }}</span>
+                    {% else %}<span class="res res-{{ g.result }}" role="img" aria-label="{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}">{{ icon({'W': 'check', 'L': 'x', 'D': 'equal'}[g.result], 16) }}</span>{% endif %}
+                    <span class="rg-main"><b>{{ g.opponents }}</b><small>{{ _(g.label_key) }}{% if g.uncounted %} · {{ _('result.abandoned') }}{% elif g.forfeit %} · {{ _('history.forfeit') }}{% elif g.partner_left %} · {{ _('history.partner_left') }}{% endif %}</small></span>
+                    <span class="rg-score" dir="ltr">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</span>
                     <time class="rg-date" datetime="{{ g.date }}">{{ g.date }}</time>
                 </li>
                 {% endfor %}

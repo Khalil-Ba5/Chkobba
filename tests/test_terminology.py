@@ -33,7 +33,7 @@ class TerminologyTests(unittest.TestCase):
             d = json.loads((ROOT / "locales" / f"{lang}.json").read_text(encoding="utf-8"))
             self.assertEqual(d["mode"]["label"]["solo"], word)
             self.assertTrue(d["mode"]["label"]["bot2v2"].startswith(word))
-            self.assertEqual(d["stats"]["cat"]["bot"], word)
+            self.assertEqual(d["stats"]["filter"]["bot"], word)
         self.assertFalse([t for t in texts("en") if "Vs computer" in t])
 
 

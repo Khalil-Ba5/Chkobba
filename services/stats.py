@@ -7,6 +7,9 @@ player, split into 'online' and 'bot').
 Rules:
 - Only the server records, and only when a game ends: a completed match, or
   a game a player left (abandoned = a loss for that player).
+- Except a bot game left before its first round ended (both scores still 0):
+  it is kept in the history as "Abandoned" (uncounted = 1) but counts for
+  nothing: not in the totals, win rate, streaks, levels or first goals.
 - Recording is idempotent per (player, match_key), so a retry or a second
   end event can never count a game twice.
 - The pure helpers (apply_result, win_rate, streaks, level) carry the
@@ -75,6 +78,12 @@ def add_feats(total: list | None, rnd: list[dict]) -> list[dict]:
     return total
 
 
+def is_uncounted(category: str, abandoned: bool, my_score, opp_score) -> bool:
+    """A bot game left before the end of its first round (see the module doc).
+    Online forfeits always count."""
+    return category == "bot" and bool(abandoned) and not (my_score or 0) and not (opp_score or 0)
+
+
 def win_rate(wins: int, games: int) -> int:
     """Whole percent of games won (halves round up); 0 when nothing has been played."""
     return int(100 * wins / games + 0.5) if games else 0
@@ -114,7 +123,19 @@ def level(games: int, wins: int) -> dict:
     xp = 10 * games + 20 * wins
     lvl = int(math.sqrt(xp / 25)) + 1
     floor_xp, next_xp = 25 * (lvl - 1) ** 2, 25 * lvl ** 2
-    return {"level": lvl, "xp": xp, "progress": round(100 * (xp - floor_xp) / (next_xp - floor_xp))}
+    return {"level": lvl, "xp": xp, "next_xp": next_xp,
+            "progress": round(100 * (xp - floor_xp) / (next_xp - floor_xp))}
+
+
+def day_label(ended_at: str | None, today) -> str:
+    """'today', 'yesterday' or '' for an ISO time (UTC) seen on *today* (a date).
+    The page refines it in the player's own time zone (js/profile.js)."""
+    try:
+        d = datetime.fromisoformat(str(ended_at)).astimezone(timezone.utc).date()
+    except (TypeError, ValueError):
+        return ""
+    gap = (today - d).days
+    return {0: "today", 1: "yesterday"}.get(gap, "")
 
 
 # ── Writing ─────────────────────────────────────────────────────────────────
@@ -137,21 +158,26 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
     from models.db import get_connection
     now = datetime.now(timezone.utc).isoformat()
     f = feats or {}
+    uncounted = is_uncounted(category, abandoned, my_score, opp_score)
     conn = get_connection()
     try:
         conn.execute("BEGIN IMMEDIATE")
         cur = conn.execute(
             "INSERT INTO player_matches (guest_id, match_key, mode, category, opponents, "
             "my_score, opp_score, result, abandoned, forfeit_win, duration_s, ended_at, partner_left, "
-            "chkobbas, haya, bermilas) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            "chkobbas, haya, bermilas, uncounted) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
             (guest_id, match_key, mode, category, json.dumps(opponents), my_score, opp_score,
              result, int(abandoned), int(forfeit_win),
              None if duration_s is None else max(0, int(duration_s)), now, int(partner_left),
-             int(f.get("chk", 0)), int(f.get("haya", 0)), int(f.get("berm", 0))))
+             int(f.get("chk", 0)), int(f.get("haya", 0)), int(f.get("berm", 0)), int(uncounted)))
         if cur.rowcount == 0:
             conn.rollback()
             return False
+        if uncounted:                                   # history only
+            conn.commit()
+            logger.info("[stats] %s %s %s abandoned early key=%s", guest_id[:8], category, mode, match_key[:24])
+            return True
         row = conn.execute(
             "SELECT games, wins, losses, draws, current_streak, best_streak FROM player_stats "
             "WHERE guest_id = ? AND category = ?", (guest_id, category)).fetchone()
@@ -200,6 +226,7 @@ def _row_view(r) -> dict:
         "my_score": r["my_score"],
         "opp_score": r["opp_score"],
         "abandoned": bool(r["abandoned"]),
+        "uncounted": bool(r["uncounted"]) if "uncounted" in r.keys() else False,
         "forfeit": bool(r["forfeit_win"]),
         "partner_left": bool(r["partner_left"]) if "partner_left" in r.keys() else False,
         "duration_s": r["duration_s"],
@@ -268,7 +295,8 @@ def summary(guest_id: str, recent: int = 5) -> dict:
         try:
             rows = conn.execute("SELECT * FROM player_stats WHERE guest_id = ?", (guest_id,)).fetchall()
             results = [r[0] for r in conn.execute(
-                "SELECT result FROM player_matches WHERE guest_id = ? ORDER BY ended_at, id", (guest_id,))]
+                "SELECT result FROM player_matches WHERE guest_id = ? AND uncounted = 0 "
+                "ORDER BY ended_at, id", (guest_id,))]
         finally:
             conn.close()
         for r in rows:
@@ -285,6 +313,31 @@ def summary(guest_id: str, recent: int = 5) -> dict:
         out.update(level(out["games"], out["wins"]))
     except Exception:
         logger.exception("[stats] summary failed")
+    return out
+
+
+def feats_summary(guest_id: str) -> dict:
+    """Chkobba stats over the games that count: total Chkobbas, 7aya captured,
+    bermilas won, most Chkobbas in one game, and the date the player joined.
+    (Games recorded before these columns existed add nothing.)"""
+    out = {"chkobbas": 0, "haya": 0, "bermilas": 0, "most_chkobbas": 0, "member_since": ""}
+    if not guest_id:
+        return out
+    try:
+        from models.db import get_connection
+        conn = get_connection()
+        try:
+            r = conn.execute(
+                "SELECT COALESCE(SUM(chkobbas), 0), COALESCE(SUM(haya), 0), COALESCE(SUM(bermilas), 0), "
+                "COALESCE(MAX(chkobbas), 0) FROM player_matches WHERE guest_id = ? AND uncounted = 0",
+                (guest_id,)).fetchone()
+            g = conn.execute("SELECT created_at FROM guests WHERE guest_id = ?", (guest_id,)).fetchone()
+        finally:
+            conn.close()
+        out.update(chkobbas=int(r[0]), haya=int(r[1]), bermilas=int(r[2]), most_chkobbas=int(r[3]))
+        out["member_since"] = (g[0] or "")[:10] if g else ""
+    except Exception:
+        logger.exception("[stats] feats_summary failed")
     return out
 
 

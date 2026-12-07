@@ -133,7 +133,24 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 
 A 2v2 game counts in **Online** stats only when both opponents are people;
 otherwise it counts in **Vs bots**. The texts say it the same way in all three
-languages (`home.practice.info`, `stats.cat_note.*`).
+languages (`home.practice.info`).
+
+A game against bots left before the end of its first round is **Abandoned**
+(fr « Abandonnée », ar-TN متروك): kept in the history, counted nowhere.
+
+## Profile
+
+| Concept | en | fr | ar-TN |
+|---|---|---|---|
+| Game left early (history badge) | Abandoned | Abandonnée | متروك |
+| History tag: the player left | You left | Tu as quitté | خرجت |
+| History tag: the opponent left (a win) | Opponent left | L’adversaire est parti | الخصم خرج |
+| Level line | 10 / 25 XP to Level 2 | 10 / 25 XP pour le niveau 2 | 10 / 25 XP للّيفال 2 |
+| Settings (profile section) | Settings | Réglages | الإعدادات |
+| Account (profile section) | Account | Compte | الكونت |
+| Save my progress (placeholder) | Save my progress | Sauvegarder ma progression | سجّل التقدّم متاعي |
+| Delete my account | Delete my account | Supprimer mon compte | فسّخ الكونت متاعي |
+| Confirmation word, never translated | DELETE | DELETE | DELETE |
 
 ## Table talk
 

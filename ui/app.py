@@ -22,7 +22,7 @@ import hmac
 import re
 import secrets
 import random
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from contextlib import contextmanager
 from functools import wraps
@@ -4498,18 +4498,52 @@ def history():
 def profile():
     """The player's own stats (overall, online, vs bots) and match history."""
     _ensure_guest_session()
-    from services.stats import history as stats_history, summary
+    from services.stats import day_label, feats_summary, get_pref, history as stats_history, summary
     guest_id = session.get("guest_id", "")
     filt = request.args.get("filter", "all")
     if filt not in ("all", "online", "bot"):
         filt = "all"
+    games = stats_history(guest_id, limit=100, category=None if filt == "all" else filt)
+    today = datetime.now(timezone.utc).date()
+    for gm in games:
+        gm["day"] = day_label(gm["ended_at"], today)
     return render_template(
         "profile.html",
         st=summary(guest_id),
-        games=stats_history(guest_id, limit=100, category=None if filt == "all" else filt),
+        feats=feats_summary(guest_id),
+        games=games,
         filter=filt,
+        score_help_pref=get_pref(guest_id, "score_help"),
         **_guest_profile_kwargs(),
     )
+
+
+DELETE_WORD = "DELETE"      # typed by the player to confirm, the same in every language
+
+
+@app.route("/api/account/delete", methods=["POST"])
+@rate_limited("room_create")
+def api_delete_account():
+    """The player deletes their own account: the same erasure as the admin's
+    (services/moderation.delete_account): name, picture, friends, chat lines
+    and identity go; the game results stay, anonymous. Then a fresh start."""
+    _ensure_guest_session()
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    if str(data.get("confirm", "")).strip() != DELETE_WORD:
+        return jsonify({"error": "confirm_delete"}), 400
+    guest_id = session.get("guest_id", "")
+    if not guest_id:
+        return jsonify({"error": "missing_guest"}), 404
+    from services.moderation import delete_account
+    if not delete_account(guest_id, reason="deleted by the player", admin="self", ip=None):
+        return jsonify({"error": "missing_guest"}), 404
+    session.clear()
+    g.clear_identity_cookie = True
+    g.identity_cookie = None
+    logger.info("[account] %.8s deleted their account", guest_id)
+    return jsonify({"ok": True, "redirect": url_for("index")})
 
 
 @app.route("/api/rooms/<room_id>/cancel", methods=["POST"])

@@ -69,7 +69,8 @@
     "maintenance": "Maintenance en cours : impossible de lancer une nouvelle partie pour le moment.",
     "rate_limited": "Tu vas un peu vite. Attends un instant et réessaie.",
     "chat_friends_only": "Le chat libre est réservé aux tables entre amis. Utilise les phrases rapides ici.",
-    "bad_pref": "Ce réglage n’a pas pu être enregistré."
+    "bad_pref": "Ce réglage n’a pas pu être enregistré.",
+    "confirm_delete": "Tape DELETE pour confirmer."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -226,7 +227,16 @@
     "level_short": "Niv. {{level}}",
     "edit_profile": "Modifier le profil",
     "profile_stats": "Profil et statistiques",
-    "friends": "Amis"
+    "friends": "Amis",
+    "section": "Compte",
+    "save_progress": "Sauvegarder ma progression",
+    "save_progress_note": "Garde tes stats sur un autre téléphone ou ordinateur.",
+    "coming_soon": "Bientôt",
+    "delete": "Supprimer mon compte",
+    "delete_note": "Ton nom, ta photo, tes amis et tes messages sont supprimés pour de bon. Tes résultats restent, sans ton nom.",
+    "delete_title": "Supprimer ton compte ?",
+    "delete_type": "Tape {{word}} pour confirmer.",
+    "delete_go": "Supprimer pour de bon"
   },
   "chat": {
     "title": "À table",
@@ -354,7 +364,8 @@
   "result": {
     "won": "Gagné",
     "lost": "Perdu",
-    "draw": "Nul"
+    "draw": "Nul",
+    "abandoned": "Abandonnée"
   },
   "invite": {
     "label": "Inviter un ami",
@@ -419,35 +430,30 @@
   "profile": {
     "page_title": "{{name}} · Chkobba",
     "change_name": "Change ton nom",
-    "xp": "{{xp}} XP",
     "progress_to": "Progression vers le niveau {{level}}",
-    "split_label": "Statistiques par type d’adversaire",
     "history": "Historique des matchs",
-    "filter": "Filtrer"
+    "filter": "Filtrer",
+    "level_line": "{{xp}} / {{next}} XP pour le niveau {{level}}",
+    "summary": "Tes stats",
+    "summary_for": "Voir les stats pour",
+    "feats_title": "Stats Chkobba"
   },
   "stats": {
     "games": "Parties",
     "win_rate": "Taux de victoire",
     "streak": "Série",
     "best_streak": "Record",
-    "cat": {
-      "online": "En ligne",
-      "bot": "Contre les bots"
-    },
-    "cat_note": {
-      "online": "Contre des personnes, 2v2 compris",
-      "bot": "1v1 et 2v2 contre des bots"
-    },
-    "played": "Jouées",
-    "won": "Gagnées",
-    "lost": "Perdues",
-    "best": "Record",
     "filter": {
       "all": "Tout",
       "online": "En ligne",
       "bot": "Contre les bots"
     },
-    "best_streak_long": "Meilleure série"
+    "best_streak_long": "Meilleure série",
+    "total_chkobbas": "Chkobbas",
+    "haya": "7aya prises",
+    "bermilas": "Bermilas gagnées",
+    "most_chkobbas": "Le plus de Chkobbas en une partie",
+    "member_since": "Membre depuis"
   },
   "history": {
     "date": "Date",
@@ -456,11 +462,14 @@
     "score": "Score",
     "result": "Résultat",
     "duration": "Durée",
-    "left": "abandon",
-    "forfeit": "forfait",
+    "left": "Tu as quitté",
+    "forfeit": "L’adversaire est parti",
     "empty": "Aucune partie ici pour l’instant.",
     "play_a_game": "Jouer une partie",
-    "partner_left": "partenaire parti"
+    "partner_left": "Partenaire parti",
+    "today": "Aujourd’hui",
+    "yesterday": "Hier",
+    "abandoned_note": "Abandonnée : une partie contre les bots quittée avant la fin de la première manche. Elle ne compte pas dans tes stats."
   },
   "team": {
     "page_title": "Chkobba · 2v2",
@@ -829,5 +838,11 @@
   "friends_page": {
     "page_title": "Amis · Chkobba",
     "lead": "Accepte les demandes et invite tes amis à une table."
+  },
+  "settings": {
+    "title": "Réglages",
+    "language": "Langue",
+    "score_help": "Panneau « Comment marquer »",
+    "score_help_note": "À côté de la table, dans les parties contre les bots"
   }
 }

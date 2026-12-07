@@ -395,3 +395,71 @@ main.simple-page {
 @keyframes qcSlideEnd { from { transform: translateX(100%); } to { transform: none; } }
 [dir="rtl"] .qc.dock.open-match .qc-match { animation-name: qcSlideEnd; }
 [dir="rtl"] .qc.dock .qc-more { animation-name: qcSlideStart; }
+
+/* ── Profile (profile.html, js/profile.js) ── */
+.profile-head { grid-template-columns: auto minmax(0, 1fr); }
+.profile-sub strong { color: var(--color-gold-light); }
+.profile-sub span { color: var(--color-text-muted); }
+.summary-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); flex-wrap: wrap; }
+.summary-bar .panel-title { margin: 0; }
+.seg-sm .seg-btn { min-height: 32px; padding: 0 var(--space-3); font-size: var(--text-xs); }
+.seg-btn[aria-pressed="false"] { background: transparent; color: var(--color-text-muted); }
+.feats-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
+.feats-grid div { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--color-surface); }
+.feats-grid dt { font-size: var(--text-xs); color: var(--color-text-muted); }
+.feats-grid dd { font-size: var(--text-xl); font-weight: var(--weight-bold); color: var(--color-text); font-variant-numeric: tabular-nums; }
+.feats-grid div:last-child dd { font-size: var(--text-md); }
+.match-table .res-A { background: var(--color-surface-hover); color: var(--color-text-muted); }
+.match-table .tag { display: inline-block; padding: 1px 8px; border-radius: var(--radius-pill); border: 1px solid var(--color-border); font-size: var(--text-xs); }
+.match-table .tag-forfeit { border-color: rgba(79, 209, 139, .4); color: #a6f0c6; }
+.match-table .tag-left { border-color: rgba(240, 113, 107, .4); color: #ffb3ae; }
+.h-uncounted td { color: var(--color-text-muted); }
+.history-note { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: var(--space-2); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); }
+.set-row:last-child { border-bottom: 0; }
+.set-label { display: flex; flex-direction: column; gap: 2px; color: var(--color-text); font-weight: var(--weight-semibold); }
+.set-label small { font-weight: var(--weight-regular); font-size: var(--text-xs); }
+.set-select { min-height: 40px; padding: 0 var(--space-3); border-radius: var(--radius-sm); background: var(--color-surface-solid); color: var(--color-text); border: 1px solid var(--color-border); font: inherit; }
+.set-switch { appearance: none; -webkit-appearance: none; flex: none; width: 46px; height: 26px; border-radius: 13px; background: rgba(255,255,255,.18); position: relative; cursor: pointer; transition: background .15s; }
+.set-switch::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: inset-inline-start .15s; }
+.set-switch:checked { background: var(--color-gold); }
+.set-switch:checked::after { inset-inline-start: 23px; }
+.set-switch:focus-visible { outline: 2px solid var(--color-gold-light); outline-offset: 2px; }
+.profile-settings .sound-slider { width: min(220px, 45vw); accent-color: var(--color-gold); }
+.lobby-btn[disabled] { opacity: .6; cursor: not-allowed; }
+.pf-danger { background: transparent; color: var(--color-danger); border: 1px solid var(--color-danger); cursor: pointer; }
+.pf-danger:hover:not([disabled]) { background: var(--color-danger-bg); color: #fff; }
+.ux-dialog { margin: auto; width: min(420px, calc(100vw - 32px)); padding: var(--space-5); border-radius: var(--radius-lg); border: 1px solid var(--color-border-gold); background: var(--color-surface-solid); color: var(--color-text); }
+.ux-dialog::backdrop { background: var(--color-overlay); backdrop-filter: blur(3px); }
+.ux-dialog form { display: flex; flex-direction: column; gap: var(--space-3); }
+.ux-dialog h2 { font-family: var(--font-display); font-size: var(--text-xl); margin: 0; }
+.ux-dialog p { color: var(--color-text-muted); margin: 0; font-size: var(--text-sm); }
+.ux-dialog input { min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--color-border); background: var(--color-bg); color: var(--color-text); font: inherit; letter-spacing: .1em; }
+.ux-dialog .form-error { color: var(--color-danger); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
+@media (max-width: 900px) {
+    .feats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .feats-grid div:last-child { grid-column: 1 / -1; }
+}
+/* Phones: each game of the history is a compact card. */
+@media (max-width: 640px) {
+    .history-cards, .history-cards tbody { display: block; }
+    .history-cards thead { display: none; }
+    .history-cards tr {
+        display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px var(--space-3);
+        grid-template-areas: "res opp score" "res mode date";
+        align-items: center; padding: var(--space-2) var(--space-3); margin-bottom: 6px;
+        border-radius: var(--radius-sm); background: var(--color-surface);
+    }
+    .match-table.history-cards td { display: block; padding: 0; border: 0; }
+    .match-table.history-cards td.h-date, .match-table.history-cards td.h-dur { display: block; }
+    .history-cards .h-res { grid-area: res; display: flex !important; flex-direction: column; align-items: flex-start; gap: 3px; }
+    .history-cards .h-res .tag { margin: 0; }
+    .history-cards .h-opp { grid-area: opp; max-width: none; font-weight: var(--weight-semibold); }
+    .history-cards .h-score { grid-area: score; font-weight: var(--weight-bold); }
+    .history-cards .h-mode { grid-area: mode; font-size: var(--text-xs); color: var(--color-text-muted); }
+    .history-cards .h-date { grid-area: date; font-size: var(--text-xs); text-align: end; }
+    .match-table.history-cards td.h-dur { display: none; }
+    .set-row { flex-wrap: wrap; }
+}
+.res-A { background: var(--color-surface-hover); color: var(--color-text-muted); }

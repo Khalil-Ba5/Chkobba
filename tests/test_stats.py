@@ -70,7 +70,7 @@ class ApplyResultTests(unittest.TestCase):
 
 class LevelTests(unittest.TestCase):
     def test_new_player_is_level_one(self):
-        self.assertEqual(level(0, 0), {"level": 1, "xp": 0, "progress": 0})
+        self.assertEqual(level(0, 0), {"level": 1, "xp": 0, "next_xp": 25, "progress": 0})
 
     def test_levels_grow(self):
         self.assertEqual(level(3, 1)["level"], 2)        # 50 XP
