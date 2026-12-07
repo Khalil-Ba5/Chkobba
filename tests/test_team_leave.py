@@ -37,7 +37,7 @@ class DisconnectTests(Base):
         self.play_match(room_id, seats)
         partner = self.history(seats[3])[0]
         self.assertTrue(partner["partner_left"])
-        self.assertIn("partner left", seats[3].http.get("/profile").get_data(as_text=True))
+        self.assertIn("Partner left", seats[3].http.get("/profile").get_data(as_text=True))
         self.assertFalse(self.history(seats[0])[0]["partner_left"])
         self.assertEqual(len(self.history(gone)), 1, "the leaver is recorded once")
 

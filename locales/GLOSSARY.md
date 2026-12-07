@@ -8,6 +8,17 @@ files.
   It is a first draft and still needs review.
 - **Digits are always Western (0–9)** in every language, Arabic included.
 
+## Two rules for every text
+
+- **Table, never room.** A place where people sit down to play is a *table*
+  in every text shown to players: en "table", fr "table", ar-TN "طاولة"
+  (its creator is the "host" / "hôte" / "صاحب الطاولة"). "Room", "salle" and
+  "بيت" are not used. (`room` stays only in code and URLs.)
+- **"Vs bots" for every game against bots.** History, stats and labels say
+  en "Vs bots", fr "Contre les bots", ar-TN "ضدّ البوتات", for 1v1 and 2v2
+  alike ("Vs bots · 2v2"). Only the home card's title may say "Practice vs
+  bots" / "S’entraîner contre des bots" / "تدرّب ضدّ البوتات".
+
 ## Scoring words
 
 The names of the points stay Tunisian in English and French (Latin
@@ -48,6 +59,10 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | The table | table | table | الطاولة |
 | Hand | hand | main | اليد |
 | Deck cut (opening) | deck cut | coupe du paquet | قطعة الكوارط |
+| Deck cut: keep the cut card | Keep in hand | Garder en main | خلّيها في يدّك |
+| Deck cut: put it on the table | Put on table | Poser sur la table | حطّها على الطاولة |
+| Game panel: score details | This match | Ce match | الماتش هذا |
+| Game panel: scoring guide (its button: Rules) | How to score | Comment marquer | كيفاش تجمع النقاط |
 | To deal | deal | distribuer | فرّق |
 | Your turn | Your turn | À vous | دورك |
 | Is thinking | is thinking | réfléchit | يخمّم |
@@ -81,11 +96,11 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Us / Them (2v2 teams) | Us / Them | Nous / Eux | إحنا / هوما |
 | Friend / friends | friend / friends | ami / amis | صاحب / صحاب |
 
-## 2v2 rooms and tables
+## Tables (1v1 and 2v2)
 
 | Concept | en | fr | ar-TN |
 |---|---|---|---|
-| Room host (made the room) | Host | Hôte | صاحب البيت |
+| Table host (made the table) | Host | Hôte | صاحب الطاولة |
 | Seat at the table | seat | place | بلاصة |
 | Empty seat | Empty seat | Place libre | بلاصة فارغة |
 | Fill a seat with a bot | Add a bot | Ajouter un bot | زيد بوت |
@@ -95,10 +110,47 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Fill the empty seats with bots (queue offer) | Fill with bots | Compléter avec des bots | عمّر ببوتات |
 | Your partner left, a bot finished (history tag) | partner left | partenaire parti | صاحبك خرج |
 | 2v2 tables in the lobby | 2v2 tables | Tables 2v2 | طاولات 2v2 |
+| Random matchmaking (waiting screen title) | Find a game | Trouver une partie | لوّج على طرح |
+| Table for friends (invite link) | Friends table | Table entre amis | طاولة الصحاب |
+| Table open in the lobby | Public table | Table publique | طاولة عامّة |
+| Mode and target line | `{{mode}} · to {{n}}` (1v1 · to 11) | `{{mode}} · en {{n}}` | `{{mode}} · على {{n}}` |
+| Link copied (confirmation) | Link copied ✓ | Lien copié ✓ | الرابط تكوبيا ✓ |
+| Create a table (lobby) | Create a table | Créer une table | حلّ طاولة |
+| The player's own table (lobby) | Your table | Ta table | طاولتك |
+| Back to your waiting table | Back to table | Retour à la table | ارجع للطاولة |
+| The list updates by itself | Live | En direct | مباشر |
+
+## Home, footer and account
+
+| Concept | en | fr | ar-TN |
+|---|---|---|---|
+| First goals (new players' home card) | Your first goals | Tes premiers objectifs | أهدافك الأولى |
+| Goal: capture the 7♦ | Capture the 7aya | Prendre la 7aya | كول الحيّة |
+| Legal notice (footer) | Impressum | Mentions légales | معلومات قانونية |
+| Privacy (footer) | Privacy | Confidentialité | الخصوصية |
+| Terms (footer) | Terms | Conditions | شروط الاستعمال |
+| Contact (footer) | Contact | Contact | اتصل بينا |
 
 A 2v2 game counts in **Online** stats only when both opponents are people;
 otherwise it counts in **Vs bots**. The texts say it the same way in all three
-languages (`home.practice.info`, `stats.cat_note.*`).
+languages (`home.practice.info`).
+
+A game against bots left before the end of its first round is **Abandoned**
+(fr « Abandonnée », ar-TN متروك): kept in the history, counted nowhere.
+
+## Profile
+
+| Concept | en | fr | ar-TN |
+|---|---|---|---|
+| Game left early (history badge) | Abandoned | Abandonnée | متروك |
+| History tag: the player left | You left | Tu as quitté | خرجت |
+| History tag: the opponent left (a win) | Opponent left | L’adversaire est parti | الخصم خرج |
+| Level line | 10 / 25 XP to Level 2 | 10 / 25 XP pour le niveau 2 | 10 / 25 XP للّيفال 2 |
+| Settings (profile section) | Settings | Réglages | الإعدادات |
+| Account (profile section) | Account | Compte | الكونت |
+| Save my progress (placeholder) | Save my progress | Sauvegarder ma progression | سجّل التقدّم متاعي |
+| Delete my account | Delete my account | Supprimer mon compte | فسّخ الكونت متاعي |
+| Confirmation word, never translated | DELETE | DELETE | DELETE |
 
 ## Table talk
 

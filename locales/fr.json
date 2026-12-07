@@ -53,9 +53,9 @@
     "friends_load_failed": "Impossible de charger tes amis.",
     "join_failed": "Impossible de rejoindre cette partie.",
     "find_game_failed": "Aucune partie trouvée.",
-    "create_room_failed": "Impossible de créer une salle.",
+    "create_room_failed": "Impossible de créer une table.",
     "bad_request": "Ça n’a pas marché. Réessaie.",
-    "host_only": "Seul le joueur qui a créé la salle peut faire ça.",
+    "host_only": "Seul le joueur qui a créé la table peut faire ça.",
     "not_a_bot": "Cette place n’est pas un bot.",
     "not_offered": "Les bots ne peuvent compléter la table qu’après l’attente.",
     "seat_taken": "Cette place est déjà prise.",
@@ -67,7 +67,10 @@
     "report_rate_limited": "Tu as envoyé beaucoup de signalements. Réessaie dans une heure.",
     "report_already_open": "Tu as déjà signalé ce joueur. Un modérateur va regarder.",
     "maintenance": "Maintenance en cours : impossible de lancer une nouvelle partie pour le moment.",
-    "rate_limited": "Tu vas un peu vite. Attends un instant et réessaie."
+    "rate_limited": "Tu vas un peu vite. Attends un instant et réessaie.",
+    "chat_friends_only": "Le chat libre est réservé aux tables entre amis. Utilise les phrases rapides ici.",
+    "bad_pref": "Ce réglage n’a pas pu être enregistré.",
+    "confirm_delete": "Tape DELETE pour confirmer."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -224,7 +227,16 @@
     "level_short": "Niv. {{level}}",
     "edit_profile": "Modifier le profil",
     "profile_stats": "Profil et statistiques",
-    "friends": "Amis"
+    "friends": "Amis",
+    "section": "Compte",
+    "save_progress": "Sauvegarder ma progression",
+    "save_progress_note": "Garde tes stats sur un autre téléphone ou ordinateur.",
+    "coming_soon": "Bientôt",
+    "delete": "Supprimer mon compte",
+    "delete_note": "Ton nom, ta photo, tes amis et tes messages sont supprimés pour de bon. Tes résultats restent, sans ton nom.",
+    "delete_title": "Supprimer ton compte ?",
+    "delete_type": "Tape {{word}} pour confirmer.",
+    "delete_go": "Supprimer pour de bon"
   },
   "chat": {
     "title": "À table",
@@ -274,7 +286,7 @@
     "leaving": "Départ…",
     "msg_bot": "Quitter cette partie ? Ta progression contre le bot sera perdue.",
     "msg_cancel_room": "Annuler cette table et revenir à l’accueil ?",
-    "msg_waiting": "Quitter la salle d’attente et revenir à l’accueil ?",
+    "msg_waiting": "Quitter cette table et revenir à l’accueil ?",
     "msg_home": "Revenir à l’écran d’accueil ?",
     "msg_online": "Quitter ce match ? Ton adversaire peut le gagner par forfait."
   },
@@ -352,7 +364,8 @@
   "result": {
     "won": "Gagné",
     "lost": "Perdu",
-    "draw": "Nul"
+    "draw": "Nul",
+    "abandoned": "Abandonnée"
   },
   "invite": {
     "label": "Inviter un ami",
@@ -388,62 +401,59 @@
     "page_title": "Salon · Chkobba",
     "title": "Salon public",
     "subtitle": "Rejoins une table ouverte ou crée la tienne",
-    "friends_hint": "Une fois une demande d’ami acceptée, invite ton ami ici pour un 1v1 privé.",
-    "create_public": "+ Créer une table publique",
     "to_points_one": "en {{count}} point",
     "to_points_many": "en {{count}} points",
     "to_points_other": "en {{count}} points",
     "join": "Rejoindre",
-    "empty": "Aucune table ouverte pour l’instant.",
-    "empty_sub": "Sois le premier à en créer une !",
-    "t2_title": "Tables 2v2",
-    "t2_open_one": "{{count}} place libre",
-    "t2_open_many": "{{count}} places libres",
-    "t2_open_other": "{{count}} places libres",
-    "t2_join": "S’asseoir",
-    "t2_empty": "Aucune table 2v2 n’attend."
+    "empty": "Aucune table ouverte pour le moment.",
+    "create": "Créer une table",
+    "mode": "Mode",
+    "tab_all": "Toutes",
+    "tabs_label": "Afficher les tables",
+    "your_table": "Ta table",
+    "back_to_table": "Retour à la table",
+    "live": "En direct",
+    "live_label": "Cette liste se met à jour toute seule",
+    "seats_label": "{{taken}} places prises sur {{total}}",
+    "waited_label": "En attente depuis {{time}}"
   },
   "mode": {
     "1v1": "1v1",
     "2v2": "2v2",
     "label": {
       "1v1": "En ligne 1v1",
-      "solo": "Contre l’ordinateur",
-      "2v2": "2v2"
+      "solo": "Contre les bots",
+      "2v2": "En ligne 2v2",
+      "bot2v2": "Contre les bots · 2v2"
     }
   },
   "profile": {
     "page_title": "{{name}} · Chkobba",
     "change_name": "Change ton nom",
-    "xp": "{{xp}} XP",
     "progress_to": "Progression vers le niveau {{level}}",
-    "split_label": "Statistiques par type d’adversaire",
     "history": "Historique des matchs",
-    "filter": "Filtrer"
+    "filter": "Filtrer",
+    "level_line": "{{xp}} / {{next}} XP pour le niveau {{level}}",
+    "summary": "Tes stats",
+    "summary_for": "Voir les stats pour",
+    "feats_title": "Stats Chkobba"
   },
   "stats": {
     "games": "Parties",
     "win_rate": "Taux de victoire",
     "streak": "Série",
     "best_streak": "Record",
-    "cat": {
-      "online": "En ligne",
-      "bot": "Contre les bots"
-    },
-    "cat_note": {
-      "online": "Contre des personnes, 2v2 compris",
-      "bot": "Solo, tables avec bots, 2v2 contre un bot"
-    },
-    "played": "Jouées",
-    "won": "Gagnées",
-    "lost": "Perdues",
-    "best": "Record",
     "filter": {
       "all": "Tout",
       "online": "En ligne",
       "bot": "Contre les bots"
     },
-    "best_streak_long": "Meilleure série"
+    "best_streak_long": "Meilleure série",
+    "total_chkobbas": "Chkobbas",
+    "haya": "7aya prises",
+    "bermilas": "Bermilas gagnées",
+    "most_chkobbas": "Le plus de Chkobbas en une partie",
+    "member_since": "Membre depuis"
   },
   "history": {
     "date": "Date",
@@ -452,11 +462,14 @@
     "score": "Score",
     "result": "Résultat",
     "duration": "Durée",
-    "left": "abandon",
-    "forfeit": "forfait",
+    "left": "Tu as quitté",
+    "forfeit": "L’adversaire est parti",
     "empty": "Aucune partie ici pour l’instant.",
     "play_a_game": "Jouer une partie",
-    "partner_left": "partenaire parti"
+    "partner_left": "Partenaire parti",
+    "today": "Aujourd’hui",
+    "yesterday": "Hier",
+    "abandoned_note": "Abandonnée : une partie contre les bots quittée avant la fin de la première manche. Elle ne compte pas dans tes stats."
   },
   "team": {
     "page_title": "Chkobba · 2v2",
@@ -562,7 +575,9 @@
     "wait_reveal": "En attente que le donneur révèle la coupe…",
     "choose_sr": "Choisis de garder ou de poser la carte coupée.",
     "wait_sr": "En attente du choix de la coupe.",
-    "wait_opponent": "En attente de la coupe de ton adversaire."
+    "wait_opponent": "En attente de la coupe de ton adversaire.",
+    "keep_help": "Elle va dans ta main avec 2 autres cartes ; 4 autres cartes vont sur la table.",
+    "discard_help": "Elle va face visible sur la table avec 3 autres ; tu reçois 3 autres cartes."
   },
   "select": {
     "playing_to_table": "Carte posée sur la table…",
@@ -577,8 +592,8 @@
   "play": {
     "page_title": "Chkobba · 1v1",
     "not_found": {
-      "title": "Salle introuvable",
-      "sub": "Cette salle de jeu n’existe pas ou a expiré."
+      "title": "Table introuvable",
+      "sub": "Cette table n’existe pas ou a expiré."
     },
     "quick_match": "Partie rapide",
     "back_lobby": "Retour au salon",
@@ -588,7 +603,7 @@
     },
     "full": {
       "title": "Cette partie est complète",
-      "sub": "Deux joueurs sont déjà dans cette salle.",
+      "sub": "Deux joueurs sont déjà à cette table.",
       "quick_match": "Une partie rapide à la place ?",
       "view_lobby": "Voir le salon"
     },
@@ -622,14 +637,30 @@
     "whatsapp_text": "Joue à la Chkobba avec moi : {{url}}",
     "waiting_for_html": "En attente depuis {{time}}",
     "bot_instead": "Jouer contre un bot",
-    "cancel_room": "Annuler la salle",
+    "cancel_room": "Annuler la table",
     "both_joined": "Les deux joueurs sont là. La partie commence…",
     "waiting_friend": "En attente que ton ami ouvre le lien et touche Rejoindre",
     "view_name_profile": "Voir le profil de {{name}}",
     "go": "C’est parti !",
     "cancelling": "Annulation…",
     "starting_short": "Lancement…",
-    "copied": "Copié !"
+    "copied": "Copié !",
+    "wait": {
+      "mode_target": "{{mode}} · en {{n}}",
+      "searching": "Recherche d’un adversaire…",
+      "play_bot": "Jouer contre un bot",
+      "invite_instead": "Inviter plutôt un ami",
+      "public_status": "Ta table est ouverte dans le salon ({{mode}}). En attente d’un joueur…",
+      "share_link": "Partager le lien",
+      "link_copied": "Lien copié ✓",
+      "your_friends": "Inviter un ami",
+      "nobody_yet": "Personne pour l’instant. Jouer contre un bot en attendant ?",
+      "title": {
+        "search": "Trouver une partie",
+        "friends": "Table entre amis",
+        "public": "Table publique"
+      }
+    }
   },
   "time": {
     "seconds_short": "{{s}} s",
@@ -680,7 +711,7 @@
     "join": "Rejoindre la table",
     "start": "Lancer la partie",
     "leave_room": "Quitter",
-    "cancel_room": "Fermer la salle",
+    "cancel_room": "Fermer la table",
     "offer_q": "La table n’est pas encore complète. Compléter avec des bots ?",
     "offer_yes": "Compléter avec des bots",
     "offer_wait": "Attendre encore",
@@ -696,14 +727,15 @@
     "leave_title": "Quitter la partie ?",
     "leave_body": "Tu perds par forfait et un bot joue ta place jusqu’à la fin. Le résultat de ton partenaire compte quand même.",
     "closed": {
-      "room_not_found": "Cette salle n’existe plus.",
-      "host_left": "L’hôte a fermé la salle.",
+      "room_not_found": "Cette table n’existe plus.",
+      "host_left": "L’hôte a fermé la table.",
       "rematch_declined": "Tout le monde ne voulait pas rejouer : la table est fermée.",
       "you_declined": "Tu as quitté la table.",
       "replaced_by_bot": "Absent trop longtemps : un bot a pris ta place pour le reste de la partie.",
       "game_started": "Cette partie a déjà commencé sans toi.",
       "moved": "Cette partie est ouverte dans un autre onglet.",
-      "banned": "Un modérateur t’a retiré de cette partie."
+      "banned": "Un modérateur t’a retiré de cette partie.",
+      "expired": "Personne n’a rejoint en 10 minutes : la table est fermée."
     },
     "title": {
       "friends": "2v2 entre amis",
@@ -771,5 +803,46 @@
   "rotate": {
     "title": "Tourne ton téléphone à la verticale pour jouer",
     "body": "La partie continue en attendant : rien n’est perdu."
+  },
+  "footer": {
+    "label": "Liens du site",
+    "rules": "Règles",
+    "impressum": "Mentions légales",
+    "privacy": "Confidentialité",
+    "terms": "Conditions",
+    "contact": "Contact",
+    "language": "Langue",
+    "social": "Suis-nous",
+    "copy": "© {{year}} Chkobba"
+  },
+  "legal": {
+    "impressum": "Mentions légales",
+    "privacy": "Politique de confidentialité",
+    "terms": "Conditions d’utilisation",
+    "coming_soon": "Contenu bientôt disponible.",
+    "page_title": "{{title}} · Chkobba"
+  },
+  "rules_page": {
+    "page_title": "Règles · Chkobba"
+  },
+  "goals": {
+    "title": "Tes premiers objectifs",
+    "win": "Gagner une partie",
+    "chkobba": "Faire une Chkobba",
+    "haya": "Prendre la 7aya",
+    "done": "Fait",
+    "todo": "Pas encore",
+    "progress": "{{n}}/3 faits",
+    "note": "Tous les modes comptent, bots compris. Tes statistiques s’affichent ici après 3 parties terminées."
+  },
+  "friends_page": {
+    "page_title": "Amis · Chkobba",
+    "lead": "Accepte les demandes et invite tes amis à une table."
+  },
+  "settings": {
+    "title": "Réglages",
+    "language": "Langue",
+    "score_help": "Panneau « Comment marquer »",
+    "score_help_note": "À côté de la table, dans les parties contre les bots"
   }
 }

@@ -32,354 +32,193 @@
 </header>
 
 <!-- ════════════════ LOBBY ════════════════ -->
-<main class="lobby-main">
-    <div class="lobby-header">
-        <h1 class="lobby-title">{{ _('lobby.title') }}</h1>
-        <p class="lobby-sub">{{ _('lobby.subtitle') }}</p>
+{# One list of open tables, 1v1 and 2v2 (app.lobby_tables); js below keeps it
+   live (socket "lobby_update" + a 5 s refresh). Friends invites live in the
+   friends table flow and on /friends. #}
+<main class="lobby-main lobby-v2">
+    <div class="lobby-head">
+        <div>
+            <h1 class="lobby-title">{{ _('lobby.title') }}</h1>
+            <p class="lobby-sub">{{ _('lobby.subtitle') }}</p>
+        </div>
+        <span class="lobby-live" id="lobby-live" title="{{ _('lobby.live_label') }}"><span class="lobby-live-dot" aria-hidden="true"></span>{{ _('lobby.live') }}</span>
     </div>
 
-    <!-- Friends — invite to private game -->
-    <section class="lobby-friends" id="lobby-friends-section" aria-labelledby="lobby-friends-title">
-        <h2 class="lobby-friends-title" id="lobby-friends-title">{{ _('account.friends') }}</h2>
-        <p class="lobby-friends-hint">{{ _('lobby.friends_hint') }}</p>
-        <div class="lobby-friends-target">
-            <span class="lobby-target-label">{{ _('options.play_to') }}</span>
-            <label class="lobby-target-opt">
-                <input type="radio" name="friend_invite_target" value="11" checked> <span>11</span>
-            </label>
-            <label class="lobby-target-opt">
-                <input type="radio" name="friend_invite_target" value="21"> <span>21</span>
-            </label>
-            <label class="lobby-target-opt">
-                <input type="radio" name="friend_invite_target" value="31"> <span>31</span>
-            </label>
+    <section class="panel lobby-panel" aria-labelledby="lobby-title-sr">
+        <h2 class="sr-only" id="lobby-title-sr">{{ _('lobby.title') }}</h2>
+        <div class="lobby-bar">
+            <div class="seg lobby-tabs" role="tablist" aria-label="{{ _('lobby.tabs_label') }}">
+                <button type="button" class="seg-btn" role="tab" data-tab="all" aria-selected="true">{{ _('lobby.tab_all') }}</button>
+                <button type="button" class="seg-btn" role="tab" data-tab="1v1" aria-selected="false">{{ _('mode.1v1') }}</button>
+                <button type="button" class="seg-btn" role="tab" data-tab="2v2" aria-selected="false">{{ _('mode.2v2') }}</button>
+            </div>
+            <button type="button" class="btn-gold lobby-create-btn" id="lobby-create-btn" aria-haspopup="dialog">+ {{ _('lobby.create') }}</button>
         </div>
-        <div class="lobby-friends-list" id="lobby-friends-list">
-            {% for f in friends|default([]) %}
-            <div class="lobby-friend-row" data-guest-id="{{ f.guest_id }}">
-                <div class="lobby-friend-player">
-                    {% if f.avatar_url %}
-                    <img class="avatar-img avatar-lg" src="{{ f.avatar_url }}" alt="">
-                    {% else %}
-                    <span class="avatar-dot avatar-lg" style="background:{{ f.avatar_color }}">{{ f.avatar_initial }}</span>
-                    {% endif %}
-                    <span class="lobby-friend-name">{{ f.display_name }}</span>
-                </div>
-                <button type="button" class="btn-lobby-join lobby-friend-invite-btn" data-guest-id="{{ f.guest_id }}">{{ _('friends.invite_to_play') }}</button>
-            </div>
-            {% endfor %}
-        </div>
-        <p class="lobby-friends-empty" id="lobby-friends-empty"{% if friends|default([])|length > 0 %} hidden{% endif %}>
-            {{ _('friends.none_html')|safe }}
-        </p>
-    </section>
 
-    <!-- Create a public room -->
-    <div class="lobby-actions">
-        <button id="create-public-btn" class="btn-lobby-create">
-            {{ _('lobby.create_public') }}
-        </button>
-        <div id="create-target-selector" class="lobby-target-selector" style="display:none">
-            <span class="lobby-target-label">{{ _('options.play_to') }}</span>
-            <label class="lobby-target-opt">
-                <input type="radio" name="lobby_target" value="11" checked> <span>11</span>
-            </label>
-            <label class="lobby-target-opt">
-                <input type="radio" name="lobby_target" value="21"> <span>21</span>
-            </label>
-            <label class="lobby-target-opt">
-                <input type="radio" name="lobby_target" value="31"> <span>31</span>
-            </label>
-            <button id="confirm-create-btn" class="btn-lobby-confirm">{{ _('common.create') }}</button>
-        </div>
-    </div>
+        <ul class="lobby-list" id="lobby-list" aria-live="polite"></ul>
 
-    <!-- Open room list -->
-    <div class="lobby-rooms" id="lobby-rooms">
-        {% if open_rooms %}
-            {% for room in open_rooms %}
-            <div class="lobby-room-row" data-room-id="{{ room.room_id }}" id="room-{{ room.room_id }}">
-                <div class="lobby-room-player">
-                    <span class="avatar-dot" style="background:{{ room.creator_color }}">{{ room.creator_initial }}</span>
-                    <span class="lobby-room-name">{{ room.creator_name }}</span>
-                </div>
-                <div class="lobby-room-meta">
-                    <span class="lobby-room-mode">{{ _('mode.1v1') }}</span>
-                    <span class="lobby-room-target">{{ _('lobby.to_points', count=room.target_score) }}</span>
-                </div>
-                <a href="{{ url_for('play_room', room_id=room.room_id) }}" class="btn-lobby-join">{{ _('lobby.join') }}</a>
+        <div class="lobby-empty-state" id="lobby-empty" hidden>
+            <p>{{ _('lobby.empty') }}</p>
+            <div class="lobby-empty-actions">
+                <button type="button" class="btn-gold lobby-btn" id="lobby-find-btn">{{ _('home.online.find') }}</button>
+                <button type="button" class="lobby-btn lobby-btn-ghost" id="lobby-create-btn-2">{{ _('lobby.create') }}</button>
             </div>
-            {% endfor %}
-        {% else %}
-            <div class="lobby-empty" id="lobby-empty">
-                <p>{{ _('lobby.empty') }}</p>
-                <p class="lobby-empty-sub">{{ _('lobby.empty_sub') }}</p>
-            </div>
-        {% endif %}
-    </div>
-
-    <!-- Online 2v2 tables still looking for players (ui/team_online.py) -->
-    <section class="lobby-t2" aria-labelledby="lobby-t2-title">
-        <h2 class="lobby-t2-title" id="lobby-t2-title">{{ _('lobby.t2_title') }}</h2>
-        <div class="lobby-rooms" id="lobby-t2-rooms">
-            {% for tb in t2_tables %}
-            <div class="lobby-room-row lobby-t2-row" data-room-id="{{ tb.room_id }}">
-                <div class="lobby-room-player">
-                    <span class="t2-dots" aria-hidden="true">{% for i in range(4) %}<i class="{{ 'on' if i < 4 - tb.open_seats else '' }}"></i>{% endfor %}</span>
-                    <span class="lobby-room-name">{{ tb.players|join(', ') }}</span>
-                </div>
-                <div class="lobby-room-meta">
-                    <span class="lobby-room-mode">{{ _('mode.2v2') }}</span>
-                    <span class="lobby-room-target">{{ _('lobby.t2_open', count=tb.open_seats) }}</span>
-                </div>
-                <button type="button" class="btn-lobby-join" data-t2-join="{{ tb.room_id }}">{{ _('lobby.t2_join') }}</button>
-            </div>
-            {% else %}
-            <div class="lobby-empty lobby-t2-empty"><p>{{ _('lobby.t2_empty') }}</p></div>
-            {% endfor %}
         </div>
     </section>
 </main>
 
+<div class="lobby-dialog-backdrop" id="lobby-dialog" role="dialog" aria-modal="true" aria-labelledby="lobby-dialog-title" hidden>
+    <form class="lobby-dialog panel" id="lobby-dialog-form">
+        <h2 class="lobby-dialog-title" id="lobby-dialog-title">{{ _('lobby.create') }}</h2>
+        <fieldset class="lobby-field">
+            <legend>{{ _('lobby.mode') }}</legend>
+            <div class="seg" role="radiogroup">
+                <label class="seg-btn"><input type="radio" name="mode" value="1v1" checked> {{ _('mode.1v1') }}</label>
+                <label class="seg-btn"><input type="radio" name="mode" value="2v2"> {{ _('mode.2v2') }}</label>
+            </div>
+        </fieldset>
+        <fieldset class="lobby-field">
+            <legend>{{ _('options.play_to') }}</legend>
+            <div class="seg" role="radiogroup">
+                {% for n in (11, 21, 31) %}<label class="seg-btn"><input type="radio" name="target" value="{{ n }}"{{ ' checked' if n == 11 }}> {{ n }}</label>{% endfor %}
+            </div>
+        </fieldset>
+        <div class="lobby-dialog-actions">
+            <button type="button" class="lobby-btn lobby-btn-ghost" id="lobby-dialog-cancel">{{ _('common.cancel') }}</button>
+            <button type="submit" class="btn-gold lobby-btn" id="lobby-dialog-create">{{ _('common.create') }}</button>
+        </div>
+    </form>
+</div>
+{% include 'partials/site_footer.html' %}
+
+<script type="application/json" id="lobby-data">{{ tables|tojson }}</script>
+<script src="{{ static_url('js/wait-screen.js') }}"></script>
 <script>
 (function(){
     var CSRF = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    var list = document.getElementById('lobby-list');
+    var empty = document.getElementById('lobby-empty');
+    var live = document.getElementById('lobby-live');
+    var tables = JSON.parse(document.getElementById('lobby-data').textContent || '[]');
+    var loadedAt = performance.now();
+    var tab = 'all';
 
-    // ── SocketIO connection ─────────────────────────────────────────────
-    var socket = io({ transports: ['websocket', 'polling'] });
-    var dot    = document.querySelector('.conn-dot');
+    function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function post(url, body){
+        return fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(Object.assign({_csrf_token: CSRF}, body || {}))})
+            .then(function(r){ return r.json().then(function(d){ d._ok = r.ok; return d; }); });
+    }
+    function waited(tb){ return ChkWait.fmt(ChkWait.elapsed(tb.waited_s, loadedAt, performance.now())); }
 
-    socket.on('connect', function(){
-        if(dot) dot.className = 'conn-dot connected';
-        socket.emit('join_lobby');
-    });
-    socket.on('disconnect', function(){
-        if(dot) dot.className = 'conn-dot disconnected';
-    });
-
-    // ── Real-time lobby updates ─────────────────────────────────────────
-    socket.on('lobby_update', function(data){
-        if(data.action === 'add'){
-            addRoom(data.room);
-        } else if(data.action === 'remove'){
-            removeRoom(data.room_id);
-        }
-    });
-
-    function addRoom(room){
-        var empty = document.getElementById('lobby-empty');
-        if(empty) empty.style.display = 'none';
-
-        var container = document.getElementById('lobby-rooms');
-        var existing  = document.getElementById('room-' + room.room_id);
-        if(existing) return; // already present
-
-        var row = document.createElement('div');
-        row.className  = 'lobby-room-row';
-        row.id         = 'room-' + room.room_id;
-        row.dataset.roomId = room.room_id;
-        row.innerHTML =
-            '<div class="lobby-room-player">'
-          +   '<span class="avatar-dot" style="background:' + (room.creator_color||'#888') + '">'
-          +     (room.creator_initial || '?')
-          +   '</span>'
-          +   '<span class="lobby-room-name">' + escHtml(room.creator_name || '?') + '</span>'
+    function avatar(tb){
+        return tb.host_avatar_url
+            ? '<img class="avatar-img lobby-avatar" src="' + esc(tb.host_avatar_url) + '" alt="">'
+            : '<span class="avatar-dot lobby-avatar" style="background:' + esc(tb.host_color) + '">' + esc((tb.host_name || '?').charAt(0).toUpperCase()) + '</span>';
+    }
+    function row(tb){
+        var actions = tb.mine
+            ? '<a class="lobby-btn lobby-btn-ghost" href="' + esc(tb.url) + '">' + esc(t('lobby.back_to_table')) + '</a>'
+              + '<button type="button" class="lobby-btn lobby-btn-ghost" data-cancel="' + esc(tb.room_id) + '" data-mode="' + tb.mode + '">' + esc(t('common.cancel')) + '</button>'
+            : '<button type="button" class="btn-gold lobby-btn lobby-join" data-join="' + esc(tb.room_id) + '" data-mode="' + tb.mode + '" data-url="' + esc(tb.url) + '">' + esc(t('lobby.join')) + '</button>';
+        return '<li class="lobby-row' + (tb.mine ? ' lobby-row-mine' : '') + '" data-mode="' + tb.mode + '" data-room-id="' + esc(tb.room_id) + '">'
+          + '<div class="lobby-host">' + avatar(tb)
+          +   '<span class="lobby-host-text"><b dir="auto">' + esc(tb.host_name) + '</b>'
+          +   '<small>' + esc(t('account.level_short', {level: tb.host_level})) + (tb.mine ? ' · <em class="lobby-mine-tag">' + esc(t('lobby.your_table')) + '</em>' : '') + '</small></span></div>'
+          + '<div class="lobby-badges">'
+          +   '<span class="lobby-badge">' + esc(t('mode.' + tb.mode)) + '</span>'
+          +   '<span class="lobby-badge lobby-badge-target">' + esc(t('lobby.to_points', {count: tb.target})) + '</span>'
+          +   '<span class="lobby-seats" title="' + esc(t('lobby.seats_label', {taken: tb.seats_taken, total: tb.seats_total})) + '">' + tb.seats_taken + '/' + tb.seats_total + '</span>'
+          +   '<span class="lobby-wait" data-wait="' + tb.waited_s + '" title="' + esc(t('lobby.waited_label', {time: waited(tb)})) + '">' + waited(tb) + '</span>'
           + '</div>'
-          + '<div class="lobby-room-meta">'
-          +   '<span class="lobby-room-mode">' + escHtml(t('mode.1v1')) + '</span>'
-          +   '<span class="lobby-room-target">' + escHtml(t('lobby.to_points', { count: room.target_score || 11 })) + '</span>'
-          + '</div>'
-          + '<a href="/play/' + room.room_id + '" class="btn-lobby-join">' + escHtml(t('lobby.join')) + '</a>';
-        container.insertBefore(row, container.firstChild);
+          + '<div class="lobby-row-actions">' + actions + '</div></li>';
     }
-
-    function removeRoom(roomId){
-        var row = document.getElementById('room-' + roomId);
-        if(row){
-            row.classList.add('lobby-room-leaving');
-            setTimeout(function(){ if(row.parentNode) row.parentNode.removeChild(row); }, 350);
-        }
-        // Show empty state if no rows remain.
-        setTimeout(function(){
-            var rows = document.querySelectorAll('.lobby-room-row');
-            var empty = document.getElementById('lobby-empty');
-            if(!rows.length && empty){
-                empty.style.display = '';
-            }
-        }, 400);
+    function render(){
+        var shown = tables.filter(function(tb){ return tab === 'all' || tb.mode === tab; });
+        // Your own table first, then the longest waiting.
+        shown.sort(function(a, b){ return (b.mine - a.mine) || (b.waited_s - a.waited_s); });
+        list.innerHTML = shown.map(row).join('');
+        empty.hidden = shown.length > 0;
+        list.hidden = shown.length === 0;
     }
-
-    // ── 2v2 tables: sit down at one; the list refreshes every 5 s ───────
-    var t2Box = document.getElementById('lobby-t2-rooms');
-    t2Box.addEventListener('click', function(e){
-        var b = e.target.closest('[data-t2-join]'); if(!b || b.disabled) return;
-        var id = b.getAttribute('data-t2-join');
-        b.disabled = true;
-        fetch('/api/t/' + id + '/join', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ _csrf_token: CSRF }) })
-        .then(function(r){ return r.json(); })
-        .then(function(d){
-            if(d.ok || d.room_id) location.href = '/t/' + id;
-            else { b.disabled = false; alert(ChkI18n.err(d.error || 'room_full')); refreshT2(); }
-        }).catch(function(){ b.disabled = false; });
-    });
-    function t2Row(tb){
-        var dots = '';
-        for(var i = 0; i < 4; i++) dots += '<i class="' + (i < 4 - tb.open_seats ? 'on' : '') + '"></i>';
-        return '<div class="lobby-room-row lobby-t2-row" data-room-id="' + escHtml(tb.room_id) + '">'
-          + '<div class="lobby-room-player"><span class="t2-dots" aria-hidden="true">' + dots + '</span>'
-          + '<span class="lobby-room-name">' + escHtml(tb.players.join(', ')) + '</span></div>'
-          + '<div class="lobby-room-meta"><span class="lobby-room-mode">' + escHtml(t('mode.2v2')) + '</span>'
-          + '<span class="lobby-room-target">' + escHtml(t('lobby.t2_open', { count: tb.open_seats })) + '</span></div>'
-          + '<button type="button" class="btn-lobby-join" data-t2-join="' + escHtml(tb.room_id) + '">'
-          + escHtml(t('lobby.t2_join')) + '</button></div>';
-    }
-    function refreshT2(){
+    function refresh(){
         if(document.hidden) return;
-        fetch('/api/t/open').then(function(r){ return r.json(); }).then(function(d){
-            var rows = (d.tables || []).map(t2Row).join('');
-            t2Box.innerHTML = rows || '<div class="lobby-empty lobby-t2-empty"><p>' + escHtml(t('lobby.t2_empty')) + '</p></div>';
-        }).catch(function(){});
+        fetch('/api/lobby/tables', {credentials: 'same-origin'}).then(function(r){ return r.json(); }).then(function(d){
+            tables = d.tables || []; loadedAt = performance.now(); render();
+            live.classList.remove('lobby-live-off'); live.classList.add('lobby-live-blink');
+            setTimeout(function(){ live.classList.remove('lobby-live-blink'); }, 600);
+        }).catch(function(){ live.classList.add('lobby-live-off'); });
     }
-    setInterval(refreshT2, 5000);
-
-    function escHtml(s){
-        return String(s)
-            .replace(/&/g,'&amp;').replace(/</g,'&lt;')
-            .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    }
-
-    function friendInviteTarget(){
-        var radios = document.querySelectorAll('input[name="friend_invite_target"]');
-        var target = 11;
-        radios.forEach(function(r){ if(r.checked) target = parseInt(r.value, 10); });
-        return target;
-    }
-
-    function inviteFriendToPlay(guestId, btn){
-        if(!guestId) return;
-        if(btn){ btn.disabled = true; btn.textContent = t('common.sending'); }
-        fetch('/api/friends/play-invite', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                _csrf_token: CSRF,
-                guest_id: guestId,
-                target_score: friendInviteTarget()
-            })
-        })
-        .then(function(r){ return r.json().then(function(d){ return {ok: r.ok, data: d}; }); })
-        .then(function(res){
-            if(btn){ btn.disabled = false; btn.textContent = t('friends.invite_to_play'); }
-            if(!res.ok){
-                alert(ChkI18n.err((res.data && res.data.error) || 'invite_failed'));
-                return;
-            }
-            if(res.data.room_id){
-                window.location.href = '/play/' + res.data.room_id;
-            }
-        })
-        .catch(function(){
-            if(btn){ btn.disabled = false; btn.textContent = t('friends.invite_to_play'); }
-            alert(ChkI18n.err('network'));
+    render();
+    setInterval(refresh, 5000);
+    setInterval(function(){                       // the "0:45" counters tick between refreshes
+        list.querySelectorAll('.lobby-wait').forEach(function(el){
+            el.textContent = ChkWait.fmt(ChkWait.elapsed(+el.dataset.wait, loadedAt, performance.now()));
         });
-    }
+    }, 1000);
 
-    function renderFriendRow(f){
-        var row = document.createElement('div');
-        row.className = 'lobby-friend-row';
-        row.dataset.guestId = f.guest_id || '';
-        var av = f.avatar_url
-            ? '<img class="avatar-img avatar-lg" src="'+escHtml(f.avatar_url)+'" alt="">'
-            : '<span class="avatar-dot avatar-lg" style="background:'+escHtml(f.avatar_color||'#888')+'">'
-              + escHtml(f.avatar_initial || '?') + '</span>';
-        row.innerHTML =
-            '<div class="lobby-friend-player">'+av
-            + '<span class="lobby-friend-name">'+escHtml(f.display_name || t('friends.friend'))+'</span></div>'
-            + '<button type="button" class="btn-lobby-join lobby-friend-invite-btn">'+escHtml(t('friends.invite_to_play'))+'</button>';
-        var btn = row.querySelector('.lobby-friend-invite-btn');
-        btn.addEventListener('click', function(){
-            inviteFriendToPlay(f.guest_id, btn);
+    // ── Live updates ──
+    var socket = io({ transports: ['websocket', 'polling'] });
+    var dot = document.querySelector('.conn-dot');
+    socket.on('connect', function(){ if(dot) dot.className = 'conn-dot connected'; live.classList.remove('lobby-live-off'); socket.emit('join_lobby'); });
+    socket.on('disconnect', function(){ if(dot) dot.className = 'conn-dot disconnected'; live.classList.add('lobby-live-off'); });
+    socket.on('lobby_update', refresh);
+
+    // ── Tabs ──
+    document.querySelectorAll('.lobby-tabs [data-tab]').forEach(function(b){
+        b.addEventListener('click', function(){
+            tab = b.dataset.tab;
+            document.querySelectorAll('.lobby-tabs [data-tab]').forEach(function(o){ o.setAttribute('aria-selected', o === b ? 'true' : 'false'); });
+            render();
         });
-        return row;
-    }
-
-    function bindExistingFriendRows(){
-        document.querySelectorAll('.lobby-friend-row .lobby-friend-invite-btn').forEach(function(btn){
-            if(btn._bound) return;
-            btn._bound = true;
-            var row = btn.closest('.lobby-friend-row');
-            var gid = row && row.dataset.guestId;
-            btn.addEventListener('click', function(){
-                inviteFriendToPlay(gid, btn);
-            });
-        });
-    }
-
-    function loadFriendsList(){
-        var list = document.getElementById('lobby-friends-list');
-        var empty = document.getElementById('lobby-friends-empty');
-        if(!list) return;
-        fetch('/api/friends/list', {credentials: 'same-origin'})
-            .then(function(r){
-                if(!r.ok) throw new Error('friends list ' + r.status);
-                return r.json();
-            })
-            .then(function(data){
-                var friends = (data && data.friends) || [];
-                list.innerHTML = '';
-                if(!friends.length){
-                    if(empty) empty.hidden = false;
-                    return;
-                }
-                if(empty) empty.hidden = true;
-                friends.forEach(function(f){ list.appendChild(renderFriendRow(f)); });
-            })
-            .catch(function(){
-                bindExistingFriendRows();
-            });
-    }
-
-    bindExistingFriendRows();
-    loadFriendsList();
-    window.reloadLobbyFriendsList = loadFriendsList;
-
-    // ── Create public room ──────────────────────────────────────────────
-    var createBtn    = document.getElementById('create-public-btn');
-    var targetSel    = document.getElementById('create-target-selector');
-    var confirmBtn   = document.getElementById('confirm-create-btn');
-
-    createBtn.addEventListener('click', function(){
-        targetSel.style.display = targetSel.style.display === 'none' ? '' : 'none';
     });
 
-    confirmBtn.addEventListener('click', function(){
-        var radios = document.querySelectorAll('input[name="lobby_target"]');
-        var target = 11;
-        radios.forEach(function(r){ if(r.checked) target = parseInt(r.value, 10); });
+    // ── Join / back / cancel ──
+    list.addEventListener('click', function(e){
+        var j = e.target.closest('[data-join]'), c = e.target.closest('[data-cancel]');
+        if(j && !j.disabled){
+            j.disabled = true;
+            var url = j.dataset.mode === '2v2' ? '/api/t/' + j.dataset.join + '/join' : '/api/rooms/' + j.dataset.join + '/join';
+            post(url).then(function(d){
+                if(d._ok) location.href = j.dataset.url;
+                else { j.disabled = false; alert(ChkI18n.err(d.error || 'room_full')); refresh(); }
+            }).catch(function(){ j.disabled = false; });
+        } else if(c && !c.disabled){
+            c.disabled = true;
+            var curl = c.dataset.mode === '2v2' ? '/api/t/' + c.dataset.cancel + '/leave' : '/api/rooms/' + c.dataset.cancel + '/cancel';
+            post(curl).then(refresh, refresh);
+        }
+    });
 
-        confirmBtn.disabled = true;
-        confirmBtn.textContent = t('common.creating');
+    // ── Create a table: mode and target, then Create ──
+    var dlg = document.getElementById('lobby-dialog'), form = document.getElementById('lobby-dialog-form');
+    var opener = null;
+    function openDlg(e){ opener = e && e.currentTarget; dlg.hidden = false; form.querySelector('input:checked').focus(); }
+    function closeDlg(){ dlg.hidden = true; if(opener) opener.focus(); }
+    document.getElementById('lobby-create-btn').addEventListener('click', openDlg);
+    document.getElementById('lobby-create-btn-2').addEventListener('click', openDlg);
+    document.getElementById('lobby-dialog-cancel').addEventListener('click', closeDlg);
+    dlg.addEventListener('click', function(e){ if(e.target === dlg) closeDlg(); });
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !dlg.hidden) closeDlg(); });
+    form.addEventListener('submit', function(e){
+        e.preventDefault();
+        var mode = form.mode.value, target = +form.target.value;
+        var btn = document.getElementById('lobby-dialog-create');
+        btn.disabled = true; btn.textContent = t('common.creating');
+        post(mode === '2v2' ? '/api/t/public' : '/api/rooms/public', {target_score: target}).then(function(d){
+            if(d.room_id) location.href = (mode === '2v2' ? '/t/' : '/play/') + d.room_id;
+            else { btn.disabled = false; btn.textContent = t('common.create'); alert(ChkI18n.err(d.error || 'room_create_failed')); }
+        }).catch(function(){ btn.disabled = false; btn.textContent = t('common.create'); });
+    });
 
-        fetch('/api/rooms/public', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ _csrf_token: CSRF, target_score: target })
-        })
-        .then(function(r){ return r.json(); })
-        .then(function(d){
-            if(d.room_id){
-                window.location.href = '/play/' + d.room_id;
-            } else {
-                confirmBtn.disabled = false;
-                confirmBtn.textContent = t('common.create');
-                alert(ChkI18n.err(d.error || 'room_create_failed'));
-            }
-        })
-        .catch(function(){
-            confirmBtn.disabled = false;
-            confirmBtn.textContent = t('common.create');
-        });
+    // ── Empty state: Find a game (the open tab's size) ──
+    document.getElementById('lobby-find-btn').addEventListener('click', function(){
+        var two = tab === '2v2', b = this;
+        b.disabled = true;
+        post(two ? '/api/t/quickmatch' : '/api/rooms/quickmatch', {target_score: 11}).then(function(d){
+            if(d.room_id) location.href = (two ? '/t/' : '/play/') + d.room_id;
+            else { b.disabled = false; alert(ChkI18n.err(d.error || 'find_game_failed')); }
+        }).catch(function(){ b.disabled = false; });
     });
 })();
 </script>

@@ -368,18 +368,36 @@ class StatsTests(WebTestCase):
         manager._record_stats_match_over()
         self.assertEqual(self.stats(b)["games"], 1)
 
+    def _solo_after_a_round(self, p):
+        """A solo game whose first round is over (the score is no longer 0-0)."""
+        p.http.post("/start", data={"_csrf_token": p.csrf, "target_score": 11})
+        with p.http.session_transaction() as s:
+            room_id = s["solo_room_id"]
+        manager = self.load(room_id)
+        manager.match_scores[manager.bot_id] = 3
+        manager.save()
+
     def test_leaving_a_solo_game_is_a_loss_against_bots(self):
         p = Player()
-        p.http.post("/start", data={"_csrf_token": p.csrf, "target_score": 11})
+        self._solo_after_a_round(p)
         p.post("/api/solo/leave")
         st = self.stats(p)
         self.assertEqual((st["bot"]["losses"], st["online"]["games"]), (1, 0))
         self.assertTrue(st["recent"][0]["abandoned"])
+        self.assertFalse(st["recent"][0]["uncounted"])
         self.assertEqual(st["recent"][0]["mode"], "solo")
+
+    def test_leaving_before_the_first_round_ends_is_abandoned_not_lost(self):
+        p = Player()
+        p.http.post("/start", data={"_csrf_token": p.csrf, "target_score": 11})
+        p.post("/api/solo/leave")
+        st = self.stats(p)
+        self.assertEqual((st["games"], st["bot"]["losses"], st["current_streak"]), (0, 0, 0))
+        self.assertTrue(st["recent"][0]["uncounted"])          # still in the history
 
     def test_starting_over_abandons_the_game_in_progress(self):
         p = Player()
-        p.http.post("/start", data={"_csrf_token": p.csrf, "target_score": 11})
+        self._solo_after_a_round(p)
         p.http.post("/start", data={"_csrf_token": p.csrf, "target_score": 21})
         self.assertEqual(self.stats(p)["bot"]["losses"], 1)
 
@@ -403,6 +421,10 @@ class StatsTests(WebTestCase):
     def test_quitting_2v2_is_a_loss_and_finishing_is_recorded(self):
         p = Player()
         p.http.post("/team/start", data={"_csrf_token": p.csrf, "target_score": 11})
+        with p.http.session_transaction() as s:
+            game = web.TeamGame.load(s["team_room_id"])
+        game.match_scores = [1, 2]                              # a round was played
+        game.save()
         p.http.post("/team/restart", data={"_csrf_token": p.csrf})
         self.assertEqual(self.stats(p)["bot"]["losses"], 1)
         p.http.post("/team/start", data={"_csrf_token": p.csrf, "target_score": 11})

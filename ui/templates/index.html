@@ -24,6 +24,7 @@
     <script src="{{ static_url('js/chkobba-anim.js') }}"></script>
     <script src="{{ static_url('js/capture-picker.js') }}"></script>
     <script src="{{ static_url('js/side-panels.js') }}"></script>
+    <script src="{{ static_url('js/cut-popup.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
 </head>
 <body class="{% if not show_start_screen %}session-game table-3d{% endif %}" data-music="{{ 'menu' if show_start_screen else 'game' }}">
@@ -60,8 +61,6 @@
                 </form>
             </div>
             {% endif %}
-            {% set n_online = players_online() %}
-            <p class="online-pill" id="online-pill" aria-live="polite"{{ ' hidden' if not show_online(n_online) }}><span class="online-dot" aria-hidden="true"></span><span id="online-label">{{ _('home.online_html', count=n_online)|safe }}</span></p>
         </div>
         <div class="landing-preview hero-cards" aria-hidden="true">
             <div class="prev-card red-suit" style="--r:-16deg;--y: 8px">7♦</div>
@@ -132,7 +131,9 @@
                     <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">{{ _('mode.2v2') }}</button>
                 </div>
             </div>
-            <div class="play-card-extra"></div>
+            {# Players online: between the size toggle and "Find a game" (hidden below MIN_ONLINE_TO_SHOW). #}
+            {% set n_online = players_online() %}
+            <div class="play-card-extra"><p class="online-pill" id="online-pill" aria-live="polite"{{ ' hidden' if not show_online(n_online) }}><span class="online-dot" aria-hidden="true"></span><span id="online-label">{{ _('home.online_html', count=n_online)|safe }}</span></p></div>
             <button type="button" class="btn-play-card btn-gold" id="find-game-btn">{{ _('home.online.find') }}</button>
             <a href="{{ url_for('lobby') }}" class="play-card-foot play-card-link">{{ _('home.online.browse') }}</a>
         </article>
@@ -245,23 +246,48 @@
                 </div>
             </div>
             <div class="lvl-bar" role="progressbar" aria-label="{{ _('profile.progress_to', level=st.level + 1) }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
+            {% if not st.show_goals %}
             <dl class="stat-grid">
                 <div><dt>{{ _('stats.games') }}</dt><dd>{{ st.games }}</dd></div>
                 <div><dt>{{ _('stats.win_rate') }}</dt><dd>{{ st.win_rate }}%</dd></div>
                 <div><dt>{{ _('stats.streak') }}</dt><dd>{{ st.streak }}</dd></div>
                 <div><dt title="{{ _('stats.best_streak_long') }}">{{ _('stats.best_streak') }}</dt><dd>{{ st.best_streak }}</dd></div>
             </dl>
+            {% else %}
+            <p class="goals-note">{{ _('goals.note') }}</p>
+            {% endif %}
             <a href="{{ url_for('profile') }}" class="mode-link">{{ _('home.profile_link') }}</a>
         </div>
+        {% if st.show_goals %}
+        {# New players: three first goals instead of empty stats (services/stats.py goals()). #}
+        {% set n_done = st.goals.values()|select|list|length %}
+        <div class="panel goals-panel" id="first-goals">
+            <div class="goals-head">
+                <h2 class="panel-title">{{ _('goals.title') }}</h2>
+                <span class="goals-count">{{ _('goals.progress', n=n_done) }}</span>
+            </div>
+            <ul class="goals-list">
+                {% for key in ('win', 'chkobba', 'haya') %}
+                {% set done = st.goals.get(key) %}
+                <li class="goal{{ ' goal-done' if done }}" data-goal="{{ key }}">
+                    <span class="goal-check" aria-hidden="true">{{ icon('check', 16) if done }}</span>
+                    <span class="goal-name">{{ _('goals.' ~ key) }}</span>
+                    <span class="goal-state">{{ _('goals.done' if done else 'goals.todo') }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% else %}
         <div class="panel recent-panel">
             <h2 class="panel-title">{{ _('home.recent') }}</h2>
             {% if st.recent %}
             <ul class="recent-list">
                 {% for g in st.recent %}
                 <li>
-                    <span class="res res-{{ g.result }}" role="img" aria-label="{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}">{{ icon({'W': 'check', 'L': 'x', 'D': 'equal'}[g.result], 16) }}</span>
-                    <span class="rg-main"><b>{{ g.opponents }}</b><small>{{ _('mode.label.' ~ g.mode) }}{% if g.forfeit %} · {{ _('history.forfeit') }}{% elif g.partner_left %} · {{ _('history.partner_left') }}{% endif %}</small></span>
-                    <span class="rg-score">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</span>
+                    {% if g.uncounted %}<span class="res res-A" role="img" aria-label="{{ _('result.abandoned') }}">{{ icon('flag', 16) }}</span>
+                    {% else %}<span class="res res-{{ g.result }}" role="img" aria-label="{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}">{{ icon({'W': 'check', 'L': 'x', 'D': 'equal'}[g.result], 16) }}</span>{% endif %}
+                    <span class="rg-main"><b>{{ g.opponents }}</b><small>{{ _(g.label_key) }}{% if g.uncounted %} · {{ _('result.abandoned') }}{% elif g.forfeit %} · {{ _('history.forfeit') }}{% elif g.partner_left %} · {{ _('history.partner_left') }}{% endif %}</small></span>
+                    <span class="rg-score" dir="ltr">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</span>
                     <time class="rg-date" datetime="{{ g.date }}">{{ g.date }}</time>
                 </li>
                 {% endfor %}
@@ -270,15 +296,17 @@
             <p class="empty-note">{{ _('home.no_games') }}</p>
             {% endif %}
         </div>
+        {% endif %}
     </section>
 </main>
+{% include 'partials/site_footer.html' %}
 
 {% else %}
 <!-- ════════════════ GAME BOARD ════════════════ -->
 <div class="game-shell">
 <div class="table-status-bar" id="table-status-bar">
     {% include 'partials/table_match_scores.html' %}
-    <p id="selection-hint" class="selection-hint" aria-live="polite">{% if awaiting_cut_choice|default(false) %}{% if is_opening_cutter|default(false) %}{{ _('cut.choose_hint') }}{% else %}{{ _('cut.wait_dealer') }}{% endif %}{% elif opp_first_js_deal|default(false) %}{{ _('game.dealing') }}{% endif %}</p>
+    <p id="selection-hint" class="selection-hint" aria-live="polite">{% if awaiting_cut_choice|default(false) %}{% if is_opening_cutter|default(false) %}{% else %}{{ _('cut.wait_dealer') }}{% endif %}{% elif opp_first_js_deal|default(false) %}{{ _('game.dealing') }}{% endif %}</p>
 </div>
 <div class="board{% if human_is_current and not round_over and not has_pending_bot %} player-active{% elif not round_over and not has_pending_bot and not human_is_current %} bot-active{% elif has_pending_bot %} bot-active{% endif %}" dir="ltr" role="application" aria-label="{{ _('table.label') }}">
 
@@ -426,9 +454,10 @@
             <h2 id="cut-choice-title" class="cut-choice-title">{{ _('cut.title') }}</h2>
             {% if awaiting_cut_choice|default(false) and is_opening_cutter|default(false) and cut_card %}
             <div id="cut-card-display" class="card cut-card-display {% if '♥' in cut_card or '♦' in cut_card %}red-suit{% endif %}">{{ cut_card }}</div>
+            <p class="cut-choice-lead">{{ _('cut.choose_hint') }}</p>
             <div class="cut-choice-actions">
-                <button type="button" class="btn-deal" id="cut-keep-btn" data-keep="true">{{ _('cut.keep') }}</button>
-                <button type="button" class="btn-deal btn-secondary" id="cut-discard-btn" data-keep="false">{{ _('cut.discard') }}</button>
+                <button type="button" class="btn-deal cut-opt" id="cut-keep-btn"><span class="cut-opt-label">{{ _('cut.keep') }}</span><small class="cut-opt-help">{{ _('cut.keep_help') }}</small></button>
+                <button type="button" class="btn-deal btn-secondary cut-opt" id="cut-discard-btn"><span class="cut-opt-label">{{ _('cut.discard') }}</span><small class="cut-opt-help">{{ _('cut.discard_help') }}</small></button>
             </div>
             {% elif awaiting_cut_choice|default(false) %}
             <p class="cut-choice-wait">{{ _('cut.wait_reveal') }}</p>
@@ -1836,9 +1865,7 @@ function updateCutOverlay(st){
         var red=(/[♥♦]/).test(st.cut_card)?' red-suit':'';
         panel.innerHTML='<h2 id="cut-choice-title" class="cut-choice-title">'+t('cut.title')+'</h2>'+
             '<div id="cut-card-display" class="card cut-card-display'+red+'">'+_escapeCutHtml(st.cut_card)+'</div>'+
-            '<div class="cut-choice-actions">'+
-            '<button type="button" class="btn-deal" id="cut-keep-btn">'+t('cut.keep')+'</button>'+
-            '<button type="button" class="btn-deal btn-secondary" id="cut-discard-btn">'+t('cut.discard')+'</button></div>';
+            window.ChkCut.actionsHtml();
         var cd=document.getElementById('cut-card-display'); if(cd) enhance(cd);
         bindCutChoiceButtons();
     } else {
@@ -2088,7 +2115,7 @@ function applyState(st, snap, prevState){
     var hint=document.getElementById('selection-hint');
     if(hint){
         if(st.awaiting_cut_choice){
-            hint.textContent=st.is_opening_cutter?t('cut.choose_hint'):t('cut.wait_dealer');
+            hint.textContent=st.is_opening_cutter?'':t('cut.wait_dealer');   // the cutter's instruction is in the popup
         } else {
             var stBot={ name: st.bot_name || t('common.bot') };
             if(oppOpensFirstDeal) hint.textContent=t('game.dealing');
@@ -3023,8 +3050,13 @@ document.addEventListener('DOMContentLoaded', function(){
             var two = pref.friends === '2v2';
             doPost(two ? '/api/t/create' : '/api/rooms/invite', {target_score: +pref.friendsTarget})
             .then(function(d){
-                if(d.room_id) window.location.href = (two ? '/t/' : '/play/') + d.room_id;
-                else{ idle(roomBtn); alert(ChkI18n.err(d.error || 'create_room_failed')); }
+                if(!d.room_id){ idle(roomBtn); alert(ChkI18n.err(d.error || 'create_room_failed')); return; }
+                // Phones: the share sheet with the link; desktop: the link is copied
+                // and the table says "Link copied ✓".
+                var path = (two ? '/t/' : '/play/') + d.room_id;
+                window.ChkShare.shareOrCopy(window.location.origin + path).then(function(how){
+                    window.location.href = path + (how === 'copied' ? '?copied=1' : '');
+                });
             }).catch(function(){ idle(roomBtn); });
         });
 

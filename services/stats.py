@@ -7,6 +7,9 @@ player, split into 'online' and 'bot').
 Rules:
 - Only the server records, and only when a game ends: a completed match, or
   a game a player left (abandoned = a loss for that player).
+- Except a bot game left before its first round ended (both scores still 0):
+  it is kept in the history as "Abandoned" (uncounted = 1) but counts for
+  nothing: not in the totals, win rate, streaks, levels or first goals.
 - Recording is idempotent per (player, match_key), so a retry or a second
   end event can never count a game twice.
 - The pure helpers (apply_result, win_rate, streaks, level) carry the
@@ -24,12 +27,62 @@ logger = logging.getLogger(__name__)
 CATEGORIES = ("online", "bot")
 MODE_LABELS = {
     "1v1": "Online 1v1",
-    "solo": "Vs computer",
-    "2v2": "2 vs 2",
+    "solo": "Vs bots",
+    "2v2": "Online 2v2",
 }
 
 
 # ── Pure helpers ────────────────────────────────────────────────────────────
+
+def label_key(mode: str, category: str) -> str:
+    if category == "bot":
+        return "mode.label.bot2v2" if mode == "2v2" else "mode.label.solo"
+    return f"mode.label.{mode}" if mode in ("1v1", "2v2") else "mode.label.solo"
+
+
+GOALS = ("win", "chkobba", "haya")
+# The home page shows the first goals instead of the stats until this many
+# games were played to the end.
+GOALS_UNTIL_GAMES = 3
+
+
+def round_feats(state, team: bool = False) -> list[dict]:
+    """What each seat did in the round that just ended (*state* is the engine's
+    GameState): Chkobbas made, the 7 of dinari taken (0/1), the bermila won by
+    their side (0/1; 2v2: both partners). Read only, nothing in the rules changes."""
+    from engine.game_state import Card, Rank, Suit, tunisian_barmila_points
+    seven = Card(Suit.DENARI, Rank.SEVEN)
+    if team:
+        sides = [[], []]
+        for p in state.players:
+            sides[p.player_id % 2].extend(p.captured_cards)
+        berm = tunisian_barmila_points(sides[0], sides[1])
+    else:
+        berm = tunisian_barmila_points(state.players[0].captured_cards, state.players[1].captured_cards)
+    out = []
+    for i, p in enumerate(state.players):
+        side = (p.player_id % 2) if team else i
+        out.append({"chk": int(p.chkobbas), "haya": int(seven in p.captured_cards),
+                    "berm": int(berm[side] > 0)})
+    return out
+
+
+def add_feats(total: list | None, rnd: list[dict]) -> list[dict]:
+    """Running per-seat totals for the match."""
+    total = [dict(t) for t in (total or [])]
+    while len(total) < len(rnd):
+        total.append({"chk": 0, "haya": 0, "berm": 0})
+    for t, r in zip(total, rnd):
+        for k in ("chk", "haya", "berm"):
+            t[k] = int(t.get(k, 0)) + int(r.get(k, 0))
+    return total
+
+
+def is_uncounted(category: str, abandoned: bool, my_score, opp_score) -> bool:
+    """A bot game left before the end of its first round (see the module doc).
+    Online forfeits always count."""
+    return category == "bot" and bool(abandoned) and not (my_score or 0) and not (opp_score or 0)
+
 
 def win_rate(wins: int, games: int) -> int:
     """Whole percent of games won (halves round up); 0 when nothing has been played."""
@@ -70,7 +123,19 @@ def level(games: int, wins: int) -> dict:
     xp = 10 * games + 20 * wins
     lvl = int(math.sqrt(xp / 25)) + 1
     floor_xp, next_xp = 25 * (lvl - 1) ** 2, 25 * lvl ** 2
-    return {"level": lvl, "xp": xp, "progress": round(100 * (xp - floor_xp) / (next_xp - floor_xp))}
+    return {"level": lvl, "xp": xp, "next_xp": next_xp,
+            "progress": round(100 * (xp - floor_xp) / (next_xp - floor_xp))}
+
+
+def day_label(ended_at: str | None, today) -> str:
+    """'today', 'yesterday' or '' for an ISO time (UTC) seen on *today* (a date).
+    The page refines it in the player's own time zone (js/profile.js)."""
+    try:
+        d = datetime.fromisoformat(str(ended_at)).astimezone(timezone.utc).date()
+    except (TypeError, ValueError):
+        return ""
+    gap = (today - d).days
+    return {0: "today", 1: "yesterday"}.get(gap, "")
 
 
 # ── Writing ─────────────────────────────────────────────────────────────────
@@ -78,30 +143,41 @@ def level(games: int, wins: int) -> dict:
 def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
                 opponents: list[str], my_score: int | None, opp_score: int | None,
                 result: str, duration_s: int | None = None, abandoned: bool = False,
-                forfeit_win: bool = False, partner_left: bool = False) -> bool:
+                forfeit_win: bool = False, partner_left: bool = False,
+                feats: dict | None = None) -> bool:
     """Store one finished game for one player and update their totals.
 
     Both writes happen in one transaction. Returns False (and changes nothing)
     when this player's game was already recorded, or for bots/unknown players.
     *partner_left*: 2v2, this player's partner left and a bot finished for them.
+    *feats*: {"chk", "haya", "berm"} this player made in the match (see
+    round_feats); they also tick the first goals.
     """
     if not guest_id or guest_id in ("bot", "unknown") or category not in CATEGORIES:
         return False
     from models.db import get_connection
     now = datetime.now(timezone.utc).isoformat()
+    f = feats or {}
+    uncounted = is_uncounted(category, abandoned, my_score, opp_score)
     conn = get_connection()
     try:
         conn.execute("BEGIN IMMEDIATE")
         cur = conn.execute(
             "INSERT INTO player_matches (guest_id, match_key, mode, category, opponents, "
-            "my_score, opp_score, result, abandoned, forfeit_win, duration_s, ended_at, partner_left) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            "my_score, opp_score, result, abandoned, forfeit_win, duration_s, ended_at, partner_left, "
+            "chkobbas, haya, bermilas, uncounted) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
             (guest_id, match_key, mode, category, json.dumps(opponents), my_score, opp_score,
              result, int(abandoned), int(forfeit_win),
-             None if duration_s is None else max(0, int(duration_s)), now, int(partner_left)))
+             None if duration_s is None else max(0, int(duration_s)), now, int(partner_left),
+             int(f.get("chk", 0)), int(f.get("haya", 0)), int(f.get("berm", 0)), int(uncounted)))
         if cur.rowcount == 0:
             conn.rollback()
             return False
+        if uncounted:                                   # history only
+            conn.commit()
+            logger.info("[stats] %s %s %s abandoned early key=%s", guest_id[:8], category, mode, match_key[:24])
+            return True
         row = conn.execute(
             "SELECT games, wins, losses, draws, current_streak, best_streak FROM player_stats "
             "WHERE guest_id = ? AND category = ?", (guest_id, category)).fetchone()
@@ -114,6 +190,11 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
             "best_streak = excluded.best_streak, updated_at = excluded.updated_at",
             (guest_id, category, t["games"], t["wins"], t["losses"], t["draws"],
              t["current_streak"], t["best_streak"], now))
+        reached = [g for g, ok in (("win", result == "W"), ("chkobba", f.get("chk", 0) > 0),
+                                   ("haya", f.get("haya", 0) > 0)) if ok]
+        for g in reached:
+            conn.execute("INSERT INTO player_goals (guest_id, goal, achieved_at) VALUES (?, ?, ?) "
+                         "ON CONFLICT DO NOTHING", (guest_id, g, now))
         conn.commit()
         logger.info("[stats] %s %s %s %s key=%s", guest_id[:8], category, mode, result, match_key[:24])
         return True
@@ -137,11 +218,15 @@ def _row_view(r) -> dict:
         "result": r["result"],
         "mode": r["mode"],
         "mode_label": MODE_LABELS.get(r["mode"], r["mode"]),
+        # Locale key for the mode shown in history (locales: mode.label.*):
+        # every game against bots says "Vs bots", whatever its size.
+        "label_key": label_key(r["mode"], r["category"]),
         "category": r["category"],
         "opponents": ", ".join(json.loads(r["opponents"] or "[]")) or "?",
         "my_score": r["my_score"],
         "opp_score": r["opp_score"],
         "abandoned": bool(r["abandoned"]),
+        "uncounted": bool(r["uncounted"]) if "uncounted" in r.keys() else False,
         "forfeit": bool(r["forfeit_win"]),
         "partner_left": bool(r["partner_left"]) if "partner_left" in r.keys() else False,
         "duration_s": r["duration_s"],
@@ -210,7 +295,8 @@ def summary(guest_id: str, recent: int = 5) -> dict:
         try:
             rows = conn.execute("SELECT * FROM player_stats WHERE guest_id = ?", (guest_id,)).fetchall()
             results = [r[0] for r in conn.execute(
-                "SELECT result FROM player_matches WHERE guest_id = ? ORDER BY ended_at, id", (guest_id,))]
+                "SELECT result FROM player_matches WHERE guest_id = ? AND uncounted = 0 "
+                "ORDER BY ended_at, id", (guest_id,))]
         finally:
             conn.close()
         for r in rows:
@@ -227,4 +313,111 @@ def summary(guest_id: str, recent: int = 5) -> dict:
         out.update(level(out["games"], out["wins"]))
     except Exception:
         logger.exception("[stats] summary failed")
+    return out
+
+
+def feats_summary(guest_id: str) -> dict:
+    """Chkobba stats over the games that count: total Chkobbas, 7aya captured,
+    bermilas won, most Chkobbas in one game, and the date the player joined.
+    (Games recorded before these columns existed add nothing.)"""
+    out = {"chkobbas": 0, "haya": 0, "bermilas": 0, "most_chkobbas": 0, "member_since": ""}
+    if not guest_id:
+        return out
+    try:
+        from models.db import get_connection
+        conn = get_connection()
+        try:
+            r = conn.execute(
+                "SELECT COALESCE(SUM(chkobbas), 0), COALESCE(SUM(haya), 0), COALESCE(SUM(bermilas), 0), "
+                "COALESCE(MAX(chkobbas), 0) FROM player_matches WHERE guest_id = ? AND uncounted = 0",
+                (guest_id,)).fetchone()
+            g = conn.execute("SELECT created_at FROM guests WHERE guest_id = ?", (guest_id,)).fetchone()
+        finally:
+            conn.close()
+        out.update(chkobbas=int(r[0]), haya=int(r[1]), bermilas=int(r[2]), most_chkobbas=int(r[3]))
+        out["member_since"] = (g[0] or "")[:10] if g else ""
+    except Exception:
+        logger.exception("[stats] feats_summary failed")
+    return out
+
+
+# ── First goals and per-player settings ─────────────────────────────────────
+
+def goals(guest_id: str) -> dict:
+    """{'win': bool, 'chkobba': bool, 'haya': bool} for this player."""
+    out = {g: False for g in GOALS}
+    if not guest_id:
+        return out
+    try:
+        from models.db import get_connection
+        conn = get_connection()
+        try:
+            for r in conn.execute("SELECT goal FROM player_goals WHERE guest_id = ?", (guest_id,)):
+                if r[0] in out:
+                    out[r[0]] = True
+        finally:
+            conn.close()
+    except Exception:
+        logger.exception("[stats] goals failed")
+    return out
+
+
+PREFS = {"score_help": ("auto", "on", "off")}
+
+
+def get_pref(guest_id: str, key: str) -> str:
+    """A setting's value, or its default (the first allowed value)."""
+    default = PREFS[key][0]
+    if not guest_id:
+        return default
+    try:
+        from models.db import get_connection
+        conn = get_connection()
+        try:
+            r = conn.execute("SELECT value FROM player_prefs WHERE guest_id = ? AND key = ?",
+                             (guest_id, key)).fetchone()
+        finally:
+            conn.close()
+        return r[0] if r and r[0] in PREFS[key] else default
+    except Exception:
+        logger.exception("[stats] get_pref failed")
+        return default
+
+
+def set_pref(guest_id: str, key: str, value: str) -> bool:
+    if not guest_id or key not in PREFS or value not in PREFS[key]:
+        return False
+    from models.db import get_connection
+    now = datetime.now(timezone.utc).isoformat()
+    conn = get_connection()
+    try:
+        conn.execute("INSERT INTO player_prefs (guest_id, key, value, updated_at) VALUES (?, ?, ?, ?) "
+                     "ON CONFLICT (guest_id, key) DO UPDATE SET value = excluded.value, "
+                     "updated_at = excluded.updated_at", (guest_id, key, value, now))
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
+
+def levels_for(guest_ids: list[str]) -> dict:
+    """{guest_id: level} for several players at once (lobby rows)."""
+    ids = sorted({g for g in guest_ids if g})
+    out = {g: 1 for g in ids}
+    if not ids:
+        return out
+    try:
+        from models.db import get_connection
+        conn = get_connection()
+        try:
+            marks = ",".join("?" * len(ids))
+            rows = conn.execute(
+                f"SELECT guest_id, SUM(games), SUM(wins) FROM player_stats WHERE guest_id IN ({marks}) "
+                "GROUP BY guest_id", ids).fetchall()
+        finally:
+            conn.close()
+        for r in rows:
+            out[r[0]] = level(int(r[1] or 0), int(r[2] or 0))["level"]
+    except Exception:
+        logger.exception("[stats] levels_for failed")
     return out

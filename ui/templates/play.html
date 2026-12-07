@@ -24,6 +24,7 @@
     <script src="{{ static_url('js/chkobba-anim.js') }}"></script>
     <script src="{{ static_url('js/capture-picker.js') }}"></script>
     <script src="{{ static_url('js/side-panels.js') }}"></script>
+    <script src="{{ static_url('js/cut-popup.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
 </head>
 <body class="{% if not room_not_found and not room_full %}session-game table-3d{% endif %}" data-music="{{ 'game' if game_active|default(false) else 'menu' }}">
@@ -162,127 +163,152 @@
 </div>
 
 <!-- ════════════════ WAITING SCREEN ════════════════ -->
-<div id="waiting-screen" class="play-waiting{% if game_active %} hidden{% endif %}"
-     data-created-at="{{ blob.created_at or '' }}"
-     data-target-score="{{ blob.target_score_mp or target_score or 11 }}">
-    <div class="waiting-box">
+{# Three kinds of waiting (wait_kind, from the table's source):
+   search  = Find a game (random matchmaking)
+   friends = a friends table (invite link)
+   public  = a table open in the lobby
+   Order: mode/target → players → status → main action → secondary actions.
+   The chat shows once another person has joined; free text only at friends
+   tables (the server refuses it elsewhere), quick phrases everywhere. #}
+{% set p0 = blob.players[0] if blob.players|length > 0 else {} %}
+{% set p1 = blob.players[1] if blob.players|length > 1 and blob.players[1].guest_id|default('') != guest_id|default('') else {} %}
+{% set both_in = blob.players|length > 1 %}
+{% set target_n = blob.target_score_mp or target_score or 11 %}
+{% set mode_line = _('play.wait.mode_target', mode=_('mode.1v1'), n=target_n) %}
+<div id="waiting-screen" class="play-waiting wait-{{ wait_kind|default('friends') }}{% if game_active %} hidden{% endif %}"
+     data-kind="{{ wait_kind|default('friends') }}"
+     data-elapsed="{{ wait_elapsed|default(0) }}"
+     data-target-score="{{ target_n }}"
+     data-bot-offer-after="{{ wait_bot_offer_s|default(20) }}">
+    <div class="waiting-box wait-panel">
+        <p class="wait-mode" id="wait-mode">{{ mode_line }}</p>
+        <h1 class="wait-title">{{ _('play.wait.title.' ~ wait_kind|default('friends')) }}</h1>
+
+        {# ── Players ── #}
         <div class="waiting-players">
-            {% set p0 = blob.players[0] if blob.players|length > 0 else {} %}
-            {% set p1 = blob.players[1] if blob.players|length > 1 and blob.players[1].guest_id|default('') != guest_id|default('') else {} %}
             <div class="waiting-player" id="wp-0">
                 {% if my_seat|default(0) == 0 and human_avatar_url %}
                     {{ player_avatar('', '', human_avatar_url, true) }}
                 {% elif my_seat|default(0) != 0 and p0.guest_id|default(none) and not p0.is_bot|default(false) %}
                     <button type="button" class="opp-profile-trigger" data-guest-id="{{ p0.guest_id }}" title="{{ _('play.view_profile') }}">
-                        {{ player_avatar(
-                            (p0.display_name or 'P')[0]|upper,
-                            p0.guest_id|avatar_color_filter,
-                            p0.avatar_url|default(none),
-                            true) }}
+                        {{ player_avatar((p0.display_name or 'P')[0]|upper, p0.guest_id|avatar_color_filter, p0.avatar_url|default(none), true) }}
                     </button>
                 {% elif p0.avatar_url|default(none) %}
                     {{ player_avatar('', '', p0.avatar_url, true) }}
                 {% else %}
-                <span class="avatar-dot avatar-lg" style="background:{{ p0.guest_id | default('') | avatar_color_filter }}">
-                    {{ (p0.display_name or 'P1')[0] | upper }}
-                </span>
+                <span class="avatar-dot avatar-lg" style="background:{{ p0.guest_id | default('') | avatar_color_filter }}">{{ (p0.display_name or 'P1')[0] | upper }}</span>
                 {% endif %}
                 <span class="waiting-player-name">{{ p0.display_name or _('play.player_n', n=1) }}</span>
-                <span class="waiting-badge joined">{{ _('play.joined') }}</span>
+                {# "joined" only under someone else, never under your own picture. #}
+                {% if my_seat|default(0) != 0 %}<span class="waiting-badge joined">{{ _('play.joined') }}</span>{% endif %}
             </div>
 
             <div class="waiting-vs">{{ _('play.vs') }}</div>
 
-            <div class="waiting-player waiting-player-empty" id="wp-1">
+            <div class="waiting-player{% if not p1 %} waiting-player-empty{% endif %}" id="wp-1">
                 {% if p1 %}
                     {% if my_seat|default(0) == 1 and human_avatar_url %}
                         {{ player_avatar('', '', human_avatar_url, true) }}
-                    {% elif my_seat|default(0) != 1 and p1.guest_id|default(none) and not p1.is_bot|default(false) %}
+                    {% elif p1.guest_id|default(none) and not p1.is_bot|default(false) %}
                         <button type="button" class="opp-profile-trigger" data-guest-id="{{ p1.guest_id }}" title="{{ _('play.view_profile') }}">
-                            {{ player_avatar(
-                                (p1.display_name or 'P')[0]|upper,
-                                p1.guest_id|avatar_color_filter,
-                                p1.avatar_url|default(none),
-                                true) }}
+                            {{ player_avatar((p1.display_name or 'P')[0]|upper, p1.guest_id|avatar_color_filter, p1.avatar_url|default(none), true) }}
                         </button>
-                    {% elif p1.is_bot and bot_avatar_url %}
-                        {{ player_avatar('', '', bot_avatar_url, true) }}
                     {% elif p1.avatar_url|default(none) %}
                         {{ player_avatar('', '', p1.avatar_url, true) }}
                     {% else %}
-                    <span class="avatar-dot avatar-lg" style="background:{{ p1.guest_id | default('') | avatar_color_filter }}">
-                        {{ (p1.display_name or 'P2')[0] | upper }}
-                    </span>
+                    <span class="avatar-dot avatar-lg" style="background:{{ p1.guest_id | default('') | avatar_color_filter }}">{{ (p1.display_name or 'P2')[0] | upper }}</span>
                     {% endif %}
                     <span class="waiting-player-name">{{ p1.display_name or _('play.player_n', n=2) }}</span>
                     <span class="waiting-badge joined">{{ _('play.joined') }}</span>
                 {% else %}
-                    <span class="avatar-dot avatar-lg waiting-avatar-empty">?</span>
+                    <span class="wait-seek" aria-hidden="true"><span class="avatar-dot avatar-lg waiting-avatar-empty">?</span></span>
                     <span class="waiting-player-name" id="waiting-opp-name">{{ _('play.waiting_opponent') }}</span>
-                    <span class="waiting-spinner" id="waiting-spinner"></span>
                 {% endif %}
             </div>
         </div>
 
-        <div class="waiting-invite">
-            {% if friends|default([])|length > 0 %}
-            <p class="waiting-invite-label">{{ _('play.invite_friend') }}</p>
+        {# ── Status: text + "0:12" inside the searching animation ── #}
+        <div class="wait-status" id="wait-status">
+            <span class="wait-pulse" aria-hidden="true"><span id="waiting-timer" class="waiting-timer">0:00</span></span>
+            <p id="waiting-status-msg" class="waiting-status-msg" aria-live="polite">
+                {%- if both_in -%}{{ _('play.both_joined') }}
+                {%- elif wait_kind == 'search' -%}{{ _('play.wait.searching') }}
+                {%- elif wait_kind == 'public' -%}{{ _('play.wait.public_status', mode=mode_line) }}
+                {%- else -%}{{ _('play.waiting_friend') }}{%- endif -%}
+            </p>
+            {% if wait_kind == 'search' %}
+            {% set n_online = players_online() %}
+            <p class="online-pill wait-online" id="online-pill"{{ ' hidden' if not show_online(n_online) }}><span class="online-dot" aria-hidden="true"></span><span id="online-label">{{ _('home.online_html', count=n_online)|safe }}</span></p>
+            {% endif %}
+        </div>
+
+        {% if wait_kind == 'search' %}
+        {# After a while with nobody: offer a bot game (clearly a bot, not online). #}
+        <div class="wait-bot-offer" id="wait-bot-offer" hidden>
+            <p>{{ _('play.wait.nobody_yet') }}</p>
+            <button type="button" class="btn-gold wait-btn" id="bot-instead-btn">{{ icon('robot', 16, 'ic-inline') }}{{ _('play.wait.play_bot') }} <span class="bot-tag">{{ _('common.bot') }}</span></button>
+        </div>
+        {% endif %}
+
+        {% if wait_kind == 'friends' and invite_url %}
+        {# ── Share: WhatsApp first and biggest, then copy; the whole link, never cut. ── #}
+        <div class="wait-share" id="wait-share">
+            <a id="whatsapp-invite-btn" class="wait-whatsapp" target="_blank" rel="noopener"
+               href="https://wa.me/?text={{ _('play.whatsapp_text', url=invite_url)|urlencode }}">{{ icon('whatsapp', 22, 'ic-inline') }}{{ _('play.whatsapp') }}</a>
+            <button id="copy-invite-btn" class="wait-copy" type="button" data-url="{{ invite_url }}">{{ icon('copy', 16, 'ic-inline') }}<span>{{ _('play.copy_link') }}</span></button>
+            <p class="wait-copied" id="wait-copied" role="status"{% if not request.args.get('copied') %} hidden{% endif %}>{{ _('play.wait.link_copied') }}</p>
+            <p class="wait-link" id="invite-url-text" dir="ltr">{{ invite_url }}</p>
+        </div>
+        {% if friends|default([])|length > 0 %}
+        <div class="wait-friends">
+            <p class="wait-sub">{{ _('play.wait.your_friends') }}</p>
             <div class="waiting-friends-list lobby-friends-list">
                 {% for f in friends %}
                 <div class="lobby-friend-row waiting-friend-row" data-guest-id="{{ f.guest_id }}">
                     <div class="lobby-friend-player">
-                        {% if f.avatar_url %}
-                        <img class="avatar-img avatar-lg" src="{{ f.avatar_url }}" alt="">
-                        {% else %}
-                        <span class="avatar-dot avatar-lg" style="background:{{ f.avatar_color }}">{{ f.avatar_initial }}</span>
-                        {% endif %}
+                        {% if f.avatar_url %}<img class="avatar-img avatar-lg" src="{{ f.avatar_url }}" alt="">
+                        {% else %}<span class="avatar-dot avatar-lg" style="background:{{ f.avatar_color }}">{{ f.avatar_initial }}</span>{% endif %}
                         <span class="lobby-friend-name">{{ f.display_name }}</span>
                     </div>
                     <button type="button" class="btn-lobby-join lobby-friend-invite-btn waiting-friend-invite-btn" data-guest-id="{{ f.guest_id }}">{{ _('play.invite') }}</button>
                 </div>
                 {% endfor %}
             </div>
-            {% endif %}
-            {% if invite_url %}
-            <p class="waiting-invite-label">{% if friends|default([])|length > 0 %}{{ _('play.or_share') }}{% else %}{{ _('play.share_link') }}{% endif %}</p>
-            <div class="waiting-invite-row">
-                <input id="invite-url-input" class="waiting-invite-url" type="text" readonly value="{{ invite_url }}">
-                <button id="copy-invite-btn" class="btn-copy-invite" title="{{ _('play.copy_link') }}">{{ icon('copy', 14, 'ic-inline') }}{{ _('play.copy') }}</button>
-                <a id="whatsapp-invite-btn" class="btn-copy-invite btn-whatsapp" target="_blank" rel="noopener"
-                   href="https://wa.me/?text={{ _('play.whatsapp_text', url=invite_url)|urlencode }}">{{ _('play.whatsapp') }}</a>
-            </div>
+        </div>
+        {% endif %}
+        {% endif %}
+
+        {# ── Main action, then secondary ones ── #}
+        <div class="waiting-actions wait-actions">
+            <button id="cancel-room-btn" class="wait-cancel" type="button">{{ _('common.cancel') }}</button>
+            {% if wait_kind == 'search' %}
+            <button type="button" class="wait-link-btn" id="invite-instead-btn">{{ _('play.wait.invite_instead') }}</button>
+            {% elif wait_kind == 'friends' %}
+            <button type="button" class="wait-link-btn" id="bot-instead-btn">{{ _('play.bot_instead') }}</button>
+            {% elif wait_kind == 'public' and invite_url %}
+            <button type="button" class="wait-link-btn" id="share-link-btn" data-url="{{ invite_url }}">{{ _('play.wait.share_link') }}</button>
+            <p class="wait-copied" id="wait-copied" role="status" hidden>{{ _('play.wait.link_copied') }}</p>
             {% endif %}
         </div>
 
-        <!-- ── Waiting timer ── -->
-        <p class="waiting-timer-line">
-            {{ _('play.waiting_for_html', time='<span id="waiting-timer" class="waiting-timer">' ~ _('time.seconds_short', s=0) ~ '</span>')|safe }}
-        </p>
-
-        <!-- ── Pre-game chat ── -->
-        <div class="waiting-chat">
+        {# ── Chat: once someone else is here ── #}
+        <div class="waiting-chat" id="waiting-chat"{% if not both_in %} hidden{% endif %} data-free="{{ 'true' if free_chat else 'false' }}">
             <div id="chat-messages" class="chat-messages">
                 {% for m in blob.chat or [] %}
-                <div class="chat-msg">
-                    <span class="chat-name">{{ m.display_name | e }}</span>{{ m.message | e }}
-                </div>
+                <div class="chat-msg"><span class="chat-name">{{ m.display_name | e }}</span>{{ m.message | e }}</div>
                 {% endfor %}
             </div>
+            {% if free_chat %}
             <div class="chat-input-row">
-                <input type="text" id="chat-input" class="chat-input"
-                       placeholder="{{ _('chat.placeholder') }}" maxlength="200" autocomplete="off">
+                <input type="text" id="chat-input" class="chat-input" placeholder="{{ _('chat.placeholder') }}" maxlength="200" autocomplete="off">
                 <button id="chat-send" class="chat-send">{{ _('chat.send') }}</button>
             </div>
+            {% endif %}
+            <div class="wait-quick" role="group" aria-label="{{ _('chat.phrases_label') }}">
+                {% for pid in QUICK_CHAT_PHRASES %}<button type="button" class="wait-quick-btn" data-quick="{{ pid }}">{{ _('chat.phrase.' ~ pid) }}</button>{% endfor %}
+                {% for eid, em in QUICK_CHAT_EMOJIS.items() %}<button type="button" class="wait-quick-btn wait-quick-emoji" data-quick="{{ eid }}" aria-label="{{ _('chat.emoji.' ~ eid) }}">{{ em }}</button>{% endfor %}
+            </div>
         </div>
-
-        <div class="waiting-actions">
-            <button id="bot-instead-btn" class="btn-copy-invite">{{ _('play.bot_instead') }}</button>
-            <button id="cancel-room-btn" class="btn-waiting-cancel">{{ _('play.cancel_room') }}</button>
-        </div>
-
-        <p id="waiting-status-msg" class="waiting-status-msg">
-            {% if p1 and p1.guest_id|default('') %}{{ _('play.both_joined') }}{% else %}{{ _('play.waiting_friend') }}{% endif %}
-        </p>
     </div>
 </div>
 
@@ -297,7 +323,7 @@
         <span class="turn-timer-track" aria-hidden="true"><span id="turn-timer-fill"></span></span>
     </div>
     {% endif %}
-    <p id="selection-hint" class="selection-hint" aria-live="polite">{% if awaiting_cut_choice|default(false) %}{% if is_opening_cutter|default(false) %}{{ _('cut.choose_hint') }}{% else %}{{ _('cut.wait_dealer') }}{% endif %}{% elif opp_first_js_deal|default(false) %}{{ _('game.dealing') }}{% elif not round_over and not has_pending_bot and not human_is_current %}{{ _('game.is_thinking', name=bot_name or _('common.opponent')) }}{% endif %}</p>
+    <p id="selection-hint" class="selection-hint" aria-live="polite">{% if awaiting_cut_choice|default(false) %}{% if is_opening_cutter|default(false) %}{% else %}{{ _('cut.wait_dealer') }}{% endif %}{% elif opp_first_js_deal|default(false) %}{{ _('game.dealing') }}{% elif not round_over and not has_pending_bot and not human_is_current %}{{ _('game.is_thinking', name=bot_name or _('common.opponent')) }}{% endif %}</p>
 </div>
 <div class="board{% if game_active %}{% if human_is_current and not round_over and not has_pending_bot %} player-active{% elif not round_over and not has_pending_bot %} bot-active{% elif has_pending_bot %} bot-active{% endif %}{% endif %}" dir="ltr" role="application" aria-label="{{ _('table.label') }}">
 
@@ -455,9 +481,10 @@
             <h2 id="cut-choice-title" class="cut-choice-title">{{ _('cut.title') }}</h2>
             {% if awaiting_cut_choice|default(false) and is_opening_cutter|default(false) and cut_card %}
             <div id="cut-card-display" class="card cut-card-display {% if '♥' in cut_card or '♦' in cut_card %}red-suit{% endif %}">{{ cut_card }}</div>
+            <p class="cut-choice-lead">{{ _('cut.choose_hint') }}</p>
             <div class="cut-choice-actions">
-                <button type="button" class="btn-deal" id="cut-keep-btn">{{ _('cut.keep') }}</button>
-                <button type="button" class="btn-deal btn-secondary" id="cut-discard-btn">{{ _('cut.discard') }}</button>
+                <button type="button" class="btn-deal cut-opt" id="cut-keep-btn"><span class="cut-opt-label">{{ _('cut.keep') }}</span><small class="cut-opt-help">{{ _('cut.keep_help') }}</small></button>
+                <button type="button" class="btn-deal btn-secondary cut-opt" id="cut-discard-btn"><span class="cut-opt-label">{{ _('cut.discard') }}</span><small class="cut-opt-help">{{ _('cut.discard_help') }}</small></button>
             </div>
             {% elif awaiting_cut_choice|default(false) %}
             <p class="cut-choice-wait">{{ _('cut.wait_reveal') }}</p>
@@ -1874,9 +1901,7 @@ function updateCutOverlayPlay(st){
         var red=(/[♥♦]/).test(st.cut_card)?' red-suit':'';
         panel.innerHTML='<h2 id="cut-choice-title" class="cut-choice-title">'+t('cut.title')+'</h2>'+
             '<div id="cut-card-display" class="card cut-card-display'+red+'">'+_escapeCutHtmlPlay(st.cut_card)+'</div>'+
-            '<div class="cut-choice-actions">'+
-            '<button type="button" class="btn-deal" id="cut-keep-btn">'+t('cut.keep')+'</button>'+
-            '<button type="button" class="btn-deal btn-secondary" id="cut-discard-btn">'+t('cut.discard')+'</button></div>';
+            window.ChkCut.actionsHtml();
         var cd=document.getElementById('cut-card-display'); if(cd) enhance(cd);
         bindCutChoiceButtonsPlay();
     } else {
@@ -2211,7 +2236,7 @@ function applyState(st,snap,prevStateOverride){
     var hint=document.getElementById('selection-hint');
     if(hint){
         if(st.awaiting_cut_choice){
-            hint.textContent=st.is_opening_cutter?t('cut.choose_hint'):t('cut.wait_dealer');
+            hint.textContent=st.is_opening_cutter?'':t('cut.wait_dealer');   // the cutter's instruction is in the popup
         } else {
             if(oppOpensFirstDeal) hint.textContent=t('game.dealing');
             else hint.textContent=st.has_pending_bot?oppPlayingMsg(oppName):(human?'':oppThinkMsg(oppName));
@@ -2991,10 +3016,11 @@ document.addEventListener('DOMContentLoaded', function(){
         var avHtml = isOpp
             ? '<button type="button" class="opp-profile-trigger" data-guest-id="'+escHtml(data.guest_id)+'" title="'+escHtml(t('play.view_profile'))+'">'+avInner+'</button>'
             : avInner;
+        // "joined" only under someone else, never under your own picture.
         slotEl.innerHTML =
             avHtml
             + '<span class="waiting-player-name">'+escHtml(name)+'</span>'
-            + '<span class="waiting-badge joined">'+escHtml(t('play.joined'))+'</span>';
+            + (isOpp ? '<span class="waiting-badge joined">'+escHtml(t('play.joined'))+'</span>' : '');
     }
 
     window.Game.on('player_profile_updated', function(data){
@@ -3091,16 +3117,20 @@ document.addEventListener('DOMContentLoaded', function(){
     (function(){
         var btn = document.getElementById('cancel-room-btn');
         if(!btn) return;
+        // Find a game goes back home; a friends or public table to the lobby.
+        var ws = document.getElementById('waiting-screen');
+        var home = ws && ws.dataset.kind === 'search';
+        function post(url){
+            return fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({_csrf_token: CSRF})}).then(function(r){ return r.json(); });
+        }
         btn.addEventListener('click', function(){
             btn.disabled = true;
             btn.textContent = t('play.cancelling');
-            fetch('/api/rooms/' + ps.room_id + '/cancel', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({_csrf_token: CSRF}),
-            }).then(function(r){ return r.json(); })
-              .then(function(d){ window.location.href = d.redirect || '/lobby'; })
-              .catch(function(){ window.location.href = '/lobby'; });
+            (home ? post('/api/rooms/cancel_queue') : Promise.resolve())
+              .then(function(){ return post('/api/rooms/' + ps.room_id + '/cancel'); })
+              .then(function(d){ window.location.href = home ? '/' : (d.redirect || '/lobby'); })
+              .catch(function(){ window.location.href = home ? '/' : '/lobby'; });
         });
     })();
 
@@ -3124,19 +3154,7 @@ document.addEventListener('DOMContentLoaded', function(){
         });
     })();
 
-    // ── Waiting timer ─────────────────────────────────────────────────────
-    (function(){
-        var wsEl  = document.getElementById('waiting-screen');
-        var timerEl = document.getElementById('waiting-timer');
-        if(!timerEl || !wsEl) return;
-        var raw = wsEl.dataset.createdAt;
-        var origin = raw ? new Date(raw) : new Date();
-        setInterval(function(){
-            var sec = Math.floor((Date.now() - origin) / 1000);
-            var m = Math.floor(sec / 60), s = sec % 60;
-            timerEl.textContent = m > 0 ? t('time.min_sec_short', { m: m, s: s }) : t('time.seconds_short', { s: s });
-        }, 1000);
-    })();
+    // (Waiting timer, bot offer, sharing, quick phrases: js/wait-screen.js.)
 
     // ── Side panels: this match, and table talk when a person is opposite ──
     (function(){
@@ -3484,25 +3502,7 @@ document.addEventListener('DOMContentLoaded', function(){
         });
     })();
 
-    // ── Copy invite button ────────────────────────────────────────────────
-    var copyBtn = document.getElementById('copy-invite-btn');
-    var urlInput = document.getElementById('invite-url-input');
-    if(copyBtn && urlInput){
-        copyBtn.addEventListener('click', function(){
-            urlInput.select();
-            navigator.clipboard.writeText(urlInput.value).catch(function(){});
-            var copyHtml = copyBtn.innerHTML; copyBtn.textContent = '\u2713 ' + t('play.copied');
-            copyBtn.style.background = 'rgba(46,160,67,.3)';
-            copyBtn.style.borderColor = 'rgba(46,160,67,.5)';
-            copyBtn.style.color = '#5ddc8a';
-            setTimeout(function(){
-                copyBtn.innerHTML = copyHtml;
-                copyBtn.style.background = '';
-                copyBtn.style.borderColor = '';
-                copyBtn.style.color = '';
-            }, 2000);
-        });
-    }
+    // (Copy / share the invite link: js/wait-screen.js.)
 
     // ── Round-over prompt "Next Round" button ──────────────────────────────
     var ropBtn = document.getElementById('rop-next-btn');
@@ -3551,6 +3551,7 @@ document.addEventListener('DOMContentLoaded', function(){
 {% include 'partials/friends_hub_modal.html' %}
 {% if guest_id %}{% include 'partials/friend_social.html' %}{% endif %}
 {% include 'partials/guest_persist.html' %}
+<script src="{{ static_url('js/wait-screen.js') }}"></script>
 
 </body>
 </html>

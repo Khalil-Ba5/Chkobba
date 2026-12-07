@@ -36,33 +36,38 @@
         <div class="profile-id">
             <h1><span class="landing-player-name">{{ display_name }}</span>
                 <button class="landing-name-edit" id="open-name-modal" title="{{ _('profile.change_name') }}" aria-label="{{ _('profile.change_name') }}">{{ icon('edit', 14) }}</button></h1>
-            <p class="profile-sub">{{ _('account.level', level=st.level) }} · {{ _('profile.xp', xp=st.xp) }}</p>
-            <div class="lvl-bar" role="progressbar" aria-label="{{ _('profile.progress_to', level=st.level + 1) }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
+            <p class="profile-sub"><strong>{{ _('account.level', level=st.level) }}</strong> · <span id="profile-xp-line">{{ _('profile.level_line', xp=st.xp, next=st.next_xp, level=st.level + 1) }}</span></p>
+            <div class="lvl-bar" role="progressbar" aria-labelledby="profile-xp-line" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
         </div>
+    </section>
+
+    {# One summary; the toggle shows it for all games, online or vs bots (js/profile.js). #}
+    <section class="panel profile-summary" id="profile-summary" aria-labelledby="summary-title">
+        <div class="summary-bar">
+            <h2 class="panel-title" id="summary-title">{{ _('profile.summary') }}</h2>
+            <div class="seg seg-sm" role="group" aria-label="{{ _('profile.summary_for') }}">
+                {% for f in ['all', 'online', 'bot'] %}
+                <button type="button" class="seg-btn{% if f == 'all' %} on{% endif %}" data-sum="{{ f }}" aria-pressed="{{ 'true' if f == 'all' else 'false' }}">{{ _('stats.filter.' ~ f) }}</button>
+                {% endfor %}
+            </div>
+        </div>
+        {% set by = {'all': st, 'online': st.online, 'bot': st.bot} %}
         <dl class="stat-grid profile-overall">
-            <div><dt>{{ _('stats.games') }}</dt><dd>{{ st.games }}</dd></div>
-            <div><dt>{{ _('stats.win_rate') }}</dt><dd>{{ st.win_rate }}%</dd></div>
-            <div><dt>{{ _('stats.streak') }}</dt><dd>{{ st.current_streak }}</dd></div>
-            <div><dt title="{{ _('stats.best_streak_long') }}">{{ _('stats.best_streak') }}</dt><dd>{{ st.best_streak }}</dd></div>
+            {% for key, label in [('games', 'stats.games'), ('win_rate', 'stats.win_rate'), ('current_streak', 'stats.streak'), ('best_streak', 'stats.best_streak_long')] %}
+            <div><dt>{{ _(label) }}</dt><dd data-key="{{ key }}"{% for f in ['all', 'online', 'bot'] %} data-{{ f }}="{{ by[f][key] }}{% if key == 'win_rate' %}%{% endif %}"{% endfor %}>{{ st[key] }}{% if key == 'win_rate' %}%{% endif %}</dd></div>
+            {% endfor %}
         </dl>
     </section>
 
-    <section class="profile-split" aria-label="{{ _('profile.split_label') }}">
-        {% for key in ['online', 'bot'] %}
-        {% set c = st[key] %}
-        <div class="panel split-card">
-            <h2 class="panel-title">{{ _('stats.cat.' ~ key) }} <small>{{ _('stats.cat_note.' ~ key) }}</small></h2>
-            <dl class="split-grid">
-                <div><dt>{{ _('stats.played') }}</dt><dd>{{ c.games }}</dd></div>
-                <div><dt>{{ _('stats.won') }}</dt><dd class="good">{{ c.wins }}</dd></div>
-                <div><dt>{{ _('stats.lost') }}</dt><dd class="bad">{{ c.losses }}</dd></div>
-                <div><dt>{{ _('stats.win_rate') }}</dt><dd>{{ c.win_rate }}%</dd></div>
-                <div><dt>{{ _('stats.streak') }}</dt><dd>{{ c.current_streak }}</dd></div>
-                <div><dt>{{ _('stats.best') }}</dt><dd>{{ c.best_streak }}</dd></div>
-            </dl>
-            <div class="wr-bar" aria-hidden="true"><span style="width:{{ c.win_rate }}%"></span></div>
-        </div>
-        {% endfor %}
+    <section class="panel profile-feats" aria-labelledby="feats-title">
+        <h2 class="panel-title" id="feats-title">{{ _('profile.feats_title') }}</h2>
+        <dl class="feats-grid">
+            <div><dt>{{ _('stats.total_chkobbas') }}</dt><dd>{{ feats.chkobbas }}</dd></div>
+            <div><dt>{{ _('stats.haya') }}</dt><dd>{{ feats.haya }}</dd></div>
+            <div><dt>{{ _('stats.bermilas') }}</dt><dd>{{ feats.bermilas }}</dd></div>
+            <div><dt>{{ _('stats.most_chkobbas') }}</dt><dd>{{ feats.most_chkobbas }}</dd></div>
+            <div><dt>{{ _('stats.member_since') }}</dt><dd><time class="js-date" datetime="{{ feats.member_since }}">{{ feats.member_since or '–' }}</time></dd></div>
+        </dl>
     </section>
 
     <section class="panel" id="history" aria-label="{{ _('profile.history') }}">
@@ -76,28 +81,79 @@
         </div>
         {% if games %}
         <div class="table-wrap">
-        <table class="match-table">
+        <table class="match-table history-cards">
             <thead><tr><th>{{ _('history.date') }}</th><th>{{ _('history.mode') }}</th><th>{{ _('history.opponents') }}</th><th class="num">{{ _('history.score') }}</th><th>{{ _('history.result') }}</th><th class="num">{{ _('history.duration') }}</th></tr></thead>
             <tbody>
             {% for g in games %}
-            <tr>
-                <td class="dim"><time datetime="{{ g.ended_at }}">{{ g.date }}</time></td>
-                <td>{{ _('mode.label.' ~ g.mode) }}</td>
-                <td class="opp">{{ g.opponents }}</td>
-                <td class="num">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</td>
-                <td><span class="res res-{{ g.result }}">{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}</span>
-                    {% if g.abandoned %}<small class="tag">{{ _('history.left') }}</small>{% elif g.forfeit %}<small class="tag">{{ _('history.forfeit') }}</small>{% elif g.partner_left %}<small class="tag">{{ _('history.partner_left') }}</small>{% endif %}</td>
-                <td class="num dim">{{ g.duration }}</td>
+            <tr{% if g.uncounted %} class="h-uncounted"{% endif %}>
+                <td class="dim h-date"><time class="js-day" datetime="{{ g.ended_at }}">{% if g.day %}{{ _('history.' ~ g.day) }}{% else %}{{ g.date }}{% endif %}</time></td>
+                <td class="h-mode">{{ _(g.label_key) }}</td>
+                <td class="opp h-opp">{{ g.opponents }}</td>
+                <td class="num h-score"><span dir="ltr">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</span></td>
+                <td class="h-res">{% if g.uncounted %}<span class="res res-A" title="{{ _('history.abandoned_note') }}">{{ _('result.abandoned') }}</span>
+                    {% else %}<span class="res res-{{ g.result }}">{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}</span>
+                    {% if g.abandoned %}<small class="tag tag-left">{{ _('history.left') }}</small>{% elif g.forfeit %}<small class="tag tag-forfeit">{{ _('history.forfeit') }}</small>{% elif g.partner_left %}<small class="tag">{{ _('history.partner_left') }}</small>{% endif %}{% endif %}</td>
+                <td class="num dim h-dur">{{ g.duration }}</td>
             </tr>
             {% endfor %}
             </tbody>
         </table>
         </div>
+        {% if games|selectattr('uncounted')|list %}<p class="dim history-note">{{ _('history.abandoned_note') }}</p>{% endif %}
         {% else %}
         <p class="empty-note">{{ _('history.empty') }} <a class="inline-link" href="{{ url_for('index') }}">{{ _('history.play_a_game') }}</a></p>
         {% endif %}
     </section>
+
+    <section class="panel profile-settings" id="settings" aria-labelledby="settings-title">
+        <h2 class="panel-title" id="settings-title">{{ _('settings.title') }}</h2>
+        <div class="set-row">
+            <label class="set-label" for="set-sound">{{ _('sound.label') }}</label>
+            <input type="checkbox" class="set-switch" id="set-sound" role="switch" checked>
+        </div>
+        <div class="set-row">
+            <label class="set-label" for="set-volume">{{ _('sound.volume') }}</label>
+            <input type="range" id="set-volume" min="0" max="1" step="0.05" value="0.8" class="sound-slider">
+        </div>
+        <div class="set-row">
+            <label class="set-label" for="set-lang">{{ _('settings.language') }}</label>
+            <select id="set-lang" class="set-select">
+                {% for code in LOCALES %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ LOCALE_NAMES[code] }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="set-row">
+            <label class="set-label" for="set-score-help">{{ _('settings.score_help') }}<small class="dim">{{ _('settings.score_help_note') }}</small></label>
+            <input type="checkbox" class="set-switch" id="set-score-help" role="switch"{% if score_help_open() %} checked{% endif %}>
+        </div>
+    </section>
+
+    <section class="panel profile-account" id="account" aria-labelledby="account-title">
+        <h2 class="panel-title" id="account-title">{{ _('account.section') }}</h2>
+        <div class="set-row">
+            <div class="set-label">{{ _('account.save_progress') }}<small class="dim">{{ _('account.save_progress_note') }}</small></div>
+            <button type="button" class="lobby-btn lobby-btn-ghost" disabled aria-disabled="true">{{ _('account.coming_soon') }}</button>
+        </div>
+        <div class="set-row">
+            <div class="set-label">{{ _('account.delete') }}<small class="dim">{{ _('account.delete_note') }}</small></div>
+            <button type="button" class="lobby-btn pf-danger" id="delete-account-btn">{{ _('account.delete') }}</button>
+        </div>
+    </section>
 </main>
+<dialog id="delete-dialog" class="ux-dialog" aria-labelledby="delete-title">
+    <form method="dialog" id="delete-form">
+        <h2 id="delete-title">{{ _('account.delete_title') }}</h2>
+        <p>{{ _('account.delete_note') }}</p>
+        <label for="delete-word">{{ _('account.delete_type', word='DELETE') }}</label>
+        <input id="delete-word" autocomplete="off" autocapitalize="characters" spellcheck="false" dir="ltr">
+        <p class="form-error" id="delete-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+            <button type="button" class="lobby-btn lobby-btn-ghost" id="delete-cancel">{{ _('common.cancel') }}</button>
+            <button type="button" class="lobby-btn pf-danger" id="delete-go" disabled>{{ _('account.delete_go') }}</button>
+        </div>
+    </form>
+</dialog>
+<script src="{{ static_url('js/profile.js') }}"></script>
+{% include 'partials/site_footer.html' %}
 {% include 'partials/name_modal.html' %}
 {% include 'partials/friends_hub_modal.html' %}
 {% if guest_id %}{% include 'partials/friend_social.html' %}{% endif %}

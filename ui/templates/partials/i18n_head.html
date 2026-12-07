@@ -9,6 +9,9 @@
 {# Phones held sideways: "turn your phone upright" over the page (css/rotate.css). #}
 <link rel="stylesheet" href="{{ static_url('css/rotate.css') }}">
 <script src="{{ static_url('js/rotate.js') }}"></script>
+{# UX polish: footer, home goals, waiting screens, lobby, profile (css/ux.css). #}
+<link rel="stylesheet" href="{{ static_url('css/ux.css') }}">
+<script src="{{ static_url('js/share.js') }}"></script>
 {# Versioned URLs that scripts build from parts (picture cards). #}
 <script>window.CHK_ASSET_URLS={{ asset_urls()|tojson }};</script>
 {% if lang == 'ar-TN' %}

@@ -22,7 +22,7 @@ import hmac
 import re
 import secrets
 import random
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from contextlib import contextmanager
 from functools import wraps
@@ -679,8 +679,14 @@ def _inject_player_summary():
 
     def me_stats():
         if "me_stats" not in g:
-            from services.stats import summary
-            g.me_stats = summary(session.get("guest_id", ""))
+            from services.stats import GOALS_UNTIL_GAMES, finished_games, goals, summary
+            gid = session.get("guest_id", "")
+            st = summary(gid)
+            st["finished"] = finished_games(gid)
+            # New players see their first goals instead of empty stats (home page).
+            st["show_goals"] = st["finished"] < GOALS_UNTIL_GAMES
+            st["goals"] = goals(gid) if st["show_goals"] else {}
+            g.me_stats = st
         return g.me_stats
 
     def players_online():
@@ -691,6 +697,27 @@ def _inject_player_summary():
         from services.settings import min_online_to_show
         return n >= min_online_to_show()
 
+    def score_help_open() -> bool:
+        """The "How to score" panel: open during the first 3 finished games,
+        then folded behind its Rules button; the player's own choice wins."""
+        from services.stats import GOALS_UNTIL_GAMES, finished_games, get_pref
+        gid = session.get("guest_id", "")
+        pref = get_pref(gid, "score_help")
+        if pref != "auto":
+            return pref == "on"
+        return finished_games(gid) < GOALS_UNTIL_GAMES
+
+    def footer_info():
+        """Footer: contact address and social links (shown only once configured)."""
+        social = []
+        for name, env in (("Instagram", "SOCIAL_INSTAGRAM"), ("Facebook", "SOCIAL_FACEBOOK"),
+                          ("TikTok", "SOCIAL_TIKTOK"), ("X", "SOCIAL_X")):
+            url = os.environ.get(env, "").strip()
+            if url.startswith("https://"):
+                social.append({"name": name, "url": url})
+        return {"contact": os.environ.get("CONTACT_EMAIL", "").strip() or "contact@example.com",
+                "social": social, "year": datetime.now().year}
+
     def player_notices():
         """For js/notices.js: what this player must be told on every page."""
         from services import moderation
@@ -700,7 +727,8 @@ def _inject_player_summary():
                 **notices.public()}
 
     return {"me_stats": me_stats, "players_online": players_online, "show_online": show_online,
-            "player_notices": player_notices}
+            "player_notices": player_notices, "footer_info": footer_info,
+            "score_help_open": score_help_open}
 
 
 # ---------------------------------------------------------------------------
@@ -744,6 +772,36 @@ def _inject_i18n():
         "LOCALE_NAMES": i18n.LOCALE_NAMES,
         "i18n_version": i18n.version(),
     }
+
+
+@app.route("/api/prefs", methods=["POST"])
+def api_set_pref():
+    """Save one small per-player setting (services/stats.py PREFS)."""
+    _ensure_guest_session()
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    from services.stats import set_pref
+    if not set_pref(session.get("guest_id", ""), str(data.get("key", "")), str(data.get("value", ""))):
+        return jsonify({"error": "bad_pref"}), 400
+    return jsonify({"ok": True})
+
+
+LEGAL_PAGES = ("impressum", "privacy", "terms")
+
+
+@app.route("/rules")
+def rules_page():
+    """The rules, on their own page (also linked from the footer)."""
+    _ensure_guest_session()
+    return render_template("rules.html", **_guest_profile_kwargs())
+
+
+@app.route("/<any(impressum, privacy, terms):kind>")
+def legal_page(kind: str):
+    """Impressum, privacy and terms: placeholders until the texts are written."""
+    _ensure_guest_session()
+    return render_template("legal.html", kind=kind, **_guest_profile_kwargs())
 
 
 @app.route("/i18n/<lang>.js")
@@ -1334,6 +1392,7 @@ class GameManager:
         self.final_points = None
         self.match_start_time = None
         self.round_history = []
+        self.match_feats: list[dict] = []   # per seat: Chkobbas, 7aya, bermilas (stats)
         
         # Clear all move/animation state
         self._clear_move_state()
@@ -1453,6 +1512,7 @@ class GameManager:
         self.final_points = None
         self.match_start_time = time()
         self.round_history = []
+        self.match_feats = []
         self._clear_move_state()
         self.first_opener = starting_seat
 
@@ -1558,6 +1618,7 @@ class GameManager:
             "final_points": self.final_points,
             "match_start_time": self.match_start_time,
             "round_history": self.round_history,
+            "match_feats": self.match_feats,
             "last_human_played_table_index": self.last_human_played_table_index,
             "last_played_card": self.last_played_card,
             "last_played_by": self.last_played_by,
@@ -1810,6 +1871,7 @@ class GameManager:
         self.final_points = data.get("final_points")
         self.match_start_time = data.get("match_start_time")
         self.round_history = [tuple(r) for r in data.get("round_history", [])]
+        self.match_feats = list(data.get("match_feats") or [])
         self.last_human_played_table_index = data.get("last_human_played_table_index")
         self.last_played_card = data.get("last_played_card")
         self.last_played_by = data.get("last_played_by")
@@ -2351,6 +2413,8 @@ class GameManager:
         """End the round, update match scores, check for match winner."""
         self.round_breakdown = self._compute_round_breakdown()
         round_points = self.state.round_points()
+        from services.stats import add_feats, round_feats
+        self.match_feats = add_feats(self.match_feats, round_feats(self.state))
         self.final_points = round_points
         self.match_scores[0] += round_points[0]
         self.match_scores[1] += round_points[1]
@@ -2434,6 +2498,9 @@ class GameManager:
         blob = self._store.get(self.room_id) if (self._store and self.room_id) else None
         return {int(p.get("seat", i)): p for i, p in enumerate((blob or {}).get("players", []))}
 
+    def _feats(self, seat: int) -> dict | None:
+        return self.match_feats[seat] if 0 <= seat < len(self.match_feats) else None
+
     def _result_for(self, seat: int) -> str:
         if self.match_winner is None:
             return "D"
@@ -2452,14 +2519,15 @@ class GameManager:
                     record_game(me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
                                 category="online", opponents=[opp.get("display_name") or "Opponent"],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
-                                result=self._result_for(seat), duration_s=dur)
+                                result=self._result_for(seat), duration_s=dur, feats=self._feats(seat))
             elif self.mode == "solo" and self.bot_replacement_seat is None:
                 # (A game whose opponent left was already recorded when they left.)
                 gid, _name = self._guest_identity_for_persist()
                 bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
                 record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
                             opponents=[bot], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
-                            result=self._result_for(self.human_id), duration_s=dur)
+                            result=self._result_for(self.human_id), duration_s=dur,
+                            feats=self._feats(self.human_id))
         except Exception:
             logger.exception("stats: match-over record failed  room=%.8s", self.room_id)
 
@@ -2486,13 +2554,13 @@ class GameManager:
                                 category="online", opponents=[opp.get("display_name") or "Opponent"],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
                                 result="L" if left else "W", duration_s=dur,
-                                abandoned=left, forfeit_win=not left)
+                                abandoned=left, forfeit_win=not left, feats=self._feats(seat))
             elif self.mode == "solo" and self.bot_replacement_seat is None and leaver_seat == self.human_id:
                 gid, _name = self._guest_identity_for_persist()
                 bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
                 record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
                             opponents=[bot], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
-                            result="L", duration_s=dur, abandoned=True)
+                            result="L", duration_s=dur, abandoned=True, feats=self._feats(self.human_id))
         except Exception:
             logger.exception("stats: abandon record failed  room=%.8s", self.room_id)
 
@@ -3652,6 +3720,106 @@ def next_round():
 # Multiplayer lobby routes (Phase 4 — Break 2)
 # ---------------------------------------------------------------------------
 
+WAIT_BOT_OFFER_S = 20     # Find a game: offer a bot game after this long alone
+
+
+def wait_kind(blob: dict) -> str:
+    """Which waiting screen a 1v1 table shows: 'search' (Find a game),
+    'public' (open in the lobby) or 'friends' (invite link, rematch)."""
+    return {"matchmaking": "search", "lobby": "public"}.get(blob.get("source") or "friends", "friends")
+
+
+def free_chat_allowed(blob: dict) -> bool:
+    """Free-text chat only at friends tables; elsewhere quick phrases and emoji."""
+    return blob.get("mode") == "1v1" and wait_kind(blob) == "friends"
+
+
+def seconds_since(iso: str | None) -> int:
+    """Whole seconds since an ISO time, measured on the server (never negative)."""
+    from datetime import datetime, timezone
+    try:
+        t = datetime.fromisoformat(str(iso))
+    except (TypeError, ValueError):
+        return 0
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    return max(0, int((datetime.now(timezone.utc) - t).total_seconds()))
+
+
+# ── Lobby: waiting tables that nobody will ever join are closed ─────────────
+GHOST_GRACE_S = 15        # the host left the waiting screen (or lost the connection)
+WAITING_MAX_S = 600       # nobody came in 10 minutes
+LOBBY_SWEEP_EVERY_S = 5
+_lobby_sweeper = {"running": False}
+
+
+def waiting_close_reason(blob: dict) -> str | None:
+    """Why a waiting 1v1 table should close now: 'expired', 'host_left' or None.
+
+    Refresh-safe: a page reload reconnects within the grace period, which
+    clears the host's ``disc_at``."""
+    if not blob or blob.get("mode") != "1v1" or blob.get("status") != "waiting":
+        return None
+    if seconds_since(blob.get("created_at")) >= WAITING_MAX_S:
+        return "expired"
+    players = blob.get("players") or []
+    if len(players) != 1:
+        return None
+    host = players[0]
+    if host.get("connected"):
+        return None
+    away_since = host.get("disc_at") or blob.get("created_at")
+    return "host_left" if seconds_since(away_since) >= GHOST_GRACE_S else None
+
+
+def close_waiting_room(room_id: str, reason: str) -> bool:
+    """Close a waiting 1v1 table (checked again under the room lock)."""
+    with app.game_store.room_lock(room_id):
+        blob = app.game_store.get(room_id)
+        if waiting_close_reason(blob) != reason:
+            return False
+        app.game_store.delete(room_id)
+    for p in blob.get("players") or []:
+        app.matchmaking_queue.cancel(p.get("guest_id", ""))
+    socketio.emit("room_closed", {"room_id": room_id, "reason": reason}, to=room_id)
+    socketio.emit("lobby_update", {"action": "remove", "room_id": room_id}, to="lobby")
+    logger.info("[lobby] closed waiting table %.8s (%s)", room_id, reason)
+    return True
+
+
+def sweep_waiting_rooms() -> int:
+    """Close every 1v1 table that is a ghost or waited too long; 2v2 tables
+    are swept by their own clock (ui/team_online.py tick)."""
+    closed = 0
+    for room_id in app.game_store.list_active():
+        blob = app.game_store.get(room_id)
+        reason = waiting_close_reason(blob)
+        if reason and close_waiting_room(room_id, reason):
+            closed += 1
+    return closed
+
+
+def ensure_lobby_sweeper() -> None:
+    """One background loop per process: tables close on time even when
+    nobody looks at the lobby (the lobby and matchmaking also sweep on read)."""
+    if _lobby_sweeper["running"] or os.environ.get("CHKOBBA_LOBBY_SWEEPER") == "0":
+        return
+    _lobby_sweeper["running"] = True
+
+    def loop():
+        try:
+            while True:
+                socketio.sleep(LOBBY_SWEEP_EVERY_S)
+                try:
+                    sweep_waiting_rooms()
+                except Exception:
+                    logger.exception("[lobby] sweep failed")
+        finally:
+            _lobby_sweeper["running"] = False
+
+    socketio.start_background_task(loop)
+
+
 def _create_mp_room(
     visibility: str,
     guest_id: str,
@@ -3690,47 +3858,68 @@ def _create_mp_room(
         "game": {},
     }
     app.game_store.set(room_id, blob, ttl_seconds=7200)
+    ensure_lobby_sweeper()
     return blob
+
+
+def lobby_tables(viewer_id: str) -> list[dict]:
+    """Every table open in the lobby, 1v1 and 2v2, oldest first.
+
+    Only public tables: friends tables and Find a game searches never show.
+    Each row: host (name, picture, level), mode, target, seats taken/total,
+    seconds waited, and whether it is the viewer's own table."""
+    from services.stats import levels_for
+    import ui.team_online as team_online
+    sweep_waiting_rooms()
+    rows = []
+    for room_id in app.game_store.list_active():
+        blob = app.game_store.get(room_id)
+        if (not blob or blob.get("mode") != "1v1" or blob.get("visibility") != "public"
+                or blob.get("status") != "waiting" or len(blob.get("players", [])) >= 2):
+            continue
+        host = blob["players"][0] if blob.get("players") else {}
+        gid = host.get("guest_id", "")
+        rows.append({
+            "room_id": room_id, "mode": "1v1", "target": blob.get("target_score_mp", 11),
+            "host_id": gid, "host_name": host.get("display_name") or "?",
+            "host_avatar_url": host.get("avatar_url"), "host_color": avatar_color(gid),
+            "seats_taken": len(blob.get("players", [])), "seats_total": 2,
+            "waited_s": seconds_since(blob.get("created_at")),
+            "mine": bool(viewer_id) and gid == viewer_id,
+            "url": url_for("play_room", room_id=room_id),
+        })
+    for tb in team_online.lobby_rows(viewer_id):
+        rows.append(tb)
+    levels = levels_for([r["host_id"] for r in rows])
+    for r in rows:
+        r["host_level"] = levels.get(r.pop("host_id"), 1)   # guest ids never leave the server
+    rows.sort(key=lambda r: -r["waited_s"])
+    return rows
 
 
 @app.route("/lobby")
 def lobby():
-    """Public lobby — lists open public rooms."""
+    """Public lobby: one list of open tables (1v1 and 2v2), filled by js."""
     _ensure_guest_session()
-    open_rooms = []
-    for room_id in app.game_store.list_active():
-        blob = app.game_store.get(room_id)
-        if blob is None:
-            continue
-        if blob.get("mode") != "1v1":
-            continue
-        if blob.get("visibility") != "public":
-            continue
-        if blob.get("status") != "waiting":
-            continue
-        if len(blob.get("players", [])) >= 2:
-            continue
-        creator = blob["players"][0] if blob.get("players") else {}
-        dn = creator.get("display_name", "?")
-        open_rooms.append(
-            {
-                "room_id": room_id,
-                "creator_name": dn,
-                "creator_initial": dn[0].upper() if dn else "?",
-                "creator_color": avatar_color(creator.get("guest_id", "")),
-                "created_at": blob.get("created_at", ""),
-                "target_score": blob.get("target_score_mp", 11),
-            }
-        )
+    ensure_lobby_sweeper()
     profile = _guest_profile_kwargs()
     return render_template(
         "lobby.html",
-        **_merge_template_ctx(
-            {"open_rooms": open_rooms, "friends": _friends_list_for_session(),
-             "t2_tables": ui.team_online.open_tables()},
-            profile,
-        ),
+        **_merge_template_ctx({"tables": lobby_tables(session.get("guest_id", ""))}, profile),
     )
+
+
+@app.route("/api/lobby/tables")
+def api_lobby_tables():
+    _ensure_guest_session()
+    return jsonify({"tables": lobby_tables(session.get("guest_id", ""))})
+
+
+@app.route("/friends")
+def friends_page():
+    """Friends: requests, sent requests and the friends list (account menu)."""
+    _ensure_guest_session()
+    return render_template("friends.html", **_guest_profile_kwargs())
 
 
 def _join_mp_room_player(
@@ -4023,6 +4212,10 @@ def play_room(room_id: str):
                 "game_active": game_active,
                 "invite_url": invite_url,
                 "friends": _friends_list_for_session(),
+                "wait_kind": wait_kind(blob),
+                "wait_elapsed": seconds_since(blob.get("created_at")),
+                "wait_bot_offer_s": WAIT_BOT_OFFER_S,
+                "free_chat": free_chat_allowed(blob),
             },
             opp_ctx,
             profile,
@@ -4104,8 +4297,16 @@ def api_quickmatch():
 
     queue: MatchmakingQueue = app.matchmaking_queue
 
-    # Try to find an opponent already waiting.
+    # Try to find an opponent already waiting (never a table whose host left).
     opponent = queue.pop_opponent(exclude_guest_id=guest_id)
+    while opponent:
+        waiting = app.game_store.get(opponent["room_id"])
+        reason = waiting_close_reason(waiting)
+        if waiting is not None and reason is None:
+            break
+        if reason:
+            close_waiting_room(opponent["room_id"], reason)
+        opponent = queue.pop_opponent(exclude_guest_id=guest_id)
     if opponent:
         room_id = opponent["room_id"]
         blob = app.game_store.get(room_id)
@@ -4297,18 +4498,52 @@ def history():
 def profile():
     """The player's own stats (overall, online, vs bots) and match history."""
     _ensure_guest_session()
-    from services.stats import history as stats_history, summary
+    from services.stats import day_label, feats_summary, get_pref, history as stats_history, summary
     guest_id = session.get("guest_id", "")
     filt = request.args.get("filter", "all")
     if filt not in ("all", "online", "bot"):
         filt = "all"
+    games = stats_history(guest_id, limit=100, category=None if filt == "all" else filt)
+    today = datetime.now(timezone.utc).date()
+    for gm in games:
+        gm["day"] = day_label(gm["ended_at"], today)
     return render_template(
         "profile.html",
         st=summary(guest_id),
-        games=stats_history(guest_id, limit=100, category=None if filt == "all" else filt),
+        feats=feats_summary(guest_id),
+        games=games,
         filter=filt,
+        score_help_pref=get_pref(guest_id, "score_help"),
         **_guest_profile_kwargs(),
     )
+
+
+DELETE_WORD = "DELETE"      # typed by the player to confirm, the same in every language
+
+
+@app.route("/api/account/delete", methods=["POST"])
+@rate_limited("room_create")
+def api_delete_account():
+    """The player deletes their own account: the same erasure as the admin's
+    (services/moderation.delete_account): name, picture, friends, chat lines
+    and identity go; the game results stay, anonymous. Then a fresh start."""
+    _ensure_guest_session()
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    if str(data.get("confirm", "")).strip() != DELETE_WORD:
+        return jsonify({"error": "confirm_delete"}), 400
+    guest_id = session.get("guest_id", "")
+    if not guest_id:
+        return jsonify({"error": "missing_guest"}), 404
+    from services.moderation import delete_account
+    if not delete_account(guest_id, reason="deleted by the player", admin="self", ip=None):
+        return jsonify({"error": "missing_guest"}), 404
+    session.clear()
+    g.clear_identity_cookie = True
+    g.identity_cookie = None
+    logger.info("[account] %.8s deleted their account", guest_id)
+    return jsonify({"ok": True, "redirect": url_for("index")})
 
 
 @app.route("/api/rooms/<room_id>/cancel", methods=["POST"])
@@ -4455,6 +4690,7 @@ class TeamGame:
         self.owner: str = ""                         # guest id of the human (stats)
         self.started_at: float | None = None
         self.recorded: bool = False
+        self.match_feats: list[dict] = []            # per seat: Chkobbas, 7aya, bermilas (stats)
 
     # ── persistence ──────────────────────────────────────────────────────
     def _blob(self) -> dict:
@@ -4476,6 +4712,7 @@ class TeamGame:
             "owner": self.owner,
             "started_at": self.started_at,
             "recorded": self.recorded,
+            "match_feats": self.match_feats,
             "table_slots": [card_to_data(c) if c is not None else None for c in self.table_slots],
             "state": None if st is None else {
                 "players": [
@@ -4520,6 +4757,7 @@ class TeamGame:
         g.owner = blob.get("owner", "")
         g.started_at = blob.get("started_at")
         g.recorded = blob.get("recorded", False)
+        g.match_feats = list(blob.get("match_feats") or [])
         g.table_slots = [card_from_data(c) if c is not None else None
                          for c in blob.get("table_slots", [])]
         sd = blob.get("state")
@@ -4565,7 +4803,7 @@ class TeamGame:
                     category="bot", opponents=[TEAM_SEAT_NAMES[1], TEAM_SEAT_NAMES[3]],
                     my_score=self.match_scores[0], opp_score=self.match_scores[1], result=result,
                     duration_s=int(time() - self.started_at) if self.started_at else None,
-                    abandoned=abandoned)
+                    abandoned=abandoned, feats=self.match_feats[0] if self.match_feats else None)
         self.recorded = True
 
     # ── play ─────────────────────────────────────────────────────────────
@@ -4650,6 +4888,8 @@ class TeamGame:
 
     def _finish_round(self) -> None:
         pts = self.state.team_round_points()
+        from services.stats import add_feats, round_feats
+        self.match_feats = add_feats(self.match_feats, round_feats(self.state, team=True))
         self.round_points_last = pts
         self.match_scores[0] += pts[0]
         self.match_scores[1] += pts[1]

@@ -1,0 +1,9 @@
+{% extends 'page_base.html' %}
+{% block title %}{{ _('rules_page.page_title') }}{% endblock %}
+{% block content %}
+{% from 'partials/rules_guide.html' import rules_guide %}
+<section class="panel simple-panel qc-guide">
+    <h1 class="simple-title">{{ _('guide.how_to_play') }}</h1>
+    {{ rules_guide() }}
+</section>
+{% endblock %}

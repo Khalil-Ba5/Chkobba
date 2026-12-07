@@ -358,6 +358,88 @@ def _m0013_game_rooms(cur) -> None:
     cur.execute("CREATE INDEX IF NOT EXISTS idx_game_rooms_expires ON game_rooms(expires_at)")
 
 
+def _m0014_goals_feats_prefs(cur) -> None:
+    """Home page "first goals", Chkobba stats per match, and per-player settings.
+
+    - player_matches gets chkobbas / haya (rounds this player took the 7 of
+      dinari) / bermilas (rounds their side won the bermila). NULL on games
+      recorded before this migration: those numbers were never stored.
+    - player_goals: one row per goal reached ('win', 'chkobba', 'haya').
+      Wins already on record count at once; the other two can't be known for
+      old games, so they start from now.
+    - player_prefs: small per-player settings (key/value), e.g. the "How to
+      score" panel.
+    """
+    for col in ("chkobbas", "haya", "bermilas"):
+        _add_column(cur, "player_matches", col, "INTEGER")
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS player_goals (
+            guest_id    TEXT NOT NULL,
+            goal        TEXT NOT NULL,             -- 'win' | 'chkobba' | 'haya'
+            achieved_at TEXT NOT NULL,
+            PRIMARY KEY (guest_id, goal)
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS player_prefs (
+            guest_id   TEXT NOT NULL,
+            key        TEXT NOT NULL,
+            value      TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (guest_id, key)
+        )
+    """)
+    if not _is_sqlite(cur) or _columns(cur, "player_matches"):
+        cur.execute("""
+            INSERT INTO player_goals (guest_id, goal, achieved_at)
+            SELECT guest_id, 'win', MIN(ended_at) FROM player_matches
+            WHERE result = 'W' GROUP BY guest_id
+            ON CONFLICT DO NOTHING
+        """)
+
+
+def _recompute_stats(cur, guest_id: str, category: str) -> None:
+    """player_stats for one player and category, rebuilt from player_matches
+    (the rows that count, oldest first). The match rows are not touched."""
+    from services.stats import apply_result
+    t = None
+    for (result,) in cur.execute(
+            "SELECT result FROM player_matches WHERE guest_id = ? AND category = ? AND uncounted = 0 "
+            "ORDER BY ended_at, id", (guest_id, category)).fetchall():
+        t = apply_result(t, result)
+    t = t or {"games": 0, "wins": 0, "losses": 0, "draws": 0, "current_streak": 0, "best_streak": 0}
+    cur.execute(
+        "INSERT INTO player_stats (guest_id, category, games, wins, losses, draws, "
+        "current_streak, best_streak, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT (guest_id, category) DO UPDATE SET games = excluded.games, wins = excluded.wins, "
+        "losses = excluded.losses, draws = excluded.draws, current_streak = excluded.current_streak, "
+        "best_streak = excluded.best_streak, updated_at = excluded.updated_at",
+        (guest_id, category, t["games"], t["wins"], t["losses"], t["draws"],
+         t["current_streak"], t["best_streak"], datetime.now(timezone.utc).isoformat()))
+
+
+def _m0015_early_abandon(cur) -> None:
+    """Bot games left before the first round ended stay in the history as
+    "Abandoned" but no longer count (games, wins, losses, win rate, streaks).
+
+    Such a game is a bot game the player left with both scores still 0: every
+    finished round gives at least one point (the 7aya always goes to someone).
+    Online forfeits are not touched. The rows stay; only player_stats of the
+    players concerned is recomputed from them.
+    """
+    _add_column(cur, "player_matches", "uncounted", "INTEGER NOT NULL DEFAULT 0")
+    if _is_sqlite(cur) and not _columns(cur, "player_matches"):
+        return
+    cur.execute("UPDATE player_matches SET uncounted = 1 WHERE category = 'bot' AND abandoned = 1 "
+                "AND COALESCE(my_score, 0) = 0 AND COALESCE(opp_score, 0) = 0")
+    gids = [r[0] for r in cur.execute(
+        "SELECT DISTINCT guest_id FROM player_matches WHERE uncounted = 1").fetchall()]
+    for gid in gids:
+        _recompute_stats(cur, gid, "bot")
+    if gids:
+        logger.info("0015: bot stats recomputed for %d player(s)", len(gids))
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -372,6 +454,8 @@ MIGRATIONS = [
     ("0011_announcements", _m0011_announcements),
     ("0012_postgres_audit_guard", _m0012_postgres_audit_guard),
     ("0013_game_rooms", _m0013_game_rooms),
+    ("0014_goals_feats_prefs", _m0014_goals_feats_prefs),
+    ("0015_early_abandon", _m0015_early_abandon),
 ]
 
 

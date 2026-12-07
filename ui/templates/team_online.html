@@ -56,6 +56,7 @@
 <!-- ════════════════ THE ROOM: FOUR SEATS ════════════════ -->
 {% set room = tview.room %}
 <main class="t2-room" id="t2-room">
+    <p class="wait-mode t2-mode">{{ _('play.wait.mode_target', mode=_('mode.2v2'), n=room.target) }}</p>
     <h1 class="t2-title">{{ _('t2.title.' ~ room.kind) }}</h1>
     <p class="t2-sub" id="t2-sub" aria-live="polite"></p>
 
@@ -77,14 +78,14 @@
     </div>
 
     {% if room.kind == 'friends' %}
-    <div class="waiting-invite t2-share" id="t2-share">
-        <p class="waiting-invite-label">{{ _('t2.share_label') }}</p>
-        <div class="waiting-invite-row">
-            <input id="invite-url-input" class="waiting-invite-url" type="text" readonly value="{{ invite_url }}" aria-label="{{ _('play.copy_link') }}">
-            <button id="copy-invite-btn" class="btn-copy-invite" type="button">{{ icon('copy', 14, 'ic-inline') }}{{ _('play.copy') }}</button>
-            <a id="whatsapp-invite-btn" class="btn-copy-invite btn-whatsapp" target="_blank" rel="noopener"
-               href="https://wa.me/?text={{ _('play.whatsapp_text', url=invite_url)|urlencode }}">{{ _('play.whatsapp') }}</a>
-        </div>
+    {# WhatsApp first and biggest, then copy; the whole link, never cut. #}
+    <div class="wait-share t2-share" id="t2-share">
+        <p class="wait-sub">{{ _('t2.share_label') }}</p>
+        <a id="whatsapp-invite-btn" class="wait-whatsapp" target="_blank" rel="noopener"
+           href="https://wa.me/?text={{ _('play.whatsapp_text', url=invite_url)|urlencode }}">{{ icon('whatsapp', 22, 'ic-inline') }}{{ _('play.whatsapp') }}</a>
+        <button id="copy-invite-btn" class="wait-copy" type="button" data-url="{{ invite_url }}">{{ icon('copy', 16, 'ic-inline') }}<span>{{ _('play.copy_link') }}</span></button>
+        <p class="wait-copied" id="wait-copied" role="status"{% if not request.args.get('copied') %} hidden{% endif %}>{{ _('play.wait.link_copied') }}</p>
+        <p class="wait-link" dir="ltr">{{ invite_url }}</p>
     </div>
     {% endif %}
 
@@ -344,11 +345,17 @@ $('t2-fill').addEventListener('click', function(){
 });
 $('t2-keep').addEventListener('click', function(){ keepWaiting = true; renderRoom(); });
 var copyBtn = $('copy-invite-btn');
+var copiedNote = $('wait-copied');
+function showCopied(){
+    if(!copiedNote) return;
+    copiedNote.hidden = false;
+    clearTimeout(showCopied._t);
+    showCopied._t = setTimeout(function(){ copiedNote.hidden = true; }, 4000);
+}
+if(copiedNote && !copiedNote.hidden) showCopied();
 if(copyBtn) copyBtn.addEventListener('click', function(){
-    var inp = $('invite-url-input');
-    (navigator.clipboard ? navigator.clipboard.writeText(inp.value) : Promise.reject()).catch(function(){ inp.select(); document.execCommand('copy'); });
-    copyBtn.classList.add('copied');
-    setTimeout(function(){ copyBtn.classList.remove('copied'); }, 1500);
+    (navigator.clipboard ? navigator.clipboard.writeText(copyBtn.dataset.url) : Promise.reject())
+        .then(showCopied, showCopied);
 });
 // The online wait: the count goes up on screen (the offer comes from the server).
 setInterval(function(){ if(KIND === 'online' && R.status === 'waiting'){ R.waited++; } }, 1000);
