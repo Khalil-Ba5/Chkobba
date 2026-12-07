@@ -49,6 +49,7 @@ class VersionTests(unittest.TestCase):
         for ref in refs:
             self.assertRegex(ref, r"\?v=[0-9a-f]{12}$")
         self.assertIn("/static/img/wood-table.webp?v=", css)
+        self.assertIn("/static/img/wood-table-960.webp?v=", css)   # phones
 
     def test_a_changed_file_gets_a_new_url(self):
         tmp = assets.STATIC_DIR / "_version_test.txt"
@@ -77,9 +78,10 @@ class VersionTests(unittest.TestCase):
         m = re.search(r"window\.CHK_ASSET_URLS=(\{.*?\});", html)
         self.assertIsNotNone(m)
         self.assertIn("img/court/KS.webp?v=", m.group(1))
-        # Decoded by ChkAnim.prepare() before the first deal.
+        # Decoded by ChkAnim.prepare() before the first deal. Not the table
+        # texture: it comes from the stylesheet, one per screen size.
         self.assertIn("oc-card-back.svg?v=", m.group(1))
-        self.assertIn("img/wood-table.webp?v=", m.group(1))
+        self.assertNotIn("wood-table", m.group(1))
 
 
 if __name__ == "__main__":

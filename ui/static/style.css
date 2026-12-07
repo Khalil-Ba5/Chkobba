@@ -36,6 +36,11 @@ html { height: 100%; }
        Self-hosted so the table never depends on a third-party CDN. */
     --wood-texture: url('/static/img/wood-table.webp');
 }
+/* Phones and small tablets: a 960 px copy (75 KB instead of 192 KB). Only
+   the image the variable resolves to is downloaded. */
+@media (max-width: 820px) {
+    :root { --wood-texture: url('/static/img/wood-table-960.webp'); }
+}
 
 /* Shorter windows scale the whole card system down so the fixed near-square
    table always fits its two rows — nothing ever clips. Every card-derived

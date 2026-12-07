@@ -1392,7 +1392,10 @@
   function _prepareAll() {
     var urls = window.CHK_ASSET_URLS || {};
     var pics = _courtCache.map(function (img) { return img.decode ? img.decode().catch(function () {}) : null; });
-    ['oc-card-back.svg', 'img/wood-table.webp'].forEach(function (p) { pics.push(_decode(urls[p] || '/static/' + p)); });
+    pics.push(_decode(urls['oc-card-back.svg'] || '/static/oc-card-back.svg'));
+    // The table texture this screen uses (style.css picks a smaller one on phones).
+    var wood = /url\(\s*['"]?([^'")]+)/.exec(getComputedStyle(document.documentElement).getPropertyValue('--wood-texture'));
+    if (wood) pics.push(_decode(wood[1]));
     var fonts = document.fonts && document.fonts.ready ? document.fonts.ready.catch(function () {}) : null;
     var sounds = window.ChkAudio && window.ChkAudio.ready ? Promise.resolve(window.ChkAudio.ready()).catch(function () {}) : null;
     var warm = null;

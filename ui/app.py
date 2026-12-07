@@ -607,7 +607,7 @@ def _static_url(filename: str) -> str:
 
 def _asset_urls() -> dict[str, str]:
     """Versioned URLs for page scripts: picture cards (built from rank and suit)
-    and the images decoded before the first deal (ChkAnim.prepare)."""
+    and the card back decoded before the first deal (ChkAnim.prepare)."""
     return {f: assets.url(f) for f in assets.PAGE_ASSET_FILES}
 
 
