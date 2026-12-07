@@ -1,0 +1,9 @@
+{% extends 'page_base.html' %}
+{# Impressum, privacy, terms: placeholders until the texts are written. #}
+{% block title %}{{ _('legal.page_title', title=_('legal.' ~ kind)) }}{% endblock %}
+{% block content %}
+<section class="panel simple-panel">
+    <h1 class="simple-title">{{ _('legal.' ~ kind) }}</h1>
+    <p class="empty-note">{{ _('legal.coming_soon') }}</p>
+</section>
+{% endblock %}

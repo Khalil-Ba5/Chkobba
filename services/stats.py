@@ -37,6 +37,44 @@ def label_key(mode: str, category: str) -> str:
     return f"mode.label.{mode}" if mode in ("1v1", "2v2") else "mode.label.solo"
 
 
+GOALS = ("win", "chkobba", "haya")
+# The home page shows the first goals instead of the stats until this many
+# games were played to the end.
+GOALS_UNTIL_GAMES = 3
+
+
+def round_feats(state, team: bool = False) -> list[dict]:
+    """What each seat did in the round that just ended (*state* is the engine's
+    GameState): Chkobbas made, the 7 of dinari taken (0/1), the bermila won by
+    their side (0/1; 2v2: both partners). Read only, nothing in the rules changes."""
+    from engine.game_state import Card, Rank, Suit, tunisian_barmila_points
+    seven = Card(Suit.DENARI, Rank.SEVEN)
+    if team:
+        sides = [[], []]
+        for p in state.players:
+            sides[p.player_id % 2].extend(p.captured_cards)
+        berm = tunisian_barmila_points(sides[0], sides[1])
+    else:
+        berm = tunisian_barmila_points(state.players[0].captured_cards, state.players[1].captured_cards)
+    out = []
+    for i, p in enumerate(state.players):
+        side = (p.player_id % 2) if team else i
+        out.append({"chk": int(p.chkobbas), "haya": int(seven in p.captured_cards),
+                    "berm": int(berm[side] > 0)})
+    return out
+
+
+def add_feats(total: list | None, rnd: list[dict]) -> list[dict]:
+    """Running per-seat totals for the match."""
+    total = [dict(t) for t in (total or [])]
+    while len(total) < len(rnd):
+        total.append({"chk": 0, "haya": 0, "berm": 0})
+    for t, r in zip(total, rnd):
+        for k in ("chk", "haya", "berm"):
+            t[k] = int(t.get(k, 0)) + int(r.get(k, 0))
+    return total
+
+
 def win_rate(wins: int, games: int) -> int:
     """Whole percent of games won (halves round up); 0 when nothing has been played."""
     return int(100 * wins / games + 0.5) if games else 0
@@ -84,27 +122,33 @@ def level(games: int, wins: int) -> dict:
 def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
                 opponents: list[str], my_score: int | None, opp_score: int | None,
                 result: str, duration_s: int | None = None, abandoned: bool = False,
-                forfeit_win: bool = False, partner_left: bool = False) -> bool:
+                forfeit_win: bool = False, partner_left: bool = False,
+                feats: dict | None = None) -> bool:
     """Store one finished game for one player and update their totals.
 
     Both writes happen in one transaction. Returns False (and changes nothing)
     when this player's game was already recorded, or for bots/unknown players.
     *partner_left*: 2v2, this player's partner left and a bot finished for them.
+    *feats*: {"chk", "haya", "berm"} this player made in the match (see
+    round_feats); they also tick the first goals.
     """
     if not guest_id or guest_id in ("bot", "unknown") or category not in CATEGORIES:
         return False
     from models.db import get_connection
     now = datetime.now(timezone.utc).isoformat()
+    f = feats or {}
     conn = get_connection()
     try:
         conn.execute("BEGIN IMMEDIATE")
         cur = conn.execute(
             "INSERT INTO player_matches (guest_id, match_key, mode, category, opponents, "
-            "my_score, opp_score, result, abandoned, forfeit_win, duration_s, ended_at, partner_left) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            "my_score, opp_score, result, abandoned, forfeit_win, duration_s, ended_at, partner_left, "
+            "chkobbas, haya, bermilas) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
             (guest_id, match_key, mode, category, json.dumps(opponents), my_score, opp_score,
              result, int(abandoned), int(forfeit_win),
-             None if duration_s is None else max(0, int(duration_s)), now, int(partner_left)))
+             None if duration_s is None else max(0, int(duration_s)), now, int(partner_left),
+             int(f.get("chk", 0)), int(f.get("haya", 0)), int(f.get("berm", 0))))
         if cur.rowcount == 0:
             conn.rollback()
             return False
@@ -120,6 +164,11 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
             "best_streak = excluded.best_streak, updated_at = excluded.updated_at",
             (guest_id, category, t["games"], t["wins"], t["losses"], t["draws"],
              t["current_streak"], t["best_streak"], now))
+        reached = [g for g, ok in (("win", result == "W"), ("chkobba", f.get("chk", 0) > 0),
+                                   ("haya", f.get("haya", 0) > 0)) if ok]
+        for g in reached:
+            conn.execute("INSERT INTO player_goals (guest_id, goal, achieved_at) VALUES (?, ?, ?) "
+                         "ON CONFLICT DO NOTHING", (guest_id, g, now))
         conn.commit()
         logger.info("[stats] %s %s %s %s key=%s", guest_id[:8], category, mode, result, match_key[:24])
         return True
@@ -237,3 +286,62 @@ def summary(guest_id: str, recent: int = 5) -> dict:
     except Exception:
         logger.exception("[stats] summary failed")
     return out
+
+
+# ── First goals and per-player settings ─────────────────────────────────────
+
+def goals(guest_id: str) -> dict:
+    """{'win': bool, 'chkobba': bool, 'haya': bool} for this player."""
+    out = {g: False for g in GOALS}
+    if not guest_id:
+        return out
+    try:
+        from models.db import get_connection
+        conn = get_connection()
+        try:
+            for r in conn.execute("SELECT goal FROM player_goals WHERE guest_id = ?", (guest_id,)):
+                if r[0] in out:
+                    out[r[0]] = True
+        finally:
+            conn.close()
+    except Exception:
+        logger.exception("[stats] goals failed")
+    return out
+
+
+PREFS = {"score_help": ("auto", "on", "off")}
+
+
+def get_pref(guest_id: str, key: str) -> str:
+    """A setting's value, or its default (the first allowed value)."""
+    default = PREFS[key][0]
+    if not guest_id:
+        return default
+    try:
+        from models.db import get_connection
+        conn = get_connection()
+        try:
+            r = conn.execute("SELECT value FROM player_prefs WHERE guest_id = ? AND key = ?",
+                             (guest_id, key)).fetchone()
+        finally:
+            conn.close()
+        return r[0] if r and r[0] in PREFS[key] else default
+    except Exception:
+        logger.exception("[stats] get_pref failed")
+        return default
+
+
+def set_pref(guest_id: str, key: str, value: str) -> bool:
+    if not guest_id or key not in PREFS or value not in PREFS[key]:
+        return False
+    from models.db import get_connection
+    now = datetime.now(timezone.utc).isoformat()
+    conn = get_connection()
+    try:
+        conn.execute("INSERT INTO player_prefs (guest_id, key, value, updated_at) VALUES (?, ?, ?, ?) "
+                     "ON CONFLICT (guest_id, key) DO UPDATE SET value = excluded.value, "
+                     "updated_at = excluded.updated_at", (guest_id, key, value, now))
+        conn.commit()
+        return True
+    finally:
+        conn.close()

@@ -761,5 +761,36 @@
   "rotate": {
     "title": "Turn your phone upright to play",
     "body": "The game keeps going in the meantime: nothing is lost."
+  },
+  "footer": {
+    "label": "Site links",
+    "rules": "Rules",
+    "impressum": "Impressum",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "contact": "Contact",
+    "language": "Language",
+    "social": "Follow us",
+    "copy": "© {{year}} Chkobba"
+  },
+  "legal": {
+    "impressum": "Impressum",
+    "privacy": "Privacy policy",
+    "terms": "Terms of use",
+    "coming_soon": "Content coming soon.",
+    "page_title": "{{title}} · Chkobba"
+  },
+  "rules_page": {
+    "page_title": "Rules · Chkobba"
+  },
+  "goals": {
+    "title": "Your first goals",
+    "win": "Win a game",
+    "chkobba": "Make a Chkobba",
+    "haya": "Capture the 7aya",
+    "done": "Done",
+    "todo": "Not yet",
+    "progress": "{{n}}/3 done",
+    "note": "Every mode counts, bots included. Your stats show up here after 3 finished games."
   }
 }

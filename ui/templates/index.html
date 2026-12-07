@@ -60,8 +60,6 @@
                 </form>
             </div>
             {% endif %}
-            {% set n_online = players_online() %}
-            <p class="online-pill" id="online-pill" aria-live="polite"{{ ' hidden' if not show_online(n_online) }}><span class="online-dot" aria-hidden="true"></span><span id="online-label">{{ _('home.online_html', count=n_online)|safe }}</span></p>
         </div>
         <div class="landing-preview hero-cards" aria-hidden="true">
             <div class="prev-card red-suit" style="--r:-16deg;--y: 8px">7♦</div>
@@ -132,7 +130,9 @@
                     <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">{{ _('mode.2v2') }}</button>
                 </div>
             </div>
-            <div class="play-card-extra"></div>
+            {# Players online: between the size toggle and "Find a game" (hidden below MIN_ONLINE_TO_SHOW). #}
+            {% set n_online = players_online() %}
+            <div class="play-card-extra"><p class="online-pill" id="online-pill" aria-live="polite"{{ ' hidden' if not show_online(n_online) }}><span class="online-dot" aria-hidden="true"></span><span id="online-label">{{ _('home.online_html', count=n_online)|safe }}</span></p></div>
             <button type="button" class="btn-play-card btn-gold" id="find-game-btn">{{ _('home.online.find') }}</button>
             <a href="{{ url_for('lobby') }}" class="play-card-foot play-card-link">{{ _('home.online.browse') }}</a>
         </article>
@@ -245,14 +245,38 @@
                 </div>
             </div>
             <div class="lvl-bar" role="progressbar" aria-label="{{ _('profile.progress_to', level=st.level + 1) }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
+            {% if not st.show_goals %}
             <dl class="stat-grid">
                 <div><dt>{{ _('stats.games') }}</dt><dd>{{ st.games }}</dd></div>
                 <div><dt>{{ _('stats.win_rate') }}</dt><dd>{{ st.win_rate }}%</dd></div>
                 <div><dt>{{ _('stats.streak') }}</dt><dd>{{ st.streak }}</dd></div>
                 <div><dt title="{{ _('stats.best_streak_long') }}">{{ _('stats.best_streak') }}</dt><dd>{{ st.best_streak }}</dd></div>
             </dl>
+            {% else %}
+            <p class="goals-note">{{ _('goals.note') }}</p>
+            {% endif %}
             <a href="{{ url_for('profile') }}" class="mode-link">{{ _('home.profile_link') }}</a>
         </div>
+        {% if st.show_goals %}
+        {# New players: three first goals instead of empty stats (services/stats.py goals()). #}
+        {% set n_done = st.goals.values()|select|list|length %}
+        <div class="panel goals-panel" id="first-goals">
+            <div class="goals-head">
+                <h2 class="panel-title">{{ _('goals.title') }}</h2>
+                <span class="goals-count">{{ _('goals.progress', n=n_done) }}</span>
+            </div>
+            <ul class="goals-list">
+                {% for key in ('win', 'chkobba', 'haya') %}
+                {% set done = st.goals.get(key) %}
+                <li class="goal{{ ' goal-done' if done }}" data-goal="{{ key }}">
+                    <span class="goal-check" aria-hidden="true">{{ icon('check', 16) if done }}</span>
+                    <span class="goal-name">{{ _('goals.' ~ key) }}</span>
+                    <span class="goal-state">{{ _('goals.done' if done else 'goals.todo') }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% else %}
         <div class="panel recent-panel">
             <h2 class="panel-title">{{ _('home.recent') }}</h2>
             {% if st.recent %}
@@ -270,8 +294,10 @@
             <p class="empty-note">{{ _('home.no_games') }}</p>
             {% endif %}
         </div>
+        {% endif %}
     </section>
 </main>
+{% include 'partials/site_footer.html' %}
 
 {% else %}
 <!-- ════════════════ GAME BOARD ════════════════ -->

@@ -1,0 +1,98 @@
+/* UX polish (2026-12): footer, simple pages, home "first goals".
+   Loaded on every page (partials/i18n_head.html), after style.css's tokens. */
+
+/* ── Footer (partials/site_footer.html) ── */
+.site-footer {
+    border-top: 1px solid var(--color-border);
+    background: rgba(0, 0, 0, .18);
+    margin-top: var(--space-8);
+}
+.site-footer-inner {
+    max-width: var(--content-max);
+    margin: 0 auto;
+    padding: var(--space-6) var(--space-6) var(--space-8);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4) var(--space-8);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+.footer-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
+.footer-links a, .footer-social a { color: var(--color-text-muted); text-decoration: none; }
+.footer-links a:hover, .footer-social a:hover { color: var(--color-gold); text-decoration: underline; text-underline-offset: 3px; }
+.footer-lang { display: inline-flex; gap: var(--space-1); margin-inline-start: auto; }
+.footer-lang-btn {
+    min-height: 32px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    cursor: pointer;
+}
+.footer-lang-btn[aria-pressed="true"] { border-color: var(--color-border-gold); color: var(--color-gold); background: var(--color-gold-soft); }
+.footer-lang-btn:hover { color: var(--color-text); }
+.footer-social { display: flex; gap: var(--space-4); }
+.footer-social[hidden] { display: none; }
+.footer-copy { flex-basis: 100%; font-size: var(--text-xs); opacity: .8; }
+/* The home page's own bottom padding is the footer's now. */
+main.home { padding-bottom: var(--space-8); }
+main.profile { padding-bottom: var(--space-8); }
+@media (max-width: 640px) {
+    .site-footer-inner { flex-direction: column; align-items: flex-start; padding: var(--space-5) var(--space-4) var(--space-6); gap: var(--space-4); }
+    .footer-lang { margin-inline-start: 0; }
+    .footer-copy { flex-basis: auto; }
+}
+
+/* ── Simple pages: rules, legal placeholders (page_base.html) ── */
+main.simple-page {
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: var(--space-8) var(--space-6) var(--space-8);
+    min-height: 50vh;
+}
+.simple-title {
+    font-family: var(--font-display);
+    font-size: var(--text-2xl);
+    color: var(--color-text);
+    margin-bottom: var(--space-4);
+}
+@media (max-width: 640px) { main.simple-page { padding: var(--space-6) var(--space-4); } }
+
+/* ── Home: players online inside the Play online card ── */
+.play-card-extra .online-pill { margin-top: 0; }
+
+/* ── Home: bottom row, both cards the same height, no empty area ── */
+.home-lower { align-items: stretch; }
+.home-lower > .panel { display: flex; flex-direction: column; }
+.stats-panel .stat-grid { flex: 1; align-content: stretch; }
+.stats-panel .mode-link { margin-top: auto; padding-top: var(--space-3); align-self: flex-start; }
+.recent-panel .recent-list { flex: 1; }
+
+/* ── Home: first goals (new players) ── */
+.goals-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.goals-head .panel-title { margin-bottom: var(--space-3); }
+.goals-count { font-size: var(--text-sm); color: var(--color-gold); font-weight: var(--weight-semibold); }
+.goals-list { list-style: none; display: flex; flex-direction: column; gap: var(--space-2); flex: 1; justify-content: space-between; }
+.goal {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+}
+.goal-check {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 2px solid var(--color-border);
+}
+.goal-done .goal-check { border-color: var(--color-success); background: rgba(79, 209, 139, .2); color: #a6f0c6; }
+.goal-name { font-weight: var(--weight-semibold); color: var(--color-text); }
+.goal-state { font-size: var(--text-xs); color: var(--color-text-muted); }
+.goal-done .goal-state { color: #a6f0c6; }
+.goals-note { font-size: var(--text-sm); color: var(--color-text-muted); }

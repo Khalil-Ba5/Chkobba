@@ -22,7 +22,7 @@ import hmac
 import re
 import secrets
 import random
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from contextlib import contextmanager
 from functools import wraps
@@ -679,8 +679,14 @@ def _inject_player_summary():
 
     def me_stats():
         if "me_stats" not in g:
-            from services.stats import summary
-            g.me_stats = summary(session.get("guest_id", ""))
+            from services.stats import GOALS_UNTIL_GAMES, finished_games, goals, summary
+            gid = session.get("guest_id", "")
+            st = summary(gid)
+            st["finished"] = finished_games(gid)
+            # New players see their first goals instead of empty stats (home page).
+            st["show_goals"] = st["finished"] < GOALS_UNTIL_GAMES
+            st["goals"] = goals(gid) if st["show_goals"] else {}
+            g.me_stats = st
         return g.me_stats
 
     def players_online():
@@ -691,6 +697,17 @@ def _inject_player_summary():
         from services.settings import min_online_to_show
         return n >= min_online_to_show()
 
+    def footer_info():
+        """Footer: contact address and social links (shown only once configured)."""
+        social = []
+        for name, env in (("Instagram", "SOCIAL_INSTAGRAM"), ("Facebook", "SOCIAL_FACEBOOK"),
+                          ("TikTok", "SOCIAL_TIKTOK"), ("X", "SOCIAL_X")):
+            url = os.environ.get(env, "").strip()
+            if url.startswith("https://"):
+                social.append({"name": name, "url": url})
+        return {"contact": os.environ.get("CONTACT_EMAIL", "").strip() or "contact@example.com",
+                "social": social, "year": datetime.now().year}
+
     def player_notices():
         """For js/notices.js: what this player must be told on every page."""
         from services import moderation
@@ -700,7 +717,7 @@ def _inject_player_summary():
                 **notices.public()}
 
     return {"me_stats": me_stats, "players_online": players_online, "show_online": show_online,
-            "player_notices": player_notices}
+            "player_notices": player_notices, "footer_info": footer_info}
 
 
 # ---------------------------------------------------------------------------
@@ -744,6 +761,23 @@ def _inject_i18n():
         "LOCALE_NAMES": i18n.LOCALE_NAMES,
         "i18n_version": i18n.version(),
     }
+
+
+LEGAL_PAGES = ("impressum", "privacy", "terms")
+
+
+@app.route("/rules")
+def rules_page():
+    """The rules, on their own page (also linked from the footer)."""
+    _ensure_guest_session()
+    return render_template("rules.html", **_guest_profile_kwargs())
+
+
+@app.route("/<any(impressum, privacy, terms):kind>")
+def legal_page(kind: str):
+    """Impressum, privacy and terms: placeholders until the texts are written."""
+    _ensure_guest_session()
+    return render_template("legal.html", kind=kind, **_guest_profile_kwargs())
 
 
 @app.route("/i18n/<lang>.js")
@@ -1334,6 +1368,7 @@ class GameManager:
         self.final_points = None
         self.match_start_time = None
         self.round_history = []
+        self.match_feats: list[dict] = []   # per seat: Chkobbas, 7aya, bermilas (stats)
         
         # Clear all move/animation state
         self._clear_move_state()
@@ -1453,6 +1488,7 @@ class GameManager:
         self.final_points = None
         self.match_start_time = time()
         self.round_history = []
+        self.match_feats = []
         self._clear_move_state()
         self.first_opener = starting_seat
 
@@ -1558,6 +1594,7 @@ class GameManager:
             "final_points": self.final_points,
             "match_start_time": self.match_start_time,
             "round_history": self.round_history,
+            "match_feats": self.match_feats,
             "last_human_played_table_index": self.last_human_played_table_index,
             "last_played_card": self.last_played_card,
             "last_played_by": self.last_played_by,
@@ -1810,6 +1847,7 @@ class GameManager:
         self.final_points = data.get("final_points")
         self.match_start_time = data.get("match_start_time")
         self.round_history = [tuple(r) for r in data.get("round_history", [])]
+        self.match_feats = list(data.get("match_feats") or [])
         self.last_human_played_table_index = data.get("last_human_played_table_index")
         self.last_played_card = data.get("last_played_card")
         self.last_played_by = data.get("last_played_by")
@@ -2351,6 +2389,8 @@ class GameManager:
         """End the round, update match scores, check for match winner."""
         self.round_breakdown = self._compute_round_breakdown()
         round_points = self.state.round_points()
+        from services.stats import add_feats, round_feats
+        self.match_feats = add_feats(self.match_feats, round_feats(self.state))
         self.final_points = round_points
         self.match_scores[0] += round_points[0]
         self.match_scores[1] += round_points[1]
@@ -2434,6 +2474,9 @@ class GameManager:
         blob = self._store.get(self.room_id) if (self._store and self.room_id) else None
         return {int(p.get("seat", i)): p for i, p in enumerate((blob or {}).get("players", []))}
 
+    def _feats(self, seat: int) -> dict | None:
+        return self.match_feats[seat] if 0 <= seat < len(self.match_feats) else None
+
     def _result_for(self, seat: int) -> str:
         if self.match_winner is None:
             return "D"
@@ -2452,14 +2495,15 @@ class GameManager:
                     record_game(me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
                                 category="online", opponents=[opp.get("display_name") or "Opponent"],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
-                                result=self._result_for(seat), duration_s=dur)
+                                result=self._result_for(seat), duration_s=dur, feats=self._feats(seat))
             elif self.mode == "solo" and self.bot_replacement_seat is None:
                 # (A game whose opponent left was already recorded when they left.)
                 gid, _name = self._guest_identity_for_persist()
                 bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
                 record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
                             opponents=[bot], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
-                            result=self._result_for(self.human_id), duration_s=dur)
+                            result=self._result_for(self.human_id), duration_s=dur,
+                            feats=self._feats(self.human_id))
         except Exception:
             logger.exception("stats: match-over record failed  room=%.8s", self.room_id)
 
@@ -2486,13 +2530,13 @@ class GameManager:
                                 category="online", opponents=[opp.get("display_name") or "Opponent"],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
                                 result="L" if left else "W", duration_s=dur,
-                                abandoned=left, forfeit_win=not left)
+                                abandoned=left, forfeit_win=not left, feats=self._feats(seat))
             elif self.mode == "solo" and self.bot_replacement_seat is None and leaver_seat == self.human_id:
                 gid, _name = self._guest_identity_for_persist()
                 bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
                 record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
                             opponents=[bot], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
-                            result="L", duration_s=dur, abandoned=True)
+                            result="L", duration_s=dur, abandoned=True, feats=self._feats(self.human_id))
         except Exception:
             logger.exception("stats: abandon record failed  room=%.8s", self.room_id)
 
@@ -4455,6 +4499,7 @@ class TeamGame:
         self.owner: str = ""                         # guest id of the human (stats)
         self.started_at: float | None = None
         self.recorded: bool = False
+        self.match_feats: list[dict] = []            # per seat: Chkobbas, 7aya, bermilas (stats)
 
     # ── persistence ──────────────────────────────────────────────────────
     def _blob(self) -> dict:
@@ -4476,6 +4521,7 @@ class TeamGame:
             "owner": self.owner,
             "started_at": self.started_at,
             "recorded": self.recorded,
+            "match_feats": self.match_feats,
             "table_slots": [card_to_data(c) if c is not None else None for c in self.table_slots],
             "state": None if st is None else {
                 "players": [
@@ -4520,6 +4566,7 @@ class TeamGame:
         g.owner = blob.get("owner", "")
         g.started_at = blob.get("started_at")
         g.recorded = blob.get("recorded", False)
+        g.match_feats = list(blob.get("match_feats") or [])
         g.table_slots = [card_from_data(c) if c is not None else None
                          for c in blob.get("table_slots", [])]
         sd = blob.get("state")
@@ -4565,7 +4612,7 @@ class TeamGame:
                     category="bot", opponents=[TEAM_SEAT_NAMES[1], TEAM_SEAT_NAMES[3]],
                     my_score=self.match_scores[0], opp_score=self.match_scores[1], result=result,
                     duration_s=int(time() - self.started_at) if self.started_at else None,
-                    abandoned=abandoned)
+                    abandoned=abandoned, feats=self.match_feats[0] if self.match_feats else None)
         self.recorded = True
 
     # ── play ─────────────────────────────────────────────────────────────
@@ -4650,6 +4697,8 @@ class TeamGame:
 
     def _finish_round(self) -> None:
         pts = self.state.team_round_points()
+        from services.stats import add_feats, round_feats
+        self.match_feats = add_feats(self.match_feats, round_feats(self.state, team=True))
         self.round_points_last = pts
         self.match_scores[0] += pts[0]
         self.match_scores[1] += pts[1]

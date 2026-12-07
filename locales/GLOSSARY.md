@@ -107,6 +107,17 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Your partner left, a bot finished (history tag) | partner left | partenaire parti | صاحبك خرج |
 | 2v2 tables in the lobby | 2v2 tables | Tables 2v2 | طاولات 2v2 |
 
+## Home, footer and account
+
+| Concept | en | fr | ar-TN |
+|---|---|---|---|
+| First goals (new players' home card) | Your first goals | Tes premiers objectifs | أهدافك الأولى |
+| Goal: capture the 7♦ | Capture the 7aya | Prendre la 7aya | كول الحيّة |
+| Legal notice (footer) | Impressum | Mentions légales | معلومات قانونية |
+| Privacy (footer) | Privacy | Confidentialité | الخصوصية |
+| Terms (footer) | Terms | Conditions | شروط الاستعمال |
+| Contact (footer) | Contact | Contact | اتصل بينا |
+
 A 2v2 game counts in **Online** stats only when both opponents are people;
 otherwise it counts in **Vs bots**. The texts say it the same way in all three
 languages (`home.practice.info`, `stats.cat_note.*`).

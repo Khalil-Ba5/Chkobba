@@ -772,5 +772,36 @@
   "rotate": {
     "title": "Tourne ton téléphone à la verticale pour jouer",
     "body": "La partie continue en attendant : rien n’est perdu."
+  },
+  "footer": {
+    "label": "Liens du site",
+    "rules": "Règles",
+    "impressum": "Mentions légales",
+    "privacy": "Confidentialité",
+    "terms": "Conditions",
+    "contact": "Contact",
+    "language": "Langue",
+    "social": "Suis-nous",
+    "copy": "© {{year}} Chkobba"
+  },
+  "legal": {
+    "impressum": "Mentions légales",
+    "privacy": "Politique de confidentialité",
+    "terms": "Conditions d’utilisation",
+    "coming_soon": "Contenu bientôt disponible.",
+    "page_title": "{{title}} · Chkobba"
+  },
+  "rules_page": {
+    "page_title": "Règles · Chkobba"
+  },
+  "goals": {
+    "title": "Tes premiers objectifs",
+    "win": "Gagner une partie",
+    "chkobba": "Faire une Chkobba",
+    "haya": "Prendre la 7aya",
+    "done": "Fait",
+    "todo": "Pas encore",
+    "progress": "{{n}}/3 faits",
+    "note": "Tous les modes comptent, bots compris. Tes statistiques s’affichent ici après 3 parties terminées."
   }
 }

@@ -358,6 +358,46 @@ def _m0013_game_rooms(cur) -> None:
     cur.execute("CREATE INDEX IF NOT EXISTS idx_game_rooms_expires ON game_rooms(expires_at)")
 
 
+def _m0014_goals_feats_prefs(cur) -> None:
+    """Home page "first goals", Chkobba stats per match, and per-player settings.
+
+    - player_matches gets chkobbas / haya (rounds this player took the 7 of
+      dinari) / bermilas (rounds their side won the bermila). NULL on games
+      recorded before this migration: those numbers were never stored.
+    - player_goals: one row per goal reached ('win', 'chkobba', 'haya').
+      Wins already on record count at once; the other two can't be known for
+      old games, so they start from now.
+    - player_prefs: small per-player settings (key/value), e.g. the "How to
+      score" panel.
+    """
+    for col in ("chkobbas", "haya", "bermilas"):
+        _add_column(cur, "player_matches", col, "INTEGER")
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS player_goals (
+            guest_id    TEXT NOT NULL,
+            goal        TEXT NOT NULL,             -- 'win' | 'chkobba' | 'haya'
+            achieved_at TEXT NOT NULL,
+            PRIMARY KEY (guest_id, goal)
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS player_prefs (
+            guest_id   TEXT NOT NULL,
+            key        TEXT NOT NULL,
+            value      TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (guest_id, key)
+        )
+    """)
+    if not _is_sqlite(cur) or _columns(cur, "player_matches"):
+        cur.execute("""
+            INSERT INTO player_goals (guest_id, goal, achieved_at)
+            SELECT guest_id, 'win', MIN(ended_at) FROM player_matches
+            WHERE result = 'W' GROUP BY guest_id
+            ON CONFLICT DO NOTHING
+        """)
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -372,6 +412,7 @@ MIGRATIONS = [
     ("0011_announcements", _m0011_announcements),
     ("0012_postgres_audit_guard", _m0012_postgres_audit_guard),
     ("0013_game_rooms", _m0013_game_rooms),
+    ("0014_goals_feats_prefs", _m0014_goals_feats_prefs),
 ]
 
 
