@@ -837,7 +837,11 @@
     "title": "Settings",
     "language": "Language",
     "score_help": "“How to score” panel",
-    "score_help_note": "Beside the table in games against bots"
+    "score_help_note": "Beside the table in games against bots",
+    "turn_vibrate": "Vibrate on my turn",
+    "turn_vibrate_note": "Phones that support it",
+    "turn_ticks": "Countdown ticks",
+    "turn_ticks_note": "A soft tick in my last 3 seconds"
   },
   "feedback": {
     "open": "Feedback / Report a bug",
@@ -856,5 +860,8 @@
     "send": "Send",
     "sending": "Sending…",
     "thanks": "Thank you! We read every message."
+  },
+  "turn": {
+    "cue": "Your turn!"
   }
 }

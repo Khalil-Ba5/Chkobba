@@ -370,6 +370,8 @@ PREFS = {
     "score_help": ("auto", "on", "off"),
     "sound": ("", "on", "off"),
     "volume": ("",) + tuple(str(v) for v in range(101)),      # percent
+    "turn_vibrate": ("on", "off"),        # a short vibration when my turn starts
+    "turn_ticks": ("on", "off"),          # a tick in my last 3 seconds
 }
 
 
@@ -393,10 +395,12 @@ def get_prefs(guest_id: str) -> dict:
 
 
 def sound_pref(guest_id: str) -> dict:
-    """{"muted": bool|None, "volume": 0..1|None} saved on the server (None: not saved)."""
+    """{"muted": bool|None, "volume": 0..1|None} saved on the server (None: not
+    saved), plus the turn cues: {"vibrate": bool, "ticks": bool} (js/turn-ui.js)."""
     p = get_prefs(guest_id)
     return {"muted": None if not p["sound"] else p["sound"] == "off",
-            "volume": None if not p["volume"] else int(p["volume"]) / 100}
+            "volume": None if not p["volume"] else int(p["volume"]) / 100,
+            "vibrate": p["turn_vibrate"] == "on", "ticks": p["turn_ticks"] == "on"}
 
 
 def get_pref(guest_id: str, key: str) -> str:

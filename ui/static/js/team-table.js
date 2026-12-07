@@ -113,21 +113,20 @@
     }
     function setHint(s) { el('team-hint').textContent = s || ''; }
     function announce(s) { var a = el('turn-announce'); if (a) a.textContent = s || ''; }
-    function setActiveSeat(seat, playing) {
+    /* Whose turn (js/turn-ui.js): my hand lifts or dims, the active seat is
+       framed (gold; blue for my partner) with "…" by the name, "Your turn!". */
+    function seatSpot(n) { return n === 0 ? document.querySelector('#seat-0 .zone-identity-player') : el('seat-' + n); }
+    function setActiveSeat(seat) {
       [0, 1, 2, 3].forEach(function (n) {
         var s = el('seat-' + n);
         if (s) s.classList.toggle('seat-active', n === seat);
-        var st = el('seat-status-' + n);
-        // Bots "think"; a person's turn shows as the ring around their picture.
-        var isBot = !V.online || (V.seats && V.seats[n] && V.seats[n].is_bot);
-        if (st) {
-          st.innerHTML = (n === seat && n !== 0 && (playing || isBot))
-            ? '<span class="badge thinking">' + t(playing ? 'game.playing_badge' : 'game.thinking_badge') + '</span>'
-            : '';
-        }
       });
-      var ys = el('your-status');
-      ys.innerHTML = (seat === 0 && canAct()) ? '<span class="badge your-turn-badge">' + t('game.your_turn') + '</span>' : '';
+      if (!window.ChkTurn) return;
+      var live = seat != null && seat >= 0 && !V.round_over && !V.match_over;
+      var who = !live ? null : seat === 0 ? 'me' : seat === 2 ? 'partner' : 'opp';
+      var spot = live ? seatSpot(seat) : null;
+      window.ChkTurn.set({ who: who, spot: spot, seats: [0, 1, 2, 3].map(seatSpot),
+                           dotsIn: spot && seat !== 0 ? (spot.querySelector('.team-name') || spot) : null });
     }
     function render() {
       if (opts.onRender) opts.onRender(V);      // seat heads first: the turn badges go in them
@@ -139,13 +138,14 @@
       el('score-us').textContent = V.match_scores[0];
       el('score-them').textContent = V.match_scores[1];
       setActiveSeat(V.current_seat);
+      if (opts.afterRender) opts.afterRender(V);
       if (V.match_over) showMatchOver();
       else if (V.round_over) showRoundOver();
       else {
         el('team-round-over').style.display = 'none';
         el('team-match-over').style.display = 'none';
         if (V.your_turn) { setHint(''); announce(t('game.your_turn_sr')); }
-        else setHint(t(V.online ? 'team.waiting_for' : 'game.is_thinking', { name: nameOf(V.current_seat) }));
+        else setHint('');                      // the "…" by their name says it
       }
     }
 
@@ -171,7 +171,7 @@
         var seat = ev.seat;
         var ours = seat % 2 === 0;
         renderLastMove(ev.last_action);
-        setHint(seat === 0 ? '' : t('game.is_playing', { name: nameOf(seat) }));
+        setHint('');
         setActiveSeat(seat, true);
         if (opts.onMoveStart) opts.onMoveStart(ev);
         var isCapture = ev.captured && ev.captured.length;

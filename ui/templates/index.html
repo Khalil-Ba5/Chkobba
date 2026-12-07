@@ -11,6 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Caveat:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
     <link rel="stylesheet" href="{{ static_url('style.css') }}">
+    <link rel="stylesheet" href="{{ static_url('css/turn.css') }}">
     {# Inline so first paint cannot show dealt cards before external CSS loads (FOUC). #}
     <style>
     html.chk-opp-first-boot #table-cards,
@@ -24,6 +25,7 @@
     <script src="{{ static_url('js/chkobba-anim.js') }}"></script>
     <script src="{{ static_url('js/capture-picker.js') }}"></script>
     <script src="{{ static_url('js/side-panels.js') }}"></script>
+    <script src="{{ static_url('js/turn-ui.js') }}"></script>
     <script src="{{ static_url('js/cut-popup.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
 </head>
@@ -332,9 +334,7 @@
                     <span class="zone-status">
                         {% if opp_first_js_deal|default(false) %}
                         {% elif not human_is_current and not round_over and not has_pending_bot %}
-                            <span class="badge thinking">{{ _('game.thinking_badge') }}</span>
                         {% elif has_pending_bot %}
-                            <span class="badge thinking">{{ _('game.playing_badge') }}</span>
                         {% endif %}
                     </span>
                 </div>
@@ -438,7 +438,6 @@
                     <span class="zone-stats"><span class="chk-star">{{ human_chkobbas }}✦</span></span>
                     <span class="zone-status">
                         {% if human_is_current and not round_over and not has_pending_bot %}
-                            <span class="badge your-turn-badge">{{ _('game.your_turn') }}</span>
                         {% endif %}
                     </span>
                 </div>
@@ -894,9 +893,9 @@ function onServerConfirm(serverState){
     _stashPendingPlayFromState(serverState);
     if(serverState.pending_bot_is_capture){ _stashBotCaptureTable(serverState); _armBotCaptureFlyPending(); }
     var hint = document.getElementById('selection-hint');
-    if(hint) hint.textContent = t('game.is_playing', { name: serverState.bot_name || t('common.bot') });
+    if(hint) hint.textContent = '';
     var bSt = document.querySelector('.opp-zone .zone-status');
-    if(bSt) bSt.innerHTML = '<span class="badge thinking">'+t('game.playing_badge')+'</span>';
+    if(bSt) bSt.innerHTML = '';
     _botRevealPipelineActive = true;
     _ensureBotPendingCardDom(serverState);
     revealBotPendingCard(serverState.pending_bot_played_card, function(){
@@ -1220,13 +1219,13 @@ function resumeBotPendingAfterZoneAnim(fallbackSt, opts){
     var hintEl = document.getElementById('selection-hint');
     if(hintEl && !live.awaiting_cut_choice){
         var liveBot = { name: live.bot_name || t('common.bot') };
-        if(live.has_pending_bot) hintEl.textContent = t('game.is_playing', liveBot);
-        else hintEl.textContent = !live.human_is_current ? t('game.is_thinking', liveBot) : '';
+        if(live.has_pending_bot) hintEl.textContent = '';
+        else hintEl.textContent = !live.human_is_current ? '' : '';
     }
     var bStEl = document.querySelector('.opp-zone .zone-status');
     if(bStEl && !live.awaiting_cut_choice){
-        if(live.has_pending_bot) bStEl.innerHTML = '<span class="badge thinking">'+t('game.playing_badge')+'</span>';
-        else if(!live.human_is_current) bStEl.innerHTML = '<span class="badge thinking">'+t('game.thinking_badge')+'</span>';
+        if(live.has_pending_bot) bStEl.innerHTML = '';
+        else if(!live.human_is_current) bStEl.innerHTML = '';
         else bStEl.innerHTML = '';
     }
     var playCard = live.pending_bot_played_card ||
@@ -1515,8 +1514,18 @@ function runSocketCaptureFly(data){
     }
 }
 
+/* Whose turn (js/turn-ui.js): hand lift/dim, the active seat, "…", the "Your turn!" cue. */
+function chkTurnSync(who){
+    if(!window.ChkTurn) return;
+    var opp = document.querySelector('.opp-zone .zone-identity');
+    var me = document.querySelector('.zone-identity-player');
+    window.ChkTurn.set({ who: who, spot: who === 'me' ? me : (who ? opp : null), seats: [opp, me],
+                         dotsIn: document.querySelector('.opp-zone .zone-name') });
+}
+window.chkTurnSync = chkTurnSync;
 function updateTurnAnnounce(st, human){
     var el = document.getElementById('turn-announce');
+    chkTurnSync((st.awaiting_cut_choice || st.round_over || st.match_over) ? null : (human ? 'me' : 'opp'));
     if(!el) return;
     if(st.awaiting_cut_choice){
         el.textContent = st.is_opening_cutter
@@ -2076,8 +2085,8 @@ function applyState(st, snap, prevState){
     var bStatus=document.querySelector('.opp-zone .zone-status');
     if(bStatus){
         if(oppOpensFirstDeal && !st.awaiting_cut_choice) bStatus.innerHTML='';
-        else if(st.has_pending_bot) bStatus.innerHTML='<span class="badge thinking">'+t('game.playing_badge')+'</span>';
-        else if(!st.human_is_current) bStatus.innerHTML='<span class="badge thinking">'+t('game.thinking_badge')+'</span>';
+        else if(st.has_pending_bot) bStatus.innerHTML='';
+        else if(!st.human_is_current) bStatus.innerHTML='';
         else bStatus.innerHTML='';
     }
 
@@ -2109,7 +2118,7 @@ function applyState(st, snap, prevState){
     var pCap=document.getElementById('player-cap');
     if(pCap) pCap.innerHTML=buildCapPile(st.human_captured_count);
     var pStatus=document.querySelector('.player-zone .zone-status');
-    if(pStatus) pStatus.innerHTML=human?'<span class="badge your-turn-badge">'+t('game.your_turn')+'</span>':'';
+    if(pStatus) pStatus.innerHTML=human?'':'';
 
     // Hint bar
     var hint=document.getElementById('selection-hint');
@@ -2119,8 +2128,8 @@ function applyState(st, snap, prevState){
         } else {
             var stBot={ name: st.bot_name || t('common.bot') };
             if(oppOpensFirstDeal) hint.textContent=t('game.dealing');
-            else hint.textContent=st.has_pending_bot?t('game.is_playing', stBot):
-                (!st.human_is_current?t('game.is_thinking', stBot):'');
+            else hint.textContent=st.has_pending_bot?'':
+                (!st.human_is_current?'':'');
         }
     }
     updateTurnAnnounce(st, human);
@@ -2824,9 +2833,10 @@ document.addEventListener('DOMContentLoaded', function(){
         var eng = window._gameEngine;
         var st = eng && eng.getState ? eng.getState() : null;
         var botName = (st && st.bot_name) || t('common.bot');
-        if(hint) hint.textContent = t('game.is_thinking', { name: botName });
+        if(hint) hint.textContent = '';
         var bSt = document.querySelector('.opp-zone .zone-status');
-        if(bSt) bSt.innerHTML = '<span class="badge thinking">'+t('game.thinking_badge')+'</span>';
+        if(bSt) bSt.innerHTML = '';
+        chkTurnSync('opp');
     });
 
     window.Game.on('cards_captured', function(data){

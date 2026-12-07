@@ -514,10 +514,10 @@ class TurnClockTests(WebTestCase):
         self.assertEqual(move.played_card.rank, Rank.ACE)
         self.assertEqual(len(move.captured_cards), 1)
 
-    def test_clock_is_fifteen_seconds(self):
-        self.assertEqual(web.TURN_SECONDS, 15)
+    def test_clock_is_twelve_seconds(self):
+        self.assertEqual(web.TURN_SECONDS, 12)
         _a, _b, _room_id, manager = self.room_1v1()
-        self.assertEqual(manager.view_data(viewer_seat=0)["turn"]["total"], 15)
+        self.assertEqual(manager.view_data(viewer_seat=0)["turn"]["total"], 12)
 
     def test_solo_has_no_clock(self):
         player = Player()

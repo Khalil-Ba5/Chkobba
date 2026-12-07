@@ -19,21 +19,21 @@ def _sound_pref(html):
 class SoundPrefTests(WebTestCase):
     def test_nothing_saved_means_the_browser_decides(self):
         p = Player()
-        self.assertEqual(_sound_pref(p.http.get("/lobby").get_data(as_text=True)), {"muted": None, "volume": None})
+        self.assertEqual(_sound_pref(p.http.get("/lobby").get_data(as_text=True)), {"muted": None, "volume": None, "vibrate": True, "ticks": True})
 
     def test_saved_on_the_server_and_given_to_every_page(self):
         p = Player()
         r = p.post("/api/prefs", prefs={"sound": "off", "volume": "35"})
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(stats.sound_pref(p.guest_id), {"muted": True, "volume": 0.35})
+        self.assertEqual(stats.sound_pref(p.guest_id), {"muted": True, "volume": 0.35, "vibrate": True, "ticks": True})
         for path in ("/", "/lobby", "/profile"):
-            self.assertEqual(_sound_pref(p.http.get(path).get_data(as_text=True)), {"muted": True, "volume": 0.35}, path)
+            self.assertEqual(_sound_pref(p.http.get(path).get_data(as_text=True)), {"muted": True, "volume": 0.35, "vibrate": True, "ticks": True}, path)
 
     def test_bad_values_are_refused(self):
         p = Player()
         for prefs in ({"volume": "101"}, {"volume": "-1"}, {"sound": "maybe"}, {"sound": ""}, {"admin": "on"}):
             self.assertEqual(p.post("/api/prefs", prefs=prefs).status_code, 400, prefs)
-        self.assertEqual(stats.sound_pref(p.guest_id), {"muted": None, "volume": None})
+        self.assertEqual(stats.sound_pref(p.guest_id), {"muted": None, "volume": None, "vibrate": True, "ticks": True})
 
     def test_audio_js_prefers_the_server_value(self):
         src = open(os.path.join(ROOT, "ui", "static", "js", "audio.js"), encoding="utf-8").read()
