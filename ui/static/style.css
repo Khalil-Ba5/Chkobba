@@ -4197,6 +4197,7 @@ body:not(.session-game) { overflow-x: hidden; }
     color: var(--color-text-muted);
 }
 .online-pill b { color: var(--color-text); }
+.online-pill[hidden] { display: none; }
 .online-dot {
     width: 8px; height: 8px; border-radius: 50%;
     margin-inline-end: var(--space-2);

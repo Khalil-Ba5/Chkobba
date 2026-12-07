@@ -661,3 +661,33 @@ def maintenance():
 
 
 nav("admin.maintenance", "Maintenance", "maintenance.manage")
+
+
+# ── Settings ─────────────────────────────────────────────────────────────────
+
+@bp.route("/settings", methods=["GET", "POST"])
+@require("settings.manage")
+def settings():
+    from services import settings as S
+    from services.names import _BLOCKED
+    if request.method == "POST":
+        what = request.form.get("what")
+        who, ip = g.admin["username"], client_ip()
+        if what == "add_word":
+            ok = S.add_word(request.form.get("word", ""), admin=who, ip=ip)
+            return redirect(url_for("admin.settings", msg="word_added" if ok else "bad_input"))
+        if what == "remove_word":
+            ok = S.remove_word(request.form.get("word", ""), admin=who, ip=ip)
+            return redirect(url_for("admin.settings", msg="word_removed" if ok else "bad_input"))
+        if what == "min_online":
+            try:
+                S.set_min_online_to_show(int(request.form.get("value", "")), admin=who, ip=ip)
+            except ValueError:
+                return redirect(url_for("admin.settings", msg="bad_input"))
+            return redirect(url_for("admin.settings", msg="saved"))
+        return redirect(url_for("admin.settings", msg="bad_input"))
+    return render("admin/settings.html", words=S.blocklist(), builtin=sorted(_BLOCKED),
+                  min_online=S.min_online_to_show(), max_min=S.MAX_MIN_ONLINE)
+
+
+nav("admin.settings", "Settings", "settings.manage")

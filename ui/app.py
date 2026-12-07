@@ -666,6 +666,10 @@ def _inject_player_summary():
         from services.presence import online_count
         return online_count()
 
+    def show_online(n: int) -> bool:
+        from services.settings import min_online_to_show
+        return n >= min_online_to_show()
+
     def player_notices():
         """For js/notices.js: what this player must be told on every page."""
         from services import moderation
@@ -674,7 +678,8 @@ def _inject_player_summary():
         return {"sanction": moderation.public(moderation.active(gid)["ban"]) if gid else None,
                 **notices.public()}
 
-    return {"me_stats": me_stats, "players_online": players_online, "player_notices": player_notices}
+    return {"me_stats": me_stats, "players_online": players_online, "show_online": show_online,
+            "player_notices": player_notices}
 
 
 # ---------------------------------------------------------------------------
@@ -758,7 +763,9 @@ def api_update_locale():
 @app.route("/api/online")
 def api_online():
     from services.presence import online_count
-    return jsonify({"online": online_count()})
+    from services.settings import min_online_to_show
+    n = online_count()
+    return jsonify({"online": n, "show": n >= min_online_to_show()})
 
 
 def _bot_avatar_url(display_name: str) -> str | None:
