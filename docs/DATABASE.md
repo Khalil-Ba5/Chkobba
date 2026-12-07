@@ -2,7 +2,8 @@
 
 - **Production:** Postgres, from the `DATABASE_URL` environment variable.
   On Render (the `RENDER` variable is set), the app refuses to start
-  without it, with a clear error in the deploy log.
+  without it, with a clear error in the deploy log, and it never opens a
+  local SQLite file: all data is in Postgres.
 - **Local development and tests:** a SQLite file (`chkobba_games.db`, or
   the `CHKOBBA_DB_PATH` path). Nothing to install.
 

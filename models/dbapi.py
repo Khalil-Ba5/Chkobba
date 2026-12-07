@@ -1,8 +1,8 @@
 """One database API for SQLite (local development, tests) and Postgres (production).
 
 Which one: ``DATABASE_URL`` (postgres:// or postgresql://) selects Postgres;
-without it the app uses the SQLite file ``CHKOBBA_DB_PATH`` (see
-engine/persistence.py).
+without it the app uses the SQLite file ``DB_PATH`` (``CHKOBBA_DB_PATH``).
+On Render (``RENDER`` set) SQLite is refused: nothing goes to local files.
 
 The rest of the code is written against the sqlite3 module's API and SQL
 that both databases accept (``?`` placeholders, ``ON CONFLICT``, TEXT times
@@ -31,6 +31,7 @@ from __future__ import annotations
 import datetime as _dt
 import logging
 import os
+from pathlib import Path
 import re
 import sqlite3
 import ssl
@@ -55,7 +56,6 @@ def is_postgres() -> bool:
 def describe() -> str:
     """Where the data lives, for the logs (never the password)."""
     if not is_postgres():
-        from engine.persistence import DB_PATH
         return f"SQLite {DB_PATH}"
     u = urlparse(database_url())
     return f"Postgres {u.hostname}:{u.port or 5432}/{(u.path or '/').lstrip('/')}"
@@ -63,12 +63,17 @@ def describe() -> str:
 
 # ── SQLite ───────────────────────────────────────────────────────────────────
 
+# Local development and tests only (CHKOBBA_DB_PATH, or this file at the repo root).
+DB_PATH = Path(os.environ.get("CHKOBBA_DB_PATH") or Path(__file__).resolve().parent.parent / "chkobba_games.db")
+
 _dir_ready = False
 
 
 def _sqlite_connect() -> sqlite3.Connection:
     global _dir_ready
-    from engine.persistence import DB_PATH
+    if os.environ.get("RENDER"):
+        # Production writes nothing to local files: its data is in Postgres only.
+        raise RuntimeError("SQLite is not used in production; set DATABASE_URL (docs/DATABASE.md)")
     if not _dir_ready:   # once per process: a page load opens several connections
         DB_PATH.parent.mkdir(parents=True, exist_ok=True)
         _dir_ready = True

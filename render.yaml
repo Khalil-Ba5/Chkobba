@@ -3,9 +3,10 @@ services:
     name: chkobba-app
     env: python
     buildCommand: pip install -r requirements.txt
-    # Explicit class avoids environments where the short alias `eventlet` fails.
-    # -w 1         → single worker; increase to ≥2 only after adding Redis REDIS_URL
-    startCommand: gunicorn -k gunicorn.workers.geventlet.EventletWorker -w 1 --bind 0.0.0.0:$PORT ui.app:app
+    # serve.py patches with eventlet before anything else is imported (no
+    # "RLock(s) were not greened" warning), then serves the app in one process.
+    # One process only, until Redis (REDIS_URL) is added.
+    startCommand: python serve.py
     envVars:
       - key: SECRET_KEY
         generateValue: true

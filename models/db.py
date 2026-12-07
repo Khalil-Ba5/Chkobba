@@ -1,8 +1,7 @@
 """Database schema for multiplayer tables.
 
-Uses the same SQLite file as engine/persistence.py so there is only one
-database file at the project root.  This module adds/migrates tables
-that engine/persistence.py doesn't know about.
+One database for everything: SQLite locally, Postgres in production
+(models/dbapi.py). Schema changes go through models/migrations.py.
 """
 
 import logging

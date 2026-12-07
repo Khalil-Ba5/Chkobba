@@ -80,9 +80,9 @@ class LevelTests(unittest.TestCase):
 
 class IsolationTests(unittest.TestCase):
     def test_tests_never_use_the_real_database(self):
-        import engine.persistence as persistence
+        from models import dbapi
         real = Path(__file__).resolve().parent.parent / "chkobba_games.db"
-        self.assertNotEqual(Path(persistence.DB_PATH).resolve(), real)
+        self.assertNotEqual(Path(dbapi.DB_PATH).resolve(), real)
 
 
 class MigrationTests(unittest.TestCase):

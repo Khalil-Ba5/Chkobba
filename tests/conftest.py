@@ -1,7 +1,7 @@
 """Runs before any test module is imported: every test uses a throw-away
 database, never the real one.
 
-- SQLite (default): a temporary file (engine.persistence reads the path once,
+- SQLite (default): a temporary file (models.dbapi reads the path once,
   at first import, so this must happen before anything imports it).
 - Postgres: set CHKOBBA_TEST_DATABASE_URL to a database used ONLY for tests
   (docs/DATABASE.md). Its schema is emptied at the start of the run. A plain
