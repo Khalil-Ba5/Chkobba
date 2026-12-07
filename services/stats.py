@@ -24,12 +24,18 @@ logger = logging.getLogger(__name__)
 CATEGORIES = ("online", "bot")
 MODE_LABELS = {
     "1v1": "Online 1v1",
-    "solo": "Vs computer",
-    "2v2": "2 vs 2",
+    "solo": "Vs bots",
+    "2v2": "Online 2v2",
 }
 
 
 # ── Pure helpers ────────────────────────────────────────────────────────────
+
+def label_key(mode: str, category: str) -> str:
+    if category == "bot":
+        return "mode.label.bot2v2" if mode == "2v2" else "mode.label.solo"
+    return f"mode.label.{mode}" if mode in ("1v1", "2v2") else "mode.label.solo"
+
 
 def win_rate(wins: int, games: int) -> int:
     """Whole percent of games won (halves round up); 0 when nothing has been played."""
@@ -137,6 +143,9 @@ def _row_view(r) -> dict:
         "result": r["result"],
         "mode": r["mode"],
         "mode_label": MODE_LABELS.get(r["mode"], r["mode"]),
+        # Locale key for the mode shown in history (locales: mode.label.*):
+        # every game against bots says "Vs bots", whatever its size.
+        "label_key": label_key(r["mode"], r["category"]),
         "category": r["category"],
         "opponents": ", ".join(json.loads(r["opponents"] or "[]")) or "?",
         "my_score": r["my_score"],

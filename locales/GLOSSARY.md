@@ -8,6 +8,17 @@ files.
   It is a first draft and still needs review.
 - **Digits are always Western (0–9)** in every language, Arabic included.
 
+## Two rules for every text
+
+- **Table, never room.** A place where people sit down to play is a *table*
+  in every text shown to players: en "table", fr "table", ar-TN "طاولة"
+  (its creator is the "host" / "hôte" / "صاحب الطاولة"). "Room", "salle" and
+  "بيت" are not used. (`room` stays only in code and URLs.)
+- **"Vs bots" for every game against bots.** History, stats and labels say
+  en "Vs bots", fr "Contre les bots", ar-TN "ضدّ البوتات", for 1v1 and 2v2
+  alike ("Vs bots · 2v2"). Only the home card's title may say "Practice vs
+  bots" / "S’entraîner contre des bots" / "تدرّب ضدّ البوتات".
+
 ## Scoring words
 
 The names of the points stay Tunisian in English and French (Latin
@@ -81,11 +92,11 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Us / Them (2v2 teams) | Us / Them | Nous / Eux | إحنا / هوما |
 | Friend / friends | friend / friends | ami / amis | صاحب / صحاب |
 
-## 2v2 rooms and tables
+## Tables (1v1 and 2v2)
 
 | Concept | en | fr | ar-TN |
 |---|---|---|---|
-| Room host (made the room) | Host | Hôte | صاحب البيت |
+| Table host (made the table) | Host | Hôte | صاحب الطاولة |
 | Seat at the table | seat | place | بلاصة |
 | Empty seat | Empty seat | Place libre | بلاصة فارغة |
 | Fill a seat with a bot | Add a bot | Ajouter un bot | زيد بوت |

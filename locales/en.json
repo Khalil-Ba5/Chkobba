@@ -53,14 +53,14 @@
     "friends_load_failed": "Could not load your friends.",
     "join_failed": "Could not join this game.",
     "find_game_failed": "Could not find a game.",
-    "create_room_failed": "Could not create a room.",
+    "create_room_failed": "Could not create a table.",
     "bad_request": "That did not work. Try again.",
-    "host_only": "Only the player who created the room can do that.",
+    "host_only": "Only the player who created the table can do that.",
     "not_a_bot": "That seat is not a bot.",
     "not_offered": "Bots can only fill the table after the wait.",
     "seat_taken": "That seat is already taken.",
     "seats_empty": "Fill the four seats first: invite friends or add bots.",
-    "banned": "Your account is suspended: you can't play online, join rooms or chat right now.",
+    "banned": "Your account is suspended: you can't play online, join tables or chat right now.",
     "muted": "Your chat is muted. Quick reactions still work.",
     "report_invalid": "Choose a reason (and keep the text under 300 characters).",
     "report_self": "You can't report yourself.",
@@ -272,7 +272,7 @@
     "leaving": "Leaving…",
     "msg_bot": "Leave this game? Your progress against the bot will be lost.",
     "msg_cancel_room": "Cancel this table and go home?",
-    "msg_waiting": "Leave the waiting room and go home?",
+    "msg_waiting": "Leave this table and go back home?",
     "msg_home": "Go back to the home screen?",
     "msg_online": "Leave this match? Your opponent may win it by forfeit."
   },
@@ -399,8 +399,9 @@
     "2v2": "2v2",
     "label": {
       "1v1": "Online 1v1",
-      "solo": "Vs computer",
-      "2v2": "2v2"
+      "solo": "Vs bots",
+      "2v2": "Online 2v2",
+      "bot2v2": "Vs bots · 2v2"
     }
   },
   "profile": {
@@ -423,7 +424,7 @@
     },
     "cat_note": {
       "online": "Against people, 2v2 included",
-      "bot": "Solo, bot rooms, 2v2 with a bot opponent"
+      "bot": "1v1 and 2v2 against bots"
     },
     "played": "Played",
     "won": "Won",
@@ -517,13 +518,13 @@
     "table_size": "Table size",
     "friends": {
       "title": "Play with friends",
-      "settings": "Room settings",
+      "settings": "Table settings",
       "lead": "A private table and a link to share. Friends join as guests, no signup.",
       "steps_label": "Create, share, play",
       "step_create": "Create",
       "step_share": "Share",
       "step_play": "Play",
-      "create": "Create room & share",
+      "create": "Create table & share",
       "lead_2v2": "Four seats, two teams, one link. Fill empty seats with bots if you like."
     },
     "settings": "Settings",
@@ -567,8 +568,8 @@
   "play": {
     "page_title": "Chkobba · 1v1",
     "not_found": {
-      "title": "Room not found",
-      "sub": "This game room doesn’t exist or has expired."
+      "title": "Table not found",
+      "sub": "This table doesn’t exist or has expired."
     },
     "quick_match": "Quick match",
     "back_lobby": "Back to the lobby",
@@ -578,14 +579,14 @@
     },
     "full": {
       "title": "This game is full",
-      "sub": "Two players are already in this room.",
+      "sub": "Two players are already at this table.",
       "quick_match": "Quick match instead?",
       "view_lobby": "View the lobby"
     },
     "join": {
       "title": "Join this game?",
       "invited_html": "<b>{{name}}</b> invited you to a private Chkobba match.",
-      "how": "Tap below to take the open seat. Opening the link alone does not join the room.",
+      "how": "Tap below to take the open seat. Opening the link alone does not join the table.",
       "button": "Join game",
       "joining": "Joining…"
     },
@@ -612,7 +613,7 @@
     "whatsapp_text": "Play Chkobba with me: {{url}}",
     "waiting_for_html": "Waiting {{time}}",
     "bot_instead": "Play a bot instead",
-    "cancel_room": "Cancel room",
+    "cancel_room": "Cancel table",
     "both_joined": "Both players joined. Starting the game…",
     "waiting_friend": "Waiting for your friend to open the link and tap Join",
     "view_name_profile": "View {{name}}’s profile",
@@ -670,7 +671,7 @@
     "join": "Join this table",
     "start": "Start the game",
     "leave_room": "Leave",
-    "cancel_room": "Close the room",
+    "cancel_room": "Close the table",
     "offer_q": "No full table yet. Fill the empty seats with bots?",
     "offer_yes": "Fill with bots",
     "offer_wait": "Keep waiting",
@@ -686,8 +687,8 @@
     "leave_title": "Leave the match?",
     "leave_body": "You lose by forfeit and a bot plays your seat to the end. Your partner’s result still counts.",
     "closed": {
-      "room_not_found": "This room no longer exists.",
-      "host_left": "The host closed the room.",
+      "room_not_found": "This table no longer exists.",
+      "host_left": "The host closed the table.",
       "rematch_declined": "Not everyone wanted to play again: the table is closed.",
       "you_declined": "You left the table.",
       "replaced_by_bot": "You were away too long: a bot took your seat for the rest of the match.",
@@ -706,8 +707,8 @@
   },
   "moderation": {
     "ban_title": "Your account is suspended",
-    "ban_until": "You can't play online, join or create rooms, or chat until {{date}}.",
-    "ban_permanent": "You can't play online, join or create rooms, or chat.",
+    "ban_until": "You can't play online, join or create tables, or chat until {{date}}.",
+    "ban_permanent": "You can't play online, join or create tables, or chat.",
     "ban_bots": "Games against the bots are still open.",
     "mute_title": "Your chat is muted",
     "mute_until": "You can't send chat messages until {{date}}. Quick reactions still work.",

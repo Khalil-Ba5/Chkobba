@@ -53,9 +53,9 @@
     "friends_load_failed": "Impossible de charger tes amis.",
     "join_failed": "Impossible de rejoindre cette partie.",
     "find_game_failed": "Aucune partie trouvée.",
-    "create_room_failed": "Impossible de créer une salle.",
+    "create_room_failed": "Impossible de créer une table.",
     "bad_request": "Ça n’a pas marché. Réessaie.",
-    "host_only": "Seul le joueur qui a créé la salle peut faire ça.",
+    "host_only": "Seul le joueur qui a créé la table peut faire ça.",
     "not_a_bot": "Cette place n’est pas un bot.",
     "not_offered": "Les bots ne peuvent compléter la table qu’après l’attente.",
     "seat_taken": "Cette place est déjà prise.",
@@ -274,7 +274,7 @@
     "leaving": "Départ…",
     "msg_bot": "Quitter cette partie ? Ta progression contre le bot sera perdue.",
     "msg_cancel_room": "Annuler cette table et revenir à l’accueil ?",
-    "msg_waiting": "Quitter la salle d’attente et revenir à l’accueil ?",
+    "msg_waiting": "Quitter cette table et revenir à l’accueil ?",
     "msg_home": "Revenir à l’écran d’accueil ?",
     "msg_online": "Quitter ce match ? Ton adversaire peut le gagner par forfait."
   },
@@ -408,8 +408,9 @@
     "2v2": "2v2",
     "label": {
       "1v1": "En ligne 1v1",
-      "solo": "Contre l’ordinateur",
-      "2v2": "2v2"
+      "solo": "Contre les bots",
+      "2v2": "En ligne 2v2",
+      "bot2v2": "Contre les bots · 2v2"
     }
   },
   "profile": {
@@ -432,7 +433,7 @@
     },
     "cat_note": {
       "online": "Contre des personnes, 2v2 compris",
-      "bot": "Solo, tables avec bots, 2v2 contre un bot"
+      "bot": "1v1 et 2v2 contre des bots"
     },
     "played": "Jouées",
     "won": "Gagnées",
@@ -577,8 +578,8 @@
   "play": {
     "page_title": "Chkobba · 1v1",
     "not_found": {
-      "title": "Salle introuvable",
-      "sub": "Cette salle de jeu n’existe pas ou a expiré."
+      "title": "Table introuvable",
+      "sub": "Cette table n’existe pas ou a expiré."
     },
     "quick_match": "Partie rapide",
     "back_lobby": "Retour au salon",
@@ -588,7 +589,7 @@
     },
     "full": {
       "title": "Cette partie est complète",
-      "sub": "Deux joueurs sont déjà dans cette salle.",
+      "sub": "Deux joueurs sont déjà à cette table.",
       "quick_match": "Une partie rapide à la place ?",
       "view_lobby": "Voir le salon"
     },
@@ -622,7 +623,7 @@
     "whatsapp_text": "Joue à la Chkobba avec moi : {{url}}",
     "waiting_for_html": "En attente depuis {{time}}",
     "bot_instead": "Jouer contre un bot",
-    "cancel_room": "Annuler la salle",
+    "cancel_room": "Annuler la table",
     "both_joined": "Les deux joueurs sont là. La partie commence…",
     "waiting_friend": "En attente que ton ami ouvre le lien et touche Rejoindre",
     "view_name_profile": "Voir le profil de {{name}}",
@@ -680,7 +681,7 @@
     "join": "Rejoindre la table",
     "start": "Lancer la partie",
     "leave_room": "Quitter",
-    "cancel_room": "Fermer la salle",
+    "cancel_room": "Fermer la table",
     "offer_q": "La table n’est pas encore complète. Compléter avec des bots ?",
     "offer_yes": "Compléter avec des bots",
     "offer_wait": "Attendre encore",
@@ -696,8 +697,8 @@
     "leave_title": "Quitter la partie ?",
     "leave_body": "Tu perds par forfait et un bot joue ta place jusqu’à la fin. Le résultat de ton partenaire compte quand même.",
     "closed": {
-      "room_not_found": "Cette salle n’existe plus.",
-      "host_left": "L’hôte a fermé la salle.",
+      "room_not_found": "Cette table n’existe plus.",
+      "host_left": "L’hôte a fermé la table.",
       "rematch_declined": "Tout le monde ne voulait pas rejouer : la table est fermée.",
       "you_declined": "Tu as quitté la table.",
       "replaced_by_bot": "Absent trop longtemps : un bot a pris ta place pour le reste de la partie.",

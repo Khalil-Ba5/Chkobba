@@ -82,7 +82,7 @@
             {% for g in games %}
             <tr>
                 <td class="dim"><time datetime="{{ g.ended_at }}">{{ g.date }}</time></td>
-                <td>{{ _('mode.label.' ~ g.mode) }}</td>
+                <td>{{ _(g.label_key) }}</td>
                 <td class="opp">{{ g.opponents }}</td>
                 <td class="num">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</td>
                 <td><span class="res res-{{ g.result }}">{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}</span>
