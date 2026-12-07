@@ -1,0 +1,34 @@
+{% extends "admin/base.html" %}
+{% block title %}Players{% endblock %}
+{% block body %}
+<h1>Players</h1>
+<form method="get" class="adm-panel adm-row">
+  <input name="q" value="{{ q }}" placeholder="Name, #1234 or internal id" aria-label="Search players">
+  <select name="filter" aria-label="Filter">
+    <option value="">All players</option>
+    {% for f in filters %}<option value="{{ f }}" {{ 'selected' if f == filt }}>{{ {'recent': 'Active in the last 24 h', 'banned': 'Banned', 'muted': 'Muted', 'reported': 'Reported (open)', 'test': 'Test accounts'}[f] }}</option>{% endfor %}
+  </select>
+  <button class="adm-btn primary">Search</button>
+</form>
+<table class="adm-table">
+  <thead><tr><th>Name</th><th>Number</th><th>Joined</th><th>Last seen</th><th>Games</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td data-label="Name"><a href="{{ url_for('admin.player', guest_id=r.guest_id) }}">{{ r.display_name }}</a> <span class="adm-muted">{{ r.guest_id[:8] }}</span></td>
+    <td data-label="Number">{{ '#%04d' % r.player_number if r.player_number else '' }}</td>
+    <td data-label="Joined">{{ (r.created_at or '')[:10] }}</td>
+    <td data-label="Last seen">{{ (r.last_seen_at or '–')[:16]|replace('T', ' ') }}</td>
+    <td data-label="Games">{{ r.games }}</td>
+    <td data-label="Status">
+      {% if r.deleted_at %}<span class="adm-tag">deleted</span>{% endif %}
+      {% if r.banned %}<span class="adm-tag bad">banned</span>{% endif %}
+      {% if r.muted %}<span class="adm-tag warn">muted</span>{% endif %}
+      {% if r.is_test %}<span class="adm-tag">test</span>{% endif %}
+    </td>
+  </tr>
+  {% else %}<tr><td>No players found.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% include "admin/_pager.html" %}
+{% endblock %}

@@ -59,7 +59,9 @@
     "not_a_bot": "That seat is not a bot.",
     "not_offered": "Bots can only fill the table after the wait.",
     "seat_taken": "That seat is already taken.",
-    "seats_empty": "Fill the four seats first: invite friends or add bots."
+    "seats_empty": "Fill the four seats first: invite friends or add bots.",
+    "banned": "Your account is suspended: you can't play online, join rooms or chat right now.",
+    "muted": "Your chat is muted. Quick reactions still work."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -692,5 +694,25 @@
     "say_hello": "Say hello to the table.",
     "mute": "Mute the others",
     "muted": "Others muted"
+  },
+  "moderation": {
+    "ban_title": "Your account is suspended",
+    "ban_until": "You can't play online, join or create rooms, or chat until {{date}}.",
+    "ban_permanent": "You can't play online, join or create rooms, or chat.",
+    "ban_bots": "Games against the bots are still open.",
+    "mute_title": "Your chat is muted",
+    "mute_until": "You can't send chat messages until {{date}}. Quick reactions still work.",
+    "mute_permanent": "You can't send chat messages. Quick reactions still work.",
+    "reason": "Reason: {{reason}}",
+    "category": {
+      "offensive_name": "offensive name",
+      "abusive_chat": "abusive chat",
+      "cheating": "cheating",
+      "leaving": "leaving games on purpose",
+      "other": "breaking the rules"
+    },
+    "ok": "OK",
+    "dismiss": "Close this message",
+    "notices": "Messages"
   }
 }

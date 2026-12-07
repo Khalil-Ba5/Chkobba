@@ -59,7 +59,9 @@
     "not_a_bot": "Cette place n’est pas un bot.",
     "not_offered": "Les bots ne peuvent compléter la table qu’après l’attente.",
     "seat_taken": "Cette place est déjà prise.",
-    "seats_empty": "Remplis d’abord les quatre places : invite des amis ou ajoute des bots."
+    "seats_empty": "Remplis d’abord les quatre places : invite des amis ou ajoute des bots.",
+    "banned": "Ton compte est suspendu : tu ne peux pas jouer en ligne, rejoindre une table ni discuter pour le moment.",
+    "muted": "Ton chat est coupé. Les réactions rapides marchent toujours."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -702,5 +704,25 @@
     "say_hello": "Dis bonjour à la table.",
     "mute": "Couper les autres",
     "muted": "Autres coupés"
+  },
+  "moderation": {
+    "ban_title": "Ton compte est suspendu",
+    "ban_until": "Tu ne peux pas jouer en ligne, créer ou rejoindre une table, ni discuter jusqu’au {{date}}.",
+    "ban_permanent": "Tu ne peux pas jouer en ligne, créer ou rejoindre une table, ni discuter.",
+    "ban_bots": "Les parties contre les bots restent ouvertes.",
+    "mute_title": "Ton chat est coupé",
+    "mute_until": "Tu ne peux pas envoyer de messages jusqu’au {{date}}. Les réactions rapides marchent toujours.",
+    "mute_permanent": "Tu ne peux pas envoyer de messages. Les réactions rapides marchent toujours.",
+    "reason": "Motif : {{reason}}",
+    "category": {
+      "offensive_name": "nom offensant",
+      "abusive_chat": "messages injurieux",
+      "cheating": "triche",
+      "leaving": "abandons volontaires",
+      "other": "non-respect des règles"
+    },
+    "ok": "OK",
+    "dismiss": "Fermer ce message",
+    "notices": "Messages"
   }
 }

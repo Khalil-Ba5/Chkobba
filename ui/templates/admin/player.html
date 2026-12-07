@@ -1,0 +1,148 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ p.g.display_name }}{% endblock %}
+{% block body %}
+{% set g = p.g %}
+<p><a href="{{ url_for('admin.players') }}">← Players</a></p>
+<div class="adm-row">
+  {% if p.avatar_url %}<img src="{{ p.avatar_url }}" alt="" width="56" height="56" class="adm-avatar">{% endif %}
+  <h1>{{ g.display_name }}</h1>
+  {% if g.deleted_at %}<span class="adm-tag">deleted {{ g.deleted_at[:10] }}</span>{% endif %}
+  {% if p.active.ban %}<span class="adm-tag bad">banned{{ ' until ' ~ p.active.ban.ends_at[:16]|replace('T',' ') if p.active.ban.ends_at else ' (permanent)' }}</span>{% endif %}
+  {% if p.active.mute %}<span class="adm-tag warn">muted{{ ' until ' ~ p.active.mute.ends_at[:16]|replace('T',' ') if p.active.mute.ends_at else ' (permanent)' }}</span>{% endif %}
+  {% if g.is_test %}<span class="adm-tag">test account</span>{% endif %}
+</div>
+<div class="adm-grid2">
+  <section class="adm-panel">
+    <h2>Profile</h2>
+    <dl class="adm-dl">
+      <dt>Internal id</dt><dd>{{ g.guest_id }}</dd>
+      <dt>Number</dt><dd>{{ '#%04d' % g.player_number if g.player_number else '–' }}</dd>
+      <dt>Joined</dt><dd>{{ (g.created_at or '')[:16]|replace('T', ' ') }}</dd>
+      <dt>Last seen</dt><dd>{{ (g.last_seen_at or '–')[:16]|replace('T', ' ') }}</dd>
+      <dt>Language</dt><dd>{{ g.locale or '–' }}</dd>
+      <dt>Friends</dt><dd>{{ p.friends }}</dd>
+    </dl>
+  </section>
+  <section class="adm-panel">
+    <h2>Record</h2>
+    <dl class="adm-dl">
+      <dt>Games</dt><dd>{{ p.stats.games }} ({{ p.stats.wins }} W · {{ p.stats.losses }} L · {{ p.stats.draws }} D)</dd>
+      <dt>Online</dt><dd>{{ p.stats.online.games }} games · {{ p.stats.online.wins }} W · {{ p.stats.online.losses }} L</dd>
+      <dt>Vs bots</dt><dd>{{ p.stats.bot.games }} games · {{ p.stats.bot.wins }} W · {{ p.stats.bot.losses }} L</dd>
+      <dt>Current streak</dt><dd>{{ p.stats.current_streak }}</dd>
+      <dt>Best streak</dt><dd>{{ p.stats.best_streak }}</dd>
+    </dl>
+  </section>
+</div>
+
+{% if not g.deleted_at %}
+<section class="adm-panel">
+  <h2>Actions</h2>
+  <div class="adm-grid2">
+    {% if admin_can('players.rename') %}
+    <form method="post" action="{{ url_for('admin.player_reset_name', guest_id=g.guest_id) }}" class="adm-form" data-confirm="Reset this player's name and picture?">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <strong>Reset name</strong>
+      <span class="adm-muted">Back to a new random "#1234" and the neutral picture.</span>
+      {% include "admin/_reason.html" %}
+      <button class="adm-btn">Reset name</button>
+    </form>
+    {% endif %}
+    {% for kind, perm, label in (('mute', 'players.mute', 'Mute chat'), ('ban', 'players.ban', 'Ban')) %}{% if admin_can(perm) %}
+    {% if p.active[kind] %}
+    <form method="post" action="{{ url_for('admin.player_lift', guest_id=g.guest_id) }}" class="adm-form" data-confirm="Lift this {{ kind }}?">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="{{ kind }}">
+      <strong>{{ 'Unmute' if kind == 'mute' else 'Unban' }}</strong>
+      {% include "admin/_reason.html" %}
+      <button class="adm-btn">{{ 'Unmute' if kind == 'mute' else 'Unban' }}</button>
+    </form>
+    {% else %}
+    <form method="post" action="{{ url_for('admin.player_sanction', guest_id=g.guest_id) }}" class="adm-form" data-confirm="{{ label }} this player?">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="{{ kind }}">
+      <strong>{{ label }}</strong>
+      <span class="adm-muted">{{ 'No free-text chat; quick reactions still work.' if kind == 'mute' else 'No online play, rooms or chat. Games against bots stay open.' }}</span>
+      <label>Category (the player sees it)
+        <select name="category" required>{% for c in categories %}<option value="{{ c }}">{{ c|replace('_', ' ') }}</option>{% endfor %}</select>
+      </label>
+      <label>For
+        <select name="duration">{% for d in durations %}<option value="{{ d }}">{{ durations[d] }} day{{ 's' if durations[d] > 1 }}</option>{% endfor %}
+          <option value="until">Until a date…</option><option value="permanent">Permanent</option></select>
+      </label>
+      <label>Until (UTC, when "Until a date…")<input type="datetime-local" name="until"></label>
+      {% include "admin/_reason.html" %}
+      <button class="adm-btn danger">{{ label }}</button>
+    </form>
+    {% endif %}
+    {% endif %}{% endfor %}
+    {% if admin_can('players.test') %}
+    <form method="post" action="{{ url_for('admin.player_test', guest_id=g.guest_id) }}" class="adm-form">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="on" value="{{ '0' if g.is_test else '1' }}">
+      <strong>{{ 'Unmark test account' if g.is_test else 'Mark as test account' }}</strong>
+      <span class="adm-muted">Test accounts are left out of the dashboard numbers and leaderboards.</span>
+      {% include "admin/_reason.html" %}
+      <button class="adm-btn">{{ 'Unmark' if g.is_test else 'Mark as test' }}</button>
+    </form>
+    {% endif %}
+    {% if admin_can('players.delete') %}
+    <form method="post" action="{{ url_for('admin.player_delete', guest_id=g.guest_id) }}" class="adm-form"
+          data-confirm="Delete this account? Name, picture, sign-in, friends and chat are removed for good; game results stay, anonymous." data-confirm-word="DELETE">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <strong>Delete account (GDPR)</strong>
+      <span class="adm-muted">Removes personal data; keeps anonymous game results. Can't be undone.</span>
+      {% include "admin/_reason.html" %}
+      <label>Type DELETE to confirm<input name="confirm_word" required pattern="DELETE" autocomplete="off"></label>
+      <button class="adm-btn danger">Delete account</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+<section class="adm-panel">
+  <h2>Last 20 games</h2>
+  <table class="adm-table">
+    <thead><tr><th>Ended (UTC)</th><th>Mode</th><th>Against</th><th>Score</th><th>Result</th></tr></thead>
+    <tbody>{% for m in p.games %}
+    <tr>
+      <td data-label="Ended">{% set link = admin_url('admin.match', match_key=m.match_key) %}{% if link %}<a href="{{ link }}">{{ m.ended_at[:16]|replace('T', ' ') }}</a>{% else %}{{ m.ended_at[:16]|replace('T', ' ') }}{% endif %}</td>
+      <td data-label="Mode">{{ m.mode }} · {{ m.category }}</td>
+      <td data-label="Against">{{ m.opponents }}</td>
+      <td data-label="Score">{{ m.my_score if m.my_score is not none else '–' }} – {{ m.opp_score if m.opp_score is not none else '–' }}</td>
+      <td data-label="Result">{{ m.result }}{% if m.abandoned %} <span class="adm-tag warn">left</span>{% endif %}{% if m.forfeit_win %} <span class="adm-tag">forfeit win</span>{% endif %}</td>
+    </tr>{% else %}<tr><td>No games yet.</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+
+<div class="adm-grid2">
+  <section class="adm-panel">
+    <h2>Bans and mutes</h2>
+    <table class="adm-table"><thead><tr><th>Kind</th><th>Category</th><th>From → to</th><th>By / reason</th><th>Lifted</th></tr></thead><tbody>
+    {% for s in p.sanctions %}<tr>
+      <td data-label="Kind">{{ s.kind }}</td><td data-label="Category">{{ s.category|replace('_', ' ') }}</td>
+      <td data-label="From → to">{{ s.starts_at[:16]|replace('T',' ') }} → {{ s.ends_at[:16]|replace('T',' ') if s.ends_at else 'permanent' }}</td>
+      <td data-label="By / reason">{{ s.created_by }}: {{ s.reason }}</td>
+      <td data-label="Lifted">{% if s.lifted_at %}{{ s.lifted_at[:16]|replace('T',' ') }} by {{ s.lifted_by }} ({{ s.lift_reason }}){% endif %}</td>
+    </tr>{% else %}<tr><td>None.</td></tr>{% endfor %}</tbody></table>
+  </section>
+  <section class="adm-panel">
+    <h2>Name changes</h2>
+    <table class="adm-table"><thead><tr><th>When</th><th>From → to</th><th>By</th></tr></thead><tbody>
+    {% for n in p.names %}<tr>
+      <td data-label="When">{{ n.changed_at[:16]|replace('T',' ') }}</td><td data-label="From → to">{{ n.old_name or '–' }} → {{ n.new_name }}</td>
+      <td data-label="By">{{ n.changed_by or 'the player' }}</td>
+    </tr>{% else %}<tr><td>None.</td></tr>{% endfor %}</tbody></table>
+  </section>
+  <section class="adm-panel">
+    <h2>Reports against them</h2>
+    <table class="adm-table"><tbody>
+    {% for r in p.reports_against %}<tr><td data-label="Report">{% set link = admin_url('admin.report', report_id=r.id) %}<a href="{{ link or '#' }}">#{{ r.id }}</a> {{ r.reason|replace('_',' ') }} · {{ r.status }} · {{ r.created_at[:10] }}</td></tr>{% else %}<tr><td>None.</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  <section class="adm-panel">
+    <h2>Reports they made</h2>
+    <table class="adm-table"><tbody>
+    {% for r in p.reports_by %}<tr><td data-label="Report">{% set link = admin_url('admin.report', report_id=r.id) %}<a href="{{ link or '#' }}">#{{ r.id }}</a> {{ r.reason|replace('_',' ') }} · {{ r.status }} · {{ r.created_at[:10] }}</td></tr>{% else %}<tr><td>None.</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+</div>
+{% endblock %}

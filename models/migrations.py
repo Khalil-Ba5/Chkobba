@@ -166,6 +166,16 @@ def _id_column(cur) -> str:
     return "INTEGER PRIMARY KEY AUTOINCREMENT" if _is_sqlite(cur) else "BIGSERIAL PRIMARY KEY"
 
 
+def _add_column(cur, table: str, column: str, ddl: str) -> None:
+    """Add a column if the table exists and lacks it (Postgres: IF NOT EXISTS)."""
+    if not _is_sqlite(cur):
+        cur.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {ddl}")
+        return
+    cols = {r[1] for r in cur.execute(f"PRAGMA table_info({table})")}
+    if cols and column not in cols:          # no table at all (tests): nothing to add
+        cur.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+
+
 def _m0007_admin_core(cur) -> None:
     """Admin sessions, the append-only audit log and admin settings."""
     cur.execute("""
@@ -220,14 +230,8 @@ def _m0007_admin_core(cur) -> None:
 def _m0008_player_activity(cur) -> None:
     """When players were last seen, which days they were active (no IPs, no
     times of day), and test accounts (left out of numbers and leaderboards)."""
-    cols = {r[1] for r in cur.execute("PRAGMA table_info(guests)")} if _is_sqlite(cur) else None
-    if cols is not None and not cols:
-        cols = None                     # no guests table in this database (tests)
-    if cols is not None:
-        if "last_seen_at" not in cols:
-            cur.execute("ALTER TABLE guests ADD COLUMN last_seen_at TEXT")
-        if "is_test" not in cols:
-            cur.execute("ALTER TABLE guests ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0")
+    _add_column(cur, "guests", "last_seen_at", "TEXT")
+    _add_column(cur, "guests", "is_test", "INTEGER NOT NULL DEFAULT 0")
     cur.execute("""
         CREATE TABLE IF NOT EXISTS player_activity (
             day      TEXT NOT NULL,              -- YYYY-MM-DD (UTC)
@@ -235,6 +239,39 @@ def _m0008_player_activity(cur) -> None:
             PRIMARY KEY (day, guest_id)
         )
     """)
+
+
+def _m0009_moderation(cur) -> None:
+    """Bans and mutes, name changes, and deleted accounts (GDPR)."""
+    cur.execute(f"""
+        CREATE TABLE IF NOT EXISTS sanctions (
+            id          {_id_column(cur)},
+            guest_id    TEXT NOT NULL,
+            kind        TEXT NOT NULL CHECK (kind IN ('ban', 'mute')),
+            category    TEXT NOT NULL,             -- reason category shown to the player
+            reason      TEXT NOT NULL,             -- the admin's note (admins only)
+            starts_at   TEXT NOT NULL,
+            ends_at     TEXT,                      -- NULL: permanent
+            created_by  TEXT NOT NULL,
+            created_at  TEXT NOT NULL,
+            lifted_at   TEXT,
+            lifted_by   TEXT,
+            lift_reason TEXT
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_sanctions_guest ON sanctions(guest_id, kind)")
+    cur.execute(f"""
+        CREATE TABLE IF NOT EXISTS name_history (
+            id         {_id_column(cur)},
+            guest_id   TEXT NOT NULL,
+            old_name   TEXT,
+            new_name   TEXT NOT NULL,
+            changed_by TEXT,                        -- NULL: the player; else the admin's name
+            changed_at TEXT NOT NULL
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_name_history_guest ON name_history(guest_id, changed_at)")
+    _add_column(cur, "guests", "deleted_at", "TEXT")
 
 
 MIGRATIONS = [
@@ -246,6 +283,7 @@ MIGRATIONS = [
     ("0006_partner_left", _m0006_partner_left),
     ("0007_admin_core", _m0007_admin_core),
     ("0008_player_activity", _m0008_player_activity),
+    ("0009_moderation", _m0009_moderation),
 ]
 
 

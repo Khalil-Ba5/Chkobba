@@ -100,6 +100,17 @@ SOLO_OPENING_BOT_DELAY_S: float = float(os.environ.get("SOLO_OPENING_BOT_DELAY_S
 SOLO_OPENING_POST_PENDING_S: float = float(os.environ.get("SOLO_OPENING_POST_PENDING_S", "0.8"))
 
 
+def _sanctioned(what: str) -> bool:
+    """A ban (or, for chat, a mute) stops this event: the player is told why."""
+    from services import moderation
+    s = moderation.blocked(session.get("guest_id"), what)
+    if not s:
+        return False
+    emit("sanction", moderation.public(s))
+    emit("error", {"code": "banned" if s["kind"] == "ban" else "muted"})
+    return True
+
+
 def _next_seq(room_id: str) -> int:
     _room_seqs[room_id] = _room_seqs.get(room_id, 0) + 1
     return _room_seqs[room_id]
@@ -367,7 +378,7 @@ def on_room_chat(data: dict):
         return
 
     raw_msg = str(data.get("message", "")).strip()[:200]
-    if not raw_msg:
+    if not raw_msg or _sanctioned("chat"):
         return
 
     display_name = session.get("display_name", "Guest")
@@ -379,6 +390,7 @@ def on_room_chat(data: dict):
             return
         chat = blob.setdefault("chat", [])
         chat.append({
+            "guest_id": session.get("guest_id", ""),     # for reports and account deletion
             "display_name": display_name,
             "message": raw_msg,
             "ts": datetime.now(timezone.utc).isoformat(),
@@ -409,6 +421,8 @@ def on_rematch_offer(data: dict):
 
     guest_id     = session.get("guest_id", "")
     display_name = session.get("display_name", "Guest")
+    if _sanctioned("play"):
+        return
 
     with app.game_store.room_lock(old_room_id):
         old_blob, _seat = _authorize(old_room_id)
@@ -482,6 +496,8 @@ def on_rematch_response(data: dict):
     room_id  = _rid(data.get("room_id"))   # the NEW rematch room
     accepted = bool(data.get("accepted"))
     guest_id = session.get("guest_id", "")
+    if accepted and _sanctioned("play"):
+        return
 
     blob, _seat = _authorize(room_id)
     if blob is None:
@@ -527,6 +543,8 @@ def on_game_join(data: dict):
 
     is_mp = (blob.get("mode") == "1v1")
     guest_id = session.get("guest_id", "")
+    if is_mp and _sanctioned("play"):
+        return
 
     if _was_replaced(blob, guest_id):
         emit("you_were_replaced", {
@@ -727,6 +745,8 @@ def on_play_card(data: dict):
     with app.game_store.room_lock(room_id):
         blob, acting_seat = _authorize(room_id)
         if acting_seat is None:
+            return
+        if blob.get("mode") == "1v1" and _sanctioned("play"):
             return
         if _seen_action(room_id, blob, data):
             return
@@ -973,6 +993,8 @@ def on_quick_chat(data: dict):
     room_id = _rid(data.get("room_id"))
     item = str(data.get("id", ""))
     if item not in QUICK_CHAT_EMOJIS and item not in QUICK_CHAT_PHRASES:
+        return
+    if _sanctioned("react"):
         return
     blob, seat = _authorize(room_id)
     if seat is None or blob.get("mode") != "1v1" or blob.get("status") not in IN_GAME_STATUSES:

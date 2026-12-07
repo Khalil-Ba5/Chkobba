@@ -1067,6 +1067,9 @@ def on_t_join(data):
     blob, seat, room_id = _socket_seat(data)
     if not room_id:
         return
+    from ui.sockets import _sanctioned
+    if _sanctioned("play"):
+        return
     if blob is None:
         emit("t_closed", {"reason": "room_not_found"})
         return
@@ -1115,6 +1118,9 @@ def on_t_play(data):
     if seat is None:
         emit("t_error", {"code": "not_in_room"})
         return
+    from ui.sockets import _sanctioned
+    if _sanctioned("play"):
+        return
     try:
         hand_index = int(data.get("hand_index"))
         table_indices = [int(i) for i in (data.get("table_indices") or [])]
@@ -1144,7 +1150,8 @@ def on_t_play(data):
 @socketio.on("t_next_round")
 def on_t_next_round(data):
     blob, seat, room_id = _socket_seat(data)
-    if seat is None:
+    from ui.sockets import _sanctioned
+    if seat is None or _sanctioned("play"):
         return
     with _store().room_lock(room_id):
         blob = load_room(room_id)
@@ -1155,7 +1162,8 @@ def on_t_next_round(data):
 @socketio.on("t_rematch")
 def on_t_rematch(data):
     blob, seat, room_id = _socket_seat(data)
-    if seat is None:
+    from ui.sockets import _sanctioned
+    if seat is None or _sanctioned("play"):
         return
     with _store().room_lock(room_id):
         blob = load_room(room_id)
@@ -1170,7 +1178,8 @@ def on_t_quick(data):
     item = str((data or {}).get("id", "")) if isinstance(data, dict) else ""
     if seat is None or (item not in QUICK_CHAT_EMOJIS and item not in QUICK_CHAT_PHRASES):
         return
-    if blob["status"] == "waiting":
+    from ui.sockets import _sanctioned
+    if blob["status"] == "waiting" or _sanctioned("react"):
         return
     t = time.monotonic()
     if t - _quick_sent.get((room_id, seat), float("-inf")) < QUICK_COOLDOWN:

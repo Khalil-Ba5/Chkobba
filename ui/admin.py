@@ -297,6 +297,152 @@ def audit_log():
 nav("admin.audit_log", "Audit log", "audit.view")
 
 
+# ── Players ──────────────────────────────────────────────────────────────────
+
+DURATIONS = {"1d": 1, "3d": 3, "7d": 7, "30d": 30}
+
+
+def _end_from(form) -> str | None:
+    """The end of a ban or mute from the form: a preset, a date, or permanent (None).
+    Raises ValueError."""
+    from datetime import datetime, timedelta, timezone
+    from services.moderation import parse_end
+    d = form.get("duration") or ""
+    if d == "permanent":
+        return None
+    if d in DURATIONS:
+        return A.now_iso(datetime.now(timezone.utc) + timedelta(days=DURATIONS[d]))
+    return parse_end(form.get("until"), False)
+
+
+def _back(guest_id: str, msg: str):
+    return redirect(url_for("admin.player", guest_id=guest_id, msg=msg))
+
+
+def _tell_player(guest_id: str, event: str, payload: dict) -> None:
+    from ui.sockets import emit_to_guest
+    try:
+        emit_to_guest(guest_id, event, payload)
+    except Exception:
+        logger.exception("[admin] could not notify %s", guest_id[:8])
+
+
+@bp.route("/players")
+@require("players.view")
+def players():
+    from services import admin_players as P
+    page = page_arg()
+    q = (request.args.get("q") or "").strip()[:64]
+    filt = request.args.get("filter") if request.args.get("filter") in P.FILTERS else ""
+    rows, total = P.search(q, filt, page)
+    return render("admin/players.html", rows=rows, q=q, filt=filt, filters=P.FILTERS,
+                  pg=pager(page, total, P.PER_PAGE))
+
+
+nav("admin.players", "Players", "players.view")
+
+
+@bp.route("/players/<guest_id>")
+@require("players.view")
+def player(guest_id: str):
+    from services import admin_players as P
+    from services.moderation import CATEGORIES
+    prof = P.profile(guest_id[:64])
+    if not prof:
+        return redirect(url_for("admin.players", msg="not_found"))
+    return render("admin/player.html", p=prof, categories=CATEGORIES, durations=DURATIONS)
+
+
+def _player_action(guest_id: str, perm: str):
+    """Common checks: permission, the player exists, a reason. Returns (reason, error response)."""
+    from models.guests import get_guest
+    if not auth.can(g.admin["role"], perm):
+        audit("denied", detail={"perm": perm, "path": request.path})
+        return None, ("Forbidden", 403)
+    if not get_guest(guest_id):
+        return None, redirect(url_for("admin.players", msg="not_found"))
+    reason = reason_from(request.form)
+    if not reason:
+        return None, _back(guest_id, "need_reason")
+    return reason, None
+
+
+@bp.route("/players/<guest_id>/sanction", methods=["POST"])
+def player_sanction(guest_id: str):
+    from services import moderation
+    kind = request.form.get("kind")
+    perm = {"ban": "players.ban", "mute": "players.mute"}.get(kind)
+    if not perm:
+        return _back(guest_id, "bad_input")
+    reason, err = _player_action(guest_id, perm)
+    if err:
+        return err
+    category = request.form.get("category")
+    try:
+        ends = _end_from(request.form)
+        s = moderation.sanction(guest_id, kind, category=category, reason=reason, ends_at=ends,
+                                admin=g.admin["username"], ip=client_ip())
+    except ValueError:
+        return _back(guest_id, "bad_input")
+    _tell_player(guest_id, "sanction", moderation.public(s))
+    return _back(guest_id, "banned" if kind == "ban" else "muted")
+
+
+@bp.route("/players/<guest_id>/lift", methods=["POST"])
+def player_lift(guest_id: str):
+    from services import moderation
+    kind = request.form.get("kind")
+    perm = {"ban": "players.ban", "mute": "players.mute"}.get(kind)
+    if not perm:
+        return _back(guest_id, "bad_input")
+    reason, err = _player_action(guest_id, perm)
+    if err:
+        return err
+    moderation.lift(guest_id, kind, reason=reason, admin=g.admin["username"], ip=client_ip())
+    return _back(guest_id, "unbanned" if kind == "ban" else "unmuted")
+
+
+@bp.route("/players/<guest_id>/reset-name", methods=["POST"])
+def player_reset_name(guest_id: str):
+    from services import moderation
+    from services.avatars import DEFAULT_PLAYER_AVATAR_KEY
+    reason, err = _player_action(guest_id, "players.rename")
+    if err:
+        return err
+    new = moderation.reset_name(guest_id, reason=reason, admin=g.admin["username"], ip=client_ip())
+    if new:
+        from ui.app import _sync_guest_profile_to_rooms
+        try:
+            _sync_guest_profile_to_rooms(guest_id, new, DEFAULT_PLAYER_AVATAR_KEY)
+        except Exception:
+            logger.exception("[admin] rooms not updated after a name reset")
+    return _back(guest_id, "renamed")
+
+
+@bp.route("/players/<guest_id>/test", methods=["POST"])
+def player_test(guest_id: str):
+    from services import moderation
+    reason, err = _player_action(guest_id, "players.test")
+    if err:
+        return err
+    on = request.form.get("on") == "1"
+    moderation.set_test(guest_id, on, reason=reason, admin=g.admin["username"], ip=client_ip())
+    return _back(guest_id, "test_on" if on else "test_off")
+
+
+@bp.route("/players/<guest_id>/delete", methods=["POST"])
+def player_delete(guest_id: str):
+    from services import moderation
+    reason, err = _player_action(guest_id, "players.delete")
+    if err:
+        return err
+    if request.form.get("confirm_word") != "DELETE":         # the second confirmation, checked here too
+        return _back(guest_id, "bad_input")
+    if moderation.delete_account(guest_id, reason=reason, admin=g.admin["username"], ip=client_ip()):
+        _tell_player(guest_id, "account_deleted", {})
+    return _back(guest_id, "deleted")
+
+
 # ── Dashboard ────────────────────────────────────────────────────────────────
 
 @bp.route("/")

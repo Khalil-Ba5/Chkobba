@@ -477,6 +477,25 @@ def _identify_request():
     return None
 
 
+# Online play that a ban stops (services/moderation.py). Games against bots stay open.
+_BAN_BLOCKED_ENDPOINTS = frozenset({
+    "api_quickmatch", "api_create_invite", "api_create_public_room", "api_join_room",
+    "api_friends_play_invite", "api_friends_play_invite_respond",
+    "api_t_create", "api_t_quickmatch", "api_t_join", "api_t_seat", "api_t_start", "api_t_fill_bots",
+})
+
+
+@app.before_request
+def _moderation_gate():
+    if request.endpoint not in _BAN_BLOCKED_ENDPOINTS:
+        return None
+    from services import moderation
+    s = moderation.blocked(g.get("guest_id"), "play")
+    if s:
+        return jsonify({"error": "banned", "sanction": moderation.public(s)}), 403
+    return None
+
+
 _send_static = app.view_functions["static"]
 
 
@@ -635,7 +654,13 @@ def _inject_player_summary():
         from services.presence import online_count
         return online_count()
 
-    return {"me_stats": me_stats, "players_online": players_online}
+    def player_notices():
+        """For js/notices.js: what this player must be told on every page."""
+        from services import moderation
+        gid = session.get("guest_id")
+        return {"sanction": moderation.public(moderation.active(gid)["ban"]) if gid else None}
+
+    return {"me_stats": me_stats, "players_online": players_online, "player_notices": player_notices}
 
 
 # ---------------------------------------------------------------------------
@@ -3102,7 +3127,10 @@ def api_update_name():
     else:
         return jsonify({"error": "invalid_avatar"}), 400
 
+    old_name = (_get_guest(guest_id) or {}).get("display_name")
     _update_display_name(guest_id, name)
+    from services.moderation import record_name_change
+    record_name_change(guest_id, old_name, name)       # name history (admin player page)
     session["display_name"] = name
     from models.guests import mark_profile_setup_done
 

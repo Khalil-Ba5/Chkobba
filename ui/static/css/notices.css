@@ -1,0 +1,34 @@
+/* Banners and the dialog from js/notices.js (bans, announcements, maintenance). */
+.chk-notices { position: sticky; top: 0; z-index: var(--z-toast, 2000); display: grid; gap: 1px; }
+.chk-notice {
+    display: flex; align-items: flex-start; gap: var(--space-3, 12px); padding: var(--space-2, 8px) var(--space-4, 16px);
+    font: var(--text-sm, .82rem)/1.45 var(--font-ui, system-ui, sans-serif); color: var(--color-text, #f6f0e2);
+    background: var(--color-surface-solid, #182c22); border-bottom: 1px solid var(--color-border-gold, rgba(216,181,74,.38));
+}
+.chk-notice-body { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 2px var(--space-2, 8px); }
+.chk-notice-body strong { width: 100%; }
+.chk-notice-info { background: #13314a; border-color: rgba(108, 200, 242, .45); }
+.chk-notice-warning { background: #4a3313; border-color: rgba(240, 165, 74, .55); }
+.chk-notice-danger { background: #4a1714; border-color: rgba(240, 113, 107, .6); }
+.chk-notice-x {
+    flex: 0 0 auto; min-width: 40px; min-height: 40px; border: 0; border-radius: var(--radius-sm, 8px);
+    background: transparent; color: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer;
+}
+.chk-notice-x:hover { background: rgba(255, 255, 255, .1); }
+.chk-notice-x:focus-visible, .chk-notice-ok:focus-visible { outline: none; box-shadow: var(--ring-focus, 0 0 0 3px #ffd970); }
+.chk-notice-dialog {
+    position: fixed; inset: 0; z-index: var(--z-fx, 10000); display: flex; align-items: center; justify-content: center;
+    padding: var(--space-4, 16px); background: var(--color-overlay, rgba(4, 10, 7, .72));
+}
+.chk-notice-dialog-box {
+    max-width: 420px; width: 100%; padding: var(--space-5, 20px); border-radius: var(--radius-lg, 16px);
+    background: var(--color-surface-solid, #182c22); border: 1px solid var(--color-border-gold, rgba(216,181,74,.38));
+    color: var(--color-text, #f6f0e2); font-family: var(--font-ui, system-ui, sans-serif); box-shadow: var(--shadow-3);
+}
+.chk-notice-dialog-box h2 { margin: 0 0 var(--space-3, 12px); font-size: var(--text-lg, 1.15rem); color: var(--color-gold, #d8b54a); }
+.chk-notice-dialog-box p { margin: 0 0 var(--space-2, 8px); line-height: 1.5; }
+.chk-notice-ok {
+    margin-top: var(--space-3, 12px); min-height: 44px; min-width: 120px; padding: 0 var(--space-4, 16px);
+    border: 0; border-radius: var(--radius-sm, 8px); background: var(--color-gold, #d8b54a); color: var(--color-on-gold, #1a1204);
+    font: inherit; font-weight: 600; cursor: pointer;
+}
