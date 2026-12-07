@@ -1,7 +1,6 @@
 """
 models/ — Multiplayer-specific data layer.
 
-Solo-game history (matches, rounds, sessions) lives in engine/persistence.py.
 This package owns the tables introduced for multiplayer:
   guests     — browser-scoped guest identities (auto-created per visitor)
   accounts   — optional registered accounts (upgrade path from guest)

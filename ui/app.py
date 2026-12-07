@@ -109,10 +109,6 @@ def _choose_bot_move(state, difficulty: str | None = None):
         logger.exception("PIMC bot failed; falling back to heuristic")
         return get_heuristic_move(state)
 from engine.utils import card_to_str
-from engine.persistence import (
-    save_match,
-    init_database,
-)
 
 from services.game_store import GameStore, get_game_store
 from services.names import ensure_default_display_name, avatar_color, is_clean
@@ -139,9 +135,7 @@ _test_hooks.check_production()          # CHKOBBA_TEST_HOOKS=1 in production: re
 _dbapi.check_production_config()
 logger.info("database: %s", _dbapi.describe())
 
-# Initialize solo-game database tables (engine layer)
-init_database()
-# Initialize multiplayer tables (models layer)
+# Create the tables and apply new migrations (models/db.py, models/migrations.py)
 from models.db import init_models as _init_models
 from models.guests import (
     get_guest as _get_guest,
@@ -2507,21 +2501,6 @@ class GameManager:
         if self.match_start_time is None or self.target_score is None:
             logger.warning("Cannot persist match: missing start time or target score")
             return
-
-        try:
-            duration = int(time() - self.match_start_time)
-            me, other = self.human_id, self.bot_id
-            save_match(
-                target_score=self.target_score,
-                human_score=self.match_scores[me],
-                bot_score=self.match_scores[other],
-                winner=None if self.match_winner is None else int(self.match_winner != me),
-                duration_seconds=duration,
-                round_scores=[(r[me], r[other]) for r in self.round_history],
-            )
-            logger.info("Match persisted to database")
-        except Exception as e:
-            logger.error("Failed to persist match: %s", e)
 
         # Personal history page (mp_matches) — solo and multiplayer.
         guest_id, display_name = self._guest_identity_for_persist()
@@ -4897,7 +4876,7 @@ app.register_blueprint(_admin_bp)
 
 if __name__ == "__main__":
     # Local development:  python ui/app.py
-    # Production:         gunicorn -k eventlet -w 1 --bind 0.0.0.0:$PORT ui.app:app
+    # Production:         python serve.py   (see serve.py)
     _port = int(os.environ.get("PORT", "5000"))
     _host = os.environ.get("HOST", "0.0.0.0")
     print("Chkobba Web UI — http://127.0.0.1:%s  (async_mode=%s)" % (_port, _ASYNC_MODE))

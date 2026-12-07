@@ -1775,3 +1775,28 @@ One commit per part:
 4. Add `DATABASE_URL` with the connection string as its value.
 5. Click **Save, rebuild and deploy**.
 6. In the deploy log, check for `database: Postgres …neon.tech…` and `migration applied: …`, then open the site.
+
+# Production: no local SQLite, eventlet entry point (branch `prod-db-cleanup`)
+
+## What was found
+
+- `engine/persistence.py` (the old solo-game layer) has gone through the shared database adapter since the Postgres work. In production its tables (`matches`, `rounds`, `settings`, `sessions`) were already in Postgres. The `/opt/render/project/src/chkobba_games.db` path came from a stale log line, `Database initialized at …`, which printed the SQLite path whichever database was in use.
+- Of that module, only `save_match` was still called, writing an anonymous copy of each finished match to `matches`/`rounds`. Nothing ever read those tables: the history, the stats and the admin area all use `player_matches`, `player_stats` and `mp_matches`. `sessions` and `settings` were never written or read.
+- The eventlet warning comes from gunicorn. As the entry point, gunicorn imports `logging` and creates its own locks before the app's `eventlet.monkey_patch()` runs, and eventlet cannot convert locks held inside gunicorn's objects. The same warning can be reproduced by creating a lock before patching.
+
+## What changed
+
+- `engine/persistence.py` is removed, along with the unused `save_match` call. The SQLite path for local development and tests moved to `models/dbapi.py`.
+- On Render (`RENDER` set), opening SQLite now raises an error instead of creating a file. Together with the start-up check for `DATABASE_URL`, production writes nothing to local SQLite files.
+- The old `matches`/`rounds`/`settings`/`sessions` tables are left as they are, with their rows: no data is deleted. New databases no longer get them.
+- New entry point `serve.py`. Its first two lines are `import eventlet` and `eventlet.monkey_patch()`; then it serves the app with Flask-SocketIO's eventlet server in one process, as `gunicorn -w 1` did. `render.yaml` now starts it with `python serve.py`. Gunicorn stays in `requirements.txt` so the old start command keeps working until you switch.
+- Tests (`tests/test_production_start.py`):
+  - `serve.py` starts, serves pages, and prints no "not greened" warning;
+  - SQLite is refused when `RENDER` is set;
+  - with a test Postgres, a full production-mode run (`RENDER=true`) creates no SQLite file and leaves the repo's own file untouched.
+  - Results: 318 passed and 1 skipped on SQLite (the Postgres-only test), 319 passed on Postgres.
+
+## To do on Render
+
+If the service was created by hand rather than from `render.yaml`, Render uses the Start Command set in the dashboard. Open `chkobba-app` → **Settings** → **Start Command**, set it to `python serve.py`, save, and deploy. Then the log should show `database: Postgres …` and no `RLock(s) were not greened` line.
+
