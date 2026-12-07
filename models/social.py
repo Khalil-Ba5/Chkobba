@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 from typing import Any
 
 from .db import get_connection, get_matches_between_players
@@ -129,10 +130,10 @@ def _add_friend_row(guest_id: str, friend_guest_id: str) -> None:
     try:
         conn.execute(
             """
-            INSERT OR IGNORE INTO guest_friends (guest_id, friend_guest_id, created_at)
-            VALUES (?, ?, datetime('now'))
+            INSERT INTO guest_friends (guest_id, friend_guest_id, created_at)
+            VALUES (?, ?, ?) ON CONFLICT DO NOTHING
             """,
-            (guest_id, friend_guest_id),
+            (guest_id, friend_guest_id, datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")),
         )
         conn.commit()
     finally:
@@ -336,15 +337,15 @@ def respond_friend_request(
         if accept:
             conn.execute(
                 """
-                INSERT OR IGNORE INTO guest_friends (guest_id, friend_guest_id, created_at)
-                VALUES (?, ?, ?)
+                INSERT INTO guest_friends (guest_id, friend_guest_id, created_at)
+                VALUES (?, ?, ?) ON CONFLICT DO NOTHING
                 """,
                 (from_id, to_id, now),
             )
             conn.execute(
                 """
-                INSERT OR IGNORE INTO guest_friends (guest_id, friend_guest_id, created_at)
-                VALUES (?, ?, ?)
+                INSERT INTO guest_friends (guest_id, friend_guest_id, created_at)
+                VALUES (?, ?, ?) ON CONFLICT DO NOTHING
                 """,
                 (to_id, from_id, now),
             )

@@ -149,7 +149,7 @@ def finished(q: str = "", page: int = 1, per_page: int = FINISHED_PER_PAGE) -> t
     where, args = "", []
     if q:
         where = ("WHERE pm.match_key IN (SELECT p2.match_key FROM player_matches p2 JOIN guests g2 "
-                 "ON g2.guest_id = p2.guest_id WHERE g2.display_name LIKE ? ESCAPE '\\' OR g2.guest_id LIKE ?)")
+                 "ON g2.guest_id = p2.guest_id WHERE LOWER(g2.display_name) LIKE LOWER(?) ESCAPE '\\' OR g2.guest_id LIKE ?)")
         args = [_like(q), q + "%"]
     conn = get_connection()
     try:

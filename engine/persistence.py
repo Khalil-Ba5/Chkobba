@@ -2,7 +2,6 @@
 
 import json
 import os
-import sqlite3
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -15,11 +14,10 @@ DB_PATH = Path(os.environ.get("CHKOBBA_DB_PATH") or Path(__file__).parent.parent
 SCHEMA_VERSION = 2
 
 
-def _connect() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+def _connect():
+    """SQLite (DB_PATH) or Postgres (DATABASE_URL): models/dbapi.py."""
+    from models import dbapi
+    return dbapi.connect()
 
 
 def init_database() -> None:
@@ -65,13 +63,10 @@ def init_database() -> None:
             data_json TEXT NOT NULL
         )
     """)
-    cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='sessions'")
-    sessions_exists = cursor.fetchone() is not None
-    cursor.execute("PRAGMA table_info(sessions)")
-    session_cols = {row[1] for row in cursor.fetchall()}
-    if sessions_exists and "session_key" not in session_cols:
-        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='sessions_legacy'")
-        if cursor.fetchone() is None:
+    from models.dbapi import table_columns, table_exists
+    session_cols = table_columns(conn, "sessions")
+    if session_cols and "session_key" not in session_cols:
+        if not table_exists(conn, "sessions_legacy"):
             cursor.execute("ALTER TABLE sessions RENAME TO sessions_legacy")
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS sessions (
@@ -88,7 +83,8 @@ def init_database() -> None:
         )
     """)
     cursor.execute(
-        "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', ?)",
+        "INSERT INTO schema_meta (key, value) VALUES ('schema_version', ?) "
+        "ON CONFLICT (key) DO UPDATE SET value = excluded.value",
         (str(SCHEMA_VERSION),),
     )
 
@@ -155,7 +151,6 @@ def get_match_history(limit: int = 10) -> List[Dict]:
     """
     try:
         conn = _connect()
-        conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
 
         cursor.execute("""
@@ -249,8 +244,8 @@ def save_session(session_key: str, data: Dict[str, Any]) -> None:
     cursor = conn.cursor()
     cursor.execute(
         """
-        INSERT OR REPLACE INTO sessions (session_key, updated_at, data_json)
-        VALUES (?, ?, ?)
+        INSERT INTO sessions (session_key, updated_at, data_json) VALUES (?, ?, ?)
+        ON CONFLICT (session_key) DO UPDATE SET updated_at = excluded.updated_at, data_json = excluded.data_json
         """,
         (session_key, datetime.now().isoformat(), json.dumps(data)),
     )
@@ -261,7 +256,6 @@ def save_session(session_key: str, data: Dict[str, Any]) -> None:
 def load_session(session_key: str) -> Optional[Dict[str, Any]]:
     """Load saved in-progress session for the given key, if present."""
     conn = _connect()
-    conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
     cursor.execute("SELECT data_json FROM sessions WHERE session_key = ?", (session_key,))
     row = cursor.fetchone()

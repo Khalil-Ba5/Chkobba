@@ -1,8 +1,6 @@
 """The audit log: append-only, readable by admins only (models/admin.py, /admin/audit)."""
 from __future__ import annotations
 
-import sqlite3
-
 from tests.admin_helpers import AdminClient, AdminTestCase, Player, audit_rows, unittest
 from models import admin as A
 from models.db import get_connection
@@ -14,8 +12,10 @@ class AuditLogTests(AdminTestCase):
         conn = get_connection()
         try:
             for sql in ("UPDATE admin_audit SET reason = 'x'", "DELETE FROM admin_audit"):
-                with self.assertRaises(sqlite3.DatabaseError):
+                with self.assertRaises(Exception) as cm:          # sqlite3 or pg8000 DatabaseError
                     conn.execute(sql)
+                self.assertIn("append-only", str(cm.exception))
+                conn.rollback()
         finally:
             conn.close()
         row = audit_rows("test_entry")[0]

@@ -15,6 +15,11 @@ from datetime import datetime, timezone
 logger = logging.getLogger(__name__)
 
 
+def _columns(cur, table: str) -> set[str]:
+    from models.dbapi import table_columns
+    return table_columns(cur.connection, table)
+
+
 def _m0001_player_stats(cur: sqlite3.Cursor) -> None:
     """Per-player match history and running totals, split online / vs bots."""
     cur.execute("""
@@ -52,9 +57,8 @@ def _m0001_player_stats(cur: sqlite3.Cursor) -> None:
     """)
 
     # Backfill from the existing match log (mp_matches is left untouched).
-    has_mp = cur.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='mp_matches'").fetchone()
-    if not has_mp:
+    from models.dbapi import table_exists
+    if not table_exists(cur.connection, "mp_matches"):
         return
     from services.stats import apply_result
     totals: dict[tuple[str, str], dict] = {}
@@ -76,9 +80,9 @@ def _m0001_player_stats(cur: sqlite3.Cursor) -> None:
             result = "D" if winner is None else ("W" if winner == gid else "L")
             others = [q.get("display_name") or "?" for q in players if q.get("guest_id") != gid]
             cur.execute(
-                "INSERT OR IGNORE INTO player_matches (guest_id, match_key, mode, category, opponents, "
+                "INSERT INTO player_matches (guest_id, match_key, mode, category, opponents, "
                 "my_score, opp_score, result, abandoned, forfeit_win, duration_s, ended_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, ?)",
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, ?) ON CONFLICT DO NOTHING",
                 (gid, "mp:" + room_id, mode, category, json.dumps(others),
                  scores[seat % 2] if len(scores) > 1 else None,
                  scores[(seat + 1) % 2] if len(scores) > 1 else None,
@@ -90,8 +94,11 @@ def _m0001_player_stats(cur: sqlite3.Cursor) -> None:
     now = datetime.now(timezone.utc).isoformat()
     for (gid, category), t in totals.items():
         cur.execute(
-            "INSERT OR REPLACE INTO player_stats (guest_id, category, games, wins, losses, draws, "
-            "current_streak, best_streak, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO player_stats (guest_id, category, games, wins, losses, draws, "
+            "current_streak, best_streak, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT (guest_id, category) DO UPDATE SET games = excluded.games, wins = excluded.wins, "
+            "losses = excluded.losses, draws = excluded.draws, current_streak = excluded.current_streak, "
+            "best_streak = excluded.best_streak, updated_at = excluded.updated_at",
             (gid, category, t["games"], t["wins"], t["losses"], t["draws"],
              t["current_streak"], t["best_streak"], now))
     logger.info("migration 0001: backfilled %d matches for %d player/category pairs", len(rows), len(totals))
@@ -99,7 +106,7 @@ def _m0001_player_stats(cur: sqlite3.Cursor) -> None:
 
 def _m0002_guest_locale(cur: sqlite3.Cursor) -> None:
     """The player's chosen language (en, fr, ar-TN); NULL = not chosen yet."""
-    cols = {r[1] for r in cur.execute("PRAGMA table_info(guests)")}
+    cols = _columns(cur, "guests")
     if not cols:              # no guests table in this database (tests): nothing to add
         return
     if "locale" not in cols:
@@ -127,7 +134,7 @@ def _m0004_guest_gender(cur: sqlite3.Cursor) -> None:
     Existing players start neutral, except those who picked the woman's
     portrait. The man's portrait was everyone's default, so it says nothing.
     """
-    cols = {r[1] for r in cur.execute("PRAGMA table_info(guests)")}
+    cols = _columns(cur, "guests")
     if not cols:
         return
     if "gender" not in cols:
@@ -138,7 +145,7 @@ def _m0004_guest_gender(cur: sqlite3.Cursor) -> None:
 def _m0005_rules_banner(cur: sqlite3.Cursor) -> None:
     """First-visit banner ("Do you know how to play?"): 1 once dismissed.
     Players who already existed are not first-time visitors: theirs is done."""
-    cols = {r[1] for r in cur.execute("PRAGMA table_info(guests)")}
+    cols = _columns(cur, "guests")
     if not cols:
         return
     if "rules_banner_done" not in cols:
@@ -148,7 +155,7 @@ def _m0005_rules_banner(cur: sqlite3.Cursor) -> None:
 
 def _m0006_partner_left(cur: sqlite3.Cursor) -> None:
     """2v2 history: 1 when this player's partner left the match (a bot took the seat)."""
-    cols = {r[1] for r in cur.execute("PRAGMA table_info(player_matches)")}
+    cols = _columns(cur, "player_matches")
     if cols and "partner_left" not in cols:
         cur.execute("ALTER TABLE player_matches ADD COLUMN partner_left INTEGER NOT NULL DEFAULT 0")
 
@@ -171,7 +178,7 @@ def _add_column(cur, table: str, column: str, ddl: str) -> None:
     if not _is_sqlite(cur):
         cur.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {ddl}")
         return
-    cols = {r[1] for r in cur.execute(f"PRAGMA table_info({table})")}
+    cols = _columns(cur, table)
     if cols and column not in cols:          # no table at all (tests): nothing to add
         cur.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
@@ -321,6 +328,22 @@ def _m0011_announcements(cur) -> None:
     cur.execute("CREATE INDEX IF NOT EXISTS idx_announcements_live ON announcements(ended_at, starts_at)")
 
 
+def _m0012_postgres_audit_guard(cur) -> None:
+    """Postgres: the audit log is append-only there too (SQLite got its triggers in 0007)."""
+    if _is_sqlite(cur):
+        return
+    cur.execute("""
+        CREATE OR REPLACE FUNCTION admin_audit_append_only() RETURNS trigger AS $$
+        BEGIN RAISE EXCEPTION 'admin_audit is append-only'; END
+        $$ LANGUAGE plpgsql
+    """)
+    cur.execute("DROP TRIGGER IF EXISTS admin_audit_no_change ON admin_audit")
+    cur.execute("""
+        CREATE TRIGGER admin_audit_no_change BEFORE UPDATE OR DELETE ON admin_audit
+        FOR EACH ROW EXECUTE FUNCTION admin_audit_append_only()
+    """)
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -333,7 +356,11 @@ MIGRATIONS = [
     ("0009_moderation", _m0009_moderation),
     ("0010_reports", _m0010_reports),
     ("0011_announcements", _m0011_announcements),
+    ("0012_postgres_audit_guard", _m0012_postgres_audit_guard),
 ]
+
+
+MIGRATION_LOCK = 0x43686B62   # any constant: the Postgres advisory lock taken while migrating
 
 
 def run_migrations(conn: sqlite3.Connection) -> list[str]:
@@ -353,6 +380,9 @@ def run_migrations(conn: sqlite3.Connection) -> list[str]:
         cur = conn.cursor()
         try:
             cur.execute("BEGIN IMMEDIATE")
+            if not _is_sqlite(cur):
+                # One deploy at a time: a second process waits here, then sees the row below.
+                cur.execute("SELECT pg_advisory_xact_lock(?)", (MIGRATION_LOCK,))
             # Another process may have applied it while we waited for the lock.
             if cur.execute("SELECT 1 FROM schema_migrations WHERE id = ?", (mid,)).fetchone():
                 conn.rollback()

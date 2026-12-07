@@ -131,6 +131,11 @@ from services.matchmaking import MatchmakingQueue, get_matchmaking_queue
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Production keeps its data in Postgres (DATABASE_URL); refuse to start without it.
+from models import dbapi as _dbapi  # noqa: E402
+_dbapi.check_production_config()
+logger.info("database: %s", _dbapi.describe())
+
 # Initialize solo-game database tables (engine layer)
 init_database()
 # Initialize multiplayer tables (models layer)
