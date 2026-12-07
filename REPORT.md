@@ -1730,3 +1730,48 @@ One commit per part:
 5. Save. Render redeploys; wait until the deploy is live.
 6. Open `https://<your-app>/admin/login`. Enter the username and password, then the code from the app.
 7. Bookmark the page; nothing on the public site links to it. Emergency: set `MAINTENANCE_MODE=1` in the same Environment page.
+
+# Closed beta readiness (branch `beta-ready`)
+
+## What changed
+
+- **Commit safety.** `.githooks/pre-commit` runs the lint and the test suite and blocks the commit if either fails. Turn it on once per clone: `git config core.hooksPath .githooks` (README).
+- **Postgres.** Production uses `DATABASE_URL` (Neon); SQLite stays for local use and the tests. One adapter (`models/dbapi.py`, driver `pg8000`, pure Python, so it is fine with eventlet). Migrations run on every start, so a deploy migrates by itself. On Render the app refuses to start without `DATABASE_URL`.
+- **Games survive a restart.** Every running game (1v1, 2v2, friends rooms, vs bots) is saved to the new `game_rooms` table after every change, and loaded again at start. The first player back resumes the room: every clock moves on by the downtime, the players still away get the usual 30-second reconnect window (then a bot), and the player whose turn it was keeps the time they had left.
+- **Fairness.** Scripted 1v1, friends-room and vs-bot games check every socket payload and page: no client ever received another hand or the deck. **No leak was found.** Shuffling, the cut, seat shuffles and who-starts now use the operating system's secure generator (`random.SystemRandom`, `engine.game_state.deal_rng`); tests fail if the predictable `random` functions or `Math.random` are used for dealing.
+- **Rate limits** per player (`services/rate_limit.py`): game actions 40 per 10 s, room creation 10 per minute, matchmaking 20 per minute, friend requests and invitations 10 per minute, name changes 5 per 10 minutes. When a limit is hit, the player sees "You're going a bit fast. Wait a moment and try again." in their language.
+- **Test hooks.** The server refuses to start if `CHKOBBA_TEST_HOOKS` is set in production.
+- **Ban during a game.** In a 1v1, the game ends at once: a forfeit loss for the banned player and a win for the opponent, and both see a dialog. In a 2v2, a bot takes the seat for the rest of the match and the others see a notice. Games against the bots stay open. Each ended game is written to the audit log.
+- **Phones held sideways.** A "Turn your phone upright to play" screen with an icon. It shows only on touch screens in landscape no taller than 500 px, never on tablets or desktops, and only covers the page, so the game keeps running. Screenshots: `screenshots/landscape/` (844×390, en and ar-TN, plus the page after turning back).
+
+## Decisions
+
+- **Games are saved to the same database.** No Redis is needed, and the app still runs as one worker. `CHKOBBA_PERSIST_GAMES=0` turns saving off. If no player comes back to a restored room, it simply expires (2 to 24 hours) and no result is recorded.
+- **The match duration includes any downtime.** The match start time is not shifted, because the match key that prevents double-counting is built from it.
+- **The rate limits are kept in memory.** A restart resets them, and they count per player id, not per IP address, so the privacy notes stay true. They are off in the tests (`CHKOBBA_RATE_LIMITS=0`) and always on when `RENDER` is set.
+- **One old test changed.** It checked that a banned player's move is refused in a running 1v1. The ban now ends that game, so the test checks that the room is gone and that later moves are still refused.
+
+## Rules tests: behavior to decide (nothing was changed)
+
+`tests/test_rules_engine.py` (28 tests) passes on today's engine. These points look deliberate but are yours to confirm:
+
+1. **Capture is forced per card, not per turn.** A card that can capture must capture, but a player holding a capturing card may still lay down a different card that captures nothing. Some house rules force a capture whenever any card in hand can make one.
+2. **Bermila when the sevens are not split 2–2.** If no side has 3 sevens, the engine goes straight to the sixes, assuming 2–2. That only matters in a round where nobody captured at all (sevens left on the table). A 2–1 split with a seven on the table is then decided by the sixes, not by the sevens.
+3. **No sweep when nobody captured.** If nobody captured all round, the cards left on the table belong to nobody.
+4. **Above the target.** If both sides pass the target in the same round, the higher score wins. A tie at or above the target plays another round, in 1v1 and in 2v2.
+
+## Checks run
+
+- Tests: 314 passed on SQLite and 314 passed on Postgres 16 (Docker; how-to in `docs/DATABASE.md`). Lint is clean. Translations: 603 keys, the same in en, fr and ar-TN.
+- Scripted checks of the sideways screen: shown on a phone at 844×390 and gone when the phone is upright; the socket stayed connected throughout; never shown on a 1180×820 tablet or an 844×390 desktop.
+
+## Connect Neon on Render (do this before deploying this branch)
+
+**Important:** once this branch is deployed, the app will not start on Render until `DATABASE_URL` is set. Nothing needs to be moved over: the old SQLite file had no persistent disk on Render.
+
+1. Sign in at https://neon.tech and create a project. As the region, choose **AWS Europe Central 1 (Frankfurt)**.
+2. On the project page, click **Connect** and copy the connection string (it starts with `postgresql://` and ends with `?sslmode=require`). It contains the password, so keep it secret.
+3. In the Render dashboard, open the `chkobba-app` service, then **Environment**.
+4. Add `DATABASE_URL` with the connection string as its value.
+5. Click **Save, rebuild and deploy**.
+6. In the deploy log, check for `database: Postgres …neon.tech…` and `migration applied: …`, then open the site.
