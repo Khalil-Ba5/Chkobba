@@ -459,11 +459,11 @@ def dashboard():
 @bp.route("/games")
 @require("games.view")
 def games():
-    from services import admin_games as G
+    from services import admin_games as G, stale_games
     page = page_arg()
     q = (request.args.get("q") or "").strip()[:64]
     done, total = G.finished(q, page)
-    return render("admin/games.html", live=G.live_games(), done=done, q=q,
+    return render("admin/games.html", live=G.live_games(), done=done, q=q, stale=stale_games.counts,
                   pg=pager(page, total, G.FINISHED_PER_PAGE))
 
 

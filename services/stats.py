@@ -144,7 +144,7 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
                 opponents: list[str], my_score: int | None, opp_score: int | None,
                 result: str, duration_s: int | None = None, abandoned: bool = False,
                 forfeit_win: bool = False, partner_left: bool = False,
-                feats: dict | None = None) -> bool:
+                feats: dict | None = None, uncounted: bool | None = None) -> bool:
     """Store one finished game for one player and update their totals.
 
     Both writes happen in one transaction. Returns False (and changes nothing)
@@ -152,13 +152,16 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
     *partner_left*: 2v2, this player's partner left and a bot finished for them.
     *feats*: {"chk", "haya", "berm"} this player made in the match (see
     round_feats); they also tick the first goals.
+    *uncounted*: True forces "Abandoned" (history only), e.g. a stale game
+    ended by the server (services/stale_games.py); None applies is_uncounted.
     """
     if not guest_id or guest_id in ("bot", "unknown") or category not in CATEGORIES:
         return False
     from models.db import get_connection
     now = datetime.now(timezone.utc).isoformat()
     f = feats or {}
-    uncounted = is_uncounted(category, abandoned, my_score, opp_score)
+    if uncounted is None:
+        uncounted = is_uncounted(category, abandoned, my_score, opp_score)
     conn = get_connection()
     try:
         conn.execute("BEGIN IMMEDIATE")

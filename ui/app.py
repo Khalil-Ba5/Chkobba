@@ -130,6 +130,7 @@ logger = logging.getLogger(__name__)
 
 # Error tracking (Sentry): on only when SENTRY_DSN is set; never sends personal data.
 from services import errors as _errors  # noqa: E402
+from services import stale_games  # noqa: E402
 SENTRY_ON = _errors.init_backend()
 
 # Production keeps its data in Postgres (DATABASE_URL); refuse to start without it.
@@ -2560,7 +2561,7 @@ class GameManager:
         return (self.state is not None and self.match_start_time is not None
                 and self.phase not in (GamePhase.MENU, GamePhase.MATCH_OVER))
 
-    def record_abandon(self, leaver_seat: int) -> None:
+    def record_abandon(self, leaver_seat: int, uncounted: bool | None = None) -> None:
         """A player left a game in progress: a loss for them. In online 1v1 the
         player who stayed gets the win (forfeit); the rest of their game is
         against the bot and is not counted again."""
@@ -2585,7 +2586,8 @@ class GameManager:
                 bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
                 record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
                             opponents=[bot], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
-                            result="L", duration_s=dur, abandoned=True, feats=self._feats(self.human_id))
+                            result="L", duration_s=dur, abandoned=True, feats=self._feats(self.human_id),
+                            uncounted=uncounted)
         except Exception:
             logger.exception("stats: abandon record failed  room=%.8s", self.room_id)
 
@@ -4866,7 +4868,7 @@ class TeamGame:
         g.save()
         return g
 
-    def record_stats(self, result: str, abandoned: bool = False) -> None:
+    def record_stats(self, result: str, abandoned: bool = False, uncounted: bool | None = None) -> None:
         """Once per match: the human's team result, in the 'bot' category."""
         if self.recorded or not self.owner:
             return
@@ -4875,7 +4877,8 @@ class TeamGame:
                     category="bot", opponents=[TEAM_SEAT_NAMES[1], TEAM_SEAT_NAMES[3]],
                     my_score=self.match_scores[0], opp_score=self.match_scores[1], result=result,
                     duration_s=int(time() - self.started_at) if self.started_at else None,
-                    abandoned=abandoned, feats=self.match_feats[0] if self.match_feats else None)
+                    abandoned=abandoned, feats=self.match_feats[0] if self.match_feats else None,
+                    uncounted=uncounted)
         self.recorded = True
 
     # ── play ─────────────────────────────────────────────────────────────
@@ -5070,6 +5073,8 @@ class TeamGame:
 def team_page():
     _ensure_guest_session()
     game = TeamGame.load(session.get("team_room_id", "")) if session.get("team_room_id") else None
+    if game is not None:
+        stale_games.touch(game.room_id)
     tv = game.view() if game else {"active": False}
     profile = _guest_profile_kwargs(in_game=bool(tv.get("active")) and not tv.get("match_over"))
     return render_template(
@@ -5121,6 +5126,7 @@ def _team_play():
     game = TeamGame.load(session.get("team_room_id", "")) if session.get("team_room_id") else None
     if game is None:
         return jsonify({"error": "no_active_game"}), 404
+    stale_games.touch(game.room_id)
     hand_index = request.form.get("hand_index", type=int)
     try:
         table_indices = json.loads(request.form.get("table_indices", "[]"))
@@ -5148,6 +5154,7 @@ def _team_next_round():
     game = TeamGame.load(session.get("team_room_id", "")) if session.get("team_room_id") else None
     if game is None:
         return jsonify({"error": "no_active_game"}), 404
+    stale_games.touch(game.room_id)
     if not game.round_over or game.match_over:
         return jsonify({"error": "round_not_over"}), 400
     view_pre, events = game.next_round()
@@ -5181,6 +5188,10 @@ import ui.team_online  # noqa: F401, E402  (online 2v2: rooms, matchmaking, the 
 # ADMIN_TOTP_SECRET are set (services/admin_auth.py).
 from ui.admin import bp as _admin_bp  # noqa: E402
 app.register_blueprint(_admin_bp)
+
+# Games nobody has been at for 15 minutes end on their own (services/stale_games.py):
+# the restored rooms now, then a background sweep.
+stale_games.start()
 
 # ---------------------------------------------------------------------------
 # Entry point

@@ -19,6 +19,7 @@ os.environ.pop("REDIS_URL", None)
 os.environ.pop("RENDER", None)
 os.environ["CHKOBBA_RATE_LIMITS"] = "0"     # tests/test_rate_limits.py turns them on
 os.environ["CHKOBBA_LOBBY_SWEEPER"] = "0"   # tests sweep by hand (tests/test_lobby.py)
+os.environ["CHKOBBA_STALE_SWEEPER"] = "0"   # likewise (tests/test_stale_games.py)
 
 _TEST_PG = os.environ.get("CHKOBBA_TEST_DATABASE_URL", "").strip()
 os.environ.pop("DATABASE_URL", None)

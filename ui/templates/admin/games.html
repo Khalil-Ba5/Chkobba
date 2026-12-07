@@ -2,6 +2,8 @@
 {% block title %}Games{% endblock %}
 {% block body %}
 <h1>Games</h1>
+<p class="adm-muted" id="stale-count">Stale games ended since start: <strong>{{ stale.startup + stale.running }}</strong>
+  ({{ stale.startup }} at startup, {{ stale.running }} while running) &middot; no person connected for 15 minutes.</p>
 <h2>Live now ({{ live|length }})</h2>
 <table class="adm-table">
   <thead><tr><th>Mode</th><th>Players</th><th>Started</th><th>Score</th><th>Status</th></tr></thead>
