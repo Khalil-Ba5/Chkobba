@@ -97,8 +97,13 @@ body.adm {
     .adm-table thead { display: none; }
     .adm-table, .adm-table tbody, .adm-table tr, .adm-table td { display: block; width: 100%; }
     .adm-table tr { border: 1px solid var(--color-border); border-radius: var(--radius-md); margin-bottom: var(--space-3); background: var(--color-bg-raised); padding: var(--space-1) 0; }
-    .adm-table td { border: 0; padding: var(--space-1) var(--space-3); display: flex; gap: var(--space-3); }
-    .adm-table td::before { content: attr(data-label); flex: 0 0 38%; color: var(--color-text-muted); font-size: var(--text-sm); }
+    /* A card per row: the label in a start gutter, the cell's content (any mix of links, tags, notes) beside it. */
+    .adm-table td { border: 0; position: relative; box-sizing: border-box; padding: var(--space-1) var(--space-3);
+                    padding-inline-start: calc(38% + var(--space-3)); overflow-wrap: anywhere; min-height: 1.6em; }
+    .adm-table td::before { content: attr(data-label); position: absolute; inset-inline-start: var(--space-3);
+                            width: calc(38% - var(--space-3)); color: var(--color-text-muted); font-size: var(--text-sm); }
+    .adm-table td:not([data-label])::before, .adm-table td[data-label=""]::before { content: none; }
+    .adm-table td:not([data-label]), .adm-table td[data-label=""] { padding-inline-start: var(--space-3); }
     .adm-table td:empty { display: none; }
     .adm-dl { grid-template-columns: 1fr; }
     .adm-dl dd { margin-bottom: var(--space-2); }
@@ -116,3 +121,4 @@ body.adm {
 .adm-avatar { border-radius: 50%; object-fit: cover; background: var(--color-surface); }
 .adm-hl { background: rgba(240, 165, 74, .12); border-inline-start: 3px solid var(--color-warning); padding-inline-start: var(--space-2); }
 .adm-tabs { margin-bottom: var(--space-3); }
+.adm-block { display: block; }

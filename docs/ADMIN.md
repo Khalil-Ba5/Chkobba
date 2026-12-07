@@ -49,9 +49,37 @@ The account lives in the environment, so it survives any database reset.
 
 A session carries a role. Today the only account is the owner, who may do
 everything. A "moderator" role is already defined, with fewer permissions:
-view, rename, mute, ban and handle reports, but no account deletion, no game
-ending, no settings, no announcements and no maintenance. The server checks
-the permission on every action (`PERMISSIONS` in `services/admin_auth.py`).
+view, rename, mute, ban, end stuck games and handle reports, but no account
+deletion, no test-account flag, no full game state (hands), no settings, no
+announcements and no maintenance. The server checks the permission on every
+action (`PERMISSIONS` in `services/admin_auth.py`).
+
+## Sections
+
+- **Dashboard:** players online, games by mode, games finished, new and
+  daily active players, open reports, version, uptime, maintenance. Test
+  accounts are left out of every number.
+- **Players:** search by name (part), `#1234` (every match) or internal id;
+  filters. Player page with stats, last 20 games, reports, bans/mutes and
+  name changes. Actions, each with a reason: reset name, mute, ban (with an
+  end date or permanent), lift, test account, delete account (type DELETE).
+- **Games:** live games and finished ones (search by player). A game page
+  with seats, rounds, chat and (owner only) the full state. "End game":
+  cancel (no stats) or a forfeit for a chosen player; the table is told.
+- **Reports:** the queue (open / resolved), each with its evidence and
+  quick actions; closing one needs a note.
+- **Announcements:** banners in en, fr and ar-TN, info or warning, with an
+  optional start and end; pushed live to every open page.
+- **Maintenance:** a warning countdown ("Maintenance in N minutes"), then no
+  new games or rooms while running games finish. Emergency switch: set
+  `MAINTENANCE_MODE=1` in the environment (wins over the setting; remove it
+  to end).
+- **Settings:** extra words for the name filter; `MIN_ONLINE_TO_SHOW` (the
+  home page's players-online pill appears from this many players).
+- **Audit log:** every admin action and sign-in attempt; read only.
+
+Every moderation action needs a short reason (3 to 300 characters), which
+goes into the audit log. Privacy rules: `docs/PRIVACY-NOTES.md`.
 
 ## Old cleanup endpoint
 

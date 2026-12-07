@@ -4847,7 +4847,7 @@ html[lang="ar-TN"] body { line-height: 1.6; }
 .player-profile-report-btn:hover, .player-profile-report-btn:focus-visible { color: var(--color-danger); }
 .player-profile-report-btn:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; border-radius: 6px; }
 .report-box { width: min(100%, 380px); max-height: min(92vh, 640px); }
-.report-box h2 { margin: 0 2rem .75rem 0; }
+.report-box h2 { margin: 0 0 .75rem; margin-inline-end: 2rem; }
 .report-reasons { border: 0; padding: 0; margin: 0 0 .75rem; display: grid; gap: .25rem; }
 .report-reasons legend { font-size: .9rem; color: var(--color-text-muted); margin-bottom: .35rem; padding: 0; }
 .report-reason { display: flex; align-items: center; gap: .6rem; min-height: 44px; padding: 0 .5rem;
@@ -4858,5 +4858,6 @@ html[lang="ar-TN"] body { line-height: 1.6; }
 .report-box textarea { width: 100%; box-sizing: border-box; min-height: 4.5rem; resize: vertical; font: inherit;
     padding: .55rem .7rem; border-radius: var(--radius-sm); border: 1px solid var(--color-border);
     background: var(--color-surface-solid); color: var(--color-text); }
-.report-count { font-size: .75rem; color: var(--color-text-subtle); text-align: end; margin: .25rem 0 .5rem; }
+.report-count { font-size: .75rem; color: var(--color-text-subtle); text-align: right; margin: .25rem 0 .5rem; }
+[dir="rtl"] .report-count { text-align: left; }
 .report-box .player-profile-actions { gap: .5rem; flex-wrap: wrap; }

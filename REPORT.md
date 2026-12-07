@@ -1669,3 +1669,64 @@ All numbers are local (a throw-away server, `tools/perf/prod/local.py`), at 390Ã
   - `prepare()` settling at its cap (`tests/test_prepare_js.py`).
 - `ruff --select E9,F`: clean.
 - Translations: 548 keys in en, fr and ar-TN.
+
+# Admin area (branch `admin`)
+
+## What was built
+One commit per part:
+1. **Sign-in.** One owner account from the env vars `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` (argon2id) and `ADMIN_TOTP_SECRET`; without all three, every `/admin` URL is a 404. Password, then a mandatory 6-digit code. The setup script is `tools/admin_setup.py` (QR code in the terminal); see `docs/ADMIN.md`.
+2. **Audit log**, read-only.
+3. **Dashboard.**
+4. **Players:** search, player page, reset name, mute, ban, lift, test account, delete account.
+5. **Games:** live and finished lists, game page, End game (cancel or forfeit).
+6. **Reports:** player dialog, queue, evidence, quick actions.
+7. **Announcements and maintenance.**
+8. **Settings:** name blocklist, `MIN_ONLINE_TO_SHOW`.
+
+**Every page and action is checked on the server:**
+- a session in its own cookie;
+- CSRF on every POST;
+- a permission per action (role `owner` now; `moderator` already defined);
+- an audit entry with the reason, the old and new values, and the admin's IP.
+
+**Players see** localized messages (en, fr, ar-TN): ban, mute, a game ended by a moderator, announcements, maintenance, and the report dialog. Database changes are migrations 0007â€“0011.
+
+**Checks:**
+- `pytest`: 247 passed. New: `tests/test_admin_*.py`, which cover the 10 scripted tests.
+- Lint: clean.
+- Translations: 596 keys.
+- Screenshots (12) in `screenshots/admin/`. Every admin page was checked at 390 px: none scrolls sideways.
+
+## Decisions
+- **Login result only at the end.** The password step always moves on to the code step, so a wrong password and a wrong code look the same ("Invalid login").
+- **Lockout:** 5 failures in 15 minutes, per IP and per username. It is counted from the audit log, so admin IPs are stored only there.
+- **Codes:** each TOTP code works once. TOTP is implemented in `services/totp.py`, so the app needs no extra package; `qrcode` is only for the setup script.
+- **Sessions** are stored on the server with hashed tokens: 30 minutes idle, 8 hours at most. The cookie has `Path=/admin`, HttpOnly, SameSite=Strict, and Secure in production.
+- **Client IP:** on Render, the last `X-Forwarded-For` entry is the one used.
+- **No admin websocket events.** The admin area uses HTTP only. The full game state is rendered only into owner pages and the owner API. A test checks that no player can receive it, by HTTP or socket.
+- **The audit log cannot be edited:** SQLite triggers refuse UPDATE and DELETE.
+- **What a ban blocks:** online play, rooms, invitations, chat and reactions. Games against bots stay open. A mute blocks only free chat.
+- **Admin-ended games:**
+  - Cancel: no stats.
+  - Forfeit: the chosen player (and their partner in 2v2) loses, marked as left; the other side wins by forfeit. This reuses the existing abandon rules.
+- **Reports:** evidence holds the game's last 20 chat lines, attached only if the reporter was at that table, plus the name the reported player had at that time. The evidence is emptied after 90 days.
+- **Announcement dismissal** is remembered per browser (localStorage).
+- **Maintenance** is stored in `admin_settings`, so it survives restarts; `MAINTENANCE_MODE=1` overrides it.
+
+## Known limits
+- **Ban evasion:** clearing cookies gives a new guest, which avoids an account ban. Accepted for now; no device fingerprinting.
+- **A ban during a game:** the player is not removed from the game. Their moves are refused and their turns time out.
+- **Database:** the app runs on SQLite only. The new tables use DDL that also works on Postgres, but the app has no Postgres driver, and its queries use `?` placeholders.
+- **No "recent server errors" panel:** the app only logs to stdout, which Render keeps.
+- **No leaderboard exists**, so there was nothing to exclude test accounts from. They are left out of every dashboard number.
+- **2v2 games** keep only the last round's points, so their game page shows no per-round table. Free chat exists only in 1v1, so reports from 2v2 have no chat evidence.
+- **Several server workers:** ban, settings and notice caches last up to 5 seconds per process.
+
+## Set up your admin login on Render
+1. On your PC, in the project folder: `venv\Scripts\pip install qrcode` (once).
+2. Run `venv\Scripts\python tools\admin_setup.py`. Choose a username and a password of at least 12 characters.
+3. Scan the QR code with Google Authenticator, Microsoft Authenticator or Aegis. Check that the 6-digit code matches the one the script prints.
+4. In the Render dashboard, open the service, then **Environment**. Add `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` and `ADMIN_TOTP_SECRET` with the three values printed.
+5. Save. Render redeploys; wait until the deploy is live.
+6. Open `https://<your-app>/admin/login`. Enter the username and password, then the code from the app.
+7. Bookmark the page; nothing on the public site links to it. Emergency: set `MAINTENANCE_MODE=1` in the same Environment page.
