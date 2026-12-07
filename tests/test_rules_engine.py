@@ -168,6 +168,23 @@ class ScoringTests(unittest.TestCase):
         self.assertEqual(ended([full_deck(), []]).round_points(), [4, 0])
 
 
+class EveryCardIsTakenTests(unittest.TestCase):
+    def test_every_round_ends_with_all_40_cards_taken(self):
+        """Why a Bermila 2-1 split cannot happen (engine/game_state.py): some card is
+        always taken, and the last capturer gets what is left on the table."""
+        import random as _random
+        from engine.game_state import create_initial_state, create_team_initial_state
+        for seed in range(300):
+            st = create_team_initial_state(seed=seed, opener=seed % 4) if seed % 2 else create_initial_state(seed=seed)
+            rng = _random.Random(seed)
+            while not st.is_round_over:
+                st.apply_move(rng.choice(st.legal_moves()))
+            taken = [c for p in st.players for c in p.captured_cards]
+            self.assertEqual(len(taken), 40, f"seed {seed}")
+            self.assertEqual(st.table_cards, [])
+            self.assertEqual(sum(1 for c in taken if c.rank == Rank.SEVEN), 4)
+
+
 class TeamScoringTests(unittest.TestCase):
     def test_partners_pool_their_cards(self):
         # Seats 0 and 2 are a team, 1 and 3 the other.
