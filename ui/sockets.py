@@ -277,6 +277,8 @@ def on_connect(_auth=None):                # Flask-SocketIO passes the auth data
         _guest_to_sid[guest_id] = request.sid
         join_room(f"guest:{guest_id}")
         presence.connected(guest_id)
+        from services import sessions
+        sessions.connected(guest_id)
         from services import activity
         activity.seen(guest_id)
     logger.info("[socket] connect  sid=%.8s  guest=%s", request.sid, guest_id)
@@ -298,6 +300,8 @@ def on_disconnect(_reason=None):          # Flask-SocketIO 5.5 passes the reason
         _guest_to_sid.pop(guest_id, None)
     if guest_id and guest_id not in ("unknown", "bot"):
         presence.disconnected(guest_id)
+        from services import sessions
+        sessions.disconnected(guest_id)
     room_id = _sid_to_room.pop(sid, None)
     seat    = _sid_to_seat.pop(sid, 0)
 

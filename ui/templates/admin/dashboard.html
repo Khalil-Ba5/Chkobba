@@ -37,4 +37,67 @@
     <p class="adm-muted">Test accounts are left out of every number on this page.</p>
   </section>
 </div>
+
+<h2 id="metrics">Players, last 30 days</h2>
+<div class="adm-stats">
+  <div class="adm-stat"><b>{{ pm.peak_dau }}</b><span>most players in one day</span></div>
+  <div class="adm-stat"><b>{{ pm.days|sum(attribute='new') }}</b><span>new players</span></div>
+  <div class="adm-stat"><b>{{ pm.games_per_player if pm.games_per_player is not none else '–' }}</b><span>games per player per day</span></div>
+  <div class="adm-stat"><b>{{ (pm.avg_session_min ~ ' min') if pm.avg_session_min is not none else '–' }}</b><span>average session</span></div>
+  <div class="adm-stat"><b>{{ pm.total_games }}</b><span>games finished</span></div>
+</div>
+<section class="adm-panel">
+  <h2>Daily active players</h2>
+  {% set c = pm.chart %}
+  <svg class="adm-chart" viewBox="0 0 {{ c.w }} {{ c.h }}" role="img" aria-labelledby="dau-chart-desc">
+    <desc id="dau-chart-desc">Players active each day (UTC), last 30 days. Peak: {{ c.peak }}. The table below has every value.</desc>
+    <line class="adm-chart-axis" x1="{{ c.left }}" x2="{{ c.w }}" y1="{{ c.base }}" y2="{{ c.base }}"/>
+    <text class="adm-chart-lbl" x="{{ c.left - 6 }}" y="{{ c.top + 4 }}" text-anchor="end">{{ c.peak }}</text>
+    <text class="adm-chart-lbl" x="{{ c.left - 6 }}" y="{{ c.base }}" text-anchor="end">0</text>
+    {% for b in c.bars %}
+    <g class="adm-chart-bar"><title>{{ b.day }}: {{ b.n }} player{{ '' if b.n == 1 else 's' }}</title>
+      <rect class="adm-chart-hit" x="{{ b.x - 1 }}" y="{{ c.top }}" width="{{ b.w + 2 }}" height="{{ c.base - c.top }}"/>
+      {% if b.h %}<rect class="adm-chart-fill" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ [2, b.w / 2]|min }}"/>{% endif %}
+      {% if b.peak %}<text class="adm-chart-val" x="{{ b.x + b.w / 2 }}" y="{{ b.y - 4 }}" text-anchor="middle">{{ b.n }}</text>{% endif %}
+      {% if b.tick %}<text class="adm-chart-lbl" x="{{ b.x + b.w / 2 }}" y="{{ c.h - 6 }}" text-anchor="middle">{{ b.day[5:] }}</text>{% endif %}
+    </g>{% endfor %}
+  </svg>
+</section>
+<div class="adm-grid2">
+  <section class="adm-panel">
+    <h2>Return rate by signup day</h2>
+    <p class="adm-muted">Day 1: came back the next day. Day 7: came back 7 or more days later. “–”: that day has not come yet.</p>
+    {% if pm.retention %}
+    <table class="adm-table">
+      <thead><tr><th>Signed up (UTC)</th><th>New players</th><th>Day 1</th><th>Day 7</th></tr></thead>
+      <tbody>{% for r in pm.retention|reverse %}
+      <tr><td data-label="Signed up">{{ r.day }}</td><td data-label="New">{{ r.new }}</td>
+        <td data-label="Day 1">{% if r.d1 is none %}–{% else %}{{ r.d1_pct }}% <span class="adm-muted">({{ r.d1 }})</span>{% endif %}</td>
+        <td data-label="Day 7">{% if r.d7 is none %}–{% else %}{{ r.d7_pct }}% <span class="adm-muted">({{ r.d7 }})</span>{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    {% else %}<p class="adm-muted">No new players in the last 30 days.</p>{% endif %}
+  </section>
+  <section class="adm-panel">
+    <h2>Games by mode</h2>
+    <table class="adm-table">
+      <thead><tr><th>Mode</th><th>Games</th><th>Share</th></tr></thead>
+      <tbody>{% for name, n, pct in pm.by_mode %}<tr><td data-label="Mode">{{ name }}</td><td data-label="Games">{{ n }}</td><td data-label="Share">{{ pct }}%</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+</div>
+<section class="adm-panel">
+  <h2>Day by day</h2>
+  <div class="adm-scroll">
+  <table class="adm-table">
+    <thead><tr><th>Day (UTC)</th><th>Active players</th><th>New players</th><th>Games</th><th>Games per player</th><th>Average session</th></tr></thead>
+    <tbody>{% for r in pm.days|reverse %}
+    <tr><td data-label="Day">{{ r.day }}</td><td data-label="Active">{{ r.dau }}</td><td data-label="New">{{ r.new }}</td><td data-label="Games">{{ r.games }}</td>
+      <td data-label="Per player">{{ r.games_per_player if r.games_per_player is not none else '–' }}</td>
+      <td data-label="Session">{{ (r.avg_session_min ~ ' min') if r.avg_session_min is not none else '–' }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  </div>
+  <p class="adm-muted">Sessions: from opening the game to leaving it (a return within 5 minutes continues the same session), counted since this version.</p>
+</section>
 {% endblock %}

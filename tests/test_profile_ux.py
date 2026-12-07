@@ -101,7 +101,7 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(cur.execute("SELECT uncounted FROM player_matches WHERE match_key = 'on'").fetchone()[0], 0)
 
     def test_registered(self):
-        self.assertEqual(migrations.MIGRATIONS[-1][0], "0015_early_abandon")
+        self.assertIn("0015_early_abandon", [m for m, _ in migrations.MIGRATIONS])
 
 
 class ProfilePageTests(WebTestCase):
