@@ -61,7 +61,7 @@ BOT_DIFFICULTIES = ("easy", "medium", "hard")
 
 # 1v1 turn clock: seconds a player has to act before the server acts for them
 # (0 turns the clock off).  The grace covers deal and capture animations.
-TURN_SECONDS = int(os.environ.get("TURN_SECONDS", "15"))
+TURN_SECONDS = int(os.environ.get("TURN_SECONDS", "12"))
 TURN_GRACE_SECONDS = 2
 # The clock waits while both pages show a Chkobba or 7aya celebration: the
 # next turn's deadline starts this much later (the page holds the bar full).
@@ -722,7 +722,7 @@ def _inject_player_summary():
     def sound_pref():
         """The player's sound settings saved on the server (partials/sound_urls.html)."""
         if not session.get("guest_id"):
-            return {"muted": None, "volume": None}
+            return {"muted": None, "volume": None, "vibrate": True, "ticks": True}
         if "sound_pref" not in g:
             from services.stats import sound_pref as _sp
             g.sound_pref = _sp(session["guest_id"])

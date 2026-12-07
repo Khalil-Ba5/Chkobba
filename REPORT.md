@@ -1972,3 +1972,58 @@ A live game where no person has been connected for 15 minutes now ends on its ow
   The count resets at each restart.
 
 **Tests:** `tests/test_stale_games.py` (10). SQLite 423 passed, 1 skipped. Postgres 424 passed.
+# Turn clarity (branch `turn-clarity`)
+
+## What changed
+- **One turn system on every table.** It lives in `js/turn-ui.js` and `css/turn.css` and is used by
+  1v1, bot games, 2v2 against bots and online/friends 2v2.
+  - My turn: my hand lifts 10 px, at full light, with a glow under it.
+  - Otherwise my hand sinks 6 px and dims to 74 %. It cannot be tapped, so no error appears.
+  - The active seat gets a gold frame (blue for a 2v2 partner), with "…" by the name. The other seats dim.
+- **The clock is a ring around the active avatar**, with the seconds shown beside it. It is green,
+  turns orange at 5 s, and turns red and pulses for the last 3 s.
+- **When my turn starts:** "Your turn!" shows above my hand for 1 s, with a soft sound and a short
+  vibration. This waits until the previous move's animations have finished.
+- **My last 3 s:** a tick each second and a red glow along my edge of the table.
+- **Settings (profile):** "Vibrate on my turn" and "Countdown ticks", both on by default and saved
+  per player.
+- **Removed:** the turn pill above the table, the "Your turn" badge and the "X is thinking…" line.
+  The score chips say You / Them (2v2: Us / Them) and the target. The hello hint goes away after
+  the first move.
+- **Phones: the bottom bar is one opaque row.**
+  - With a person: This match · Rules · reactions · chat.
+  - Against bots, including a 2v2 with only bots: This match · Rules.
+  - Each button opens a bottom sheet above the bar, one at a time, with a close button.
+  - Below 460 px the reactions fold into one button with a small picker.
+  - Incoming talk shows a 4 s bubble by the sender and an unread dot.
+  - Empty capture piles are a faint dashed outline.
+
+## Decisions
+- **The 1v1 turn is now 12 s** (it was 15), the same as 2v2. The server's animation allowance is
+  still added to the deadline, but the ring and the number never show more than 12.
+- **Bot games have no clock,** as before. They get the hand state, the spotlight, "…" and the cue,
+  but no ring.
+- **The sounds are made in the browser,** so there are no new files. They follow the existing sound
+  setting and volume. Ticks also need "Countdown ticks" to be on.
+- **The hand animation uses the CSS `translate` property** (transform only), so it adds to the card
+  fan. Reduced motion: no lift, sink or pulse; only opacity changes.
+- **Friends 1v1 tables now have a text box in the chat sheet.** Free text already worked during a
+  game on the server; only the waiting screen had a box.
+- **The chat sheet moves up above the iPhone keyboard** (`visualViewport`).
+- **A 2v2 where a person leaves mid-game** keeps its chat buttons until the page reloads.
+- Screenshots: `screenshots/turn/` (20). The keyboard in the "chat-keyboard" shots is simulated:
+  headless Chrome has none.
+
+Tests: `tests/test_turn_clarity.py` (13). SQLite 426 passed, 1 skipped; Postgres 427 passed.
+
+## Please check on your phone (iPhone Safari, and an Android phone if you can)
+1. Open the chat at a friends table, then tap the text box. The input must stay above the keyboard
+   and the latest message must stay in view.
+2. The bottom bar sits above the home indicator (iPhone) and the browser toolbars. Nothing peeks
+   out behind or under it.
+3. Android: a short vibration when your turn starts, and none once "Vibrate on my turn" is off.
+   iPhone: no vibration and no error.
+4. With sound on, "Your turn!" plays a soft chime after the opponent's card has landed, and the last
+   3 seconds tick. Check that the volume feels right.
+5. My hand lifts and dims smoothly, and tapping a card on their turn does nothing. Also try the
+   phone's "Reduce motion" setting.

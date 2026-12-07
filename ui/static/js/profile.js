@@ -52,6 +52,14 @@
     body.key = 'score_help';                  // a player_prefs key, not a translation key
     post('/api/prefs', body);
   });
+  // Turn cues (js/turn-ui.js): the input names its player_prefs entry.
+  document.querySelectorAll('.set-switch[data-pref]').forEach(function (sw) {
+    sw.addEventListener('change', function () {
+      var body = { value: sw.checked ? 'on' : 'off' };
+      body.key = sw.getAttribute('data-pref');
+      post('/api/prefs', body);
+    });
+  });
 
   // ── Delete my account: a dialog, then the word DELETE typed ──
   var dlg = $('delete-dialog'), word = $('delete-word'), go = $('delete-go'), err = $('delete-error');

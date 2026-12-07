@@ -266,7 +266,9 @@
     "placeholder": "Écris quelque chose…",
     "send": "Envoyer",
     "opp_muted": "Adversaire coupé : touche pour réactiver",
-    "mute_opp": "Couper l’adversaire"
+    "mute_opp": "Couper l’adversaire",
+    "open": "Discussion",
+    "reactions": "Réactions"
   },
   "guide": {
     "how_to_play": "Comment jouer",
@@ -847,7 +849,11 @@
     "title": "Réglages",
     "language": "Langue",
     "score_help": "Panneau « Comment marquer »",
-    "score_help_note": "À côté de la table, dans les parties contre les bots"
+    "score_help_note": "À côté de la table, dans les parties contre les bots",
+    "turn_vibrate": "Vibrer à mon tour",
+    "turn_vibrate_note": "Sur les téléphones qui le permettent",
+    "turn_ticks": "Tic-tac du compte à rebours",
+    "turn_ticks_note": "Un petit tic pendant mes 3 dernières secondes"
   },
   "feedback": {
     "open": "Avis / Signaler un bug",
@@ -866,5 +872,8 @@
     "send": "Envoyer",
     "sending": "Envoi…",
     "thanks": "Merci ! On lit chaque message."
+  },
+  "turn": {
+    "cue": "À toi !"
   }
 }

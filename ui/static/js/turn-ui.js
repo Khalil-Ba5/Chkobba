@@ -1,0 +1,223 @@
+/* Whose turn it is, on every table (1v1, bots, 2v2, friends): four signals together.
+
+   ChkTurn.set({ who, spot, seats, thinking })
+     who      'me' | 'opp' | 'partner' | null (nobody: dealing, round over…)
+     spot     the active seat's identity element (avatar + name)
+     seats    every seat identity element (the others are dimmed)
+     thinking false to hide the "…" next to the active player
+     dotsIn   where the "…" goes (default: spot)
+     dotsAfter or right after this element (a name that may be cut short)
+     - body.turn-me / body.turn-wait: my hand lifts and lights up, or sinks,
+       dims and cannot be tapped (css/turn.css);
+     - the active seat gets a gold frame (blue: my partner's turn), "…" for others;
+     - my turn starting: "Your turn!" above my hand for 1 s, a soft sound and a
+       short vibration, once the previous move's animations have finished.
+
+   ChkTurn.clock({ host, mine, deadline, total, key } | null)
+     A ring around the active player's avatar (*host*) that empties with the
+     time left, with the seconds in it: green, orange from 5 s, red and pulsing
+     for the last 3 s. *deadline* is in server time (js/server-clock.js). The
+     number never shows more than *total* (the server's animation allowance
+     stays invisible). My last 3 s: a tick each second and a red glow along my
+     edge of the table.
+
+   Settings (profile, saved on the server): window.CHK_SOUND_PREF.vibrate / .ticks.
+   Sounds follow the sound setting (ChkAudio). Reduced motion: css/turn.css. */
+(function (root) {
+  'use strict';
+  var doc = root.document;
+  var cur = { who: null, gen: 0 };
+  var clk = { key: null, timer: null, ring: null, num: null, lastSecs: null };
+
+  function t(k) { return (root.ChkI18n && root.ChkI18n.t) ? root.ChkI18n.t(k) : k; }
+  function pref(name) {
+    var p = root.CHK_SOUND_PREF || {};
+    return p[name] !== false;                            // default on
+  }
+  function soundOn() {
+    var A = root.ChkAudio;
+    if (!A) return false;
+    try { return !A.isMuted() && A.settings().volume > 0; } catch (e) { return false; }
+  }
+  function volume() { try { return root.ChkAudio.settings().volume; } catch (e) { return 0.8; } }
+
+  /* ── Soft sounds, made here (no files) ─────────────────────────────── */
+  var ctx = null;
+  function audio() {
+    if (ctx) return ctx;
+    var AC = root.AudioContext || root.webkitAudioContext;
+    if (!AC) return null;
+    try { ctx = new AC(); } catch (e) { ctx = null; }
+    return ctx;
+  }
+  // Browsers start sound only after a tap: open the context on the first one.
+  doc.addEventListener('pointerdown', function unlock() {
+    var c = audio();
+    if (c && c.state === 'suspended') c.resume();
+    doc.removeEventListener('pointerdown', unlock, true);
+  }, true);
+  function tone(freq, start, dur, gain) {
+    var c = audio();
+    if (!c || c.state !== 'running') return;
+    var o = c.createOscillator(), g = c.createGain(), at = c.currentTime + start;
+    o.type = 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * volume()), at + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(at); o.stop(at + dur + 0.02);
+  }
+  function chime() { if (soundOn()) { tone(660, 0, 0.22, 0.10); tone(880, 0.11, 0.30, 0.09); } }
+  function tick() { if (soundOn() && pref('ticks')) tone(1200, 0, 0.06, 0.06); }
+  function buzz() {
+    if (!pref('vibrate')) return;
+    try { if (typeof root.navigator.vibrate === 'function') root.navigator.vibrate(40); } catch (e) { /* not supported */ }
+  }
+
+  /* ── Wait for the previous move's animations ───────────────────────── */
+  function ours(a) {
+    var el = a.effect && a.effect.target;
+    return !!(el && el.closest && el.closest('.turn-ring, .turn-num, .turn-dots, .turn-cue, .turn-edge, #hand-cards'));
+  }
+  function running() {
+    if (!doc.getAnimations) return [];
+    return doc.getAnimations().filter(function (a) {
+      if (a.playState !== 'running' || ours(a)) return false;
+      try { return isFinite(a.effect.getComputedTiming().endTime); } catch (e) { return false; }
+    });
+  }
+  function settled(tries) {
+    var list = running();
+    if (!list.length || tries <= 0) return new Promise(function (r) { setTimeout(r, 40); });
+    var all = Promise.all(list.map(function (a) { return a.finished.catch(function () {}); }));
+    var cap = new Promise(function (r) { setTimeout(r, 2500); });
+    return Promise.race([all, cap]).then(function () { return settled(tries - 1); });
+  }
+
+  /* ── "Your turn!" ──────────────────────────────────────────────────── */
+  function cueBox() {
+    var zone = doc.querySelector('.player-zone');
+    if (!zone) return null;
+    var box = zone.querySelector('.turn-cue');
+    if (!box) {
+      box = doc.createElement('div');
+      box.className = 'turn-cue';
+      box.setAttribute('aria-hidden', 'true');              // the page's live region says it
+      zone.appendChild(box);
+    }
+    return box;
+  }
+  function cue(gen) {
+    settled(4).then(function () {
+      if (gen !== cur.gen || cur.who !== 'me') return;
+      var box = cueBox();
+      if (box) {
+        box.textContent = t('turn.cue');
+        box.classList.remove('show');
+        void box.offsetWidth;                               // restart the fade
+        box.classList.add('show');
+        setTimeout(function () { box.classList.remove('show'); }, 1100);
+      }
+      chime();
+      buzz();
+    });
+  }
+
+  /* ── The active seat ───────────────────────────────────────────────── */
+  function dots(el, after) {
+    var d = doc.createElement('span');
+    d.className = 'turn-dots';
+    d.setAttribute('aria-hidden', 'true');
+    d.innerHTML = '<i></i><i></i><i></i>';
+    if (after) after.insertAdjacentElement('afterend', d); else el.appendChild(d);
+  }
+  function set(o) {
+    o = o || {};
+    var who = o.who || null, body = doc.body;
+    body.classList.toggle('turn-me', who === 'me');
+    body.classList.toggle('turn-wait', who === 'opp' || who === 'partner');
+    (o.seats || []).forEach(function (s) {
+      if (!s) return;
+      s.classList.remove('turn-spot', 'turn-ally', 'turn-dim');
+      if (who && s !== o.spot) s.classList.add('turn-dim');
+    });
+    doc.querySelectorAll('.turn-dots').forEach(function (d) { d.remove(); });
+    if (o.spot && who) {
+      o.spot.classList.remove('turn-dim');
+      o.spot.classList.add('turn-spot');
+      o.spot.classList.toggle('turn-ally', who === 'partner');
+      if (who !== 'me' && o.thinking !== false) dots(o.dotsIn || o.spot, o.dotsAfter);
+    }
+    if (who !== 'me') body.classList.remove('turn-final');
+    if (who === 'me' && cur.who !== 'me') { cur.who = who; cue(++cur.gen); return; }
+    if (who !== cur.who) cur.gen++;
+    cur.who = who;
+  }
+
+  /* ── The turn clock ────────────────────────────────────────────────── */
+  function nowMs() { return root.ChkClock ? root.ChkClock.now() : Date.now(); }
+  function stopClock() {
+    clearTimeout(clk.timer);
+    clk.timer = null;
+    if (clk.ring) clk.ring.remove();
+    if (clk.num) clk.num.remove();
+    clk.ring = clk.num = null;
+    clk.key = null;
+    clk.lastSecs = null;
+    doc.body.classList.remove('turn-final');
+    doc.querySelectorAll('.turn-ring-host').forEach(function (h) { h.classList.remove('turn-ring-host'); });
+  }
+  function edge() {
+    var zone = doc.querySelector('.player-zone');
+    if (zone && !zone.querySelector('.turn-edge')) {
+      var e = doc.createElement('div');
+      e.className = 'turn-edge';
+      e.setAttribute('aria-hidden', 'true');
+      zone.appendChild(e);
+    }
+  }
+  function clock(o) {
+    if (!o || !o.host || !o.deadline) { stopClock(); return; }
+    var total = o.total > 0 ? o.total : 12;
+    if (o.key && o.key === clk.key && clk.ring && clk.ring.parentNode === o.host) return;   // same turn
+    stopClock();
+    clk.key = o.key || String(o.deadline);
+    var ring = doc.createElement('span');
+    ring.className = 'turn-ring';
+    ring.setAttribute('aria-hidden', 'true');
+    var num = doc.createElement('b');
+    num.className = 'turn-num';
+    num.setAttribute('aria-hidden', 'true');
+    o.host.classList.add('turn-ring-host');
+    o.host.appendChild(ring);
+    o.host.appendChild(num);           // beside the ring: its mask would cut the badge
+    clk.ring = ring; clk.num = num;
+    if (o.mine) edge();
+    function draw() {
+      var left = Math.max(0, (o.deadline - nowMs()) / 1000);
+      var secs = Math.ceil(Math.min(left, total));
+      ring.style.setProperty('--tt', Math.min(1, left / total).toFixed(3));
+      num.textContent = String(secs);
+      [ring, num].forEach(function (e) {
+        e.classList.toggle('tr-warn', left <= 5 && left > 3);
+        e.classList.toggle('tr-final', left <= 3);
+      });
+      var final = !!o.mine && left <= 3 && left > 0;
+      doc.body.classList.toggle('turn-final', final);
+      if (final && secs !== clk.lastSecs && secs > 0) tick();
+      clk.lastSecs = secs;
+      if (left <= 0) { doc.body.classList.remove('turn-final'); return; }
+      var toNext = (left * 1000) % 1000 || 1000;
+      clk.timer = setTimeout(draw, Math.min(250, toNext + 5));
+    }
+    draw();
+  }
+
+  root.ChkTurn = {
+    set: set, clock: clock,
+    who: function () { return cur.who; },
+    // For tests and the screenshots.
+    _chime: chime, _tick: tick, _buzz: buzz
+  };
+})(window);

@@ -1,0 +1,161 @@
+/* The bottom bar on phones and narrow windows (partials/side_panels.html,
+   js/side-panels.js): exactly one row, nothing behind or under it.
+     with a person: This match · Rules · reactions · chat
+     against bots:  This match · Rules
+   Each button opens a bottom sheet just above the bar; one at a time.
+   Loaded after style.css and ux.css: these rules win over the old drawers. */
+
+:root { --qc-bar-h: 56px; }
+
+/* Things that only exist on the bar */
+.qc-emoji-more, .qc-unread, .qc-rules-btn { display: none; }
+.qc.wide .qc-rules, .qc.wide .qc-emoji-more, .qc.wide .qc-chat-head .qc-drawer-close { display: none; }
+
+/* ── The bar ────────────────────────────────────────────────────────── */
+.qc.dock .qc-talk {
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 120;
+    transform: none; width: auto; max-width: none;
+    display: flex; flex-direction: column; gap: .5rem;
+    padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    border: 0; border-top: 1px solid rgba(var(--gold-rgb), .35); border-radius: 0;
+    background: #17110b;                                   /* opaque: nothing shows through */
+    box-shadow: 0 -6px 18px rgba(0,0,0,.45);
+}
+.qc.dock .qc-talk > * { display: none; }                  /* closed: the row and nothing else */
+.qc.dock .qc-talk > .qc-bar-row {
+    display: flex; order: 9; align-items: center; gap: 6px; height: 44px; min-width: 0;
+}
+.qc.dock .qc-bar-row > * { flex: none; }
+.qc.dock .qc-match-btn { display: inline-flex; align-items: center; justify-content: center; height: 44px; min-height: 0; padding: 0 .75rem; }
+.qc.dock .qc-emojis { flex: 1 1 auto; min-width: 0; display: flex; gap: 4px; justify-content: flex-end; }
+.qc.dock .qc-emojis .qc-emoji { flex: 0 1 44px; min-width: 34px; height: 44px; }
+.qc.dock .qc-toggle { position: relative; width: 48px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; margin-inline-start: auto; }
+.qc.dock:not(.no-chat) .qc-emojis + .qc-emoji-more + .qc-toggle { margin-inline-start: 0; }
+.qc.dock .qc-latest { display: none; }
+
+/* Against bots: two buttons, This match and Rules. */
+.qc.dock.no-chat .qc-bar-row { justify-content: space-between; }
+.qc.dock.no-chat .qc-bar-row .qc-latest { display: none; }
+.qc.dock.no-chat .qc-toggle { width: auto; padding: 0 .9rem; margin-inline-start: auto; color: var(--color-gold-light); }
+
+/* The hello hint: a small line above the bar, before the first move only */
+.qc.dock .qc-talk > .qc-latest.qc-hello {
+    display: block; position: absolute; left: 0; right: 0; bottom: 100%; margin: 0; padding: 0 8px 4px;
+    font-size: .78rem; text-align: center; color: var(--color-text); text-shadow: 0 1px 2px #000; pointer-events: none;
+}
+.qc.dock.qc-moved .qc-talk > .qc-latest.qc-hello,
+.qc.dock.open .qc-talk > .qc-latest.qc-hello,
+.qc.dock.open-match .qc-talk > .qc-latest.qc-hello,
+.qc.dock.open-rules .qc-talk > .qc-latest.qc-hello { display: none; }
+
+/* Short bars: the reactions fold behind one button that opens a small picker */
+@media (max-width: 460px) {
+    .qc.dock .qc-emojis { display: none; }
+    .qc.dock .qc-emoji-more {
+        display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 44px; margin-inline-start: auto;
+        border-radius: var(--radius-md); border: 1px solid rgba(var(--gold-rgb), .45); background: rgba(255,255,255,.07);
+        font-size: 1.3rem; cursor: pointer;
+    }
+    .qc.dock.picker .qc-emojis {
+        display: grid; grid-template-columns: repeat(3, 48px); gap: 6px; position: absolute;
+        bottom: calc(100% + 8px); inset-inline-end: 8px; padding: 8px; z-index: 2;
+        border-radius: var(--radius-lg); background: var(--color-bg-raised); border: 1px solid rgba(var(--gold-rgb), .45);
+        box-shadow: 0 12px 30px rgba(0,0,0,.6);
+    }
+    .qc.dock.picker .qc-emojis .qc-emoji { width: 48px; height: 48px; }
+    .qc.dock .qc-emoji-more + .qc-toggle { margin-inline-start: 0; }
+}
+
+/* Unread: a dot on the chat button */
+.qc.dock.has-unread .qc-unread {
+    display: block; position: absolute; top: 5px; inset-inline-end: 6px; width: 10px; height: 10px;
+    border-radius: 50%; background: #ff5a4f; box-shadow: 0 0 0 2px #17110b;
+}
+
+/* ── Sheets above the bar ───────────────────────────────────────────── */
+@keyframes qcSheetUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Chat (or the guide against bots): the bar grows upwards; the row stays at the bottom. */
+.qc.dock.open .qc-talk {
+    max-height: min(72dvh, calc(100dvh - var(--kb, 0px) - 70px));
+    border-radius: 16px 16px 0 0; padding-top: .8rem;
+    box-shadow: 0 -14px 40px rgba(0,0,0,.65);
+}
+.qc.dock.open .qc-talk > .qc-chat-head { display: flex; order: 1; }
+.qc.dock.open .qc-talk > .qc-chat-head .qc-title { display: block; }
+.qc.dock.open .qc-talk > .qc-chat-head .qc-drawer-close { display: inline-flex; align-items: center; justify-content: center; }
+.qc.dock.open .qc-talk > .qc-log {
+    display: flex; flex-direction: column; gap: .35rem; order: 2; flex: 1 1 auto; min-height: 72px; max-height: 34dvh; overflow-y: auto;
+}
+.qc.dock.open .qc-talk > .qc-log li { background: rgba(255,255,255,.07); border-radius: var(--radius-md); padding: .35rem .55rem; }
+.qc.dock.open .qc-talk > .qc-log li.big { font-size: 1.2rem; }
+.qc.dock.open .qc-talk > .qc-more {
+    display: flex; flex-direction: column; gap: .45rem; order: 3; min-height: 0; overflow-y: auto;
+    position: static; inset: auto; width: auto; padding: 0; border: 0; border-radius: 0;
+    background: none; box-shadow: none; animation: none;
+}
+.qc.dock.open .qc-talk > .qc-chat-head,
+.qc.dock.open .qc-talk > .qc-log,
+.qc.dock.open .qc-talk > .qc-more { animation: qcSheetUp .22s ease-out; }
+.qc.dock.no-chat.open .qc-talk > .qc-more { flex: 1 1 auto; }
+.qc-input-row { display: flex; gap: .4rem; }
+.qc-input-row .chat-input { flex: 1; min-width: 0; font-size: 16px; }   /* 16 px: iOS does not zoom in */
+
+/* The keyboard is up (iPhone): the bar and its open sheet sit on top of it. */
+html.kb-up .qc.dock .qc-talk { bottom: var(--kb, 0px); padding-bottom: 6px; }
+
+/* "This match" and the rules: their own sheet, just above the bar */
+.qc.dock .qc-sheet { display: none; }
+.qc.dock.open-match .qc-match,
+.qc.dock.open-rules .qc-rules {
+    display: flex; flex-direction: column; gap: .7rem;
+    position: fixed; left: 0; right: 0; top: auto; inset-inline-start: 0; width: auto;
+    bottom: calc(var(--qc-bar-h) + env(safe-area-inset-bottom));
+    max-height: min(70dvh, calc(100dvh - var(--qc-bar-h) - 70px)); overflow-y: auto;
+    padding: 1rem max(1rem, env(safe-area-inset-right)) 1rem max(1rem, env(safe-area-inset-left));
+    border: 1px solid rgba(var(--gold-rgb), .35); border-bottom: 0; border-radius: 16px 16px 0 0;
+    background: var(--color-bg-raised); z-index: 119;
+    box-shadow: 0 -14px 40px rgba(0,0,0,.65);
+    animation: qcSheetUp .22s ease-out;
+}
+.qc.dock .qc-sheet .qc-title { display: block; }
+.qc.dock .qc-sheet .qc-drawer-close { display: inline-flex; align-items: center; justify-content: center; }
+.qc.dock.open-rules .qc-rules > * { flex-shrink: 0; }
+
+/* The page ends above the bar: nothing renders under it. */
+body.session-game:has(#side-panels.dock) { padding-bottom: calc(var(--qc-bar-h) + env(safe-area-inset-bottom)); }
+body.session-game:has(#side-panels.dock) .site-footer { display: none; }
+
+/* ── A message or reaction from someone else: a bubble by their avatar ── */
+.zone-identity, .team-seat, .t2-head { position: relative; }
+.qc-bubble {
+    position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); z-index: 60;
+    max-width: min(60vw, 240px); width: max-content; padding: .35rem .65rem; border-radius: 14px;
+    background: #fff8e6; color: #1b140c; font-size: .85rem; font-weight: 600; line-height: 1.3;
+    box-shadow: 0 6px 18px rgba(0,0,0,.45); pointer-events: none;
+    animation: qcBubbleIn .18s ease-out; transition: opacity .3s ease;
+}
+.qc-bubble.big { font-size: 1.6rem; padding: .15rem .45rem; }
+.qc-bubble::before {
+    content: ''; position: absolute; bottom: 100%; left: 50%; margin-left: -6px;
+    border: 6px solid transparent; border-bottom-color: #fff8e6;
+}
+.qc-bubble.out { opacity: 0; }
+@keyframes qcBubbleIn { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translateX(-50%); } }
+.team-side-right .qc-bubble { left: auto; right: 0; transform: none; animation: none; }
+.team-side-right .qc-bubble::before { left: auto; right: 14px; }
+.team-side-left .qc-bubble { left: 0; transform: none; animation: none; }
+.team-side-left .qc-bubble::before { left: 14px; }
+
+/* ── Empty capture piles: a faint outline only, until the first capture ── */
+.cap-pile:not(:has(.pile-card)) {
+    background: none !important; border-color: transparent !important; box-shadow: none !important;
+}
+.cap-pile:not(.team-cap):not(:has(.pile-card))::before { display: none !important; }
+.cap-pile:not(:has(.pile-card))::after {
+    display: block; border: 1.5px dashed rgba(255,255,255,.16); background: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .qc.dock .qc-talk > *, .qc.dock .qc-sheet, .qc-bubble { animation: none !important; }
+}

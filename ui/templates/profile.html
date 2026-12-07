@@ -125,6 +125,15 @@
             <label class="set-label" for="set-score-help">{{ _('settings.score_help') }}<small class="dim">{{ _('settings.score_help_note') }}</small></label>
             <input type="checkbox" class="set-switch" id="set-score-help" role="switch"{% if score_help_open() %} checked{% endif %}>
         </div>
+        {% set tp = sound_pref() %}
+        <div class="set-row">
+            <label class="set-label" for="set-turn-vibrate">{{ _('settings.turn_vibrate') }}<small class="dim">{{ _('settings.turn_vibrate_note') }}</small></label>
+            <input type="checkbox" class="set-switch" id="set-turn-vibrate" role="switch" data-pref="turn_vibrate"{% if tp.vibrate %} checked{% endif %}>
+        </div>
+        <div class="set-row">
+            <label class="set-label" for="set-turn-ticks">{{ _('settings.turn_ticks') }}<small class="dim">{{ _('settings.turn_ticks_note') }}</small></label>
+            <input type="checkbox" class="set-switch" id="set-turn-ticks" role="switch" data-pref="turn_ticks"{% if tp.ticks %} checked{% endif %}>
+        </div>
     </section>
 
     <section class="panel profile-account" id="account" aria-labelledby="account-title">

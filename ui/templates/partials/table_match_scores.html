@@ -1,4 +1,5 @@
-{# Match scores above the table (not in the top HUD). #}
+{# Match scores above the table (not in the top HUD): "You", the target, "Them".
+   No names here: the opponent's name is under their avatar. #}
 <div class="table-match-scores" id="table-match-scores" aria-label="{{ _('score.match_score') }}">
     <div class="table-score table-score-you">
         <span class="table-score-lbl">{{ _('common.you') }}</span>
@@ -9,9 +10,7 @@
         <span class="table-score-val table-score-val-gold" id="table-score-target">{{ (target_score if target_score is defined else none) or (blob.target_score_mp if blob is defined and blob else none) or 11 }}</span>
     </div>
     <div class="table-score table-score-opp">
-        <span class="table-score-lbl">
-            <span class="table-opp-name hs-name-text" id="table-opp-name">{{ bot_name or _('common.opponent') }}</span>
-        </span>
+        <span class="table-score-lbl">{{ _('common.them') }}</span>
         <span class="table-score-val" id="table-score-opp">{{ match_scores[1] if match_scores is defined else 0 }}</span>
     </div>
 </div>
