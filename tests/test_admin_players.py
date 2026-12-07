@@ -113,9 +113,13 @@ class BanTests(PlayersTestCase):
         sock.emit("game_join", {"room_id": room_id})
         sock.get_received()
         self.ban(b)
-        card = web.card_to_data(manager.state.players[1].hand[0])
-        before = self.load(room_id)._build_game_data()["state"]
-        sock.emit("play_card", {"room_id": room_id, "card": card})
+        m = self.load(room_id)
+        self.assertEqual(m.state.current_player, 1)                       # the banned player's turn
+        move = m.state.legal_moves()[0]                                   # a move that would be played
+        before = m._build_game_data()["state"]
+        sock.emit("play_card", {"room_id": room_id, "card": web.card_to_data(move.played_card),
+                                "captures": [web.card_to_data(c) for c in move.captured_cards],
+                                "turn_key": app.game_store.get(room_id)["turn"]["key"]})
         sock.emit("room_chat", {"room_id": room_id, "message": "hello"})
         sock.emit("quick_chat", {"room_id": room_id, "id": "gg"})
         got = names(sock)

@@ -90,9 +90,14 @@ class NoticeTests(AdminTestCase):
             rid = s.get("solo_room_id")
         self.assertTrue(rid is None or app.game_store.get(rid) is None)
         # The running game goes on.
-        card = web.card_to_data(manager.state.players[0].hand[0])
-        sa.emit("play_card", {"room_id": room_id, "card": card})
-        self.assertIn("state_snapshot", [e["name"] for e in sa.get_received()])
+        m = web.GameManager.load(room_id, app.game_store)
+        move = m.state.legal_moves()[0]
+        before = len(m.state.move_history)
+        sa.emit("play_card", {"room_id": room_id, "card": web.card_to_data(move.played_card),
+                              "captures": [web.card_to_data(c) for c in move.captured_cards],
+                              "turn_key": app.game_store.get(room_id)["turn"]["key"]})
+        self.assertEqual(len(web.GameManager.load(room_id, app.game_store).state.move_history), before + 1)
+        sa.get_received()
         # A rematch would be a new game: refused.
         sa.emit("rematch_offer", {"room_id": room_id})
         self.assertIn({"code": "maintenance"}, [e["args"][0] for e in sa.get_received() if e["name"] == "error"])
