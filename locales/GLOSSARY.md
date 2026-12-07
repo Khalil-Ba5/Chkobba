@@ -59,6 +59,10 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | The table | table | table | الطاولة |
 | Hand | hand | main | اليد |
 | Deck cut (opening) | deck cut | coupe du paquet | قطعة الكوارط |
+| Deck cut: keep the cut card | Keep in hand | Garder en main | خلّيها في يدّك |
+| Deck cut: put it on the table | Put on table | Poser sur la table | حطّها على الطاولة |
+| Game panel: score details | This match | Ce match | الماتش هذا |
+| Game panel: scoring guide (its button: Rules) | How to score | Comment marquer | كيفاش تجمع النقاط |
 | To deal | deal | distribuer | فرّق |
 | Your turn | Your turn | À vous | دورك |
 | Is thinking | is thinking | réfléchit | يخمّم |

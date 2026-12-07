@@ -327,3 +327,71 @@ main.simple-page {
 .friends-page .friends-hub-backdrop { position: static; inset: auto; background: none; padding: 0; z-index: auto; display: block; }
 .friends-page .friends-hub-box { width: 100%; max-height: none; overflow: visible; }
 .friends-page-lead { color: var(--color-text-muted); margin-bottom: var(--space-4); }
+
+/* ── Game table: deck-cut popup, one short line under each choice ── */
+.cut-choice-actions .cut-opt {
+    flex: 1 1 180px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    height: auto; min-height: 64px; padding: var(--space-3) var(--space-3);
+    white-space: normal; line-height: 1.25;
+}
+.cut-opt-label { font-weight: var(--weight-bold); font-size: var(--text-md); }
+.cut-opt-help { font-size: var(--text-xs); font-weight: 500; opacity: .85; text-transform: none; letter-spacing: 0; }
+.cut-choice-lead { color: var(--color-text); }
+/* Card faces: 6 and 9 underlined in the corners (js/chkobba-anim.js). */
+.c-ul { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
+
+/* ── Game table: one clear score, above the table ── */
+.table-match-scores { gap: var(--space-3); }
+.table-score { padding: .4rem 1rem; gap: .5rem; }
+.table-score-lbl { font-size: .85rem; }
+.table-score-val { font-size: 1.7rem; line-height: 1; }
+.table-score-target .table-score-val { font-size: 1.2rem; }
+@media (max-width: 600px) {
+    .table-score { padding: .3rem .7rem; }
+    .table-score-val { font-size: 1.2rem; }
+}
+
+/* ── Side panels (partials/side_panels.html, js/side-panels.js) ── */
+.qc-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.qc-drawer-close { display: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.07); color: var(--color-text); font-size: 1.4rem; cursor: pointer; }
+.qc-match-btn {
+    display: none; flex: none; min-height: 44px; padding: 0 .7rem;
+    border-radius: var(--radius-md); border: 1px solid rgba(var(--gold-rgb), .45);
+    background: rgba(255,255,255,.07); color: var(--color-gold-light);
+    font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer;
+}
+/* Wide, against bots: "How to score" folds behind its Rules button. */
+.qc.wide .qc-guide .qc-toggle { display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 .8rem; margin-inline-start: auto; }
+.qc.wide .qc-guide .qc-row { display: flex; align-items: center; }
+.qc.wide.guide-closed .qc-guide .qc-more { display: none; }
+.qc.wide.guide-closed .qc-guide { height: auto !important; }
+.qc.wide .qc-guide { position: fixed; }
+.qc.wide .qc-guide > .qc-title { order: 0; }
+
+/* Narrow: the bar under the hand opens two drawers from the sides. */
+.qc.dock .qc-match-btn { display: inline-flex; align-items: center; }
+.qc.dock .qc-row { align-items: center; }
+.qc.dock .qc-guide .qc-latest { flex: 1; min-width: 0; margin: 0; }
+.qc.dock.open-match .qc-match {
+    display: flex; flex-direction: column; gap: .7rem;
+    top: 0; bottom: 0; inset-inline-start: 0; width: min(320px, 86vw);
+    padding: 1rem; border-radius: 0; z-index: 150; overflow-y: auto;   /* over the top bar (100) */
+    background: var(--color-bg-raised);
+    box-shadow: 0 0 40px rgba(0,0,0,.6);
+    animation: qcSlideStart .22s ease-out;
+}
+.qc.dock.open-match .qc-match .qc-title,
+.qc.dock.open .qc-more .qc-title { display: block; }
+.qc.dock.open-match .qc-drawer-close { display: inline-flex; align-items: center; justify-content: center; }
+.qc.dock .qc-more {
+    position: fixed; left: auto; right: auto; bottom: 0; top: 0;
+    inset-inline-end: 0; width: min(340px, 88vw);
+    border-radius: 0; overflow-y: auto; z-index: 150;
+    background: var(--color-bg-raised);
+    animation: qcSlideEnd .22s ease-out;
+}
+@keyframes qcSlideStart { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes qcSlideEnd { from { transform: translateX(100%); } to { transform: none; } }
+[dir="rtl"] .qc.dock.open-match .qc-match { animation-name: qcSlideEnd; }
+[dir="rtl"] .qc.dock .qc-more { animation-name: qcSlideStart; }

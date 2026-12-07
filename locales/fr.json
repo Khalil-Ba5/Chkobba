@@ -68,7 +68,8 @@
     "report_already_open": "Tu as déjà signalé ce joueur. Un modérateur va regarder.",
     "maintenance": "Maintenance en cours : impossible de lancer une nouvelle partie pour le moment.",
     "rate_limited": "Tu vas un peu vite. Attends un instant et réessaie.",
-    "chat_friends_only": "Le chat libre est réservé aux tables entre amis. Utilise les phrases rapides ici."
+    "chat_friends_only": "Le chat libre est réservé aux tables entre amis. Utilise les phrases rapides ici.",
+    "bad_pref": "Ce réglage n’a pas pu être enregistré."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -565,7 +566,9 @@
     "wait_reveal": "En attente que le donneur révèle la coupe…",
     "choose_sr": "Choisis de garder ou de poser la carte coupée.",
     "wait_sr": "En attente du choix de la coupe.",
-    "wait_opponent": "En attente de la coupe de ton adversaire."
+    "wait_opponent": "En attente de la coupe de ton adversaire.",
+    "keep_help": "Elle va dans ta main avec 2 autres cartes ; 4 autres cartes vont sur la table.",
+    "discard_help": "Elle va face visible sur la table avec 3 autres ; tu reçois 3 autres cartes."
   },
   "select": {
     "playing_to_table": "Carte posée sur la table…",

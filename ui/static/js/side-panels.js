@@ -76,14 +76,13 @@
   function stats(d) {
     if (!root || !d || !d.scores) return;
     target = Number(d.target) || target;
+    // The score itself is above the table; the panel keeps the details.
+    function put(id, v) { var el = $(id); if (el) el.textContent = v; }
     ['you', 'opp'].forEach(function (side, i) {
-      $('qc-score-' + side).textContent = d.scores[i];
-      $('qc-bar-' + side).style.width = Math.min(100, 100 * d.scores[i] / target) + '%';
-      $('qc-cards-' + side).textContent = (d.cards && d.cards[i]) || 0;
-      $('qc-chk-' + side).textContent = (d.chkobbas && d.chkobbas[i]) || 0;
+      put('qc-cards-' + side, (d.cards && d.cards[i]) || 0);
+      put('qc-chk-' + side, (d.chkobbas && d.chkobbas[i]) || 0);
     });
-    $('qc-target').textContent = t('panels.first_to', { count: target });
-    if (d.opp) $('qc-name-opp').textContent = d.opp;
+    if (d.opp) put('qc-name-opp', d.opp);
   }
 
   /* One line per event, newest last; the bar shows only the latest. */
@@ -168,7 +167,28 @@
   function setOpen(on) {
     var toggle = $('qc-toggle');
     root.classList.toggle('open', on);
+    if (on) setMatch(false);
     if (toggle) toggle.setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+  /* Narrow screens: "This match" slides out from the side. */
+  function setMatch(on) {
+    var b = $('qc-match-btn');
+    root.classList.toggle('open-match', on);
+    if (on) root.classList.remove('open');
+    if (b) b.setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+  /* Wide screens, games against bots: "How to score" open or folded behind
+     its Rules button; the choice is saved for this player (player_prefs). */
+  function setGuide(open) {
+    var toggle = $('qc-toggle');
+    root.classList.toggle('guide-closed', !open);
+    if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    var m = document.querySelector('meta[name="csrf-token"]');
+    var body = { _csrf_token: m ? m.content : '', value: open ? 'on' : 'off' };
+    body.key = 'score_help';                  // a player_prefs key, not a translation key
+    fetch('/api/prefs', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body) })
+      .catch(function () {});
   }
 
   /* Call once the table and the panels are in the page. Safe to call again. */
@@ -177,12 +197,24 @@
     root = $('side-panels');
     if (!root) return false;
     var toggle = $('qc-toggle');
-    if (toggle) toggle.addEventListener('click', function () { setOpen(!root.classList.contains('open')); });
+    if (toggle) toggle.addEventListener('click', function () {
+      if (root.classList.contains('wide') && toggle.hasAttribute('data-guide-toggle')) {
+        setGuide(root.classList.contains('guide-closed'));
+      } else {
+        setOpen(!root.classList.contains('open'));
+      }
+    });
+    var mb = $('qc-match-btn'), mc = $('qc-match-close');
+    if (mb) mb.addEventListener('click', function () { setMatch(!root.classList.contains('open-match')); });
+    if (mc) mc.addEventListener('click', function () { setMatch(false); if (mb) mb.focus(); });
     document.addEventListener('click', function (e) {
       if (root.classList.contains('open') && !root.contains(e.target)) setOpen(false);
+      if (root.classList.contains('open-match') && !root.contains(e.target)) setMatch(false);
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && root.classList.contains('open')) { setOpen(false); toggle.focus(); }
+      if (e.key !== 'Escape') return;
+      if (root.classList.contains('open')) { setOpen(false); if (toggle) toggle.focus(); }
+      if (root.classList.contains('open-match')) { setMatch(false); if (mb) mb.focus(); }
     });
     window.addEventListener('resize', place);
     var felt = document.querySelector('.felt');
@@ -195,6 +227,6 @@
 
   window.ChkPanels = {
     init: init, place: place, stats: stats, add: add, move: move, solo: solo, seed: seed,
-    close: function () { if (root) setOpen(false); }
+    close: function () { if (root) { setOpen(false); setMatch(false); } }
   };
 })();

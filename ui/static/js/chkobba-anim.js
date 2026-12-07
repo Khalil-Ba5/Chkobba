@@ -126,9 +126,11 @@
       center = '<img class="c-art" src="' + courtSrc(rank, suit) + '" alt="" draggable="false">';
     }
     // Corners show only the rank — the pips/court carry the suit (and its color).
-    el.innerHTML = '<span class="c-tl">' + rank + '</span>' +
+    // 6 and 9 are underlined: the upside-down corner must not read as the other.
+    var ul = (rank === '6' || rank === '9') ? ' c-ul' : '';
+    el.innerHTML = '<span class="c-tl' + ul + '">' + rank + '</span>' +
                    center +
-                   '<span class="c-br">' + rank + '</span>';
+                   '<span class="c-br' + ul + '">' + rank + '</span>';
   }
 
   /* ── Table-slot math (mirrors the server's placement) ────────────────── */

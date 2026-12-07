@@ -697,6 +697,16 @@ def _inject_player_summary():
         from services.settings import min_online_to_show
         return n >= min_online_to_show()
 
+    def score_help_open() -> bool:
+        """The "How to score" panel: open during the first 3 finished games,
+        then folded behind its Rules button; the player's own choice wins."""
+        from services.stats import GOALS_UNTIL_GAMES, finished_games, get_pref
+        gid = session.get("guest_id", "")
+        pref = get_pref(gid, "score_help")
+        if pref != "auto":
+            return pref == "on"
+        return finished_games(gid) < GOALS_UNTIL_GAMES
+
     def footer_info():
         """Footer: contact address and social links (shown only once configured)."""
         social = []
@@ -717,7 +727,8 @@ def _inject_player_summary():
                 **notices.public()}
 
     return {"me_stats": me_stats, "players_online": players_online, "show_online": show_online,
-            "player_notices": player_notices, "footer_info": footer_info}
+            "player_notices": player_notices, "footer_info": footer_info,
+            "score_help_open": score_help_open}
 
 
 # ---------------------------------------------------------------------------
@@ -761,6 +772,19 @@ def _inject_i18n():
         "LOCALE_NAMES": i18n.LOCALE_NAMES,
         "i18n_version": i18n.version(),
     }
+
+
+@app.route("/api/prefs", methods=["POST"])
+def api_set_pref():
+    """Save one small per-player setting (services/stats.py PREFS)."""
+    _ensure_guest_session()
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    from services.stats import set_pref
+    if not set_pref(session.get("guest_id", ""), str(data.get("key", "")), str(data.get("value", ""))):
+        return jsonify({"error": "bad_pref"}), 400
+    return jsonify({"ok": True})
 
 
 LEGAL_PAGES = ("impressum", "privacy", "terms")

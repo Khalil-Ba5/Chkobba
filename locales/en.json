@@ -68,7 +68,8 @@
     "report_already_open": "You already reported this player. A moderator will look at it.",
     "maintenance": "Maintenance in progress: new games can't start right now.",
     "rate_limited": "You're going a bit fast. Wait a moment and try again.",
-    "chat_friends_only": "Free chat is only for friends tables. Use the quick phrases here."
+    "chat_friends_only": "Free chat is only for friends tables. Use the quick phrases here.",
+    "bad_pref": "This setting could not be saved."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -556,7 +557,9 @@
     "wait_reveal": "Waiting for the dealer to reveal the cut…",
     "choose_sr": "Choose keep or discard for the cut card.",
     "wait_sr": "Waiting for the cut choice.",
-    "wait_opponent": "Waiting for your opponent to finish the cut."
+    "wait_opponent": "Waiting for your opponent to finish the cut.",
+    "keep_help": "It goes into your hand with 2 more cards; 4 other cards go on the table.",
+    "discard_help": "It goes face up on the table with 3 more; you get 3 other cards."
   },
   "select": {
     "playing_to_table": "Playing to the table…",
