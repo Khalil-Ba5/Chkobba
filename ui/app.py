@@ -471,8 +471,8 @@ def _identify_request():
     POST needs one only when it carries this session's CSRF token, so a bot
     posting blindly makes nothing.
     """
-    if request.endpoint == "static":
-        return
+    if request.endpoint in ("static", "health"):
+        return                     # /health: uptime monitors are never guests or "active players"
     if request.blueprint == "admin" or request.path.startswith("/admin"):
         return                     # the admin area has its own session (ui/admin.py), never a guest
     if request.method == "GET":
@@ -4538,6 +4538,33 @@ def profile():
         score_help_pref=get_pref(guest_id, "score_help"),
         **_guest_profile_kwargs(),
     )
+
+
+@app.route("/health")
+def health():
+    """For an external uptime monitor (docs/OPERATIONS.md): 200 when the app
+    answers and the database answers a query, else 503. No cookies, no guest,
+    nothing personal; never cached."""
+    import time as _t
+    t0 = _t.monotonic()
+    db_ok = True
+    try:
+        from models.db import get_connection
+        conn = get_connection()
+        try:
+            conn.execute("SELECT 1").fetchone()
+        finally:
+            conn.close()
+    except Exception:
+        db_ok = False
+        logger.exception("[health] database check failed")
+    from services.admin_stats import version
+    body = {"status": "ok" if db_ok else "error", "database": "ok" if db_ok else "error",
+            "version": version(), "ms": round((_t.monotonic() - t0) * 1000)}
+    resp = jsonify(body)
+    resp.status_code = 200 if db_ok else 503
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.route("/api/feedback", methods=["POST"])

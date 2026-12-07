@@ -46,3 +46,38 @@ To turn it off, delete `SENTRY_DSN` and redeploy.
 
 The release is the deployed commit (`RENDER_GIT_COMMIT`, first 12 characters),
 so each error shows which deploy it came from.
+
+## Uptime: `/health`
+
+`GET /health` answers `200` with `{"status": "ok", "database": "ok", "version": …, "ms": …}`
+when the app is running and the database answers a query, and `503` with
+`"database": "error"` when it does not. It sets no cookie, creates no guest,
+is never cached, and does not count as an active player.
+
+Try it: `https://<your-app>.onrender.com/health`.
+
+### A free alert on your phone (UptimeRobot)
+
+1. Sign up at <https://uptimerobot.com> (the Free plan checks every 5 minutes).
+2. Install the **UptimeRobot** app on your phone and sign in, so you get push
+   notifications. E-mail alerts work too.
+3. **+ New monitor**:
+   - Monitor type: **HTTP(s)**.
+   - Friendly name: `Chkobba`.
+   - URL: `https://<your-app>.onrender.com/health`.
+   - Monitoring interval: 5 minutes.
+4. Under **Integrations & Team**, tick your e-mail and the mobile app, then
+   **Create monitor**.
+5. Check it: the monitor turns green ("Up") within a few minutes.
+
+UptimeRobot treats any `5xx` (our `503`), a timeout or no answer as "Down".
+It alerts you when the site goes down and again when it is back up.
+
+Better Stack (<https://betterstack.com/uptime>) works the same way: create
+a monitor with the type "URL returns HTTP status 2xx", set the URL to `/health`, and turn
+on push notifications in its phone app. Its free plan checks every 3 minutes.
+
+Note: on Render's free plan the service sleeps after 15 minutes without
+visits. A check every 5 minutes keeps it awake, so the first visitor no
+longer waits for it to start. That uses more of the free plan's monthly
+hours; on a paid plan it makes no difference.
