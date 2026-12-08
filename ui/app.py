@@ -748,7 +748,15 @@ def _inject_player_summary():
         return {"sanction": moderation.public(moderation.active(gid)["ban"]) if gid else None,
                 **notices.public()}
 
+    def running_game():
+        """The game this player is still seated in, for "Continue your game"
+        on the home page: {url, label_key, opps, score} or None."""
+        if "running_game" not in g:
+            g.running_game = _running_game(session.get("guest_id", ""))
+        return g.running_game
+
     return {"me_stats": me_stats, "players_online": players_online, "show_online": show_online,
+            "running_game": running_game,
             "player_notices": player_notices, "footer_info": footer_info,
             "score_help_open": score_help_open, "sound_pref": sound_pref}
 
@@ -1169,6 +1177,47 @@ def _apply_guest_profile(ctx: dict, in_game: bool | None = None) -> None:
 def _has_finished_game(guest: dict) -> bool:
     from services.stats import finished_games
     return finished_games(guest["guest_id"]) >= 1
+
+
+def _running_game(gid: str) -> dict | None:
+    """A live table with this player still seated: an online or bot room
+    (1v1 or 2v2), or the 2v2 against bots of this browser. The newest table
+    wins; the 2v2 against bots only when no other table is running."""
+    if not gid:
+        return None
+    from services.admin_games import summary
+    from services.stats import label_key
+    found = []
+    try:
+        tid = session.get("team_room_id")
+        team = TeamGame.load(tid) if tid else None
+        if team is not None and team.state is not None and not team.match_over:
+            found.append(("", {"url": url_for("team_page"), "label_key": label_key("2v2", "bot"),
+                                "opps": [{"name": TEAM_SEAT_NAMES[1], "bot": True},
+                                         {"name": TEAM_SEAT_NAMES[3], "bot": True}],
+                                "score": list(team.match_scores)}))
+        for rid in app.game_store.list_active():
+            s = summary(app.game_store.get(rid))
+            if not s or not s["live"] or s["mode"] == "bots" and s["teams"]:
+                continue
+            me = next((p for p in s["players"] if not p["is_bot"] and p["guest_id"] == gid), None)
+            if me is None:
+                continue
+            mine = me["team"] if s["teams"] else me["seat"]
+            opps = [{"name": p["name"], "bot": p["is_bot"]} for p in s["players"]
+                    if (p["team"] if s["teams"] else p["seat"]) != mine]
+            if s["teams"]:
+                url, mode = url_for("team_room", room_id=rid), "2v2"
+            else:
+                url, mode = url_for("play_room", room_id=rid), "1v1"
+            cat = "bot" if s["mode"] == "bots" or all(o["bot"] for o in opps) else "online"
+            found.append((s["created_at"] or "", {
+                "url": url, "label_key": label_key("solo" if cat == "bot" and mode == "1v1" else mode, cat),
+                "opps": opps, "score": [s["score"][mine], s["score"][1 - mine]]}))
+    except Exception:
+        logger.exception("home: running game lookup failed")
+        return None
+    return max(found, key=lambda f: f[0])[1] if found else None
 
 
 def _profile_prompt_due(guest: dict | None) -> bool:

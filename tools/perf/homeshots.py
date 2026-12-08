@@ -82,7 +82,7 @@ def main():
                             time.sleep(0.6)
                             c.shot(os.path.join(OUT, f"{name}_sheet-{tile}.png"))
                             print(json.dumps({"file": f"{name}_sheet-{tile}", "checks": json.loads(c.js(CHECKS))}), flush=True)
-                            c.js("document.querySelector('.m-sheet-close') && document.querySelector('.m-sheet:not([hidden]) .m-sheet-close').click()")
+                            c.js("var b=document.querySelector('.play-card.sheet-on .m-sheet-close'); if(b) b.click();")
                             time.sleep(0.4)
                     c.close() if hasattr(c, "close") else None
                     H.cleanup(); H.PROCS.clear()

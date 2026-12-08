@@ -565,7 +565,18 @@
     "recent": "Recent games",
     "no_games": "No games yet. Your finished games will show up here.",
     "xp": "{{xp}} / {{next}} XP",
-    "see_all": "See all"
+    "see_all": "See all",
+    "m": {
+      "play": "Play",
+      "friends": "With friends",
+      "friends_hint": "Private table, share a link",
+      "bots": "Vs bots",
+      "bots_hint": "1v1 or 2v2, 3 levels"
+    },
+    "continue": {
+      "title": "Continue your game",
+      "button": "Continue"
+    }
   },
   "cut": {
     "choose_hint": "Choose: keep the cut card in hand or place it on the table.",

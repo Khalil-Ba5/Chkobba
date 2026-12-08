@@ -508,3 +508,114 @@ main.simple-page {
 .feedback-note { color: var(--color-text-muted); font-size: var(--text-xs); }
 .feedback-done { color: var(--color-success) !important; font-weight: var(--weight-semibold); }
 .footer-links button.footer-feedback { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: inherit; }
+
+/* ── Home on phones (≤ 820 px): the first screen starts a game ───────────────
+   index.html .m-home: continue card, compact header, big Play (online, last
+   size) with its 1v1/2v2 switch and players online, then two tiles. A tile
+   opens the friends or bots card as a bottom sheet (.play-modes.sheet-open).
+   Desktop keeps the hero, the three cards and the profile card. */
+.m-home, .m-sheet-close { display: none; }
+.m-slot[hidden] { display: none !important; }
+@media (max-width: 820px) {
+    main.home { padding-top: var(--space-4); gap: var(--space-4); }
+    main.home::before, main.home::after { height: 380px; }
+    main.home .home-hero, main.home .stats-panel { display: none; }
+    main.home .home-lower { grid-template-columns: 1fr; }
+    .m-home { display: flex; flex-direction: column; gap: var(--space-3); }
+
+    .m-continue {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center;
+        gap: var(--space-3); padding: var(--space-3) var(--space-4);
+        border-radius: var(--radius-md, 14px);
+        border: 1px solid var(--color-border-gold);
+        background: linear-gradient(135deg, rgba(var(--felt-rgb), .55), var(--color-surface));
+        color: var(--color-text); text-decoration: none;
+    }
+    .m-continue-text { display: flex; flex-direction: column; min-width: 0; }
+    .m-continue-text b { font-weight: var(--weight-bold); }
+    .m-continue-text small { font-size: var(--text-xs); color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .m-continue-score { font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+    .m-continue-go {
+        padding: var(--space-2) var(--space-3); border-radius: var(--radius-pill);
+        background: var(--color-gold); color: var(--color-on-gold);
+        font-weight: var(--weight-bold); font-size: var(--text-sm); white-space: nowrap;
+    }
+
+    .m-head { display: flex; align-items: center; gap: var(--space-3); }
+    .m-head-avatar { flex: none; display: inline-flex; }
+    .m-head-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .m-head-name { font-weight: var(--weight-bold); font-size: var(--text-lg); color: var(--color-text);
+                   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .m-head-lvl { font-size: var(--text-xs); color: var(--color-gold); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+    .m-head .lvl-bar { margin: 2px 0 0; height: 4px; }
+
+    .m-play { display: flex; flex-direction: column; gap: var(--space-2); }
+    .m-play-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+        width: 100%; min-height: 64px; border: 0; border-radius: var(--radius-md, 14px);
+        font: inherit; font-size: var(--text-xl); font-weight: var(--weight-bold); letter-spacing: .02em;
+        cursor: pointer; color: var(--color-on-gold);
+        background: linear-gradient(180deg, var(--color-gold-light), var(--color-gold) 55%, var(--color-gold-strong));
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .35);
+    }
+    .m-play-btn:disabled { opacity: .8; cursor: progress; }
+    .m-play-sub { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+    .m-play-sub .online-pill { margin-top: 0; }
+
+    .m-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+    .m-tile {
+        display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto;
+        column-gap: var(--space-2); align-items: center; text-align: start;
+        padding: var(--space-3); min-height: 72px;
+        border-radius: var(--radius-md, 14px); border: 1px solid var(--color-border);
+        background: var(--color-surface); color: var(--color-text); font: inherit; cursor: pointer;
+    }
+    .m-tile .mode-icon { grid-row: span 2; width: 36px; height: 36px; }
+    .m-tile b { font-weight: var(--weight-semibold); font-size: var(--text-md); line-height: 1.2; }
+    .m-tile small { font-size: var(--text-2xs); color: var(--color-text-muted); line-height: 1.25; }
+    .m-tile[aria-expanded="true"], .m-tile:active { border-color: var(--color-border-gold); }
+
+    /* The rules banner sits under the actions on phones. */
+    .first-visit { order: 0; }
+
+    /* Bottom sheets: the friends or bots card, over a dimmed page. */
+    main.home .play-modes { display: none; }
+    main.home .play-modes.sheet-open {
+        display: block; position: fixed; inset: 0; z-index: 400;
+        background: rgba(0, 0, 0, .55);
+        animation: m-fade .18s ease-out;
+    }
+    main.home .play-modes.sheet-open .play-card { display: none; }
+    main.home .play-modes.sheet-open .play-card.sheet-on {
+        display: flex; flex-direction: column; gap: var(--space-3);
+        position: absolute; left: 0; right: 0; bottom: 0;
+        max-height: 88vh; max-height: 88dvh; overflow-y: auto;
+        border-radius: 20px 20px 0 0; border-bottom: 0;
+        padding: var(--space-5) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
+        background: var(--color-surface-solid);
+        animation: m-sheet-up .24s cubic-bezier(.2, .8, .2, 1);
+    }
+    main.home .play-modes.sheet-open .play-card.sheet-on::before {     /* the grabber */
+        content: ''; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px;
+        margin-left: -20px; border-radius: 2px; background: rgba(var(--cream-rgb), .25);
+    }
+    main.home .play-card.sheet-on .m-sheet-close { display: inline-flex; order: 9; font-size: 22px; line-height: 1; }
+    main.home .play-card.sheet-on .play-card-foot:empty { display: none; }
+    main.home .play-card.sheet-on .btn-play-card {      /* the sheet's main button */
+        min-height: 52px; border: 0; color: var(--color-on-gold);
+        background: linear-gradient(180deg, var(--color-gold-light), var(--color-gold) 55%, var(--color-gold-strong));
+    }
+    body.m-sheet-lock { overflow: hidden; }
+}
+@keyframes m-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes m-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .play-modes.sheet-open, .play-modes.sheet-open .play-card.sheet-on { animation: none; }
+}
+/* Small phones (375×667): a little tighter so the tiles stay on the first screen. */
+@media (max-width: 820px) and (max-height: 700px) {
+    main.home { padding-top: var(--space-3); gap: var(--space-3); }
+    .m-home { gap: var(--space-2); }
+    .m-play-btn { min-height: 56px; }
+    .m-tile { min-height: 64px; padding: var(--space-2) var(--space-3); }
+}

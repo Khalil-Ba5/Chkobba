@@ -801,7 +801,7 @@ class SoloAndTeamTests(WebTestCase):
         self.assertNotIn("play-options", html)               # no global Options link
         self.assertNotIn("Practise", html)
         # 2v2 is live on all three cards: no "Soon" badge, nothing disabled.
-        self.assertEqual(html.count('data-size="2v2" aria-pressed="false">'), 3)
+        self.assertEqual(html.count('data-size="2v2" aria-pressed="false">'), 4)   # + the one under Play (phones)
         self.assertNotIn("soon-badge", html)
         self.assertEqual(html.count('class="play-card-icon-btn play-gear"'), 2)   # friends, practice
         self.assertIn("A real opponent, live.", html)

@@ -574,7 +574,18 @@
     "recent": "Parties récentes",
     "no_games": "Aucune partie pour l’instant. Tes parties terminées apparaîtront ici.",
     "xp": "{{xp}} / {{next}} XP",
-    "see_all": "Tout voir"
+    "see_all": "Tout voir",
+    "m": {
+      "play": "Jouer",
+      "friends": "Entre amis",
+      "friends_hint": "Table privée, un lien à partager",
+      "bots": "Contre les bots",
+      "bots_hint": "1v1 ou 2v2, 3 niveaux"
+    },
+    "continue": {
+      "title": "Reprends ta partie",
+      "button": "Continuer"
+    }
   },
   "cut": {
     "choose_hint": "Choisis : garder la carte coupée en main ou la poser sur la table.",

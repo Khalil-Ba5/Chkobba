@@ -74,6 +74,58 @@
         </div>
     </section>
 
+    {# Phones (≤ 820 px): everything needed to start, on the first screen.
+       The friends and bots tiles open their card below as a bottom sheet
+       (the same card, options and button as on desktop). Desktop hides this. #}
+    {% set n_online = players_online() %}
+    {% set rg = running_game() %}
+    <section class="m-home" aria-label="{{ _('home.modes_label') }}">
+        {% if rg %}
+        <a class="m-continue" href="{{ rg.url }}" id="m-continue">
+            <span class="m-continue-text">
+                <b>{{ _('home.continue.title') }}</b>
+                <small>{{ _(rg.label_key) }} · {{ opponents(rg.opps) }}</small>
+            </span>
+            <span class="m-continue-score" dir="ltr">{{ rg.score[0] }}–{{ rg.score[1] }}</span>
+            <span class="m-continue-go">{{ _('home.continue.button') }}</span>
+        </a>
+        {% endif %}
+        <div class="m-head">
+            <a href="{{ url_for('profile') }}" class="m-head-avatar" aria-label="{{ _('home.profile_link') }}">
+                {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}
+            </a>
+            <div class="m-head-who">
+                <span class="m-head-name landing-player-name">{{ display_name }}</span>
+                <span class="m-head-lvl">{{ _('account.level', level=st.level) }} · <span dir="ltr">{{ _('home.xp', xp=st.xp, next=st.next_xp) }}</span></span>
+                <div class="lvl-bar" aria-hidden="true"><span style="width:{{ st.progress }}%"></span></div>
+            </div>
+        </div>
+        {# Reserved: the daily reward chip (hidden until the feature exists). #}
+        <div class="m-slot m-daily" data-slot="daily-reward" hidden></div>
+        <div class="m-play">
+            <button type="button" class="m-play-btn btn-gold" id="m-play-btn">{{ icon('zap', 22) }}<span>{{ _('home.m.play') }}</span></button>
+            <div class="m-play-sub">
+                <div class="seg seg-toggle seg-sm" id="m-size" role="group" aria-label="{{ _('home.table_size') }}">
+                    <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">{{ _('mode.1v1') }}</button>
+                    <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">{{ _('mode.2v2') }}</button>
+                </div>
+                <p class="online-pill js-online-pill"{{ ' hidden' if not show_online(n_online) }}><span class="online-dot" aria-hidden="true"></span><span class="js-online-label">{{ _('home.online_html', count=n_online)|safe }}</span></p>
+            </div>
+        </div>
+        <div class="m-tiles">
+            <button type="button" class="m-tile" data-sheet="friends" aria-haspopup="dialog" aria-controls="sheet-friends">
+                <span class="mode-icon" aria-hidden="true">{{ icon('link', 20) }}</span>
+                <b>{{ _('home.m.friends') }}</b><small>{{ _('home.m.friends_hint') }}</small>
+            </button>
+            <button type="button" class="m-tile" data-sheet="bots" aria-haspopup="dialog" aria-controls="sheet-practice">
+                <span class="mode-icon" aria-hidden="true">{{ icon('robot', 20) }}</span>
+                <b>{{ _('home.m.bots') }}</b><small>{{ _('home.m.bots_hint') }}</small>
+            </button>
+        </div>
+        {# Reserved: the weekly top 3 (hidden until the feature exists). #}
+        <div class="m-slot m-weekly" data-slot="weekly-top" hidden></div>
+    </section>
+
     {% if show_rules_banner %}
     {# First visit only: answered once, remembered on the server. #}
     <aside class="first-visit" id="first-visit" aria-labelledby="fv-q">
@@ -136,16 +188,16 @@
                 </div>
             </div>
             {# Players online: between the size toggle and "Find a game" (hidden below MIN_ONLINE_TO_SHOW). #}
-            {% set n_online = players_online() %}
-            <div class="play-card-extra"><p class="online-pill" id="online-pill" aria-live="polite"{{ ' hidden' if not show_online(n_online) }}><span class="online-dot" aria-hidden="true"></span><span id="online-label">{{ _('home.online_html', count=n_online)|safe }}</span></p></div>
+            <div class="play-card-extra"><p class="online-pill js-online-pill" id="online-pill" aria-live="polite"{{ ' hidden' if not show_online(n_online) }}><span class="online-dot" aria-hidden="true"></span><span class="js-online-label" id="online-label">{{ _('home.online_html', count=n_online)|safe }}</span></p></div>
             <button type="button" class="btn-play-card btn-gold" id="find-game-btn">{{ _('home.online.find') }}</button>
             <a href="{{ url_for('lobby') }}" class="play-card-foot play-card-link">{{ _('home.online.browse') }}</a>
         </article>
 
-        <article class="play-card" data-card="friends">
+        <article class="play-card" data-card="friends" id="sheet-friends" aria-labelledby="friends-title">
             <header class="play-card-head">
                 <span class="mode-icon" aria-hidden="true">{{ icon('link', 22) }}</span>
-                <h2>{{ _('home.friends.title') }}</h2>
+                <h2 id="friends-title">{{ _('home.friends.title') }}</h2>
+                <button type="button" class="play-card-icon-btn m-sheet-close" aria-label="{{ _('common.close') }}">&times;</button>
                 <button type="button" class="play-card-icon-btn play-gear" aria-label="{{ _('home.friends.settings') }}" title="{{ _('home.settings') }}"
                         aria-expanded="false" aria-controls="friends-settings">{{ icon('settings', 18) }}</button>
             </header>
@@ -174,10 +226,11 @@
             </div>
         </article>
 
-        <article class="play-card" data-card="practice">
+        <article class="play-card" data-card="practice" id="sheet-practice" aria-labelledby="practice-title">
             <header class="play-card-head">
                 <span class="mode-icon" aria-hidden="true">{{ icon('robot', 22) }}</span>
-                <h2>{{ _('home.practice.title') }}</h2>
+                <h2 id="practice-title">{{ _('home.practice.title') }}</h2>
+                <button type="button" class="play-card-icon-btn m-sheet-close" aria-label="{{ _('common.close') }}">&times;</button>
                 <span class="play-info">
                     <button type="button" class="play-card-icon-btn" aria-label="{{ _('home.practice.info_label') }}" aria-describedby="practice-info">{{ icon('info', 18) }}</button>
                     <span class="play-tip" role="tooltip" id="practice-info">{{ _('home.practice.info') }}</span>
@@ -3014,11 +3067,20 @@ document.addEventListener('DOMContentLoaded', function(){
         }
         function card(name){ return modes.querySelector('[data-card="' + name + '"]'); }
 
+        // Phones: the 1v1/2v2 switch under Play is the online card's choice.
+        var mSize = document.getElementById('m-size');
         ['online', 'friends', 'practice'].forEach(function(name){
             var c = card(name);
             var lead = c.querySelector('.play-card-lead[data-lead-1v1]');
-            function apply(){ if(lead) lead.textContent = lead.getAttribute('data-lead-' + pref[name]); }
+            function apply(){
+                if(lead) lead.textContent = lead.getAttribute('data-lead-' + pref[name]);
+                if(name === 'online'){
+                    press(c.querySelector('.seg-toggle'), 'data-size', pref.online);
+                    if(mSize) press(mSize, 'data-size', pref.online);
+                }
+            }
             wireSeg(c.querySelector('.seg-toggle'), 'data-size', name, apply);
+            if(name === 'online') wireSeg(mSize, 'data-size', 'online', apply);
             apply();
         });
         wireSeg(card('practice').querySelector('.seg-diff'), 'data-diff', 'diff');
@@ -3057,15 +3119,49 @@ document.addEventListener('DOMContentLoaded', function(){
         // Play online: matchmaking (the waiting screen handles the queue).
         // The waiting player's room sets the target, so there is no setting here.
         // 2v2 joins the oldest online table with a free seat (ui/team_online.py).
-        findBtn.addEventListener('click', function(){
-            busy(findBtn, t('home.online.searching'));
+        // Phones: the big Play button does the same, in the last size chosen.
+        var mPlayBtn = document.getElementById('m-play-btn');
+        function findGame(btn){
+            busy(btn, t('home.online.searching'));
             var two = pref.online === '2v2';
             doPost(two ? '/api/t/quickmatch' : '/api/rooms/quickmatch', {target_score: 11})
             .then(function(d){
                 if(d.room_id) window.location.href = (two ? '/t/' : '/play/') + d.room_id;
-                else{ idle(findBtn); alert(ChkI18n.err(d.error || 'find_game_failed')); }
-            }).catch(function(){ idle(findBtn); });
+                else{ idle(btn); alert(ChkI18n.err(d.error || 'find_game_failed')); }
+            }).catch(function(){ idle(btn); });
+        }
+        findBtn.addEventListener('click', function(){ findGame(findBtn); });
+        if(mPlayBtn) mPlayBtn.addEventListener('click', function(){ findGame(mPlayBtn); });
+
+        // Phones: a tile opens its card as a bottom sheet over the page.
+        var sheetCard = null, sheetFrom = null;
+        function closeSheet(){
+            if(!sheetCard) return;
+            sheetCard.classList.remove('sheet-on');
+            sheetCard.removeAttribute('role'); sheetCard.removeAttribute('aria-modal');
+            modes.classList.remove('sheet-open');
+            document.body.classList.remove('m-sheet-lock');
+            sheetCard = null;
+            if(sheetFrom){ sheetFrom.setAttribute('aria-expanded', 'false'); sheetFrom.focus(); }
+        }
+        document.querySelectorAll('.m-tile[data-sheet]').forEach(function(tile){
+            tile.setAttribute('aria-expanded', 'false');
+            tile.addEventListener('click', function(){
+                closeSheet();
+                sheetFrom = tile;
+                sheetCard = card(tile.getAttribute('data-sheet') === 'bots' ? 'practice' : 'friends');
+                sheetCard.setAttribute('role', 'dialog'); sheetCard.setAttribute('aria-modal', 'true');
+                sheetCard.classList.add('sheet-on');
+                modes.classList.add('sheet-open');
+                document.body.classList.add('m-sheet-lock');
+                tile.setAttribute('aria-expanded', 'true');
+                var first = sheetCard.querySelector('.btn-play-card'); if(first) first.focus({preventScroll: true});
+            });
         });
+        modes.querySelectorAll('.m-sheet-close').forEach(function(b){ b.addEventListener('click', closeSheet); });
+        modes.addEventListener('click', function(e){ if(e.target === modes) closeSheet(); });   // the dimmed area
+        document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeSheet(); });
+        window.matchMedia('(min-width: 821px)').addEventListener('change', function(m){ if(m.matches) closeSheet(); });
 
         // Play with friends: a private room; its waiting screen has the link
         // (copy, WhatsApp) and the host's options. 2v2: four seats, the host
@@ -3098,18 +3194,19 @@ document.addEventListener('DOMContentLoaded', function(){
         // Back from a game restores the page from cache: free the buttons again.
         window.addEventListener('pageshow', function(e){
             if(!e.persisted) return;
-            [findBtn, roomBtn, startBtn].forEach(function(b){ if(b.dataset.html) idle(b); });
+            [findBtn, roomBtn, startBtn, mPlayBtn].forEach(function(b){ if(b && b.dataset.html) idle(b); });
         });
     }
 
     // ── Players online: refresh every 30 s ─────────────────────────────────
-    var onlineEl = document.getElementById('online-label');
-    if(onlineEl){
+    // (the online card's pill, and the one under Play on phones)
+    if(document.querySelector('.js-online-label')){
         setInterval(function(){
             fetch('/api/online').then(function(r){ return r.json(); }).then(function(d){
-                onlineEl.innerHTML = t('home.online_html', { count: +d.online || 0 });
-                var pill = document.getElementById('online-pill');
-                if (pill) pill.hidden = d.show === false;
+                document.querySelectorAll('.js-online-label').forEach(function(el){
+                    el.innerHTML = t('home.online_html', { count: +d.online || 0 });
+                });
+                document.querySelectorAll('.js-online-pill').forEach(function(p){ p.hidden = d.show === false; });
             }).catch(function(){});
         }, 30000);
     }

@@ -146,3 +146,77 @@ class MigrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ── Part 2: phones ──────────────────────────────────────────────────────────
+
+class PhoneHomeTests(WebTestCase):
+    def test_first_screen_parts(self):
+        p = Player()
+        html = p.http.get("/").get_data(as_text=True)
+        for part in ('class="m-home"', 'id="m-play-btn"', 'id="m-size"', 'class="m-head"',
+                     'data-sheet="friends"', 'data-sheet="bots"', 'id="sheet-friends"', 'id="sheet-practice"'):
+            self.assertIn(part, html, part)
+        self.assertEqual(html.count('class="play-card-icon-btn m-sheet-close"'), 2)
+        self.assertEqual(html.count('class="online-pill js-online-pill'), 2)   # under Play and in the online card
+
+    def test_reserved_slots_are_hidden(self):
+        html = Player().http.get("/").get_data(as_text=True)
+        self.assertRegex(html, r'class="m-slot m-daily" data-slot="daily-reward" hidden')
+        self.assertRegex(html, r'class="m-slot m-weekly" data-slot="weekly-top" hidden')
+
+    def test_play_starts_matchmaking_in_the_last_size(self):
+        html = Player().http.get("/").get_data(as_text=True)
+        self.assertIn("if(mPlayBtn) mPlayBtn.addEventListener('click', function(){ findGame(mPlayBtn); });", html)
+        self.assertIn("if(name === 'online') wireSeg(mSize, 'data-size', 'online', apply);", html)
+
+    def test_desktop_keeps_its_layout(self):
+        from pathlib import Path
+        css = (Path(__file__).resolve().parents[1] / "ui/static/css/ux.css").read_text(encoding="utf-8")
+        self.assertIn(".m-home, .m-sheet-close { display: none; }", css)
+        phone = css[css.index("@media (max-width: 820px) {\n    main.home { padding-top"):]
+        self.assertIn("main.home .home-hero, main.home .stats-panel { display: none; }", phone)
+
+
+class ContinueGameTests(WebTestCase):
+    def test_no_card_without_a_running_game(self):
+        self.assertNotIn('id="m-continue"', Player().http.get("/").get_data(as_text=True))
+
+    def test_2v2_against_bots_in_progress(self):
+        p = Player()
+        p.http.post("/team/start", data={"target_score": 11, "_csrf_token": p.csrf})
+        html = p.http.get("/").get_data(as_text=True)
+        self.assertIn('<a class="m-continue" href="/team" id="m-continue">', html)
+        self.assertIn("Continue your game", html)
+        self.assertIn('<bdi>Salah</bdi><span class="bot-mark"', html)
+
+    def test_online_1v1_in_progress(self):
+        t = self
+        a, b = Player(), Player()
+        room_id = a.post("/api/rooms/invite").get_json()["room_id"]
+        t.assertEqual(b.post(f"/api/rooms/{room_id}/join").status_code, 200)
+        web.GameManager.create_mp(room_id, 11, app.game_store, 0)
+        blob = app.game_store.get(room_id)
+        blob["status"] = "active"
+        app.game_store.set(room_id, blob)
+        for p in (a, b):
+            html = p.http.get("/").get_data(as_text=True)
+            self.assertIn(f'href="/play/{room_id}" id="m-continue"', html)
+        self.assertNotIn('id="m-continue"', Player().http.get("/").get_data(as_text=True))
+
+    def test_a_finished_or_left_game_is_not_offered(self):
+        from ui.app import _running_game
+        a, b = Player(), Player()
+        room_id = a.post("/api/rooms/invite").get_json()["room_id"]
+        b.post(f"/api/rooms/{room_id}/join")
+        web.GameManager.create_mp(room_id, 11, app.game_store, 0)
+        blob = app.game_store.get(room_id)
+        blob["status"] = "match_over"
+        app.game_store.set(room_id, blob)
+        self.assertIsNone(_running_game(a.guest_id))
+        blob["status"] = "active"
+        for pl in blob["players"]:
+            if pl.get("guest_id") == a.guest_id:
+                pl.update(guest_id="bot", is_bot=True)                # a left: a bot took the seat
+        app.game_store.set(room_id, blob)
+        self.assertIsNone(_running_game(a.guest_id))
