@@ -334,7 +334,10 @@
       "keep_note_other": "Les {{count}} parties de ce navigateur ne seront pas ajoutées.",
       "here_many": "Ce navigateur a aussi {{count}} parties terminées.",
       "keep_note_many": "Les {{count}} parties de ce navigateur ne seront pas ajoutées."
-    }
+    },
+    "sign_in": "Se connecter",
+    "or": "ou",
+    "signin_note": "Connecte-toi avec le moyen utilisé pour sauvegarder ta progression. Ce navigateur recevra ton compte sauvegardé."
   },
   "chat": {
     "title": "À table",

@@ -188,10 +188,22 @@ def auth_callback(provider):
 
 
 def complete(ident, flow: dict) -> str:
-    """What a verified sign-in does here; returns the status shown to the player."""
+    """What a verified sign-in does here; returns the status shown to the player.
+
+    - The provider account belongs to another saved account: sign in to it
+      (switch, or keep / merge when this browser has progress), whatever the
+      button said ("Save my progress" or "I already have an account").
+    - It belongs to no one: it is linked to this browser's guest, which
+      becomes (or stays) a saved account.
+    """
     gid = _guest()
     if not gid:
         return "failed"
+    target = accounts.find(ident.provider, ident.subject)
+    if target and target != gid:
+        status = sign_in(target, ident.provider)
+        accounts.touch_login(ident.provider, ident.subject)
+        return status
     res = accounts.link(gid, ident.provider, ident.subject, ident.email)
     if res == "linked":
         from services import account_prompts
@@ -199,7 +211,8 @@ def complete(ident, flow: dict) -> str:
     if res in ("linked", "already"):
         if ident.first_name:
             session["provider_first_name"] = str(ident.first_name)[:40]
-        offer_photo(gid, ident.provider, ident.picture)
+        if res == "linked" or flow.get("intent") == "photo":
+            offer_photo(gid, ident.provider, ident.picture)
     return res
 
 

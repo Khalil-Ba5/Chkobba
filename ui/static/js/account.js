@@ -152,6 +152,42 @@
     });
   }
 
+  // ── "I already have an account": the sheet ──
+  var sheet = $('signin-sheet');
+  function openSignin() {
+    if (!sheet) { location.href = '/profile?signin=1#account'; return; }
+    openDialog(sheet);
+  }
+  doc.querySelectorAll('.js-open-signin').forEach(function (b) { b.addEventListener('click', openSignin); });
+  if (sheet) {
+    sheet.addEventListener('click', function (e) { if (e.target === sheet) closeDialog(sheet); });   // the dimmed area
+    sheet.querySelectorAll('.js-open-recovery-use').forEach(function (b) {
+      b.addEventListener('click', function () { closeDialog(sheet); });
+    });
+    // Phones: swipe the sheet down to close it (not with reduced motion: it just closes).
+    var still = window.matchMedia('(prefers-reduced-motion: reduce)'), y0 = null, dy = 0;
+    sheet.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1 || !e.target.closest('.acct-sheet-handle, .acct-sheet-head')) { y0 = null; return; }
+      y0 = e.touches[0].clientY; dy = 0;
+    }, { passive: true });
+    sheet.addEventListener('touchmove', function (e) {
+      if (y0 === null) return;
+      dy = Math.max(0, e.touches[0].clientY - y0);
+      if (!still.matches) { sheet.style.transition = 'none'; sheet.style.transform = 'translateY(' + dy + 'px)'; }
+    }, { passive: true });
+    sheet.addEventListener('touchend', function () {
+      if (y0 === null) return;
+      y0 = null;
+      sheet.style.transition = ''; sheet.style.transform = '';
+      if (dy > 90) closeDialog(sheet);
+    });
+  }
+  try { if (new URLSearchParams(location.search).get('signin') === '1') {
+    var qq = new URLSearchParams(location.search); qq.delete('signin');
+    history.replaceState(null, '', location.pathname + (qq.toString() ? '?' + qq : '') + location.hash);
+    openSignin();
+  } } catch (e) {}
+
   // ── Keep the saved account, or merge (a sign-in while this browser has progress) ──
   var mDlg = $('merge-choice');
   if (mDlg) {
@@ -191,5 +227,5 @@
     }
   } catch (e) {}
 
-  window.ChkAccount = { openRecoveryUse: openRecoveryUse, flash: flash, post: post, openDialog: openDialog, closeDialog: closeDialog, showErr: showErr };
+  window.ChkAccount = { openSignin: openSignin, openRecoveryUse: openRecoveryUse, flash: flash, post: post, openDialog: openDialog, closeDialog: closeDialog, showErr: showErr };
 })();

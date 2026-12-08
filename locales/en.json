@@ -330,7 +330,10 @@
       "keep": "Keep the saved account",
       "keep_note_one": "This browser's game won't be added.",
       "keep_note_other": "This browser's {{count}} games won't be added."
-    }
+    },
+    "sign_in": "Sign in",
+    "or": "or",
+    "signin_note": "Sign in with what you used to save your progress. This browser will get your saved account."
   },
   "chat": {
     "title": "Table talk",
