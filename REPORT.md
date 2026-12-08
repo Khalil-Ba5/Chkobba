@@ -2027,3 +2027,86 @@ Tests: `tests/test_turn_clarity.py` (13). SQLite 426 passed, 1 skipped; Postgres
    3 seconds tick. Check that the volume feels right.
 5. My hand lifts and dims smoothly, and tapping a card on their turn does nothing. Also try the
    phone's "Reduce motion" setting.
+
+# Card motion and card design (branch `card-motion`)
+
+## How it was checked
+- `tools/perf/motion.js` is injected into every page and watches each frame. It logs a card that:
+  - jumps (moves more than 3 px with no animation);
+  - pops (appears with no flight);
+  - flickers, or is invisible between its flight and its landing (gap);
+  - is shown twice at once (double);
+  - starts or lands more than 2 px from the real card (start, land);
+  - flies under another element (covered) or is cut off (clipped).
+
+  It also logs a "Your turn!" that starts while cards fly (cue), and any mirrored table in RTL.
+- `tools/perf/motion.py` plays each mode with these checks: solo, bot room, online 1v1 (2 browsers),
+  online in ar-TN, 2v2 against bots and 2v2 with 4 players (4 browsers). It covers 390×844 and
+  1920×1080, each with normal CPU and with 4x CPU throttling: 24 runs, about 12 moves each.
+  - Test rigs set up a capture, a sum capture, a Chkobba and a 7aya.
+  - Every run also covers the deal, mid-round deals and the round end.
+- `ChkAnim.mismatches` compares the screen with the game state whenever nothing moves.
+- The card design was measured and photographed at both sizes: sizes, ratio, corners, shadows,
+  states, and 10 cards on the table.
+
+Raw results: `tools/perf/out/motion/before.motion.json`. They are not committed.
+
+## Findings (before any fix)
+Severity: **High** = seen on every game or hides a card; **Medium** = visible and noticeable;
+**Low** = small or rare.
+
+| # | Movement | Mode | Size | Problem | Severity |
+|---|---|---|---|---|---|
+| M1 | Opponent plays a card | 1v1: solo, bot room, online, ar-TN | both | The opponent's other card backs jump 5–15 px to their new places with no slide: the row is rebuilt. 285 times in 24 runs | High |
+| M2 | My hand reflows after a card leaves | every mode | both | The slide into the new places uses the `translate` property, which the turn lift (`0 -10px`) also sets. While it slides, the lift is lost, then the cards snap up by 10 px | High |
+| D2 | 10 cards on the table | 1v1 | 390×844 | The deck stack covers the 10th table card. The fit check measures only the small count badge, not the fanned stack, and its memory key ignores how many cards each column holds | High |
+| M6 | Opening deal, cut card kept | 1v1: all modes | both | The kept cut card appears in my hand with no flight, 287–410 px from where it was shown. Its picture also jumps 39 px inside the cut popup | Medium |
+| M4 | My turn starts | solo, 2v2, online ar-TN | both | "Your turn!" appears while 2–4 cards still fly. This happens when a deal or draw that was already scheduled has not started its flights yet (7 times) | Medium |
+| M3 | Play to the table | 2v2 (both kinds) | both | The card is invisible for 2 frames between its flight and the table (6 times) | Medium |
+| M5 | I play a card | every mode | both | The flight starts 2–13 px away from the card I tapped: the lift and press are not in the measured start (7 times) | Medium |
+| M8 | The turn timer plays for me | online | both | My card appears on the table with no flight from my hand | Medium |
+| M9 | New round deal | 2v2 with 4 players | both, 4x CPU | Some table cards appear with no flight from the deck (2 times) | Low |
+| M10 | I play a card | solo, 2v2 with 4 players | both | For one frame the card is both in my hand and in its flight (5 times) | Low |
+| M11 | Opponent captures | online | 390×844 | The opponent's row once showed one back too many for more than 1.2 s (seen once in about 5 minutes; not reproduced on demand) | Medium |
+| M12 | The deck count | every 1v1 mode | both | At a mid-round deal the count drops by 6 at once while the cards are still in the deck; it does not count down card by card | Low |
+| D3 | Choosing a capture | 1v1 | 390×844 | The capture-choice buttons cover the table cards they name | Medium |
+| D4 | Card backs | every mode | both | Backs have an 8 px radius and faces 12 px. The ratio to the card width is the same | Low |
+| D5 | Hand and table cards | every mode | both | Hand cards have a deeper shadow than table cards. This is deliberate: the hand is lifted | Low |
+
+**No problem found:**
+- **RTL (ar-TN):** the table is not mirrored, and the order and positions match the LTR runs.
+- **Layering:** no flying card is clipped, or covered by the table, panels or bottom bar. The 2v2
+  "back flies under the table" reports were a fault in the checker: it sampled a turned card's box
+  corners, which lie outside the card. The checker now samples points inside the card.
+- **Landing:** every flight ends within 2 px of its real card.
+- **Shape:** table and hand cards have the same 1.42 ratio. At 390 px a table card is 62.8 px wide
+  against 64 px in the hand, so that 5 columns fit.
+- **Fan:** the same −5/0/5° in every mode.
+- **Readability:** the 6 is underlined, and the suits are distinct (red and black, different pips).
+- **Card states:** playable, not playable, selected, valid capture, the 7♦ and the group selection
+  are all distinct.
+
+**Not problems, from the test tools:**
+- After a test rig in online games, the screen check saw some differences and play slowed down. A
+  rig changes only my hand, so the game is in a state real play cannot reach. Without rigs, a plain
+  resync never showed a difference.
+- The bot room stalls after a rig for the same reason. Without rigs it plays normally, so the
+  checks after the fixes drive it without rigs.
+
+### Frame times before the fixes (390×844, 4x CPU)
+`tools/perf/perf.py`, one run per mode. Worst frame = the longest frame during that kind of movement;
+long tasks = main-thread tasks over 50 ms.
+
+| Mode | Movement | Count | Worst frame | Long tasks | Frames dropped | Biggest cause |
+|---|---|---|---|---|---|---|
+| solo | opponent plays | 1 | 150 ms | 1 | 12 % | music.js 131 ms |
+| solo | 7aya | 1 | 83 ms | 1 | 11 % | the page script on the next round |
+| online | deal | 1 | 183 ms | 1 | 46 % | the state message handler starting the deal (184 ms) |
+| online | opponent plays (reveal, then flight) | 9 | 283 ms | 6 | 6.5 % | chkobba-anim.js 280 ms, the flight after the reveal |
+| online | capture | 4 | 100 ms | 2 | 6.2 % | page scripts |
+| online | my play | 1 | 33 ms | 0 | 3.2 % | — |
+| online | other (between moves) | 7 | 1067 ms | 4 | 54 % | the server-clock message 972 ms; side-panels `place` 629 ms |
+| 2v2 | my play | 3 | 567 ms | 4 | 51 % | music.js 517 ms; the page 314 ms; `_watchHand` 90 ms |
+| 2v2 | Chkobba | 1 | 267 ms | 12 | 13 % | chkobba-anim.js 211 ms + 135 ms |
+| 2v2 | opponent plays | 5 | 200 ms | 8 | 7.5 % | team-table.js render after the move, 50–128 ms each |
+| 2v2 | 7aya | 1 | 100 ms | 2 | 5.2 % | page scripts |
