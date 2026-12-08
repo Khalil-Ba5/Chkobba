@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 164.72" width="464" height="659">
+  <title>7 of diamonds (7 dinari), as drawn in the game</title>
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="36.0" y1="0" x2="80.0" y2="164.72">
+      <stop offset="0" stop-color="#fffdf8"/><stop offset=".55" stop-color="#faf6ed"/><stop offset="1" stop-color="#f1e8d3"/>
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="115" height="163.72" rx="12" fill="url(#bg)" stroke="#cfc4b0"/>
+  <rect x="3.75" y="3.75" width="108.5" height="157.22" rx="9" fill="none" stroke="#000" stroke-opacity=".06" stroke-width="1.5"/>
+  <g fill="#c1272d">
+    <text x="13.7" y="18" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-weight="900" font-size="12.4" text-anchor="middle">7</text>
+    <text x="13.7" y="18" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-weight="900" font-size="12.4" text-anchor="middle" transform="rotate(180 58.0 82.36)">7</text>
+  </g>
+  <g fill="#c1272d" fill-opacity=".92" stroke="#c1272d" stroke-opacity=".92" stroke-width=".4" stroke-linejoin="round">
+    <path d="M41.60 34.40L48.90 45.00L41.60 55.60L34.30 45.00Z"/>
+    <path d="M74.40 34.40L81.70 45.00L74.40 55.60L67.10 45.00Z"/>
+    <path d="M58.00 53.50L65.30 64.10L58.00 74.70L50.70 64.10Z"/>
+    <path d="M41.60 72.50L48.90 83.10L41.60 93.70L34.30 83.10Z"/>
+    <path d="M74.40 72.50L81.70 83.10L74.40 93.70L67.10 83.10Z"/>
+    <path d="M42.00 109.30L49.30 119.90L42.00 130.50L34.70 119.90Z"/>
+    <path d="M74.10 109.30L81.40 119.90L74.10 130.50L66.80 119.90Z"/>
+  </g>
+</svg>
