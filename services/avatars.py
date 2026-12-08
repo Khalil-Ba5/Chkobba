@@ -75,6 +75,19 @@ def is_valid_player_avatar_key(key: str | None) -> bool:
     return (_STATIC_AVATAR_DIR / filename).is_file()
 
 
+def is_shown_avatar_key(key: str | None) -> bool:
+    """A picture a player may be shown with: one of ours, or their own stored
+    provider photo ("photo:<id>", services/accounts.py; served by the app)."""
+    from services.accounts import is_photo_key
+    return is_valid_player_avatar_key(key) or is_photo_key(key)
+
+
+def photo_url_path(key: str | None) -> str | None:
+    """"/avatar/p/<id>.webp" for a provider photo key, else None."""
+    from services.accounts import PHOTO_KEY_PREFIX, is_photo_key
+    return f"/avatar/p/{key[len(PHOTO_KEY_PREFIX):]}.webp" if is_photo_key(key) else None
+
+
 def player_avatar_static_path(key: str | None) -> str | None:
     if not is_valid_player_avatar_key(key):
         return None

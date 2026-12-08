@@ -75,7 +75,11 @@
     "feedback_empty": "Write a message first.",
     "feedback_too_long": "The message is too long (1000 characters at most).",
     "feedback_email": "This e-mail address doesn’t look right.",
-    "name_reserved": "This is a bot's name in the game. Choose another one."
+    "name_reserved": "This is a bot's name in the game. Choose another one.",
+    "unlink_last_method": "Keep at least one way to sign in.",
+    "unlink_not_linked": "This sign-in method isn't linked.",
+    "photo_failed": "We couldn't get your photo. Try again later.",
+    "no_photo": "There's no saved photo."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -239,7 +243,27 @@
     "delete_note": "Your name, picture, friends and messages are removed for good. Your game results stay, without your name.",
     "delete_title": "Delete your account?",
     "delete_type": "Type {{word}} to confirm.",
-    "delete_go": "Delete for good"
+    "delete_go": "Delete for good",
+    "status_saved": "Your progress is saved",
+    "status_saved_note": "Sign in on another phone or computer to find the same stats.",
+    "status_guest": "Not saved yet",
+    "status_guest_note": "Your progress is only in this browser.",
+    "method": {
+      "google": "Google",
+      "facebook": "Facebook",
+      "apple": "Apple",
+      "recovery": "Recovery code"
+    },
+    "unlink": "Unlink",
+    "unlink_last": "Keep at least one way to sign in.",
+    "picture": "Profile picture",
+    "picture_note": "Your {{provider}} photo is saved for your profile.",
+    "use_photo": "Use my photo",
+    "use_picture": "Use a picture instead",
+    "photo_title": "Use your {{provider}} photo?",
+    "photo_note": "Other players will see it next to your name. You can change it anytime in your profile.",
+    "photo_use": "Use my photo",
+    "photo_keep": "Keep my current picture"
   },
   "chat": {
     "title": "Table talk",

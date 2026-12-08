@@ -75,7 +75,11 @@
     "feedback_empty": "Écris d’abord un message.",
     "feedback_too_long": "Le message est trop long (1000 caractères au maximum).",
     "feedback_email": "Cette adresse e-mail ne semble pas correcte.",
-    "name_reserved": "C’est le nom d’un bot du jeu. Choisis-en un autre."
+    "name_reserved": "C’est le nom d’un bot du jeu. Choisis-en un autre.",
+    "unlink_last_method": "Garde au moins un moyen de te connecter.",
+    "unlink_not_linked": "Ce moyen de connexion n’est pas associé.",
+    "photo_failed": "Impossible de récupérer ta photo. Réessaie plus tard.",
+    "no_photo": "Aucune photo enregistrée."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -241,7 +245,27 @@
     "delete_note": "Ton nom, ta photo, tes amis et tes messages sont supprimés pour de bon. Tes résultats restent, sans ton nom.",
     "delete_title": "Supprimer ton compte ?",
     "delete_type": "Tape {{word}} pour confirmer.",
-    "delete_go": "Supprimer pour de bon"
+    "delete_go": "Supprimer pour de bon",
+    "status_saved": "Ta progression est sauvegardée",
+    "status_saved_note": "Connecte-toi sur un autre téléphone ou ordinateur pour retrouver tes stats.",
+    "status_guest": "Pas encore sauvegardée",
+    "status_guest_note": "Ta progression n’existe que dans ce navigateur.",
+    "method": {
+      "google": "Google",
+      "facebook": "Facebook",
+      "apple": "Apple",
+      "recovery": "Code de récupération"
+    },
+    "unlink": "Dissocier",
+    "unlink_last": "Garde au moins un moyen de te connecter.",
+    "picture": "Image de profil",
+    "picture_note": "Ta photo {{provider}} est enregistrée pour ton profil.",
+    "use_photo": "Utiliser ma photo",
+    "use_picture": "Utiliser une image à la place",
+    "photo_title": "Utiliser ta photo {{provider}} ?",
+    "photo_note": "Les autres joueurs la verront à côté de ton nom. Tu peux la changer à tout moment dans ton profil.",
+    "photo_use": "Utiliser ma photo",
+    "photo_keep": "Garder mon image actuelle"
   },
   "chat": {
     "title": "À table",

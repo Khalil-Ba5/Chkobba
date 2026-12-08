@@ -7,6 +7,8 @@ personal names and no gendered words (no King, Lion, Prince...). Every
 suggestion goes through the same filter as typed names (services.names).
 
     suggest(lang, n=4) -> n distinct names in that language
+    with_first_name(names, first) -> the provider's first name first (only
+        the first word; never the full name), when the filters allow it
 """
 from __future__ import annotations
 
@@ -77,3 +79,14 @@ def suggest(lang: str, n: int = 4, rng: random.Random | None = None) -> list[str
         if not number_only:
             used_places.add(place)
     return out
+
+
+def with_first_name(names: list[str], first_name: str | None) -> list[str]:
+    """Put the first name the provider gave (Google, Facebook) first among the
+    suggestions: its first word only, never the full name, and only when the
+    name filter and the bots' reserved names allow it. The list keeps its length."""
+    from services.names import is_reserved
+    word = (first_name or "").strip().split()[0][:MAX_LEN] if (first_name or "").strip() else ""
+    if not word or not is_clean(word) or is_reserved(word) or word in names:
+        return names
+    return [word] + names[:max(0, len(names) - 1)]

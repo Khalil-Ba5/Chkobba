@@ -157,7 +157,7 @@ class ProfilePageTests(WebTestCase):
         p = Player()
         html = _profile(p)
         for s in ('id="set-sound"', 'id="set-volume"', 'id="set-lang"', 'id="set-score-help"',
-                  "Save my progress", "Coming soon", 'id="delete-account-btn"', 'id="delete-dialog"'):
+                  'id="acct-status"', "Not saved yet", 'id="delete-account-btn"', 'id="delete-dialog"'):
             self.assertIn(s, html)
         self.assertRegex(html, r'id="set-score-help" role="switch" checked')
         p.post("/api/prefs", key="score_help", value="off")

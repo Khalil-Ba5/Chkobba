@@ -141,7 +141,7 @@ class BotMarkTests(unittest.TestCase):
 class MigrationTests(unittest.TestCase):
     def test_0018_is_registered(self):
         from models.migrations import MIGRATIONS
-        self.assertEqual(MIGRATIONS[-1][0], "0018_opponent_bots")
+        self.assertIn(("0018_opponent_bots"), [m[0] for m in MIGRATIONS])
 
 
 if __name__ == "__main__":

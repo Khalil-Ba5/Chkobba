@@ -21,6 +21,7 @@
       <dt>Last seen</dt><dd>{{ (g.last_seen_at or '–')[:16]|replace('T', ' ') }}</dd>
       <dt>Language</dt><dd>{{ g.locale or '–' }}</dd>
       <dt>Friends</dt><dd>{{ p.friends }}</dd>
+      <dt>Saved with</dt><dd id="account-methods">{% for m in p.methods %}{{ {'google': 'Google', 'facebook': 'Facebook', 'apple': 'Apple', 'recovery': 'Recovery code'}[m.method] }} <span class="adm-muted">(since {{ (m.created_at or '')[:10] }})</span>{% if not loop.last %} · {% endif %}{% else %}Not saved (guest){% endfor %}{% if g.merged_into %} · <span class="adm-muted">merged into <a href="{{ url_for('admin.player', guest_id=g.merged_into) }}">{{ g.merged_into[:8] }}</a></span>{% endif %}</dd>
     </dl>
   </section>
   <section class="adm-panel">
@@ -42,8 +43,8 @@
     {% if admin_can('players.rename') %}
     <form method="post" action="{{ url_for('admin.player_reset_name', guest_id=g.guest_id) }}" class="adm-form" data-confirm="Reset this player's name and picture?">
       <input type="hidden" name="_csrf" value="{{ csrf }}">
-      <strong>Reset name</strong>
-      <span class="adm-muted">Back to a new random "#1234" and the neutral picture.</span>
+      <strong>Reset name and picture</strong>
+      <span class="adm-muted">Back to a new random "#1234" and the neutral picture; a provider photo is deleted.</span>
       {% include "admin/_reason.html" %}
       <button class="adm-btn">Reset name</button>
     </form>

@@ -1,0 +1,17 @@
+/* Saved accounts (ui/accounts.py): Profile → Account, the photo choice, the
+   sign-in sheet, the merge dialog and the "save your progress" card. */
+
+.lobby-btn-primary {
+    border: 0; cursor: pointer; color: var(--color-on-gold);
+    background: linear-gradient(180deg, var(--color-gold-light), var(--color-gold) 55%, var(--color-gold-strong));
+}
+.lobby-btn[disabled] { opacity: .55; cursor: not-allowed; }
+
+/* Profile → Account */
+.acct-status .set-label { font-weight: var(--weight-semibold); }
+.acct-status.is-saved .set-label::before { content: "✓"; color: var(--color-success, #3fb37f); margin-inline-end: var(--space-2); }
+.acct-hint { font-size: var(--text-xs); margin: var(--space-1) 0 0; }
+.acct-method small[dir="ltr"] { unicode-bidi: isolate; }
+
+.acct-dialog .dialog-actions { justify-content: stretch; }
+.acct-dialog .dialog-actions .lobby-btn { flex: 1 1 160px; }
