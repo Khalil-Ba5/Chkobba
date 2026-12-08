@@ -289,18 +289,27 @@
     return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
   }
-  var _fitMemo = { key: '', w: 0, pad: 0, base: 0 };
+  var _fitMemo = { key: '', w: 0, pad: null, base: 0 };
+  // Extra room on the right or below the table cards (pad {r, b}), or none.
+  function _pad(container, pad, basePad) {
+    if (pad && pad.r) container.style.paddingRight = (basePad.r + pad.r) + 'px';
+    else container.style.removeProperty('padding-right');
+    if (pad && pad.b) container.style.paddingBottom = (basePad.b + pad.b) + 'px';
+    else container.style.removeProperty('padding-bottom');
+  }
   function fitTable(container) {
     container = container || document.getElementById('table-cards');
     var felt = container && container.closest('.felt');
     if (!felt) return;
     // Same felt size and the same slots filled as last time: reuse the answer
     // (the search below costs a layout per step; this runs on every render).
+    // Every slot, inside its column: '1' a card, '0' an empty slot, '|' a new column.
     var occ = '';
-    for (var ci = 0; ci < container.children.length; ci++) {
-      occ += container.children[ci].classList.contains('table-slot-empty') ? '0' : '1';
-    }
-    var memoKey = felt.clientWidth + 'x' + felt.clientHeight + ':' + occ;
+    container.querySelectorAll('.table-card, .table-col').forEach(function (n) {
+      occ += n.classList.contains('table-col') ? '|' : (n.classList.contains('table-slot-empty') ? '0' : '1');
+    });
+    var deckLayers = felt.querySelectorAll('.deck-badge .pile-card').length;
+    var memoKey = felt.clientWidth + 'x' + felt.clientHeight + ':' + occ + ':' + deckLayers;
     if (memoKey === _fitMemo.key) {
       if (_fitMemo.w && _fitMemo.w < _fitMemo.base) {
         container.style.setProperty('--card-w', _fitMemo.w.toFixed(1) + 'px');
@@ -309,22 +318,36 @@
         container.style.removeProperty('--card-w');
         container.style.removeProperty('--card-h');
       }
-      if (_fitMemo.pad) container.style.paddingRight = _fitMemo.padPx + 'px';
-      else container.style.removeProperty('padding-right');
+      _pad(container, _fitMemo.pad, _fitMemo.basePad);
       return;
     }
     container.style.removeProperty('--card-w');
     container.style.removeProperty('--card-h');
-    container.style.removeProperty('padding-right');
+    _pad(container, null, 0);
     var cards = container.querySelectorAll('.table-card:not(.table-slot-empty)');
     if (!cards.length) return;
     // Measured, not read from CSS: the variables may hold min()/calc().
     var base = cards[0].offsetWidth, ratio = cards[0].offsetHeight / base;
     if (!(base > 0 && ratio > 0)) return;
     var deck = felt.querySelector('.deck-badge');
-    var basePad = parseFloat(getComputedStyle(container).paddingRight) || 0;
+    // The deck as seen: its count and its fanned stack (which spreads beyond the badge).
+    function deckRect() {
+      if (!deck) return null;
+      var u = null;
+      [deck].concat(Array.from(deck.querySelectorAll('.pile-card, .deck-count'))).forEach(function (n) {
+        var r = n.getBoundingClientRect();
+        if (!r.width || !r.height || getComputedStyle(n).visibility === 'hidden') return;
+        u = u ? { left: Math.min(u.left, r.left), top: Math.min(u.top, r.top),
+                  right: Math.max(u.right, r.right), bottom: Math.max(u.bottom, r.bottom) }
+              : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      });
+      if (u) { u.width = u.right - u.left; u.height = u.bottom - u.top; }
+      return u;
+    }
+    var cs0 = getComputedStyle(container);
+    var basePad = { r: parseFloat(cs0.paddingRight) || 0, b: parseFloat(cs0.paddingBottom) || 0 };
     var EDGE = 6;   // stay inside the felt's rim
-    function set(w, padDeck) {
+    function set(w, pad) {
       if (w < base) {
         container.style.setProperty('--card-w', w.toFixed(1) + 'px');
         container.style.setProperty('--card-h', (w * ratio).toFixed(1) + 'px');
@@ -332,11 +355,10 @@
         container.style.removeProperty('--card-w');
         container.style.removeProperty('--card-h');
       }
-      if (padDeck) container.style.paddingRight = (basePad + padDeck) + 'px';
-      else container.style.removeProperty('padding-right');
+      _pad(container, pad, basePad);
     }
     function fits() {
-      var f = felt.getBoundingClientRect(), d = deck ? deck.getBoundingClientRect() : null;
+      var f = felt.getBoundingClientRect(), d = deckRect();
       for (var i = 0; i < cards.length; i++) {
         var r = cards[i].getBoundingClientRect();
         if (r.left < f.left + EDGE || r.right > f.right - EDGE || r.top < f.top + EDGE || r.bottom > f.bottom - EDGE) return false;
@@ -344,19 +366,24 @@
       }
       return true;
     }
-    // Largest size that fits, with the cards centred or moved off the deck's strip.
-    var deckW = deck ? deck.getBoundingClientRect().width + 6 : 0;
+    // Largest size that fits: the cards centred, or raised above the deck, or
+    // moved left of its strip (the first that keeps them biggest wins).
+    var dr = deckRect();
+    var ways = [null];
+    if (dr && dr.width) {
+      ways.push({ b: dr.height + 6 }, { b: 2 * (dr.height + 6) }, { r: dr.width + 6 });
+    }
     var best = null;
-    [0, deckW].forEach(function (pad, i) {
-      if (i && !pad) return;
+    ways.forEach(function (pad) {
       for (var w = base; w >= 34; w *= 0.96) {
+        if (best && w <= best.w) return;
         set(w, pad);
-        if (fits()) { if (!best || w > best.w) best = { w: w, pad: pad }; return; }
+        if (fits()) { best = { w: w, pad: pad }; return; }
       }
     });
-    if (best) set(best.w, best.pad); else set(34, 0);
-    _fitMemo = { key: memoKey, w: best ? best.w : 34, pad: best ? best.pad : 0, base: base, ratio: ratio,
-                 padPx: basePad + (best ? best.pad : 0) };
+    if (best) set(best.w, best.pad); else set(34, null);
+    _fitMemo = { key: memoKey, w: best ? best.w : 34, pad: best ? best.pad : null, base: base, ratio: ratio,
+                 basePad: basePad };
   }
   var _fitTimer = null;
   window.addEventListener('resize', function () {
