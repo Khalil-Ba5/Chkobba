@@ -1417,7 +1417,10 @@
       });
       return out;
     }
-    var last = measure(), timer = null;
+    // First measured after the first frame, when the page is laid out anyway
+    // (measuring at load forced the page's first layout early: 150 ms at 4x CPU).
+    var last = [], timer = null;
+    requestAnimationFrame(function () { setTimeout(function () { if (!last.length) last = measure(); }, 0); });
     function check() {
       var now = measure();
       // An empty row filled with cards nobody is dealing (a page path that

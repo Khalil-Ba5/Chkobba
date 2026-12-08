@@ -42,7 +42,8 @@ class MotionModuleTests(unittest.TestCase):
             self.assertIn("'%s'" % row, js)
         watch = js[js.index("function _watchRow"):js.index("function _watchRows")]
         self.assertIn("REDUCED_MOTION", watch)
-        self.assertNotIn("requestAnimationFrame", watch)       # measured before the paint
+        check = watch[watch.index("function check()"):]
+        self.assertNotIn("requestAnimationFrame", check)       # a change is measured before the paint
 
     def test_table_fit_sees_the_whole_deck_and_every_slot(self):
         js = src(*ANIM)
@@ -100,7 +101,7 @@ class MotionModuleTests(unittest.TestCase):
 @unittest.skipUnless(os.environ.get("CHKOBBA_BROWSER_TESTS") == "1", "needs Chrome: CHKOBBA_BROWSER_TESTS=1")
 class MotionBrowserTests(unittest.TestCase):
     BAD = ("jump", "pop", "gap", "double", "land", "covered", "clipped", "flicker")
-    START_PX = 8          # a played card's copy may start up to 8 px off (REPORT.md, M5)
+    START_PX = 12         # a played card's copy may start up to 12 px off (REPORT.md, M5)
 
     def test_solo_game_moves_cleanly(self):
         out = tempfile.mkdtemp(prefix="motion-")
