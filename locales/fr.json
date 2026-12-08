@@ -475,7 +475,9 @@
     "partner_left": "Partenaire parti",
     "today": "Aujourd’hui",
     "yesterday": "Hier",
-    "abandoned_note": "Abandonnée : une partie contre les bots quittée avant la fin de la première manche. Elle ne compte pas dans tes stats."
+    "abandoned_note": "Abandonnée : une partie contre les bots quittée avant la fin de la première manche. Elle ne compte pas dans tes stats.",
+    "won_forfeit": "Gagnée par forfait",
+    "lost_forfeit": "Perdue par forfait"
   },
   "team": {
     "page_title": "Chkobba · 2v2",
@@ -570,7 +572,20 @@
     "change_name_label": "Changer le nom affiché",
     "profile_link": "Profil et historique complet",
     "recent": "Parties récentes",
-    "no_games": "Aucune partie pour l’instant. Tes parties terminées apparaîtront ici."
+    "no_games": "Aucune partie pour l’instant. Tes parties terminées apparaîtront ici.",
+    "xp": "{{xp}} / {{next}} XP",
+    "see_all": "Tout voir",
+    "m": {
+      "play": "Jouer",
+      "friends": "Entre amis",
+      "friends_hint": "Table privée, un lien à partager",
+      "bots": "Contre les bots",
+      "bots_hint": "1v1 ou 2v2, 3 niveaux"
+    },
+    "continue": {
+      "title": "Reprends ta partie",
+      "button": "Continuer"
+    }
   },
   "cut": {
     "choose_hint": "Choisis : garder la carte coupée en main ou la poser sur la table.",
@@ -839,7 +854,8 @@
     "done": "Fait",
     "todo": "Pas encore",
     "progress": "{{n}}/3 faits",
-    "note": "Tous les modes comptent, bots compris. Tes statistiques s’affichent ici après 3 parties terminées."
+    "note": "Tous les modes comptent, bots compris. Tes statistiques s’affichent ici après 3 parties terminées.",
+    "reward": "+{{xp}} XP"
   },
   "friends_page": {
     "page_title": "Amis · Chkobba",
@@ -875,5 +891,10 @@
   },
   "turn": {
     "cue": "À toi !"
+  },
+  "badges": {
+    "title": "Badges",
+    "cafe_regular": "Habitué du café",
+    "cafe_regular_desc": "Tu as atteint tes trois premiers objectifs."
   }
 }

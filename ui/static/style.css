@@ -4383,7 +4383,7 @@ button.seg-btn { background: transparent; border: 0; cursor: pointer; font-famil
 .home-lower {
     display: grid;
     grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
-    align-items: start;
+    align-items: stretch;                 /* both cards always the same height */
     gap: var(--space-4);
 }
 .stats-panel .panel-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
@@ -4558,6 +4558,9 @@ main.profile {
     white-space: nowrap;
 }
 .team-side .bot-tag { margin-inline-start: 0; }
+/* A 🤖 next to every bot's name: in its tag at the table, alone in lists. */
+.bot-tag::before { content: "🤖"; margin-inline-end: .3em; font-size: 1.15em; letter-spacing: 0; }
+.bot-mark { font-size: .9em; margin-inline-start: .2em; font-style: normal; }
 
 /* Top bar on content pages: its edges line up with the page content */
 .hud.hud-contained {

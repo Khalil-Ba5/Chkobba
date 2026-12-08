@@ -691,9 +691,10 @@ def _inject_player_summary():
 
     def me_stats():
         if "me_stats" not in g:
-            from services.stats import GOALS_UNTIL_GAMES, finished_games, goals, summary
+            from services.stats import GOAL_XP, GOALS_UNTIL_GAMES, finished_games, goals, summary
             gid = session.get("guest_id", "")
             st = summary(gid)
+            st["goal_xp"] = GOAL_XP
             st["finished"] = finished_games(gid)
             # New players see their first goals instead of empty stats (home page).
             st["show_goals"] = st["finished"] < GOALS_UNTIL_GAMES
@@ -747,7 +748,15 @@ def _inject_player_summary():
         return {"sanction": moderation.public(moderation.active(gid)["ban"]) if gid else None,
                 **notices.public()}
 
+    def running_game():
+        """The game this player is still seated in, for "Continue your game"
+        on the home page: {url, label_key, opps, score} or None."""
+        if "running_game" not in g:
+            g.running_game = _running_game(session.get("guest_id", ""))
+        return g.running_game
+
     return {"me_stats": me_stats, "players_online": players_online, "show_online": show_online,
+            "running_game": running_game,
             "player_notices": player_notices, "footer_info": footer_info,
             "score_help_open": score_help_open, "sound_pref": sound_pref}
 
@@ -1157,10 +1166,58 @@ def _apply_guest_profile(ctx: dict, in_game: bool | None = None) -> None:
     if in_game is None:
         in_game = bool(ctx.get("game_active")) and not ctx.get("match_over")
     ctx["needs_profile_setup"] = (not in_game) and _profile_prompt_due(guest)
-    # First visit: "Do you know how to play Chkobba?" on the home page, until answered.
-    ctx["show_rules_banner"] = not guest or not int(guest.get("rules_banner_done") or 0)
+    # First visit: "Do you know how to play Chkobba?" on the home page, until
+    # answered, and never once the player has finished a game (they know).
+    ctx["show_rules_banner"] = not guest or (not int(guest.get("rules_banner_done") or 0)
+                                             and not _has_finished_game(guest))
     from services.nicknames import suggest
     ctx["nickname_suggestions"] = suggest(get_locale(), 4)
+
+
+def _has_finished_game(guest: dict) -> bool:
+    from services.stats import finished_games
+    return finished_games(guest["guest_id"]) >= 1
+
+
+def _running_game(gid: str) -> dict | None:
+    """A live table with this player still seated: an online or bot room
+    (1v1 or 2v2), or the 2v2 against bots of this browser. The newest table
+    wins; the 2v2 against bots only when no other table is running."""
+    if not gid:
+        return None
+    from services.admin_games import summary
+    from services.stats import label_key
+    found = []
+    try:
+        tid = session.get("team_room_id")
+        team = TeamGame.load(tid) if tid else None
+        if team is not None and team.state is not None and not team.match_over:
+            found.append(("", {"url": url_for("team_page"), "label_key": label_key("2v2", "bot"),
+                                "opps": [{"name": TEAM_SEAT_NAMES[1], "bot": True},
+                                         {"name": TEAM_SEAT_NAMES[3], "bot": True}],
+                                "score": list(team.match_scores)}))
+        for rid in app.game_store.list_active():
+            s = summary(app.game_store.get(rid))
+            if not s or not s["live"] or s["mode"] == "bots" and s["teams"]:
+                continue
+            me = next((p for p in s["players"] if not p["is_bot"] and p["guest_id"] == gid), None)
+            if me is None:
+                continue
+            mine = me["team"] if s["teams"] else me["seat"]
+            opps = [{"name": p["name"], "bot": p["is_bot"]} for p in s["players"]
+                    if (p["team"] if s["teams"] else p["seat"]) != mine]
+            if s["teams"]:
+                url, mode = url_for("team_room", room_id=rid), "2v2"
+            else:
+                url, mode = url_for("play_room", room_id=rid), "1v1"
+            cat = "bot" if s["mode"] == "bots" or all(o["bot"] for o in opps) else "online"
+            found.append((s["created_at"] or "", {
+                "url": url, "label_key": label_key("solo" if cat == "bot" and mode == "1v1" else mode, cat),
+                "opps": opps, "score": [s["score"][mine], s["score"][1 - mine]]}))
+    except Exception:
+        logger.exception("home: running game lookup failed")
+        return None
+    return max(found, key=lambda f: f[0])[1] if found else None
 
 
 def _profile_prompt_due(guest: dict | None) -> bool:
@@ -2543,7 +2600,7 @@ class GameManager:
                 for seat in (0, 1):
                     me, opp = seats.get(seat) or {}, seats.get(1 - seat) or {}
                     record_game(me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
-                                category="online", opponents=[opp.get("display_name") or "Opponent"],
+                                category="online", opponents=[opp.get("display_name") or "Opponent"], opponent_bots=[False],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
                                 result=self._result_for(seat), duration_s=dur, feats=self._feats(seat))
             elif self.mode == "solo" and self.bot_replacement_seat is None:
@@ -2551,7 +2608,7 @@ class GameManager:
                 gid, _name = self._guest_identity_for_persist()
                 bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
                 record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
-                            opponents=[bot], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
+                            opponents=[bot], opponent_bots=[True], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
                             result=self._result_for(self.human_id), duration_s=dur,
                             feats=self._feats(self.human_id))
         except Exception:
@@ -2577,7 +2634,7 @@ class GameManager:
                     me, opp = seats.get(seat) or {}, seats.get(1 - seat) or {}
                     left = seat == leaver_seat
                     record_game(me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
-                                category="online", opponents=[opp.get("display_name") or "Opponent"],
+                                category="online", opponents=[opp.get("display_name") or "Opponent"], opponent_bots=[False],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
                                 result="L" if left else "W", duration_s=dur,
                                 abandoned=left, forfeit_win=not left, feats=self._feats(seat))
@@ -2585,7 +2642,7 @@ class GameManager:
                 gid, _name = self._guest_identity_for_persist()
                 bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
                 record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
-                            opponents=[bot], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
+                            opponents=[bot], opponent_bots=[True], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
                             result="L", duration_s=dur, abandoned=True, feats=self._feats(self.human_id),
                             uncounted=uncounted)
         except Exception:
@@ -4874,7 +4931,7 @@ class TeamGame:
             return
         from services.stats import record_game
         record_game(self.owner, match_key=f"{self.room_id}:{int(self.started_at or 0)}", mode="2v2",
-                    category="bot", opponents=[TEAM_SEAT_NAMES[1], TEAM_SEAT_NAMES[3]],
+                    category="bot", opponents=[TEAM_SEAT_NAMES[1], TEAM_SEAT_NAMES[3]], opponent_bots=[True, True],
                     my_score=self.match_scores[0], opp_score=self.match_scores[1], result=result,
                     duration_s=int(time() - self.started_at) if self.started_at else None,
                     abandoned=abandoned, feats=self.match_feats[0] if self.match_feats else None,

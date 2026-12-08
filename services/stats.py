@@ -41,6 +41,11 @@ def label_key(mode: str, category: str) -> str:
 
 
 GOALS = ("win", "chkobba", "haya")
+# Each first goal gives this much XP once, when it is reached (a goal is one
+# row in player_goals, inserted once: the bonus can never be counted twice).
+GOAL_XP = 50
+# All three first goals: the "Café regular" badge on the profile.
+BADGES = {"cafe_regular": GOALS}
 # The home page shows the first goals instead of the stats until this many
 # games were played to the end.
 GOALS_UNTIL_GAMES = 3
@@ -118,9 +123,10 @@ def apply_result(totals: dict | None, result: str) -> dict:
     return t
 
 
-def level(games: int, wins: int) -> dict:
-    """Experience: 10 per game played, 20 more per win. Level n needs 25·(n-1)² XP."""
-    xp = 10 * games + 20 * wins
+def level(games: int, wins: int, goals_done: int = 0) -> dict:
+    """Experience: 10 per game played, 20 more per win, GOAL_XP per first goal
+    reached. Level n needs 25·(n-1)² XP."""
+    xp = 10 * games + 20 * wins + GOAL_XP * goals_done
     lvl = int(math.sqrt(xp / 25)) + 1
     floor_xp, next_xp = 25 * (lvl - 1) ** 2, 25 * lvl ** 2
     return {"level": lvl, "xp": xp, "next_xp": next_xp,
@@ -144,7 +150,8 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
                 opponents: list[str], my_score: int | None, opp_score: int | None,
                 result: str, duration_s: int | None = None, abandoned: bool = False,
                 forfeit_win: bool = False, partner_left: bool = False,
-                feats: dict | None = None, uncounted: bool | None = None) -> bool:
+                feats: dict | None = None, uncounted: bool | None = None,
+                opponent_bots: list[bool] | None = None) -> bool:
     """Store one finished game for one player and update their totals.
 
     Both writes happen in one transaction. Returns False (and changes nothing)
@@ -154,6 +161,7 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
     round_feats); they also tick the first goals.
     *uncounted*: True forces "Abandoned" (history only), e.g. a stale game
     ended by the server (services/stale_games.py); None applies is_uncounted.
+    *opponent_bots*: which of *opponents* were bots, in the same order.
     """
     if not guest_id or guest_id in ("bot", "unknown") or category not in CATEGORIES:
         return False
@@ -168,12 +176,13 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
         cur = conn.execute(
             "INSERT INTO player_matches (guest_id, match_key, mode, category, opponents, "
             "my_score, opp_score, result, abandoned, forfeit_win, duration_s, ended_at, partner_left, "
-            "chkobbas, haya, bermilas, uncounted) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            "chkobbas, haya, bermilas, uncounted, opp_bots) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
             (guest_id, match_key, mode, category, json.dumps(opponents), my_score, opp_score,
              result, int(abandoned), int(forfeit_win),
              None if duration_s is None else max(0, int(duration_s)), now, int(partner_left),
-             int(f.get("chk", 0)), int(f.get("haya", 0)), int(f.get("berm", 0)), int(uncounted)))
+             int(f.get("chk", 0)), int(f.get("haya", 0)), int(f.get("berm", 0)), int(uncounted),
+             None if opponent_bots is None else json.dumps([int(bool(b)) for b in opponent_bots])))
         if cur.rowcount == 0:
             conn.rollback()
             return False
@@ -216,7 +225,34 @@ def _empty() -> dict:
             "current_streak": 0, "best_streak": 0}
 
 
+def _known_bot_names() -> set:
+    try:
+        from ui.app import BOT_NAMES, TEAM_SEAT_NAMES
+        return set(BOT_NAMES) | {n for n in TEAM_SEAT_NAMES.values() if n}
+    except Exception:
+        return set()
+
+
+def _opp_bots(r, names: list[str]) -> list[bool]:
+    """Which opponents were bots. Rows recorded before 0018 have no flags:
+    against bots (1v1) all are bots, online games only count people as
+    opponents, and a 2v2 against bots goes by the bots' names."""
+    raw = r["opp_bots"] if "opp_bots" in r.keys() else None
+    if raw:
+        flags = [bool(x) for x in json.loads(raw)]
+        if len(flags) == len(names):
+            return flags
+    if r["category"] == "online":
+        return [False] * len(names)
+    if r["mode"] != "2v2":
+        return [True] * len(names)
+    known = _known_bot_names()
+    return [n in known for n in names]
+
+
 def _row_view(r) -> dict:
+    names = json.loads(r["opponents"] or "[]")
+    uncounted = bool(r["uncounted"]) if "uncounted" in r.keys() else False
     return {
         "result": r["result"],
         "mode": r["mode"],
@@ -225,11 +261,16 @@ def _row_view(r) -> dict:
         # every game against bots says "Vs bots", whatever its size.
         "label_key": label_key(r["mode"], r["category"]),
         "category": r["category"],
-        "opponents": ", ".join(json.loads(r["opponents"] or "[]")) or "?",
+        "opponents": ", ".join(names) or "?",
+        # Each opponent and whether it was a bot (shown with a 🤖).
+        "opps": [{"name": n, "bot": b} for n, b in zip(names, _opp_bots(r, names))] or [{"name": "?", "bot": False}],
+        # Ended by someone leaving: "Won by forfeit" / "Lost by forfeit"
+        # instead of the score at that moment.
+        "forfeit_result": ("W" if r["forfeit_win"] else "L" if r["abandoned"] and not uncounted else ""),
         "my_score": r["my_score"],
         "opp_score": r["opp_score"],
         "abandoned": bool(r["abandoned"]),
-        "uncounted": bool(r["uncounted"]) if "uncounted" in r.keys() else False,
+        "uncounted": uncounted,
         "forfeit": bool(r["forfeit_win"]),
         "partner_left": bool(r["partner_left"]) if "partner_left" in r.keys() else False,
         "duration_s": r["duration_s"],
@@ -292,6 +333,8 @@ def summary(guest_id: str, recent: int = 5) -> dict:
     out.update(_empty())
     out.update(recent=[], **level(0, 0))
     out["streak"] = 0
+    out["goals_done"] = []
+    out["badges"] = []
     if not guest_id:
         return out
     try:
@@ -302,6 +345,7 @@ def summary(guest_id: str, recent: int = 5) -> dict:
             results = [r[0] for r in conn.execute(
                 "SELECT result FROM player_matches WHERE guest_id = ? AND uncounted = 0 "
                 "ORDER BY ended_at, id", (guest_id,))]
+            done = {r[0] for r in conn.execute("SELECT goal FROM player_goals WHERE guest_id = ?", (guest_id,))}
         finally:
             conn.close()
         for r in rows:
@@ -315,7 +359,9 @@ def summary(guest_id: str, recent: int = 5) -> dict:
         out["current_streak"], out["best_streak"] = streaks(results)
         out["streak"] = out["current_streak"]
         out["recent"] = history(guest_id, limit=recent)
-        out.update(level(out["games"], out["wins"]))
+        out["goals_done"] = [g for g in GOALS if g in done]
+        out["badges"] = [b for b, need in BADGES.items() if all(g in done for g in need)]
+        out.update(level(out["games"], out["wins"], len(out["goals_done"])))
     except Exception:
         logger.exception("[stats] summary failed")
     return out
@@ -455,10 +501,13 @@ def levels_for(guest_ids: list[str]) -> dict:
             rows = conn.execute(
                 f"SELECT guest_id, SUM(games), SUM(wins) FROM player_stats WHERE guest_id IN ({marks}) "
                 "GROUP BY guest_id", ids).fetchall()
+            goal_n = {g[0]: g[1] for g in conn.execute(
+                f"SELECT guest_id, COUNT(*) FROM player_goals WHERE guest_id IN ({marks}) "
+                f"AND goal IN ({','.join('?' * len(GOALS))}) GROUP BY guest_id", ids + list(GOALS)).fetchall()}
         finally:
             conn.close()
         for r in rows:
-            out[r[0]] = level(int(r[1] or 0), int(r[2] or 0))["level"]
+            out[r[0]] = level(int(r[1] or 0), int(r[2] or 0), int(goal_n.get(r[0], 0)))["level"]
     except Exception:
         logger.exception("[stats] levels_for failed")
     return out

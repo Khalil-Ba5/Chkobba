@@ -18,6 +18,7 @@
 <body data-music="menu">
 {% from 'partials/icons.html' import icon %}
 {% from 'partials/player_avatar.html' import player_avatar %}
+{% from 'partials/opponents.html' import opponents with context %}
 <header class="hud hud-contained">
     {% include 'partials/hud_brand.html' %}
     <div class="hud-spacer"></div>
@@ -38,6 +39,17 @@
                 <button class="landing-name-edit" id="open-name-modal" title="{{ _('profile.change_name') }}" aria-label="{{ _('profile.change_name') }}">{{ icon('edit', 14) }}</button></h1>
             <p class="profile-sub"><strong>{{ _('account.level', level=st.level) }}</strong> · <span id="profile-xp-line">{{ _('profile.level_line', xp=st.xp, next=st.next_xp, level=st.level + 1) }}</span></p>
             <div class="lvl-bar" role="progressbar" aria-labelledby="profile-xp-line" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
+            {% if st.badges %}
+            {# Badges (services/stats.py BADGES). The icon is a placeholder for now. #}
+            <ul class="badges" aria-label="{{ _('badges.title') }}">
+                {% for b in st.badges %}
+                <li class="badge" data-badge="{{ b }}" title="{{ _('badges.' ~ b ~ '_desc') }}">
+                    <span class="badge-icon" aria-hidden="true">☕</span>
+                    <span class="badge-name">{{ _('badges.' ~ b) }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
         </div>
     </section>
 
@@ -88,7 +100,7 @@
             <tr{% if g.uncounted %} class="h-uncounted"{% endif %}>
                 <td class="dim h-date"><time class="js-day" datetime="{{ g.ended_at }}">{% if g.day %}{{ _('history.' ~ g.day) }}{% else %}{{ g.date }}{% endif %}</time></td>
                 <td class="h-mode">{{ _(g.label_key) }}</td>
-                <td class="opp h-opp">{{ g.opponents }}</td>
+                <td class="opp h-opp">{{ opponents(g.opps) }}</td>
                 <td class="num h-score"><span dir="ltr">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</span></td>
                 <td class="h-res">{% if g.uncounted %}<span class="res res-A" title="{{ _('history.abandoned_note') }}">{{ _('result.abandoned') }}</span>
                     {% else %}<span class="res res-{{ g.result }}">{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}</span>

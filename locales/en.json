@@ -467,7 +467,9 @@
     "partner_left": "Partner left",
     "today": "Today",
     "yesterday": "Yesterday",
-    "abandoned_note": "Abandoned: a game against bots left before the end of the first round. It does not count in your stats."
+    "abandoned_note": "Abandoned: a game against bots left before the end of the first round. It does not count in your stats.",
+    "won_forfeit": "Won by forfeit",
+    "lost_forfeit": "Lost by forfeit"
   },
   "team": {
     "page_title": "Chkobba · 2v2",
@@ -561,7 +563,20 @@
     "change_name_label": "Change display name",
     "profile_link": "Profile and full history",
     "recent": "Recent games",
-    "no_games": "No games yet. Your finished games will show up here."
+    "no_games": "No games yet. Your finished games will show up here.",
+    "xp": "{{xp}} / {{next}} XP",
+    "see_all": "See all",
+    "m": {
+      "play": "Play",
+      "friends": "With friends",
+      "friends_hint": "Private table, share a link",
+      "bots": "Vs bots",
+      "bots_hint": "1v1 or 2v2, 3 levels"
+    },
+    "continue": {
+      "title": "Continue your game",
+      "button": "Continue"
+    }
   },
   "cut": {
     "choose_hint": "Choose: keep the cut card in hand or place it on the table.",
@@ -829,7 +844,8 @@
     "done": "Done",
     "todo": "Not yet",
     "progress": "{{n}}/3 done",
-    "note": "Every mode counts, bots included. Your stats show up here after 3 finished games."
+    "note": "Every mode counts, bots included. Your stats show up here after 3 finished games.",
+    "reward": "+{{xp}} XP"
   },
   "friends_page": {
     "page_title": "Friends · Chkobba",
@@ -865,5 +881,10 @@
   },
   "turn": {
     "cue": "Your turn!"
+  },
+  "badges": {
+    "title": "Badges",
+    "cafe_regular": "Café regular",
+    "cafe_regular_desc": "You reached your three first goals."
   }
 }
