@@ -118,3 +118,48 @@ def browser_config() -> dict | None:
     if not enabled():
         return None
     return {"dsn": dsn(), "release": release(), "environment": environment()}
+
+
+# ── Test errors (admin: Settings → "Send test error to Sentry", owner only) ──
+# One server exception, sent now, and one browser error, thrown by a page the
+# owner is sent to once (a one-time ticket, kept 5 minutes, in this process).
+# Both carry the same short id, so they are easy to find in Sentry.
+
+TEST_TICKET_TTL = 300
+_tickets: dict[str, tuple[float, bool]] = {}
+
+
+class SentryTestError(RuntimeError):
+    """The server exception of the test (nothing is broken)."""
+
+
+def send_server_test(test_id: str) -> bool:
+    """Raise one exception and report it to Sentry. False when Sentry is off."""
+    if not enabled():
+        return False
+    import sentry_sdk
+    try:
+        raise SentryTestError(f"Chkobba Sentry test (server) {test_id}")
+    except SentryTestError as e:
+        sentry_sdk.capture_exception(e)
+    sentry_sdk.flush(timeout=5)
+    return True
+
+
+def new_test(server_sent: bool) -> str:
+    """A short id (8 hex: kept by scrub) that opens the browser test page once."""
+    import secrets
+    import time
+    now = time.time()
+    for k in [k for k, (exp, _) in _tickets.items() if exp < now]:
+        _tickets.pop(k, None)
+    test_id = secrets.token_hex(4)
+    _tickets[test_id] = (now + TEST_TICKET_TTL, server_sent)
+    return test_id
+
+
+def take_test(test_id: str) -> tuple[bool, bool]:
+    """(valid, server_sent) for the page; a ticket works once."""
+    import time
+    exp, sent = _tickets.pop(test_id, (0.0, False))
+    return exp >= time.time(), sent

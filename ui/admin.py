@@ -52,6 +52,7 @@ MESSAGES = {
     "announced": "Announcement saved.", "ann_off": "Announcement ended.",
     "maint_on": "Maintenance scheduled.", "maint_off": "Maintenance off.",
     "word_added": "Word added.", "word_removed": "Word removed.",
+    "sentry_off": "Sentry is off (SENTRY_DSN is not set): nothing was sent.",
     "need_reason": "A reason is required.", "bad_input": "Check the form and try again.",
     "not_found": "Not found.", "gone": "That game has already ended.",
 }
@@ -723,8 +724,33 @@ def settings():
                 return redirect(url_for("admin.settings", msg="bad_input"))
             return redirect(url_for("admin.settings", msg="saved"))
         return redirect(url_for("admin.settings", msg="bad_input"))
+    from services import errors
+    from services.names import RESERVED_BOT_NAMES
     return render("admin/settings.html", words=S.blocklist(), builtin=sorted(_BLOCKED),
-                  min_online=S.min_online_to_show(), max_min=S.MAX_MIN_ONLINE)
+                  reserved=RESERVED_BOT_NAMES,
+                  min_online=S.min_online_to_show(), max_min=S.MAX_MIN_ONLINE,
+                  sentry_on=errors.enabled(), sentry_env=errors.environment(),
+                  can_test_errors=auth.can(g.admin["role"], "errors.test"))
+
+
+@bp.route("/errors/test", methods=["POST"])
+@require("errors.test")
+def sentry_test():
+    """Owner only: one server exception to Sentry now, then the page that
+    throws one browser error (ui/app.py sentry_test_page)."""
+    from services import errors
+    if not errors.enabled():
+        audit("sentry_test", target_type="setting", target_id="sentry", detail={"sent": False})
+        return redirect(url_for("admin.settings", msg="sentry_off"))
+    sent = False
+    test_id = errors.new_test(False)
+    try:
+        sent = errors.send_server_test(test_id)
+    except Exception:
+        logger.warning("[admin] Sentry test: the server exception could not be sent", exc_info=False)
+    errors._tickets[test_id] = (errors._tickets[test_id][0], sent)
+    audit("sentry_test", target_type="setting", target_id="sentry", detail={"id": test_id, "server_sent": sent})
+    return redirect(url_for("sentry_test_page", test_id=test_id))
 
 
 nav("admin.settings", "Settings", "settings.manage")
