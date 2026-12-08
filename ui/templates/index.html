@@ -65,6 +65,7 @@
         <span class="m-continue-go">{{ _('home.continue.button') }}</span>
     </a>
     {% endif %}
+    {% if not rg %}{% include 'partials/account_prompt.html' %}{% endif %}{# never while a game is on #}
     <section class="home-hero">
         <div class="hero-copy">
             <p class="eyebrow">{{ _('home.eyebrow') }}</p>

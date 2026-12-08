@@ -194,7 +194,10 @@ class NameAndAccountTests(PlayersTestCase):
         a, b = Player(), Player()
         a.post("/api/profile/name", name="Leaving Soon")
         b.post("/api/profile/name", name="Stays")
-        a.post("/api/friends/add", guest_id=b.guest_id)
+        for p in (a, b):                                                  # friends need saved accounts
+            p.post("/api/account/recovery", action="create")
+        self.assertTrue(a.post("/api/friends/add", guest_id=b.guest_id).get_json()["ok"])
+        self.assertTrue(b.post("/api/friends/respond", request_id=b.http.get("/api/friends/requests").get_json()["requests"][0]["request_id"], accept=True).get_json()["ok"])
         record_game(a.guest_id, match_key="del:1", mode="1v1", category="online", opponents=["Stays"],
                     my_score=11, opp_score=4, result="W")
         record_game(b.guest_id, match_key="del:1", mode="1v1", category="online", opponents=["Leaving Soon"],

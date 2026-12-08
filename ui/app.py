@@ -3581,6 +3581,10 @@ def api_friends_add():
         return jsonify({"error": "missing_guest"}), 400
     if friend_id == viewer_id:
         return jsonify({"error": "cannot_add_self"}), 400
+    from ui.accounts import account_required
+    need = account_required(viewer_id, "friend")         # friends need a saved account
+    if need:
+        return need
 
     from models.social import send_friend_request, get_friend_relation
 
@@ -3625,6 +3629,11 @@ def api_friends_respond():
 
     if not viewer_id or not request_id:
         return jsonify({"error": "missing_data"}), 400
+    if accept:
+        from ui.accounts import account_required
+        need = account_required(viewer_id, "friend")     # accepting adds a friend: a saved account first
+        if need:
+            return need
 
     from models.social import respond_friend_request
 

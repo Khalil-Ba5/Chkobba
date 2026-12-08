@@ -88,8 +88,8 @@
     copy.textContent = copy.getAttribute('data-label') || copy.textContent;
     openDialog(rShow);
   }
-  function recovery(action, confirmed) {
-    return post('/api/account/recovery', { action: action, confirm: !!confirmed }).then(function (d) {
+  function recovery(action, confirmed, moment) {
+    return post('/api/account/recovery', { action: action, confirm: !!confirmed, moment: moment || '' }).then(function (d) {
       if (d.ok) { closeDialog(rConfirm); showCode(d.code); return; }
       if (rConfirm && rConfirm.open) errIn(rConfirm, d.error); else showErr(acctErr, d.error);
     }).catch(function () { showErr(acctErr, 'network'); });
@@ -97,7 +97,7 @@
   doc.querySelectorAll('.js-recovery').forEach(function (b) {
     b.addEventListener('click', function () {
       var action = b.getAttribute('data-action');
-      if (action === 'create') { recovery('create'); return; }
+      if (action === 'create') { recovery('create', false, b.getAttribute('data-moment')); return; }
       ['recovery-confirm-title', 'recovery-confirm-text', 'recovery-confirm-go'].forEach(function (id) {
         $(id).textContent = $(id).getAttribute('data-' + action);
       });
@@ -205,6 +205,46 @@
     openDialog(mDlg);
   }
 
+  // ── The "save your progress" card: Not now ──
+  var prompt = $('acct-prompt');
+  if (prompt) {
+    $('acct-prompt-later').addEventListener('click', function () {
+      prompt.hidden = true;
+      post('/api/account/prompt', { action: 'dismiss', moment: prompt.getAttribute('data-moment') }).catch(function () {});
+    });
+  }
+
+  // ── A moment that needs a saved account (adding a friend) ──
+  var saveDlg = $('save-dialog');
+  function openSave(moment) {
+    if (!saveDlg) return false;
+    openDialog(saveDlg);
+    return true;
+  }
+
+  // ── In-app browsers: open this page in the real browser, or copy the link ──
+  function pageUrl() { return location.origin + location.pathname + '?signin=1'; }
+  doc.querySelectorAll('.js-open-browser').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var url = pageUrl(), ua = navigator.userAgent || '';
+      if (/Android/i.test(ua)) {
+        location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=' +
+          location.protocol.replace(':', '') + ';action=android.intent.action.VIEW;end';
+      } else if (/iPhone|iPad|iPod/i.test(ua)) {
+        location.href = 'x-safari-' + url;
+      } else {
+        window.open(url, '_blank', 'noopener');
+      }
+    });
+  });
+  doc.querySelectorAll('.js-copy-link').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var url = pageUrl(), done = function () { b.textContent = b.getAttribute('data-done'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { window.prompt('', url); });
+      else window.prompt('', url);
+    });
+  });
+
   // ── Back from Google / Facebook: ?account=<status> says how it went ──
   var FLASH = ['linked', 'already', 'taken', 'other_linked', 'cancelled', 'failed', 'unavailable', 'rate_limited',
                'signed_in', 'merged', 'kept', 'switched', 'deleted'];
@@ -227,5 +267,5 @@
     }
   } catch (e) {}
 
-  window.ChkAccount = { openSignin: openSignin, openRecoveryUse: openRecoveryUse, flash: flash, post: post, openDialog: openDialog, closeDialog: closeDialog, showErr: showErr };
+  window.ChkAccount = { openSave: openSave, openSignin: openSignin, openRecoveryUse: openRecoveryUse, flash: flash, post: post, openDialog: openDialog, closeDialog: closeDialog, showErr: showErr };
 })();

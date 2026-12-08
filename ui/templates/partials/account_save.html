@@ -1,0 +1,15 @@
+{# "Save your progress" when a moment needs a saved account (adding a friend):
+   ChkAccount.openSave(moment) opens it; Google / Facebook, or a recovery code. #}
+{% from 'partials/account_buttons.html' import provider_buttons with context %}
+<dialog id="save-dialog" class="ux-dialog acct-dialog" aria-labelledby="save-title">
+    <form method="dialog">
+        <h2 id="save-title">{{ _('account.save.title') }}</h2>
+        <p id="save-why" data-friend="{{ _('account.save.friend') }}">{{ _('account.save.friend') }}</p>
+    </form>
+    {{ provider_buttons('link', request.path if request.path in ('/', '/profile', '/friends', '/lobby') else '/profile', 'friend') }}
+    <div class="acct-or" aria-hidden="true"><span>{{ _('account.or') }}</span></div>
+    <button type="button" class="lobby-btn lobby-btn-ghost acct-recovery-btn js-recovery" data-action="create" data-moment="friend">{{ _('account.recovery.create') }}</button>
+    <div class="dialog-actions">
+        <button type="button" class="lobby-btn lobby-btn-ghost" data-close>{{ _('account.prompt.not_now') }}</button>
+    </div>
+</dialog>

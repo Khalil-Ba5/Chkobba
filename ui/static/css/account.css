@@ -102,3 +102,31 @@
     grid-column: 1 / -1; justify-self: start; background: none; border: 0; padding: 0; cursor: pointer;
     font: inherit; font-size: var(--text-sm); color: var(--color-gold); text-decoration: underline; text-underline-offset: 3px;
 }
+
+/* "Don't lose your progress" (home page) */
+.acct-prompt {
+    position: relative; z-index: 1;
+    display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); flex-wrap: wrap;
+    padding: var(--space-4) var(--space-5); border-radius: var(--radius-md, 14px);
+    border: 1px solid var(--color-border-gold);
+    background: linear-gradient(135deg, rgba(var(--gold-rgb), .12), var(--color-surface));
+}
+.acct-prompt[hidden] { display: none; }
+.acct-prompt h2 { margin: 0; font-size: var(--text-lg); }
+.acct-prompt p { margin: var(--space-1) 0 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+.acct-prompt-text { flex: 1 1 260px; min-width: 0; }
+.acct-prompt-actions { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); flex: 0 1 300px; }
+.acct-prompt-later {
+    background: none; border: 0; padding: var(--space-1); cursor: pointer; font: inherit; font-size: var(--text-sm);
+    color: var(--color-text-muted); text-decoration: underline; text-underline-offset: 3px;
+}
+@media (max-width: 820px) {
+    .acct-prompt { padding: var(--space-3) var(--space-4); gap: var(--space-3); }
+    .acct-prompt-actions { flex: 1 1 100%; }
+}
+
+/* In-app browsers: Google cannot be used here */
+.acct-inapp { display: flex; flex-direction: column; gap: var(--space-2); }
+.acct-inapp-note { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+.acct-inapp-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.acct-inapp-actions .lobby-btn { flex: 1 1 120px; min-height: 40px; }

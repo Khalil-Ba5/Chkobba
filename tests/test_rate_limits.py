@@ -69,6 +69,7 @@ class RateLimitTests(unittest.TestCase):
 
     def test_friend_requests(self):
         p = Browser()
+        self.assertEqual(p.post("/api/account/recovery", action="create").status_code, 200)  # saved first
         friends = [Browser() for _ in range(rate_limit.LIMITS["friend"][0] + 1)]
         self.over_limit("friend", lambda i: p.post("/api/friends/add", guest_id=friends[i].guest_id))
 

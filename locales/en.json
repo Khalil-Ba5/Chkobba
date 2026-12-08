@@ -86,7 +86,8 @@
     "no_recovery_code": "You don't have a recovery code yet.",
     "recovery_wrong": "This code doesn't match any account. Check it and try again.",
     "signin_expired": "This sign-in has expired. Start again.",
-    "finish_game_first": "Finish your game first."
+    "finish_game_first": "Finish your game first.",
+    "account_required": "Save your progress first (Profile → Account) to add friends."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -333,7 +334,25 @@
     },
     "sign_in": "Sign in",
     "or": "or",
-    "signin_note": "Sign in with what you used to save your progress. This browser will get your saved account."
+    "signin_note": "Sign in with what you used to save your progress. This browser will get your saved account.",
+    "prompt": {
+      "title": "Don't lose your progress",
+      "games3": "3 games played already. Save your progress with Google or Facebook to keep it on any phone or computer.",
+      "level2": "You reached Level 2! Save your progress with Google or Facebook to keep it.",
+      "first_win": "First win! Save your progress with Google or Facebook to keep it.",
+      "first_chkobba": "First Chkobba! Save your progress with Google or Facebook to keep it.",
+      "not_now": "Not now"
+    },
+    "save": {
+      "title": "Save your progress",
+      "friend": "To add friends, save your progress first. Your friends will find you on any phone or computer."
+    },
+    "inapp": {
+      "note": "Open this page in your browser to use Google.",
+      "open": "Open in browser",
+      "copy": "Copy link",
+      "copied": "Link copied"
+    }
   },
   "chat": {
     "title": "Table talk",

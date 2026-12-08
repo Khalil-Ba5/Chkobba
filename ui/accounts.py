@@ -10,7 +10,7 @@ import time
 
 from flask import Blueprint, jsonify, redirect, request, session
 
-from services import accounts, oauth, recovery
+from services import account_prompts, accounts, oauth, recovery
 
 logger = logging.getLogger(__name__)
 
@@ -87,9 +87,40 @@ def _account_context():
                 "providers": providers_on(),
                 "has_code": recovery.has_code(gid) if gid else False,
                 "merge": merge_view(),
+                "in_app": account_prompts.in_app_browser(request.headers.get("User-Agent")),
             }
         return g.account_info
-    return {"account_info": account_info}
+
+    def account_prompt():
+        """The "save your progress" card's moment, or None (home page only)."""
+        from flask import g
+        if "account_prompt" not in g:
+            gid = _guest()
+            g.account_prompt = account_prompts.pick(gid) if gid and providers_on() else None
+        return g.account_prompt
+    return {"account_info": account_info, "account_prompt": account_prompt}
+
+
+def account_required(guest_id: str | None, moment: str):
+    """For the moments that need a saved account (adding a friend; the weekly
+    leaderboard when it exists): None when saved, else the 403 to answer."""
+    if guest_id and accounts.is_saved(guest_id):
+        return None
+    return jsonify({"error": "account_required", "moment": moment}), 403
+
+
+@bp.route("/api/account/prompt", methods=["POST"])
+def api_prompt():
+    """{action: "dismiss", moment}: "Not now" on the save card."""
+    data = request.get_json(force=True, silent=True) or {}
+    if not _csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    gid = _guest()
+    if not gid:
+        return jsonify({"error": "no_session"}), 401
+    if data.get("action") != "dismiss":
+        return jsonify({"error": "missing_data"}), 400
+    return jsonify({"ok": True, "dismissed": account_prompts.dismiss(gid, str(data.get("moment", ""))[:24])})
 
 
 @bp.route("/api/account/unlink", methods=["POST"])
@@ -399,6 +430,9 @@ def api_recovery():
             return jsonify({"error": "no_recovery_code"}), 404
         return jsonify({"ok": True, "code": code})
     code = recovery.create(gid)
+    if not has:                                          # a new save method: counted where it started
+        moment = str(data.get("moment", ""))
+        account_prompts.record("linked", moment)
     return jsonify({"ok": True, "code": code, "renewed": has})
 
 

@@ -1,0 +1,17 @@
+{# "Don't lose your progress" (services/account_prompts.py pick): on the home
+   page only, after the 3rd finished game, Level 2, the first win or the first
+   Chkobba; at most once every 3 days; never again after 3 "Not now". #}
+{% set _moment = account_prompt() %}
+{% if _moment %}
+{% from 'partials/account_buttons.html' import provider_buttons with context %}
+<section class="acct-prompt" id="acct-prompt" data-moment="{{ _moment }}" aria-labelledby="acct-prompt-title">
+    <div class="acct-prompt-text">
+        <h2 id="acct-prompt-title">{{ _('account.prompt.title') }}</h2>
+        <p>{{ _('account.prompt.' ~ _moment) }}</p>
+    </div>
+    <div class="acct-prompt-actions">
+        {{ provider_buttons('link', '/', _moment) }}
+        <button type="button" class="acct-prompt-later" id="acct-prompt-later">{{ _('account.prompt.not_now') }}</button>
+    </div>
+</section>
+{% endif %}

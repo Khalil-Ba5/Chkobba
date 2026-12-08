@@ -86,7 +86,8 @@
     "no_recovery_code": "Tu n’as pas encore de code de récupération.",
     "recovery_wrong": "Ce code ne correspond à aucun compte. Vérifie-le et réessaie.",
     "signin_expired": "Cette connexion a expiré. Recommence.",
-    "finish_game_first": "Termine d’abord ta partie."
+    "finish_game_first": "Termine d’abord ta partie.",
+    "account_required": "Sauvegarde d’abord ta progression (Profil → Compte) pour ajouter des amis."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -337,7 +338,25 @@
     },
     "sign_in": "Se connecter",
     "or": "ou",
-    "signin_note": "Connecte-toi avec le moyen utilisé pour sauvegarder ta progression. Ce navigateur recevra ton compte sauvegardé."
+    "signin_note": "Connecte-toi avec le moyen utilisé pour sauvegarder ta progression. Ce navigateur recevra ton compte sauvegardé.",
+    "prompt": {
+      "title": "Ne perds pas ta progression",
+      "games3": "Déjà 3 parties jouées. Sauvegarde ta progression avec Google ou Facebook pour la garder sur n’importe quel téléphone ou ordinateur.",
+      "level2": "Tu as atteint le niveau 2 ! Sauvegarde ta progression avec Google ou Facebook pour la garder.",
+      "first_win": "Première victoire ! Sauvegarde ta progression avec Google ou Facebook pour la garder.",
+      "first_chkobba": "Première Chkobba ! Sauvegarde ta progression avec Google ou Facebook pour la garder.",
+      "not_now": "Pas maintenant"
+    },
+    "save": {
+      "title": "Sauvegarde ta progression",
+      "friend": "Pour ajouter des amis, sauvegarde d’abord ta progression. Tes amis te retrouveront sur n’importe quel téléphone ou ordinateur."
+    },
+    "inapp": {
+      "note": "Ouvre cette page dans ton navigateur pour utiliser Google.",
+      "open": "Ouvrir dans le navigateur",
+      "copy": "Copier le lien",
+      "copied": "Lien copié"
+    }
   },
   "chat": {
     "title": "À table",
