@@ -11,7 +11,8 @@
        dims and cannot be tapped (css/turn.css);
      - the active seat gets a gold frame (blue: my partner's turn), "…" for others;
      - my turn starting: "Your turn!" above my hand for 1 s, a soft sound and a
-       short vibration, once the previous move's animations have finished.
+       short vibration, once the previous move's animations have finished and
+       no card is still on its way (a deal's later cards included).
 
    ChkTurn.clock({ host, mine, deadline, total, key } | null)
      A ring around the active player's avatar (*host*) that empties with the
@@ -87,12 +88,39 @@
       try { return isFinite(a.effect.getComputedTiming().endTime); } catch (e) { return false; }
     });
   }
-  function settled(tries) {
-    var list = running();
-    if (!list.length || tries <= 0) return new Promise(function (r) { setTimeout(r, 40); });
-    var all = Promise.all(list.map(function (a) { return a.finished.catch(function () {}); }));
-    var cap = new Promise(function (r) { setTimeout(r, 2500); });
-    return Promise.race([all, cap]).then(function () { return settled(tries - 1); });
+  // Flights already scheduled but not started yet (a deal lays its cards out
+  // over several beats), or cards of my hand still waiting for theirs.
+  function pending() {
+    var A = root.ChkAnim;
+    if (A && A.flightsActive && A.flightsActive() > 0) return true;
+    // A card shown or carried on its way (an opponent's card turned over and
+    // waiting at their hand, a copy in flight).
+    if (doc.querySelector('body > .opp-reveal-card, body > .card-in-flight')) return true;
+    var hand = doc.querySelectorAll('#hand-cards .hand-card');
+    for (var i = 0; i < hand.length; i++) if (hand[i].style.visibility === 'hidden') return true;
+    return false;
+  }
+  function frames2() {
+    return new Promise(function (r) {
+      if (!root.requestAnimationFrame) { setTimeout(r, 40); return; }
+      root.requestAnimationFrame(function () { root.requestAnimationFrame(function () { r(); }); });
+    });
+  }
+  // Resolves once nothing moves or is about to (at most 6 s).
+  function settled() {
+    var until = Date.now() + 6000;
+    function check() {
+      if (Date.now() > until) return null;
+      var list = running();
+      if (list.length) {
+        var all = Promise.all(list.map(function (a) { return a.finished.catch(function () {}); }));
+        var cap = new Promise(function (r) { setTimeout(r, 2500); });
+        return Promise.race([all, cap]).then(frames2).then(check);
+      }
+      if (pending()) return new Promise(function (r) { setTimeout(r, 80); }).then(check);
+      return null;
+    }
+    return frames2().then(check).then(function () { return new Promise(function (r) { setTimeout(r, 40); }); });
   }
 
   /* ── "Your turn!" ──────────────────────────────────────────────────── */
@@ -108,9 +136,16 @@
     }
     return box;
   }
+  // A tap on my hand means I have seen my turn: a cue still waiting is dropped.
+  function seen(e) {
+    if (cur.who === 'me' && e.target && e.target.closest && e.target.closest('#hand-cards')) cur.gen++;
+  }
+  doc.addEventListener('pointerdown', seen, true);
+  doc.addEventListener('click', seen, true);
   function cue(gen) {
-    settled(4).then(function () {
+    settled().then(function () {
       if (gen !== cur.gen || cur.who !== 'me') return;
+      if (pending()) { cue(gen); return; }               // a card took off meanwhile
       var box = cueBox();
       if (box) {
         box.textContent = t('turn.cue');
