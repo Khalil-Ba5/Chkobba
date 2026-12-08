@@ -224,8 +224,19 @@
         if (opts.onMoveStart) opts.onMoveStart(ev);
         var isCapture = ev.captured && ev.captured.length;
         var pileSel = ours ? PILE.us : PILE.them;
+        // A new round or view that arrives while this move still plays takes
+        // over (M9): from then on no timer of this move may draw, or it would
+        // put the old table back over the new round's deal.
+        var g0 = _gen;
+        function stale(drop) {
+          if (g0 === _gen) return false;
+          if (drop && drop.parentNode) drop.parentNode.removeChild(drop);
+          resolve();
+          return true;
+        }
 
         function afterMove() {
+          if (stale()) return;
           V.hand = ev.your_hand; V.counts = ev.counts;
           if (ev.dealt) {
             animateDealTeam().then(resolve);
@@ -252,6 +263,7 @@
           if (sourceEl && sourceEl.parentNode) sourceEl.parentNode.removeChild(sourceEl);
 
           function fly() {
+            if (stale(temp)) return;
             var flyEls = capEls.concat([temp]);
             var rects = A.snapshotFlyRects(flyEls);
             var flyMs = A.pileFlyDurationMs(A.CAPTURE_FLY_BASE_MS, flyEls.length);
@@ -259,6 +271,7 @@
             A.flyToPile(flyEls, pileSel, flyMs, rects, { small: !ours });
             setTimeout(function () {
               if (temp.parentNode) temp.parentNode.removeChild(temp);
+              if (stale()) return;
               renderTable(ev.table_slots, false, null, null);
               V.team_captured[seat % 2] += ev.captured.length + 1;
               if (ev.chkobba && V.team_chkobbas) V.team_chkobbas[seat % 2]++;
@@ -281,6 +294,7 @@
         }
 
         function doTrail(sourceEl) {
+          if (stale(sourceEl)) return;
           var snap = A.takeSnap(sourceEl, true);
           if (sourceEl && sourceEl.parentNode) sourceEl.parentNode.removeChild(sourceEl);
           renderTable(ev.table_slots, false, ev.played, snap);
@@ -300,9 +314,11 @@
           }
         } else {
           revealAt(seat, ev.played, geo).then(function (revealEl) {
+            if (stale(revealEl)) return;
             V.counts[String(seat)] = Math.max(0, (V.counts[String(seat)] || 0) - 1);
             renderSeat(seat, V.counts[String(seat)]);
             setTimeout(function () {
+              if (stale(revealEl)) return;
               var r = revealEl.getBoundingClientRect();
               if (isCapture) doCapture(revealEl, r);
               else doTrail(revealEl);

@@ -91,6 +91,19 @@ class MotionModuleTests(unittest.TestCase):
         render = js[js.index("function renderTable"):js.index("function _lmwCard")]
         self.assertIn("if (!snap) snap = A.takeSnap(null);", render)
 
+    def test_2v2_move_never_draws_over_a_new_round(self):
+        # M9: every timer of a move that is still playing checks that no new
+        # round or view took over before it draws.
+        js = src("ui", "static", "js", "team-table.js")
+        move = js[js.index("function animateEvent"):js.index("function run(")]
+        self.assertIn("var g0 = _gen;", move)
+        for step in (r"function afterMove\(\) \{\s*if \(stale\(\)\) return;",
+                     r"function fly\(\) \{\s*if \(stale\(temp\)\) return;",
+                     r"function doTrail\(sourceEl\) \{\s*if \(stale\(sourceEl\)\) return;",
+                     r"\.then\(function \(revealEl\) \{\s*if \(stale\(revealEl\)\) return;"):
+            self.assertRegex(move, step)
+        self.assertEqual(move.count("if (stale("), 6)
+
     def test_phone_panels_are_placed_without_measuring(self):
         js = src("ui", "static", "js", "side-panels.js")
         place = js[js.index("function place()"):js.index("function stats")]
@@ -114,6 +127,14 @@ class MotionBrowserTests(unittest.TestCase):
                or i[1] == "start" and int(i[2].split("px")[0].split()[-1]) > self.START_PX]
         self.assertEqual(bad, [], bad)
         self.assertEqual(res.get("mismatches"), [], res.get("mismatches"))
+
+    def test_2v2_new_round_is_dealt_over_a_capture_in_progress(self):
+        # M9: a new round arrives while an opponent's capture still plays.
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "perf", "m9check.py"), "5992"],
+                           cwd=ROOT, env=dict(os.environ, PYTHONIOENCODING="utf-8"),
+                           capture_output=True, text=True, encoding="utf-8", check=True, timeout=300)
+        res = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertTrue(res["ok"], res)
 
 
 if __name__ == "__main__":
