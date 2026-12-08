@@ -1,0 +1,7 @@
+{# Opponents of a recorded game, each with a 🤖 when it was a bot.
+   g.opps: [{name, bot}] (services/stats.py _row_view). Import "with context". #}
+{% macro opponents(opps) -%}
+{%- for o in opps -%}{%- if not loop.first %}, {% endif -%}
+<bdi>{{ o.name }}</bdi>{% if o.bot %}<span class="bot-mark" role="img" aria-label="{{ _('common.bot') }}">🤖</span>{% endif %}
+{%- endfor -%}
+{%- endmacro %}

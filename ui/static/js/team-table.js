@@ -33,6 +33,12 @@
       if (opts.nameOf) return opts.nameOf(rel, V) || t('common.player');
       return (V.names && V.names[rel]) || t('common.bot');
     }
+    // A seat's name with a 🤖 when a bot plays it (results). Without
+    // opts.isBot every other seat is a bot (the 2v2 against bots).
+    function shownName(rel) {
+      var bot = rel !== 0 && (opts.isBot ? opts.isBot(rel, V) : true);
+      return nameOf(rel) + (bot ? ' 🤖' : '');
+    }
     function sfx(kind) { window.ChkAudio.play(window.ChkAudio.legacy(kind)); }
     function el(id) { return document.getElementById(id); }
 
@@ -431,7 +437,7 @@
       el('team-round-over').style.display = 'none';
       var win = V.match_winner === 0;
       el('team-match-over').classList.toggle('lose', !win);
-      el('tmo-title').textContent = win ? t('team.we_win') : t('team.they_win', { a: nameOf(1), b: nameOf(3) });
+      el('tmo-title').textContent = win ? t('team.we_win') : t('team.they_win', { a: shownName(1), b: shownName(3) });
       el('tmo-score').textContent = V.match_scores[0] + ' – ' + V.match_scores[1];
       fillRound('tmo-breakdown', 'tmo-us', 'tmo-them');
       el('team-match-over').style.display = 'flex';

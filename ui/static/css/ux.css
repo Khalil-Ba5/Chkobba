@@ -68,9 +68,12 @@ main.simple-page {
 /* ── Home: bottom row, both cards the same height, no empty area ── */
 .home-lower { align-items: stretch; }
 .home-lower > .panel { display: flex; flex-direction: column; }
-.stats-panel .stat-grid { flex: 1; align-content: stretch; }
+.stats-panel .stat-grid { flex: none; }
 .stats-panel .mode-link { margin-top: auto; padding-top: var(--space-3); align-self: flex-start; }
 .recent-panel .recent-list { flex: 1; }
+.recent-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.recent-head .panel-title { margin-bottom: var(--space-3); }
+.recent-all { font-size: var(--text-sm); white-space: nowrap; }
 
 /* ── Home: first goals (new players) ── */
 .goals-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
@@ -96,6 +99,35 @@ main.simple-page {
 .goal-state { font-size: var(--text-xs); color: var(--color-text-muted); }
 .goal-done .goal-state { color: #a6f0c6; }
 .goals-note { font-size: var(--text-sm); color: var(--color-text-muted); }
+/* Each goal shows its reward before it is reached; reached, the reward stays, dimmed. */
+.goal { grid-template-columns: 28px minmax(0, 1fr) auto auto; }
+.goal-reward {
+    font-size: var(--text-xs); font-weight: var(--weight-bold);
+    color: var(--color-gold); background: var(--color-gold-soft);
+    padding: 2px var(--space-2); border-radius: var(--radius-pill);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.goal-done .goal-reward { opacity: .55; }
+
+/* ── Home: XP numbers next to the level bar (same thresholds as the profile) ── */
+.lvl-row { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+.lvl-row .lvl-bar { flex: 1; margin: 0; }
+.lvl-xp { font-size: var(--text-xs); color: var(--color-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ── Recent games: a game ended by someone leaving says so instead of a score ── */
+.rg-forfeit { font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--color-text-muted); white-space: nowrap; }
+
+/* ── Profile: badges ── */
+.badges { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.badge {
+    display: inline-flex; align-items: center; gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-border-gold);
+    background: var(--color-gold-soft);
+    color: var(--color-gold); font-size: var(--text-sm); font-weight: var(--weight-semibold);
+}
+.badge-icon { font-size: 1.1em; }
 
 /* ── 1v1 waiting screens (play.html #waiting-screen, js/wait-screen.js) ──
    mode/target → players → status → main action → secondary actions. */

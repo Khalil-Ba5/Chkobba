@@ -478,6 +478,15 @@ def _m0017_feedback(cur) -> None:
     cur.execute("CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status, id)")
 
 
+def _m0018_opponent_bots(cur) -> None:
+    """Which opponents of a recorded game were bots (a 🤖 next to their names).
+
+    A JSON list of 0/1, in the order of ``opponents``. Rows recorded before stay
+    NULL: services/stats.py infers them from the mode (``_opp_bots``).
+    """
+    _add_column(cur, "player_matches", "opp_bots", "TEXT")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -496,6 +505,7 @@ MIGRATIONS = [
     ("0015_early_abandon", _m0015_early_abandon),
     ("0016_player_sessions", _m0016_player_sessions),
     ("0017_feedback", _m0017_feedback),
+    ("0018_opponent_bots", _m0018_opponent_bots),
 ]
 
 

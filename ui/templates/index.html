@@ -34,6 +34,7 @@
 {% from 'partials/icons.html' import icon %}
 
 {% from 'partials/player_avatar.html' import player_avatar %}
+{% from 'partials/opponents.html' import opponents with context %}
 <div id="syncing-dot" aria-hidden="true"></div>
 
 {% include 'partials/hud_index.html' %}
@@ -248,7 +249,10 @@
                     <span class="lvl-line">{{ _('account.level', level=st.level) }}</span>
                 </div>
             </div>
-            <div class="lvl-bar" role="progressbar" aria-label="{{ _('profile.progress_to', level=st.level + 1) }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
+            <div class="lvl-row">
+                <div class="lvl-bar" role="progressbar" aria-label="{{ _('profile.progress_to', level=st.level + 1) }}" aria-valuetext="{{ _('home.xp', xp=st.xp, next=st.next_xp) }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
+                <span class="lvl-xp" dir="ltr">{{ _('home.xp', xp=st.xp, next=st.next_xp) }}</span>
+            </div>
             {% if not st.show_goals %}
             <dl class="stat-grid">
                 <div><dt>{{ _('stats.games') }}</dt><dd>{{ st.games }}</dd></div>
@@ -275,6 +279,7 @@
                 <li class="goal{{ ' goal-done' if done }}" data-goal="{{ key }}">
                     <span class="goal-check" aria-hidden="true">{{ icon('check', 16) if done }}</span>
                     <span class="goal-name">{{ _('goals.' ~ key) }}</span>
+                    <span class="goal-reward" dir="ltr">{{ _('goals.reward', xp=st.goal_xp) }}</span>
                     <span class="goal-state">{{ _('goals.done' if done else 'goals.todo') }}</span>
                 </li>
                 {% endfor %}
@@ -282,15 +287,19 @@
         </div>
         {% else %}
         <div class="panel recent-panel">
-            <h2 class="panel-title">{{ _('home.recent') }}</h2>
+            <div class="recent-head">
+                <h2 class="panel-title">{{ _('home.recent') }}</h2>
+                {% if st.recent %}<a href="{{ url_for('profile') }}#history" class="mode-link recent-all">{{ _('home.see_all') }}</a>{% endif %}
+            </div>
             {% if st.recent %}
             <ul class="recent-list">
-                {% for g in st.recent %}
+                {% for g in st.recent[:3] %}
                 <li>
                     {% if g.uncounted %}<span class="res res-A" role="img" aria-label="{{ _('result.abandoned') }}">{{ icon('flag', 16) }}</span>
                     {% else %}<span class="res res-{{ g.result }}" role="img" aria-label="{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}">{{ icon({'W': 'check', 'L': 'x', 'D': 'equal'}[g.result], 16) }}</span>{% endif %}
-                    <span class="rg-main"><b>{{ g.opponents }}</b><small>{{ _(g.label_key) }}{% if g.uncounted %} · {{ _('result.abandoned') }}{% elif g.forfeit %} · {{ _('history.forfeit') }}{% elif g.partner_left %} · {{ _('history.partner_left') }}{% endif %}</small></span>
-                    <span class="rg-score" dir="ltr">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</span>
+                    <span class="rg-main"><b>{{ opponents(g.opps) }}</b><small>{{ _(g.label_key) }}{% if g.uncounted %} · {{ _('result.abandoned') }}{% elif g.partner_left %} · {{ _('history.partner_left') }}{% endif %}</small></span>
+                    {% if g.forfeit_result and not g.uncounted %}<span class="rg-score rg-forfeit">{{ _('history.won_forfeit' if g.forfeit_result == 'W' else 'history.lost_forfeit') }}</span>
+                    {% else %}<span class="rg-score" dir="ltr">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</span>{% endif %}
                     <time class="rg-date js-day" datetime="{{ g.ended_at }}">{% if g.day %}{{ _('history.' ~ g.day) }}{% else %}{{ g.date }}{% endif %}</time>
                 </li>
                 {% endfor %}
@@ -526,7 +535,7 @@
             <script>window.addEventListener('load', function(){ if(window.ChkAnim) window.ChkAnim.matchWinCelebration(); });</script>
         {% elif match_winner == 1 %}
             <div class="nb-badge">{{ icon('robot', 40) }}</div>
-            <div class="nb-title">{{ _('matchover.name_wins', name=bot_name or _('common.opponent')) }}</div>
+            <div class="nb-title">{{ _('matchover.name_wins', name=(bot_name or _('common.bot')) ~ ' 🤖') }}</div>
         {% else %}
             <div class="nb-badge">{{ icon('tie', 40) }}</div>
             <div class="nb-title">{{ _('matchover.tie') }}</div>

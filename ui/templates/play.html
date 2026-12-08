@@ -519,7 +519,7 @@
             <script>window.addEventListener('load', function(){ if(window.ChkAnim) window.ChkAnim.matchWinCelebration(); });</script>
         {% elif match_winner == 1 %}
             <div class="nb-badge">{{ icon('frown', 40) }}</div>
-            <div class="nb-title">{{ _('matchover.name_wins', name=bot_name or _('common.opponent')) }}</div>
+            <div class="nb-title">{{ _('matchover.name_wins', name=(bot_name or _('common.opponent')) ~ (' 🤖' if game_mode == 'solo' else '')) }}</div>
         {% else %}
             <div class="nb-badge">{{ icon('tie', 40) }}</div>
             <div class="nb-title">{{ _('matchover.tie') }}</div>

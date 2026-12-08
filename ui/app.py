@@ -691,9 +691,10 @@ def _inject_player_summary():
 
     def me_stats():
         if "me_stats" not in g:
-            from services.stats import GOALS_UNTIL_GAMES, finished_games, goals, summary
+            from services.stats import GOAL_XP, GOALS_UNTIL_GAMES, finished_games, goals, summary
             gid = session.get("guest_id", "")
             st = summary(gid)
+            st["goal_xp"] = GOAL_XP
             st["finished"] = finished_games(gid)
             # New players see their first goals instead of empty stats (home page).
             st["show_goals"] = st["finished"] < GOALS_UNTIL_GAMES
@@ -1157,10 +1158,17 @@ def _apply_guest_profile(ctx: dict, in_game: bool | None = None) -> None:
     if in_game is None:
         in_game = bool(ctx.get("game_active")) and not ctx.get("match_over")
     ctx["needs_profile_setup"] = (not in_game) and _profile_prompt_due(guest)
-    # First visit: "Do you know how to play Chkobba?" on the home page, until answered.
-    ctx["show_rules_banner"] = not guest or not int(guest.get("rules_banner_done") or 0)
+    # First visit: "Do you know how to play Chkobba?" on the home page, until
+    # answered, and never once the player has finished a game (they know).
+    ctx["show_rules_banner"] = not guest or (not int(guest.get("rules_banner_done") or 0)
+                                             and not _has_finished_game(guest))
     from services.nicknames import suggest
     ctx["nickname_suggestions"] = suggest(get_locale(), 4)
+
+
+def _has_finished_game(guest: dict) -> bool:
+    from services.stats import finished_games
+    return finished_games(guest["guest_id"]) >= 1
 
 
 def _profile_prompt_due(guest: dict | None) -> bool:
@@ -2543,7 +2551,7 @@ class GameManager:
                 for seat in (0, 1):
                     me, opp = seats.get(seat) or {}, seats.get(1 - seat) or {}
                     record_game(me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
-                                category="online", opponents=[opp.get("display_name") or "Opponent"],
+                                category="online", opponents=[opp.get("display_name") or "Opponent"], opponent_bots=[False],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
                                 result=self._result_for(seat), duration_s=dur, feats=self._feats(seat))
             elif self.mode == "solo" and self.bot_replacement_seat is None:
@@ -2551,7 +2559,7 @@ class GameManager:
                 gid, _name = self._guest_identity_for_persist()
                 bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
                 record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
-                            opponents=[bot], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
+                            opponents=[bot], opponent_bots=[True], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
                             result=self._result_for(self.human_id), duration_s=dur,
                             feats=self._feats(self.human_id))
         except Exception:
@@ -2577,7 +2585,7 @@ class GameManager:
                     me, opp = seats.get(seat) or {}, seats.get(1 - seat) or {}
                     left = seat == leaver_seat
                     record_game(me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
-                                category="online", opponents=[opp.get("display_name") or "Opponent"],
+                                category="online", opponents=[opp.get("display_name") or "Opponent"], opponent_bots=[False],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
                                 result="L" if left else "W", duration_s=dur,
                                 abandoned=left, forfeit_win=not left, feats=self._feats(seat))
@@ -2585,7 +2593,7 @@ class GameManager:
                 gid, _name = self._guest_identity_for_persist()
                 bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
                 record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
-                            opponents=[bot], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
+                            opponents=[bot], opponent_bots=[True], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
                             result="L", duration_s=dur, abandoned=True, feats=self._feats(self.human_id),
                             uncounted=uncounted)
         except Exception:
@@ -4874,7 +4882,7 @@ class TeamGame:
             return
         from services.stats import record_game
         record_game(self.owner, match_key=f"{self.room_id}:{int(self.started_at or 0)}", mode="2v2",
-                    category="bot", opponents=[TEAM_SEAT_NAMES[1], TEAM_SEAT_NAMES[3]],
+                    category="bot", opponents=[TEAM_SEAT_NAMES[1], TEAM_SEAT_NAMES[3]], opponent_bots=[True, True],
                     my_score=self.match_scores[0], opp_score=self.match_scores[1], result=result,
                     duration_s=int(time() - self.started_at) if self.started_at else None,
                     abandoned=abandoned, feats=self.match_feats[0] if self.match_feats else None,

@@ -113,13 +113,21 @@ def register(app, game_manager_cls, store_getter) -> None:
     @app.post("/__test/finish_game")
     def _test_finish_game():
         """Record a finished game for this browser's guest, as the end of a
-        match would (for the post-game name popup), without playing one."""
+        match would (for the post-game name popup), without playing one.
+        Optional JSON (screenshots of a returning player): mode, category,
+        opponents, bots, my, opp, result, forfeit, left, chk, haya."""
         import secrets
-        from flask import session
+        from flask import request, session
         from services.stats import record_game
         gid = session.get("guest_id")
         if not gid:
             return jsonify({"ok": False, "error": "no guest"}), 400
-        record_game(gid, match_key="test:" + secrets.token_hex(4), mode="solo", category="bot",
-                    opponents=["Sahbi"], my_score=11, opp_score=7, result="W")
+        b = request.get_json(silent=True) or {}
+        opps = b.get("opponents") or ["Sahbi"]
+        record_game(gid, match_key="test:" + secrets.token_hex(4), mode=b.get("mode", "solo"),
+                    category=b.get("category", "bot"), opponents=opps,
+                    opponent_bots=b.get("bots", [True] * len(opps)),
+                    my_score=b.get("my", 11), opp_score=b.get("opp", 7), result=b.get("result", "W"),
+                    forfeit_win=bool(b.get("forfeit")), abandoned=bool(b.get("left")),
+                    feats={"chk": int(b.get("chk", 0)), "haya": int(b.get("haya", 0))})
         return jsonify({"ok": True})

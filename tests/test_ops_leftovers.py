@@ -50,6 +50,6 @@ class HomeRecentDatesTests(WebTestCase):
                               my_score=11, opp_score=3, result="W")
         html = p.http.get("/").get_data(as_text=True)
         dates = re.findall(r'<time class="rg-date js-day" datetime="([^"]+)">([^<]+)</time>', html)
-        self.assertEqual(len(dates), 4)
+        self.assertEqual(len(dates), 3)                 # the home lists the last 3
         self.assertTrue(all(label == "Today" for _iso, label in dates))
         self.assertIn("js/dates.js", html)

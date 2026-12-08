@@ -420,6 +420,7 @@ function rematchLine(v){
 var table = window.ChkTeamTable.create({
     view: V,
     nameOf: function(rel, v){ return nameOfRel(rel, v); },
+    isBot: function(rel, v){ var s = seatsOf(v)[rel]; return !!(s && s.is_bot); },
     play: function(handIdx, tableIdxs){
         var cur = table.view();
         socket.emit('t_play', { room_id: ROOM, hand_index: handIdx, table_indices: tableIdxs,

@@ -526,10 +526,12 @@ def _record(blob: dict, g: TeamGame, seat: int, guest_id: str, result: str, now:
     from services.stats import record_game
     team = seat % 2
     orig = blob.get("orig") or []
-    opponents = [orig[o]["name"] for o in ((seat + 1) % 4, (seat + 3) % 4)] if len(orig) == 4 else []
+    opp_seats = ((seat + 1) % 4, (seat + 3) % 4) if len(orig) == 4 else ()
+    opponents = [orig[o]["name"] for o in opp_seats]
     record_game(guest_id, match_key=f"t2:{blob['room_id']}:{blob.get('match_no', 1)}", mode="2v2",
                 category="online" if counts_online(blob, seat) else "bot",
-                opponents=opponents, my_score=g.match_scores[team], opp_score=g.match_scores[1 - team],
+                opponents=opponents, opponent_bots=[bool(orig[o]["is_bot"]) for o in opp_seats],
+                my_score=g.match_scores[team], opp_score=g.match_scores[1 - team],
                 result=result, duration_s=int(now - g.started_at) if g.started_at else None,
                 abandoned=abandoned, partner_left=partner_left, forfeit_win=forfeit_win,
                 feats=g.match_feats[seat] if seat < len(g.match_feats) else None)
