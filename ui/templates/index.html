@@ -1866,7 +1866,11 @@ function _escapeCutHtml(s){
 function updateCutOverlay(st){
     var el=document.getElementById('cut-choice-overlay');
     if(!el) return;
-    if(!st.awaiting_cut_choice){ el.style.display='none'; return; }
+    if(!st.awaiting_cut_choice){
+        // The deal flies the cut card from here (ChkAnim.noteCutCard).
+        if(el.style.display!=='none' && window.ChkAnim && ChkAnim.noteCutCard) ChkAnim.noteCutCard(document.getElementById('cut-card-display'));
+        el.style.display='none'; return;
+    }
     el.style.display='flex';
     var panel=el.querySelector('.cut-choice-panel');
     if(!panel) return;
@@ -2034,6 +2038,7 @@ function applyState(st, snap, prevState){
     var wasAwaitingCut = _prevAwaitingCutChoice;
     if(!st.awaiting_cut_choice){
         var cutOvlEarly = document.getElementById('cut-choice-overlay');
+        if(cutOvlEarly && cutOvlEarly.style.display !== 'none' && window.ChkAnim && ChkAnim.noteCutCard) ChkAnim.noteCutCard(document.getElementById('cut-card-display'));
         if(cutOvlEarly) cutOvlEarly.style.display = 'none';
     }
 

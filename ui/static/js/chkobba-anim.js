@@ -485,12 +485,14 @@
     document.head.appendChild(s);
     return s;
   }
-  function _flyIn(el, from) {
-    if (!from || REDUCED_MOTION || !document.body) return;
+  function _flyIn(el, from, opts) {
+    if (!from || REDUCED_MOTION || !document.body) return false;
     var to = el.getBoundingClientRect();
-    if (!to.width) return;
+    if (!to.width) return false;
     if (_flyingIn && _flyingIn.ghost.parentNode) _flyingIn.done();
     var g = _ghost(el, from);
+    // From a card shown at another size (the cut popup): start at that size.
+    if (opts && opts.matchSize && g.w) g.el.style.transform += ' scale(' + (from.width / g.w).toFixed(3) + ')';
     g.el.style.zIndex = '999';
     el.style.visibility = 'hidden';
     var hideRule = _hideLanding(el.dataset && el.dataset.cardStr);
@@ -508,6 +510,15 @@
     job.done = live.end;
     _flyingIn = job;
     setTimeout(job.done, PLAY_MS);
+    return true;
+  }
+
+  /* The cut card: the page notes where the popup showed it just before the
+     popup closes; the deal then flies it from there to the hand or the table. */
+  var _cutFrom = null;
+  function noteCutCard(el) {
+    var r = el && el.getBoundingClientRect();
+    _cutFrom = r && r.width ? { card: cardStrOnEl(el), r: rectObj(r), t: Date.now() } : null;
   }
 
   /* ── Flights: deck deals + capture fly ───────────────────────────────── */
@@ -1159,7 +1170,16 @@
         var step = DEAL_STEP_MS;
         // The cut card is seen alone for one beat before the deal starts.
         var lead = 0;
-        if (order.shown) { order.shown.style.visibility = 'visible'; lead = step; }
+        if (order.shown) {
+          var cf = _cutFrom; _cutFrom = null;
+          if (cf && Date.now() - cf.t < 5000 && cf.card === cardStrOnEl(order.shown) &&
+              _flyIn(order.shown, cf.r, { matchSize: true })) {
+            lead = Math.max(step, PLAY_MS);
+          } else {
+            order.shown.style.visibility = 'visible';
+            lead = step;
+          }
+        }
 
         seq.forEach(function (item, idx) {
           var clone = null, landed = false, left = false;
@@ -1661,7 +1681,7 @@
     buildBotHand: buildBotHand, buildCapPile: buildCapPile,
     buildRoundEndTableFromSweepCards: buildRoundEndTableFromSweepCards,
     // snapshots + FLIP
-    takeSnap: takeSnap, scatterAndFlip: scatterAndFlip, fitTable: fitTable,
+    takeSnap: takeSnap, scatterAndFlip: scatterAndFlip, fitTable: fitTable, noteCutCard: noteCutCard,
     setDeckCount: setDeckCount,
     // opponent card reveal (every mode)
     revealCard: revealCard, floatingCard: floatingCard,
