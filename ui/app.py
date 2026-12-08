@@ -370,7 +370,8 @@ def _guest_id_from_restore_token(token: str | None) -> str | None:
 
 
 # Pages anyone (a crawler too) may open without a guest account being made.
-_ANONYMOUS_GET_ENDPOINTS = frozenset({"static", "index", "i18n_bundle", "api_online", "api_bot_status", "player_photo"})
+_ANONYMOUS_GET_ENDPOINTS = frozenset({"static", "index", "i18n_bundle", "api_online", "api_bot_status", "player_photo",
+                                      "accounts.facebook_deletion_status"})
 # Link previews, crawlers and scripts: never given a guest account on a GET.
 _BOT_UA = re.compile(
     r"bot|crawl|spider|slurp|facebookexternalhit|embedly|preview|curl|wget|python-requests|"

@@ -138,3 +138,56 @@ def sign_in(player, fg, **kw):
     r, q = start(player, **kw)
     fg.nonce = q.get("nonce", "")
     return player.http.get(f"/auth/google/callback?code=auth-code-1&state={q.get('state', '')}")
+
+
+# ── A fake Facebook ──────────────────────────────────────────────────────────
+
+FB_ENV = {"FACEBOOK_APP_ID": "1234567890", "FACEBOOK_APP_SECRET": "fb-test-secret"}
+
+
+class FakeFacebook:
+    def __init__(self, app_id=None, silhouette=False, email="amel@example.com"):
+        self.user_id = str(random.getrandbits(48))
+        self.app_id = app_id or FB_ENV["FACEBOOK_APP_ID"]
+        self.silhouette, self.email = silhouette, email
+        self.calls: list[str] = []
+
+    def get_json(self, url):
+        self.calls.append(url)
+        q = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+        path = urlsplit(url).path
+        if path.endswith("/oauth/access_token"):
+            assert q["client_secret"] == FB_ENV["FACEBOOK_APP_SECRET"]
+            return (200, {"access_token": "EAAB-fb-access-token", "token_type": "bearer"}) if q.get("code") else (400, {})
+        if path.endswith("/debug_token"):
+            return 200, {"data": {"app_id": self.app_id, "is_valid": True, "user_id": self.user_id}}
+        if path.endswith("/me"):
+            me = {"id": self.user_id, "first_name": "Amel", "picture": {"data": {
+                "url": "https://platform-lookaside.fbsbx.com/platform/profilepic/?asid=1", "is_silhouette": self.silhouette}}}
+            if self.email:
+                me["email"] = self.email
+            return 200, me
+        raise AssertionError(url)
+
+    def post_form(self, url, data):
+        raise AssertionError("Facebook uses GET here")
+
+
+@contextmanager
+def fake_facebook(**kw):
+    fb = FakeFacebook(**kw)
+    with mock.patch.dict("os.environ", FB_ENV), \
+            mock.patch.dict(oauth.HTTP, {"post_form": fb.post_form, "get_json": fb.get_json}):
+        yield fb
+
+
+def fb_sign_in(player, fb, intent="link", next_path="/profile", moment=""):
+    r, q = start(player, provider="facebook", intent=intent, next_path=next_path, moment=moment)
+    return player.http.get(f"/auth/facebook/callback?code=fb-code&state={q.get('state', '')}")
+
+
+def signed_request(payload: dict, secret: str | None = None) -> str:
+    import hmac as _hmac
+    p64 = _b64(json.dumps(payload).encode())
+    sig = _hmac.new((secret or FB_ENV["FACEBOOK_APP_SECRET"]).encode(), p64.encode(), hashlib.sha256).digest()
+    return f"{_b64(sig)}.{p64}"

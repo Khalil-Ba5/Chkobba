@@ -79,7 +79,8 @@
     "unlink_last_method": "Garde au moins un moyen de te connecter.",
     "unlink_not_linked": "Ce moyen de connexion n’est pas associé.",
     "photo_failed": "Impossible de récupérer ta photo. Réessaie plus tard.",
-    "no_photo": "Aucune photo enregistrée."
+    "no_photo": "Aucune photo enregistrée.",
+    "invalid_request": "Cette demande n’est pas valide."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -284,6 +285,12 @@
       "kept": "Tu es connecté à ton compte sauvegardé.",
       "switched": "Tu es connecté à ton compte sauvegardé.",
       "deleted": "Tes données ont été supprimées."
+    },
+    "deletion": {
+      "title": "Demande de suppression des données",
+      "code": "Code de confirmation : {{code}}",
+      "done": "C’est fait : les données personnelles liées à ce compte Facebook ont été supprimées (nom, image, amis, moyens de connexion et messages). Les résultats des parties restent, sans nom.",
+      "not_found": "Nous n’avons aucune donnée liée à ce compte Facebook."
     }
   },
   "chat": {

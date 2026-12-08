@@ -79,7 +79,8 @@
     "unlink_last_method": "Keep at least one way to sign in.",
     "unlink_not_linked": "This sign-in method isn't linked.",
     "photo_failed": "We couldn't get your photo. Try again later.",
-    "no_photo": "There's no saved photo."
+    "no_photo": "There's no saved photo.",
+    "invalid_request": "This request isn't valid."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -282,6 +283,12 @@
       "kept": "You're signed in to your saved account.",
       "switched": "You're signed in to your saved account.",
       "deleted": "Your data was deleted."
+    },
+    "deletion": {
+      "title": "Data deletion request",
+      "code": "Confirmation code: {{code}}",
+      "done": "Done: the personal data linked to this Facebook account was deleted (name, picture, friends, sign-in methods and messages). Game results stay, without a name.",
+      "not_found": "We have no data linked to this Facebook account."
     }
   },
   "chat": {

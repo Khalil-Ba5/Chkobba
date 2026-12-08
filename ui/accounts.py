@@ -66,7 +66,7 @@ def _back(flow_or_next, status: str):
 
 
 def providers_on() -> list[str]:
-    return [p for p in ("google", "facebook") if oauth.enabled(p)]
+    return [p for p in ("google", "facebook", "apple") if oauth.enabled(p)]
 
 
 @bp.app_context_processor
@@ -142,7 +142,7 @@ def api_photo():
 def auth_start(provider):
     """A form button (with the CSRF token) → the provider's consent page."""
     from services import rate_limit
-    if provider not in ("google", "facebook") or not oauth.enabled(provider):
+    if provider not in ("google", "facebook", "apple") or not oauth.enabled(provider):
         return _back(request.form.get("next"), "unavailable")
     if not _app()._request_csrf_ok():
         return _back(request.form.get("next"), "failed")
@@ -199,3 +199,55 @@ def complete(ident, flow: dict) -> str:
             session["provider_first_name"] = str(ident.first_name)[:40]
         offer_photo(gid, ident.provider, ident.picture)
     return res
+
+
+# ── Facebook data deletion callback ──────────────────────────────────────────
+# Registered in Meta for Developers as the "Data deletion request URL". The
+# signed_request is checked with the app secret; the linked player's personal
+# data is erased as by "Delete my account" (services/moderation.delete_account).
+
+@bp.route("/auth/facebook/data-deletion", methods=["POST"])
+def facebook_data_deletion():
+    import secrets
+    from datetime import datetime, timezone
+    try:
+        data = oauth.parse_signed_request(request.form.get("signed_request", ""))
+    except oauth.OAuthError as e:
+        logger.warning("[auth] facebook data deletion refused: %s", e)
+        return jsonify({"error": "invalid_request"}), 400
+    gid = accounts.find("facebook", str(data["user_id"]))
+    status = "not_found"
+    if gid:
+        from services.moderation import delete_account
+        delete_account(gid, reason="Facebook data deletion request", admin="facebook", ip=None)
+        status = "done"
+    code = secrets.token_hex(8)
+    from models.db import get_connection
+    conn = get_connection()
+    try:
+        conn.execute("INSERT INTO data_deletions (code, provider, status, created_at) VALUES (?, ?, ?, ?)",
+                     (code, "facebook", status, datetime.now(timezone.utc).isoformat()))
+        conn.commit()
+    finally:
+        conn.close()
+    logger.info("[auth] facebook data deletion %s (%s)", code, status)
+    base = oauth.base_url(request.host_url) or request.host_url.rstrip("/")
+    return jsonify({"url": f"{base}/auth/facebook/deletion/{code}", "confirmation_code": code})
+
+
+@bp.route("/auth/facebook/deletion/<code>")
+def facebook_deletion_status(code):
+    """The status page Facebook shows the person (confirmation code)."""
+    from flask import abort, render_template
+    import re
+    if not re.fullmatch(r"[0-9a-f]{16}", code or ""):
+        abort(404)
+    from models.db import get_connection
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT status, created_at FROM data_deletions WHERE code = ?", (code,)).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        abort(404)
+    return render_template("data_deletion.html", code=code, status=row["status"], at=row["created_at"])

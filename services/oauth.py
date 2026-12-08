@@ -292,19 +292,106 @@ def google_finish(code: str, flow: dict, redirect: str) -> Identity:
     return Identity("google", str(claims["sub"]), email, claims.get("given_name"), claims.get("picture"))
 
 
+# ── Facebook ─────────────────────────────────────────────────────────────────
+# Server-side flow with state; permissions public_profile and email only. The
+# access token is checked against our app (debug_token), used once to read
+# id, first name, e-mail and picture (with appsecret_proof), then dropped.
+
+FB_VERSION = "v21.0"
+FB_DIALOG = f"https://www.facebook.com/{FB_VERSION}/dialog/oauth"
+FB_GRAPH = f"https://graph.facebook.com/{FB_VERSION}"
+
+
+def facebook_enabled() -> bool:
+    return bool(_env("FACEBOOK_APP_ID") and _env("FACEBOOK_APP_SECRET"))
+
+
+def facebook_auth_url(flow: dict, redirect: str) -> str:
+    q = {"client_id": _env("FACEBOOK_APP_ID"), "redirect_uri": redirect, "state": flow["state"],
+         "response_type": "code", "scope": "public_profile,email"}
+    return FB_DIALOG + "?" + urllib.parse.urlencode(q)
+
+
+def _appsecret_proof(token: str) -> str:
+    return hmac.new(_env("FACEBOOK_APP_SECRET").encode(), token.encode(), hashlib.sha256).hexdigest()
+
+
+def facebook_finish(code: str, flow: dict, redirect: str) -> Identity:
+    app_id, secret = _env("FACEBOOK_APP_ID"), _env("FACEBOOK_APP_SECRET")
+    status, tok = HTTP["get_json"](FB_GRAPH + "/oauth/access_token?" + urllib.parse.urlencode(
+        {"client_id": app_id, "redirect_uri": redirect, "client_secret": secret, "code": code}))
+    token = tok.get("access_token") if status == 200 else None
+    if not token:
+        raise OAuthError(f"token exchange failed ({status})")
+    try:
+        status, dbg = HTTP["get_json"](FB_GRAPH + "/debug_token?" + urllib.parse.urlencode(
+            {"input_token": token, "access_token": f"{app_id}|{secret}"}))
+        d = dbg.get("data") or {}
+        if status != 200 or not d.get("is_valid") or str(d.get("app_id")) != app_id or not d.get("user_id"):
+            raise OAuthError("token not issued for this app")
+        status, me = HTTP["get_json"](FB_GRAPH + "/me?" + urllib.parse.urlencode(
+            {"fields": "id,first_name,email,picture.width(256).height(256)", "access_token": token,
+             "appsecret_proof": _appsecret_proof(token)}))
+        if status != 200 or str(me.get("id")) != str(d["user_id"]):
+            raise OAuthError("profile read failed")
+    finally:
+        token = None                                   # the access token is not kept anywhere
+        tok.clear()
+    pic = ((me.get("picture") or {}).get("data") or {})
+    picture = None if pic.get("is_silhouette") else pic.get("url")
+    return Identity("facebook", str(me["id"]), me.get("email"), me.get("first_name"), picture)
+
+
+def parse_signed_request(signed_request: str) -> dict:
+    """Facebook's signed_request (data deletion callback): HMAC-SHA256 with the
+    app secret over the payload; raises unless it matches."""
+    secret = _env("FACEBOOK_APP_SECRET")
+    if not secret:
+        raise OAuthError("facebook is off")
+    try:
+        sig64, payload64 = str(signed_request).split(".", 1)
+        sig = _b64d(sig64)
+        data = json.loads(_b64d(payload64))
+    except (ValueError, AttributeError):
+        raise OAuthError("malformed signed_request")
+    expected = hmac.new(secret.encode(), payload64.encode(), hashlib.sha256).digest()
+    if not hmac.compare_digest(sig, expected):
+        raise OAuthError("bad signature")
+    if not isinstance(data, dict) or str(data.get("algorithm", "")).upper() != "HMAC-SHA256" or not data.get("user_id"):
+        raise OAuthError("bad payload")
+    return data
+
+
+# ── Apple (prepared, not enabled) ────────────────────────────────────────────
+# Sign in with Apple will need APPLE_CLIENT_ID (the Services ID), APPLE_TEAM_ID,
+# APPLE_KEY_ID and APPLE_PRIVATE_KEY (ES256, to sign the client secret), and a
+# form_post callback. The account model already has room for it
+# (account_links.provider = 'apple'); see docs/ACCOUNTS.md.
+
+def apple_enabled() -> bool:
+    return False
+
+
 # ── Registry ─────────────────────────────────────────────────────────────────
 
+_ENABLED = {"google": google_enabled, "facebook": facebook_enabled, "apple": apple_enabled}
+
+
 def enabled(provider: str) -> bool:
-    return {"google": google_enabled}.get(provider, lambda: False)()
+    return _ENABLED.get(provider, lambda: False)()
 
 
 def auth_url(provider: str, flow: dict, redirect: str) -> str:
     if provider == "google":
         return google_auth_url(flow, redirect)
+    if provider == "facebook":
+        return facebook_auth_url(flow, redirect)
     raise OAuthError("provider not available")
 
 
 def finish(provider: str, code: str, flow: dict, redirect: str) -> Identity:
     if provider == "google":
         return google_finish(code, flow, redirect)
+    if provider == "facebook":
+        return facebook_finish(code, flow, redirect)
     raise OAuthError("provider not available")
