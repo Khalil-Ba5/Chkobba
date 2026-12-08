@@ -1,7 +1,7 @@
 /* Background music (window.ChkMusic).
 
-   One track on every page: the first minute of Saliha, "Bakhnoug Bent
-   Elmhamid", looped with a short fade where it starts again.
+   One track on every page: an oud piece (oud-c-arabian, 22 s), looped
+   with a short fade where it starts again.
    <body data-music="menu|game"> only sets its level: a little lower at the
    tables (solo, online, 2v2), under the card sounds, than on the menu pages.
 
@@ -15,11 +15,12 @@
 (function () {
   'use strict';
 
-  // Base volume before the player's volume. The file (RMS -19 dB) is 4 dB
-  // quieter than the old lounge track: these give the same levels as before.
+  // Base volume before the player's volume. The file (RMS -31.8 dB) is
+  // 11.7 dB quieter than the Saliha track it replaced: these give the same
+  // levels as before (0.07 and 0.045 for Saliha).
   var TRACKS = {
-    menu: { url: 'music', vol: 0.07 },
-    game: { url: 'music', vol: 0.045 }
+    menu: { url: 'music', vol: 0.27 },
+    game: { url: 'music', vol: 0.173 }
   };
   var FADE_MS = 1200;        // first start of a track
   var FADE_GO_ON_MS = 350;   // the same track going on after a page change
