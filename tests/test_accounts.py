@@ -89,7 +89,10 @@ class DeletionTests(WebTestCase):
         accounts.link(p.guest_id, "google", "g-del", "x@example.com")
         add_recovery_row(p.guest_id)
         accounts.save_photo(p.guest_id, "google", accounts.make_webp(png()))
+        from services import account_prompts
+        account_prompts.dismiss(p.guest_id, "games3")                     # a player_prefs row
         self.assertEqual(p.post("/api/account/delete", confirm="DELETE").status_code, 200)
+        self.assertEqual(account_prompts._prefs(p.guest_id), {})
         self.assertEqual(accounts.methods(p.guest_id), [])
         self.assertIsNone(accounts.photo(p.guest_id))
         self.assertIsNone(accounts.find("google", "g-del"))
@@ -134,8 +137,13 @@ class PhotoTests(WebTestCase):
         img = p.http.get(d["avatar_url"])
         self.assertEqual((img.status_code, img.mimetype), (200, "image/webp"))
         self.assertNotIn('id="photo-choice"', p.http.get("/profile").get_data(as_text=True))   # answered
+        self.assertEqual(Player().http.get(d["avatar_url"]).status_code, 200)   # shown: everyone sees it
         d = p.post("/api/account/photo", choice="off").get_json()
         self.assertEqual(d["avatar_key"], "diamond")
+        hidden = Player().http.get(f"/avatar/p/{accounts.photo(p.guest_id)['key'][6:]}.webp")
+        self.assertEqual(hidden.status_code, 404)                            # turned off: no one else
+        own = p.http.get(f"/avatar/p/{accounts.photo(p.guest_id)['key'][6:]}.webp")
+        self.assertEqual((own.status_code, own.headers["Cache-Control"]), (200, "private, no-store"))
         self.assertEqual(p.post("/api/account/photo", choice="on").get_json()["avatar_key"], accounts.photo(p.guest_id)["key"])
 
     def test_keep_downloads_nothing(self):

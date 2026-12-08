@@ -814,11 +814,13 @@ def player_photo(photo_id):
     never fetched from the provider when shown."""
     from flask import abort
     from services import accounts
-    data = accounts.photo_bytes(photo_id) if re.fullmatch(r"[0-9a-f]{16}", photo_id or "") else None
-    if not data:
+    ok_id = re.fullmatch(r"[0-9a-f]{16}", photo_id or "")
+    found = accounts.photo_bytes(photo_id, g.get("guest_id")) if ok_id else None   # g: _identify_request
+    if not found:
         abort(404)
+    data, shown = found
     resp = app.response_class(data, mimetype="image/webp")
-    resp.headers["Cache-Control"] = "public, max-age=3600"
+    resp.headers["Cache-Control"] = "public, max-age=600" if shown else "private, no-store"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     return resp
 

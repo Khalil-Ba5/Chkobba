@@ -352,7 +352,8 @@
       "open": "Open in browser",
       "copy": "Copy link",
       "copied": "Link copied"
-    }
+    },
+    "continue_apple": "Continue with Apple"
   },
   "chat": {
     "title": "Table talk",

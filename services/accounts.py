@@ -282,15 +282,23 @@ def photo(guest_id: str) -> dict | None:
     return {"photo_id": row["photo_id"], "provider": row["provider"], "key": key, "in_use": row["avatar_key"] == key}
 
 
-def photo_bytes(photo_id: str) -> bytes | None:
+def photo_bytes(photo_id: str, viewer: str | None = None) -> tuple[bytes, bool] | None:
+    """(the WebP, shown to everyone?). A photo the player turned off is served
+    to that player only (the Edit profile preview), to no one else."""
     if not photo_id or len(photo_id) != 16:
         return None
     conn = get_connection()
     try:
-        row = conn.execute("SELECT webp_b64 FROM player_photos WHERE photo_id = ?", (photo_id,)).fetchone()
+        row = conn.execute("SELECT p.webp_b64, p.guest_id, g.avatar_key FROM player_photos p "
+                           "JOIN guests g ON g.guest_id = p.guest_id WHERE p.photo_id = ?", (photo_id,)).fetchone()
     finally:
         conn.close()
-    return base64.b64decode(row["webp_b64"]) if row else None
+    if not row:
+        return None
+    shown = row["avatar_key"] == PHOTO_KEY_PREFIX + photo_id
+    if not shown and viewer != row["guest_id"]:
+        return None
+    return base64.b64decode(row["webp_b64"]), shown
 
 
 def use_photo(guest_id: str, on: bool) -> str | None:

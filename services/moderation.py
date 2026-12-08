@@ -267,6 +267,7 @@ def delete_account(guest_id: str, *, reason: str, admin: str, ip: str) -> bool:
         conn.execute("DELETE FROM name_history WHERE guest_id = ?", (guest_id,))
         conn.execute("DELETE FROM player_activity WHERE guest_id = ?", (guest_id,))
         conn.execute("DELETE FROM player_sessions WHERE guest_id = ?", (guest_id,))
+        conn.execute("DELETE FROM player_prefs WHERE guest_id = ?", (guest_id,))  # settings, save-card counts
         from services.feedback import forget_guest
         forget_guest(conn, guest_id)
         from services.accounts import forget as forget_account

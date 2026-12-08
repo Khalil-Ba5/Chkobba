@@ -235,7 +235,10 @@ def complete(ident, flow: dict) -> str:
         status = sign_in(target, ident.provider)
         accounts.touch_login(ident.provider, ident.subject)
         return status
+    was_saved = accounts.is_saved(gid)
     res = accounts.link(gid, ident.provider, ident.subject, ident.email)
+    if res == "linked" and not was_saved:
+        rotate_token(gid)
     if res == "linked":
         from services import account_prompts
         account_prompts.record("linked", flow.get("moment", ""))
@@ -341,6 +344,16 @@ def switch_to(target: str, method: str) -> None:
     logger.info("[account] browser signed in to %.8s with %s", target, method)
 
 
+def rotate_token(gid: str) -> None:
+    """A guest just became a saved account: a new identity token for this
+    browser, the old one revoked (a guest token copied or planted earlier
+    must not open the saved account). The session itself stays (CSRF)."""
+    from flask import g
+    from models import identity
+    identity.revoke(request.cookies.get(_app().IDENTITY_COOKIE))
+    g.identity_cookie = identity.issue(gid)
+
+
 def sign_in(target: str, method: str) -> str:
     """A verified sign-in to the saved account *target*. A guest with no
     finished game simply switches; one with progress is asked first
@@ -429,7 +442,10 @@ def api_recovery():
         if not code:
             return jsonify({"error": "no_recovery_code"}), 404
         return jsonify({"ok": True, "code": code})
+    was_saved = accounts.is_saved(gid)
     code = recovery.create(gid)
+    if not was_saved:
+        rotate_token(gid)
     if not has:                                          # a new save method: counted where it started
         moment = str(data.get("moment", ""))
         account_prompts.record("linked", moment)

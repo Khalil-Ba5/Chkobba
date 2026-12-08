@@ -143,6 +143,30 @@ A 2v2 game counts in **Online** stats only when both opponents are people;
 otherwise it counts in **Vs bots**. The texts say it the same way in all three
 languages (`home.practice.info`).
 
+## Saved accounts
+
+Players never "create an account" or "register": they **save their
+progress**. A player who has saved it has a **saved account**; everyone
+starts as a guest (that word is not shown to players).
+
+| Concept | en | fr | ar-TN |
+|---|---|---|---|
+| Saving (the action) | Save your progress | Sauvegarde ta progression | سجّل التقدّم متاعك |
+| Status: saved / not yet | Your progress is saved / Not saved yet | Ta progression est sauvegardée / Pas encore sauvegardée | التقدّم متاعك مسجّل / مازال موش مسجّل |
+| Account (only in "saved account", "I already have an account") | account | compte | كونت |
+| Getting an account on this browser | I already have an account · Sign in | J’ai déjà un compte · Se connecter | عندي كونت من قبل · ادخل |
+| A sign-in method | Another way to sign in | Un autre moyen de te connecter | طريقة أخرى باش تدخل |
+| The provider buttons | Continue with Google / Facebook | Continuer avec Google / Facebook | كمّل بـ Google / Facebook |
+| Removing a method | Unlink | Dissocier | نحّي الربط |
+| The code that brings an account back | Recovery code | Code de récupération | كود الاسترجاع |
+| Two accounts' progress combined | Merge · Keep the saved account | Fusionner · Garder le compte sauvegardé | اجمعهم · خلّي الكونت المسجّل |
+| The provider's photo | Use my photo · Keep my current picture | Utiliser ma photo · Garder mon image actuelle | استعمل تصويرتي · خلّي التصويرة اللي عندي |
+| The card's dismiss button | Not now | Pas maintenant | موش توّا |
+
+Google, Facebook and Apple are never translated and stay in Latin letters in
+ar-TN (with "بـ": «بـ Google»). The recovery code is always shown left to
+right (`dir="ltr"`), in groups of four: K7Q2-M4P9-XR3T.
+
 A game against bots left before the end of its first round is **Abandoned**
 (fr « Abandonnée », ar-TN متروك): kept in the history, counted nowhere.
 
