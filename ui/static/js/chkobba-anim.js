@@ -802,8 +802,11 @@
      pos: optional {x, y} centre inside the zone (default: the held card's
      centre). onFlip runs as the turn starts; returning false cancels it (the
      caller moved on). Returns the flip element; the caller removes it. */
-  function revealCard(zone, ar, cardStr, pos, onFlip) {
-    var zr = zone.getBoundingClientRect();
+  // The reveal card's full width, per window size (measuring it each time
+  // forced a layout right after it was added).
+  var _revealW = {};
+  function revealCard(zone, ar, cardStr, pos, onFlip, zoneRect) {
+    var zr = zoneRect || zone.getBoundingClientRect();
     var reveal = document.createElement('div');
     reveal.className = 'opp-reveal-card';
     // In the top layer, like every card on the move: placed by the zone, but
@@ -825,7 +828,8 @@
     inner.appendChild(face);
     reveal.appendChild(inner);
     document.body.appendChild(reveal);
-    var fullW = reveal.offsetWidth || ar.width;
+    var wk = window.innerWidth + 'x' + window.innerHeight;
+    var fullW = _revealW[wk] || (_revealW[wk] = reveal.offsetWidth) || ar.width;
     var startScale = (fullW > 0 && ar.width > 0) ? Math.min(1, ar.width / fullW) : 1;
     inner.style.setProperty('--start-scale', startScale.toFixed(3));
     requestAnimationFrame(function () {
@@ -1398,6 +1402,21 @@
                  { duration: SHIFT_MS, easing: EASE, composite: 'add' });
     } catch (e) { /* no composite support: no glide rather than a snap */ }
   }
+  // All rows that changed are measured first, then all of them glide: one
+  // layout for the lot. Each glide dirties the style, so a row measured after
+  // another row's glide forced a second style and layout pass (2v2: 4 rows).
+  var _rowsDirty = [], _rowsQueued = false;
+  function _rowChanged(w) {
+    if (_rowsDirty.indexOf(w) < 0) _rowsDirty.push(w);
+    if (_rowsQueued) return;
+    _rowsQueued = true;
+    Promise.resolve().then(function () {       // still before the paint
+      _rowsQueued = false;
+      var ws = _rowsDirty; _rowsDirty = [];
+      var seen = ws.map(function (x) { return x.measure(); });
+      ws.forEach(function (x, i) { x.apply(seen[i]); });
+    });
+  }
   function _watchRow(row) {
     var box = document.querySelector(row.sel);
     if (!box || !window.MutationObserver || REDUCED_MOTION || !box.animate) return;
@@ -1413,7 +1432,8 @@
         for (var n = c; n; n = n.offsetParent) { ox += n.offsetLeft; oy += n.offsetTop; }
         out.push({ el: c, key: row.match === 'str' ? c.getAttribute('data-card-str') : String(i),
                    x: r.left + r.width / 2, y: r.top + r.height / 2,
-                   ox: ox + c.offsetWidth / 2, oy: oy + c.offsetHeight / 2 });
+                   ox: ox + c.offsetWidth / 2, oy: oy + c.offsetHeight / 2,
+                   hidden: !last.length && getComputedStyle(c).visibility === 'hidden' });
       });
       return out;
     }
@@ -1421,13 +1441,14 @@
     // (measuring at load forced the page's first layout early: 150 ms at 4x CPU).
     var last = [], timer = null;
     requestAnimationFrame(function () { setTimeout(function () { if (!last.length) last = measure(); }, 0); });
-    function check() {
-      var now = measure();
+    var self = { measure: measure, apply: apply };
+    function check() { _rowChanged(self); }
+    function apply(now) {
       // An empty row filled with cards nobody is dealing (a page path that
       // skipped the deal): they still come from the deck, never just appear.
       // Not while the page is loading: a reload shows the cards in place.
       if (!last.length && now.length && window.performance && performance.now() > 2500) {
-        var shown = now.filter(function (p) { return getComputedStyle(p.el).visibility !== 'hidden'; });
+        var shown = now.filter(function (p) { return !p.hidden; });
         if (shown.length === now.length) {
           dealItems(shown.filter(function (p) {
             return !p.el.classList.contains('bot-capture-card');   // a played card, not a dealt one

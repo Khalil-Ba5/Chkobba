@@ -37,8 +37,13 @@
     function el(id) { return document.getElementById(id); }
 
     /* ── Rendering (stable column slots + FLIP, same as solo) ─────────── */
+    /* What each part last drew: render() after a move only touches the parts
+       whose content changed (a full redraw of the table, hand, seats and piles
+       after every move cost 270-580 ms frames at 4x CPU). */
+    var drawn = { table: null, hand: null, seats: {}, piles: null, deck: null };
     function renderTable(slots, sel, flyCard, snap) {
       var tc = el('table-cards');
+      drawn.table = JSON.stringify(slots || []);
       // Where the cards are now, so the ones that stay slide to their new
       // places (a capture, a card added) instead of jumping.
       if (!snap) snap = A.takeSnap(null);
@@ -73,9 +78,10 @@
       box.innerHTML = '<div class="lmw-head"><span class="lmw-who"></span></div><div class="lmw-cards">' + _lmwCard(action.played) + '</div>' + cap;
       box.querySelector('.lmw-head').textContent = t(action.seat === 0 ? 'lastmove.you_played' : 'lastmove.played',
                                                      { name: nameOf(action.seat) });
-      box.style.display = 'none';
-      void box.offsetWidth;
+      // Its entrance plays again, restarted through its animation (forcing a
+      // layout to restart it cost up to 90 ms per move).
       box.style.display = '';
+      if (box.getAnimations) box.getAnimations().forEach(function (an) { an.cancel(); an.play(); });
       if (_lmwTimer) { clearTimeout(_lmwTimer); _lmwTimer = null; }
       if (window.matchMedia && window.matchMedia('(max-width: 600px)').matches) {
         _lmwTimer = setTimeout(function () {
@@ -88,12 +94,14 @@
       }
     }
     function renderSeat(n, count) {
+      drawn.seats[n] = count;
       var h = '';
       for (var i = 0; i < count; i++) h += '<div class="card card-back"></div>';
       el('seat-cards-' + n).innerHTML = h || '<span class="zone-empty">—</span>';
     }
     function renderPiles() {
       var chk = V.team_chkobbas || [0, 0];
+      drawn.piles = JSON.stringify([V.team_captured, chk]);
       var us = el('team-cap-us'), them = el('team-cap-them');
       us.innerHTML = A.buildCapPile(V.team_captured[0]) + (chk[0] ? '<span class="cap-chk">' + chk[0] + '✦</span>' : '');
       them.innerHTML = A.buildCapPile(V.team_captured[1]) + (chk[1] ? '<span class="cap-chk">' + chk[1] + '✦</span>' : '');
@@ -103,6 +111,7 @@
     }
     function renderDeck() {
       var n = V.deck || 0;
+      drawn.deck = n;
       A.setDeckCount(n);
       var layers = n >= 20 ? 5 : n >= 12 ? 4 : n >= 6 ? 3 : n >= 2 ? 2 : n >= 1 ? 1 : 0;
       var h = ''; for (var i = 0; i < layers; i++) h += '<div class="card card-back pile-card"></div>';
@@ -111,8 +120,24 @@
     function canAct() { return V.your_turn && !busy && !sending; }
     function renderHand() {
       var hc = el('hand-cards');
+      drawn.hand = JSON.stringify(V.hand || []);
       hc.innerHTML = A.buildHand(V.hand, canAct());
       hc.querySelectorAll('.hand-card').forEach(A.enhance);
+    }
+    /* The same cards, only whether I can play them changed: set in place. */
+    function setHandPlayable(on) {
+      el('hand-cards').querySelectorAll('.hand-card').forEach(function (c) {
+        c.classList.toggle('selectable', on);
+        if (on) {
+          c.setAttribute('tabindex', '0'); c.setAttribute('role', 'button');
+          c.setAttribute('aria-label', A.cardAriaLabel ? A.cardAriaLabel(c.dataset.cardStr) : c.dataset.cardStr);
+        } else { c.removeAttribute('tabindex'); c.removeAttribute('role'); c.removeAttribute('aria-label'); }
+      });
+    }
+    function setTablePlayable(on) {
+      el('table-cards').querySelectorAll('.table-card:not(.table-slot-empty)').forEach(function (c) {
+        c.classList.toggle('selectable', on);
+      });
     }
     function setHint(s) { el('team-hint').textContent = s || ''; }
     function announce(s) { var a = el('turn-announce'); if (a) a.textContent = s || ''; }
@@ -133,10 +158,17 @@
     }
     function render() {
       if (opts.onRender) opts.onRender(V);      // seat heads first: the turn badges go in them
-      renderHand();
-      renderTable(V.table_slots, canAct(), null, null);
-      [1, 2, 3].forEach(function (n) { renderSeat(n, V.counts[String(n)] || 0); });
-      renderPiles(); renderDeck();
+      var hand = JSON.stringify(V.hand || []), table = JSON.stringify(V.table_slots || []);
+      if (hand !== drawn.hand) renderHand(); else setHandPlayable(canAct());
+      if (table !== drawn.table) renderTable(V.table_slots, canAct(), null, null);
+      else setTablePlayable(canAct());
+      [1, 2, 3].forEach(function (n) {
+        var c = V.counts[String(n)] || 0;
+        if (drawn.seats[n] !== c) renderSeat(n, c);
+      });
+      if (JSON.stringify([V.team_captured, V.team_chkobbas || [0, 0]]) !== drawn.piles) renderPiles();
+      else if (P) P.stats({ scores: V.match_scores, target: V.target, cards: V.team_captured, chkobbas: V.team_chkobbas || [0, 0] });
+      if ((V.deck || 0) !== drawn.deck) renderDeck();
       renderLastMove(V.last_action);
       el('score-us').textContent = V.match_scores[0];
       el('score-them').textContent = V.match_scores[1];
@@ -153,17 +185,22 @@
     }
 
     /* ── A seat's card is turned over before it moves ─────────────────── */
-    function revealAt(seatNo, cardStr) {
+    /* A seat's back and the seat, measured before the move writes anything. */
+    function seatGeo(seatNo) {
+      var zone = el('seat-' + seatNo);
+      var anchor = zone.querySelector('.card-back') || zone;
+      return { zone: zone, ar: anchor.getBoundingClientRect(), zr: zone.getBoundingClientRect() };
+    }
+    function revealAt(seatNo, cardStr, geo) {
       return new Promise(function (resolve) {
-        var zone = el('seat-' + seatNo);
-        var anchor = zone.querySelector('.card-back') || zone;
-        var ar = anchor.getBoundingClientRect(), zr = zone.getBoundingClientRect();
-        zone.style.position = 'relative';
+        geo = geo || seatGeo(seatNo);
+        var zone = geo.zone, ar = geo.ar, zr = geo.zr;
+        if (zone.style.position !== 'relative') zone.style.position = 'relative';
         var pos;
         if (seatNo === 1) pos = { x: zr.width + 34, y: ar.top - zr.top + ar.height / 2 };
         else if (seatNo === 3) pos = { x: -34, y: ar.top - zr.top + ar.height / 2 };
         else pos = { x: ar.left - zr.left + ar.width / 2, y: ar.top - zr.top + ar.height / 2 + 14 };
-        var reveal = A.revealCard(zone, ar, cardStr, pos, function () { sfx('play', .4); });
+        var reveal = A.revealCard(zone, ar, cardStr, pos, function () { sfx('play', .4); }, zr);
         setTimeout(function () { resolve(reveal); }, A.BOT_REVEAL_FLIP_MS);
       });
     }
@@ -173,6 +210,14 @@
       return new Promise(function (resolve) {
         var seat = ev.seat;
         var ours = seat % 2 === 0;
+        // Everything this move measures, before it writes anything (one layout).
+        var geo = seat !== 0 ? seatGeo(seat) : null;
+        var src0 = null, rect0 = null, snapMine = null;
+        if (seat === 0) {
+          el('hand-cards').querySelectorAll('.hand-card').forEach(function (c) { if (!src0 && A.cardStrOnEl(c) === ev.played) src0 = c; });
+          if (ev.captured && ev.captured.length) rect0 = (src0 || el('hand-cards')).getBoundingClientRect();
+          else snapMine = A.takeSnap(src0, true);
+        }
         renderLastMove(ev.last_action);
         setHint('');
         setActiveSeat(seat, true);
@@ -185,8 +230,12 @@
           if (ev.dealt) {
             animateDealTeam().then(resolve);
           } else {
-            [1, 2, 3].forEach(function (n) { renderSeat(n, V.counts[String(n)] || 0); });
-            renderHand();
+            // Only what changed: the played card's seat was already redrawn.
+            [1, 2, 3].forEach(function (n) {
+              var c = V.counts[String(n)] || 0;
+              if (drawn.seats[n] !== c) renderSeat(n, c);
+            });
+            if (JSON.stringify(V.hand || []) !== drawn.hand) renderHand();
             resolve();
           }
         }
@@ -239,23 +288,18 @@
         }
 
         if (seat === 0) {
-          var hc = el('hand-cards');
-          var src = null;
-          hc.querySelectorAll('.hand-card').forEach(function (c) { if (!src && A.cardStrOnEl(c) === ev.played) src = c; });
           V.hand = V.hand.filter(function (c) { return c !== ev.played; });
           sfx('play', .4);
           if (isCapture) {
-            var r = src ? src.getBoundingClientRect() : hc.getBoundingClientRect();
             renderHand();
-            doCapture(src, r);
+            doCapture(src0, rect0);
           } else {
-            var snap0 = A.takeSnap(src, true);
             renderHand();
-            renderTable(ev.table_slots, false, ev.played, snap0);
+            renderTable(ev.table_slots, false, ev.played, snapMine);
             setTimeout(afterMove, A.PLAY_MS + 60);
           }
         } else {
-          revealAt(seat, ev.played).then(function (revealEl) {
+          revealAt(seat, ev.played, geo).then(function (revealEl) {
             V.counts[String(seat)] = Math.max(0, (V.counts[String(seat)] || 0) - 1);
             renderSeat(seat, V.counts[String(seat)]);
             setTimeout(function () {
