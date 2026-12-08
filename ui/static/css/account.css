@@ -15,3 +15,32 @@
 
 .acct-dialog .dialog-actions { justify-content: stretch; }
 .acct-dialog .dialog-actions .lobby-btn { flex: 1 1 160px; }
+
+/* "Continue with Google / Facebook" (partials/account_buttons.html) */
+.acct-providers { display: flex; flex-direction: column; gap: var(--space-2); min-width: min(100%, 260px); }
+.acct-provider-form { margin: 0; }
+.acct-provider {
+    display: flex; align-items: center; justify-content: center; gap: var(--space-3);
+    width: 100%; min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-md);
+    font: inherit; font-weight: var(--weight-semibold); cursor: pointer;
+}
+.acct-google { background: #fff; color: #1f1f1f; border: 1px solid #747775; }
+.acct-google:hover { background: #f2f2f2; }
+.acct-facebook { background: #1877f2; color: #fff; border: 1px solid #1877f2; }
+.acct-facebook:hover { background: #166fe5; }
+.acct-provider[disabled] { opacity: .5; cursor: not-allowed; }
+.acct-logo { flex: none; }
+.acct-link { align-items: flex-start; }
+@media (max-width: 600px) { .acct-link .acct-providers { width: 100%; } }
+
+/* The note after coming back from a sign-in */
+.acct-flash {
+    position: fixed; z-index: 900; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom));
+    transform: translateX(-50%); max-width: min(92vw, 440px);
+    padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+    background: var(--color-surface-solid); color: var(--color-text);
+    border: 1px solid var(--color-danger, #c0392b); box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+    transition: opacity .5s;
+}
+.acct-flash.ok { border-color: var(--color-border-gold); }
+.acct-flash.out { opacity: 0; }

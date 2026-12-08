@@ -19,6 +19,7 @@
 {% from 'partials/icons.html' import icon %}
 {% from 'partials/player_avatar.html' import player_avatar %}
 {% from 'partials/opponents.html' import opponents with context %}
+{% from 'partials/account_buttons.html' import provider_buttons with context %}
 <header class="hud hud-contained">
     {% include 'partials/hud_brand.html' %}
     <div class="hud-spacer"></div>
@@ -162,6 +163,13 @@
         </div>
         {% endfor %}
         {% if ai.methods and not ai.can_unlink %}<p class="dim acct-hint">{{ _('account.unlink_last') }}</p>{% endif %}
+        {% set _missing = ai.providers|reject('in', ai.names)|list %}
+        {% if _missing %}
+        <div class="set-row acct-link" id="acct-link">
+            <div class="set-label">{{ _('account.save_progress') if not ai.saved else _('account.add_method') }}<small class="dim">{{ _('account.save_progress_note') if not ai.saved else _('account.add_method_note') }}</small></div>
+            {{ provider_buttons('link', '/profile', 'profile', ai.names) }}
+        </div>
+        {% endif %}
         {% if ai.photo %}
         <div class="set-row acct-photo">
             <div class="set-label">{{ _('account.picture') }}<small class="dim">{{ _('account.picture_note', provider=_('account.method.' ~ ai.photo.provider)) }}</small></div>

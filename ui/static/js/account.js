@@ -71,5 +71,27 @@
     keep.focus();
   }
 
-  window.ChkAccount = { post: post, openDialog: openDialog, closeDialog: closeDialog, showErr: showErr };
+  // ── Back from Google / Facebook: ?account=<status> says how it went ──
+  var FLASH = ['linked', 'already', 'taken', 'other_linked', 'cancelled', 'failed', 'unavailable', 'rate_limited',
+               'signed_in', 'merged', 'kept', 'switched', 'deleted'];
+  function flash(status) {
+    if (FLASH.indexOf(status) < 0 || !window.ChkI18n) return;
+    var el = doc.createElement('div');
+    el.className = 'acct-flash' + (/^(linked|already|signed_in|merged|kept|switched)$/.test(status) ? ' ok' : '');
+    el.setAttribute('role', 'status');
+    el.textContent = ChkI18n.t('account.flash.' + status);
+    doc.body.appendChild(el);
+    setTimeout(function () { el.classList.add('out'); }, 5000);
+    setTimeout(function () { el.remove(); }, 5600);
+  }
+  try {
+    var q = new URLSearchParams(location.search), st = q.get('account');
+    if (st) {
+      q.delete('account');
+      history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+      flash(st);
+    }
+  } catch (e) {}
+
+  window.ChkAccount = { flash: flash, post: post, openDialog: openDialog, closeDialog: closeDialog, showErr: showErr };
 })();

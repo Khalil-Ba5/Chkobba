@@ -26,6 +26,7 @@ LIMITS: dict[str, tuple[int, float]] = {
     "friend":      (10, 60.0),     # friend requests and play invitations
     "name":        (5, 600.0),     # name changes
     "feedback":    (3, 600.0),     # feedback / bug reports
+    "auth":        (20, 600.0),    # starting a Google / Facebook sign-in
 }
 
 _hits: dict[tuple[str, str], deque] = {}

@@ -263,7 +263,26 @@
     "photo_title": "Use your {{provider}} photo?",
     "photo_note": "Other players will see it next to your name. You can change it anytime in your profile.",
     "photo_use": "Use my photo",
-    "photo_keep": "Keep my current picture"
+    "photo_keep": "Keep my current picture",
+    "continue_google": "Continue with Google",
+    "continue_facebook": "Continue with Facebook",
+    "add_method": "Another way to sign in",
+    "add_method_note": "Handy if you lose access to one of them.",
+    "flash": {
+      "linked": "Your progress is saved. 🎉",
+      "already": "This account was already linked.",
+      "taken": "This Google or Facebook account is already used by another saved account.",
+      "other_linked": "Another account of this kind is already linked. Unlink it first.",
+      "cancelled": "Sign-in cancelled.",
+      "failed": "Sign-in didn't work. Try again.",
+      "unavailable": "This sign-in isn't available right now.",
+      "rate_limited": "Too many tries. Wait a few minutes and try again.",
+      "signed_in": "Welcome back! You're signed in.",
+      "merged": "Done: your progress was combined into your saved account.",
+      "kept": "You're signed in to your saved account.",
+      "switched": "You're signed in to your saved account.",
+      "deleted": "Your data was deleted."
+    }
   },
   "chat": {
     "title": "Table talk",

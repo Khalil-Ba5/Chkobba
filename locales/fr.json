@@ -265,7 +265,26 @@
     "photo_title": "Utiliser ta photo {{provider}} ?",
     "photo_note": "Les autres joueurs la verront à côté de ton nom. Tu peux la changer à tout moment dans ton profil.",
     "photo_use": "Utiliser ma photo",
-    "photo_keep": "Garder mon image actuelle"
+    "photo_keep": "Garder mon image actuelle",
+    "continue_google": "Continuer avec Google",
+    "continue_facebook": "Continuer avec Facebook",
+    "add_method": "Un autre moyen de te connecter",
+    "add_method_note": "Pratique si tu perds l’accès à l’un d’eux.",
+    "flash": {
+      "linked": "Ta progression est sauvegardée. 🎉",
+      "already": "Ce compte était déjà associé.",
+      "taken": "Ce compte Google ou Facebook est déjà utilisé par un autre compte sauvegardé.",
+      "other_linked": "Un autre compte de ce type est déjà associé. Dissocie-le d’abord.",
+      "cancelled": "Connexion annulée.",
+      "failed": "La connexion n’a pas marché. Réessaie.",
+      "unavailable": "Cette connexion n’est pas disponible pour le moment.",
+      "rate_limited": "Trop d’essais. Attends quelques minutes et réessaie.",
+      "signed_in": "Connexion réussie. Bon retour !",
+      "merged": "C’est fait : ta progression a été réunie dans ton compte sauvegardé.",
+      "kept": "Tu es connecté à ton compte sauvegardé.",
+      "switched": "Tu es connecté à ton compte sauvegardé.",
+      "deleted": "Tes données ont été supprimées."
+    }
   },
   "chat": {
     "title": "À table",
