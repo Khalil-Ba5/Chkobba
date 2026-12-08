@@ -305,6 +305,19 @@
            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
   }
   var _fitMemo = { key: '', w: 0, pad: null, base: 0 };
+  // Per felt size: the biggest table seen to fit with full-size cards.
+  var _roomy = {};
+  // From the slot string: columns, the tallest column (in cards) and cards.
+  function _shape(occ) {
+    var cols = occ.split('|').filter(function (c) { return c.length; });
+    if (!cols.length) cols = [occ];
+    var rows = 0, n = 0;
+    cols.forEach(function (c) {
+      var k = (c.match(/1/g) || []).length;
+      n += k; rows = Math.max(rows, c.length);
+    });
+    return { cols: cols.length, rows: rows, n: n };
+  }
   // Extra room on the right or below the table cards (pad {r, b}), or none.
   function _pad(container, pad, basePad) {
     if (pad && pad.r) container.style.paddingRight = (basePad.r + pad.r) + 'px';
@@ -324,7 +337,8 @@
       occ += n.classList.contains('table-col') ? '|' : (n.classList.contains('table-slot-empty') ? '0' : '1');
     });
     var deckLayers = felt.querySelectorAll('.deck-badge .pile-card').length;
-    var memoKey = felt.clientWidth + 'x' + felt.clientHeight + ':' + occ + ':' + deckLayers;
+    var fs = _feltSize(felt);
+    var memoKey = fs.w + 'x' + fs.h + ':' + occ + ':' + deckLayers;
     if (memoKey === _fitMemo.key) {
       if (_fitMemo.w && _fitMemo.w < _fitMemo.base) {
         container.style.setProperty('--card-w', _fitMemo.w.toFixed(1) + 'px');
@@ -339,6 +353,14 @@
     container.style.removeProperty('--card-w');
     container.style.removeProperty('--card-h');
     _pad(container, null, 0);
+    // No more columns, no taller column and no bigger deck than a table that
+    // fitted at full size here: it fits too, without measuring anything.
+    var shape = _shape(occ), roomy = _roomy[fs.w + 'x' + fs.h];
+    if (roomy && shape.cols <= roomy.cols && shape.rows <= roomy.rows && shape.n <= roomy.n &&
+        deckLayers <= roomy.deck) {
+      _fitMemo = { key: memoKey, w: Infinity, pad: null, base: 0, ratio: 1, basePad: null };
+      return;
+    }
     var cards = container.querySelectorAll('.table-card:not(.table-slot-empty)');
     if (!cards.length) return;
     // Measured, not read from CSS: the variables may hold min()/calc().
@@ -397,8 +419,39 @@
       }
     });
     if (best) set(best.w, best.pad); else set(34, null);
+    if (best && best.w >= base && !best.pad) {
+      var rk = fs.w + 'x' + fs.h, was = _roomy[rk];
+      if (!was || (shape.cols >= was.cols && shape.rows >= was.rows && shape.n >= was.n && deckLayers >= was.deck)) {
+        _roomy[rk] = { cols: shape.cols, rows: shape.rows, n: shape.n, deck: deckLayers };
+      }
+    }
     _fitMemo = { key: memoKey, w: best ? best.w : 34, pad: best ? best.pad : null, base: base, ratio: ratio,
                  basePad: basePad };
+  }
+  /* The felt's size, kept by a ResizeObserver: reading clientWidth right
+     after the table is redrawn forced a layout on every play, even when the
+     answer was remembered. A change of size fits the table again. */
+  var _felts = [];
+  function _feltSize(felt) {
+    for (var i = 0; i < _felts.length; i++) {
+      var f = _felts[i];
+      if (f.el !== felt) continue;
+      if (f.live) { f.w = felt.clientWidth; f.h = felt.clientHeight; }   // no ResizeObserver
+      return f;
+    }
+    var s = { el: felt, w: felt.clientWidth, h: felt.clientHeight };
+    _felts.push(s);
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () {
+        var w = felt.clientWidth, h = felt.clientHeight;
+        if (w === s.w && h === s.h) return;
+        s.w = w; s.h = h;
+        requestAnimationFrame(function () { fitTable(); });
+      }).observe(felt);
+    } else {
+      s.live = true;
+    }
+    return s;
   }
   var _fitTimer = null;
   window.addEventListener('resize', function () {
@@ -444,7 +497,10 @@
       else if (newCard.dataset.cardStr) _lastAppearedCard = newCard.dataset.cardStr;
     }
     var fromRect = fromBot ? snap.bot : snap.played;
-    var toAnim = [];
+    var toAnim = [], moves = [];
+    // Every position is read before anything is written: reading after each
+    // card's transform forced one layout per card (the slow frame after an
+    // opponent's card is revealed).
     cards.forEach(function (c) {
       if (c.classList.contains('table-slot-empty')) return;
       var isNew = (c === newCard);
@@ -454,7 +510,12 @@
       // clips its children (rounded corners), which used to cut off the card
       // while it was still crossing the felt's edge.
       if (isNew) { toAnim.push({ el: c, isNew: true, from: old }); return; }
-      var nr = c.getBoundingClientRect();
+      moves.push({ c: c, old: old, nr: c.getBoundingClientRect() });
+    });
+    // The played card takes off while the layout is still clean.
+    toAnim.forEach(function (it) { if (!REDUCED_MOTION) _flyIn(it.el, it.from); });
+    moves.forEach(function (m) {
+      var c = m.c, old = m.old, nr = m.nr, isNew = false;
       var dx = (old.left + old.width / 2) - (nr.left + nr.width / 2);
       var dy = (old.top + old.height / 2) - (nr.top + nr.height / 2);
       if (!isNew && Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) return;
@@ -475,7 +536,7 @@
     }
     toAnim.forEach(function (it) {
       if (REDUCED_MOTION) { it.el.style.transform = ''; settle(it); return; }
-      if (it.isNew) { _flyIn(it.el, it.from); return; }
+      if (it.isNew) return;                     // already on its way
       requestAnimationFrame(function () {
         requestAnimationFrame(function () {
           var ms = it.isNew ? PLAY_MS : SHIFT_MS;
@@ -669,7 +730,8 @@
     // perspective() is per-element, so no ancestor/stacking side effects.
     var zLift = Math.min(50, dist * 0.12);
     var pitch = Math.min(12, 4 + dist * 0.02);
-    var start = getComputedStyle(clone).transform;
+    // The copies carry their transform inline (_ghost): no style pass needed.
+    var start = clone.style.transform || getComputedStyle(clone).transform;
     if (!start || start === 'none') start = 'matrix(1,0,0,1,0,0)';
 
     var frames = [
@@ -862,7 +924,7 @@
     if (!small) haptic([15, 30, 15]);
   }
 
-  function _captureFly(items, targetSelector, duration, small) {
+  function _captureFly(items, targetSelector, duration, small, pre) {
     var played = items[items.length - 1], taken = items.slice(0, -1);
     var k = duration / CAPTURE_FLY_BASE_MS;
     var travelEnd = Math.min(0.4, CAPTURE_TRAVEL_MS * k / duration);
@@ -873,11 +935,15 @@
     lx += played.w * (taken.length === 1 ? 0.34 : 0.05);
     ly += played.w * (taken.length === 1 ? 0.30 : 0.12);
 
-    var target = document.querySelector(targetSelector);
-    if (!target) { items.forEach(function (it) { it.el.remove(); }); return; }
-    var tr = target.getBoundingClientRect();
+    // The pile and the sizes, measured by the caller before it wrote anything.
+    var tr = pre && pre.tr;
+    if (!tr) {
+      var target = document.querySelector(targetSelector);
+      tr = target && target.getBoundingClientRect();
+    }
+    if (!tr) { items.forEach(function (it) { it.el.remove(); }); return; }
     var px = tr.left + tr.width / 2, py = tr.top + tr.height / 2;
-    var endScale = _cssPx('--card-back-w', 60) / _cssPx('--card-w', 90);
+    var endScale = pre && pre.endScale ? pre.endScale : _cssPx('--card-back-w', 60) / _cssPx('--card-w', 90);
 
     var timing = { duration: duration, fill: 'both' };
     var gather0 = holdEnd + (1 - holdEnd) * 0.38;
@@ -970,6 +1036,9 @@
     var n = elements && elements.length ? elements.length : 0;
     if (duration == null || duration === undefined) duration = pileFlyDurationMs(CAPTURE_FLY_BASE_MS, n);
     if (!elements || !elements.length) return;
+    // Where each card leaves from, all measured before any is hidden (one
+    // layout, not one per card).
+    var starts = elements.map(function (el, i) { return _startRect(el, rects && rects[i]); });
 
     // Under reduced motion the cards just go; 7aya still gets its label and sound.
     if (REDUCED_MOTION) elements.forEach(function (el, i) {
@@ -980,21 +1049,25 @@
 
     // Two or more cards means a capture: played card last, taken cards before it.
     if (n >= 2 && !REDUCED_MOTION && document.body.animate) {
-      var items = [];
-      elements.forEach(function (el, i) {
-        var r = _startRect(el, rects && rects[i]);
-        if (!r) return;
-        var g = _ghost(el, r);
-        document.body.appendChild(g.el);
-        if (el.parentNode) { el.style.visibility = 'hidden'; el.style.opacity = '0'; }
-        items.push(g);
+      var items = [], owners = [];
+      elements.forEach(function (el, i) {        // copies first (reads only)
+        if (!starts[i]) return;
+        items.push(_ghost(el, starts[i])); owners.push(el);
       });
-      if (items.length >= 2) { _captureFly(items, targetSelector, duration, small); return; }
+      var pileEl = document.querySelector(targetSelector);
+      var pre = { tr: pileEl ? rectObj(pileEl.getBoundingClientRect()) : null,
+                  endScale: _cssPx('--card-back-w', 60) / _cssPx('--card-w', 90) };
+      items.forEach(function (g, i) {            // then shown, and the cards hidden
+        document.body.appendChild(g.el);
+        var el = owners[i];
+        if (el.parentNode) { el.style.visibility = 'hidden'; el.style.opacity = '0'; }
+      });
+      if (items.length >= 2) { _captureFly(items, targetSelector, duration, small, pre.tr ? pre : null); return; }
       items.forEach(function (it) { it.el.remove(); });
     }
 
     elements.forEach(function (el, i) {
-      var r = _startRect(el, rects && rects[i]);
+      var r = starts[i];
       if (!r) return;
 
       var clone = el.cloneNode(true);
