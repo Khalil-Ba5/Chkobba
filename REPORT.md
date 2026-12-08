@@ -2357,3 +2357,51 @@ Checks: 484 tests on SQLite and Postgres (new: `tests/test_small_ops.py`, `tests
 3. On desktop, with a 2v2 vs bots in progress: "Continue your game" at the top of the home; the cards have no ×.
 4. Admin → Settings → "Send test error to Sentry" (production, as owner). In Sentry, search "Chkobba Sentry test <id>": one server issue and one browser issue. Then check Admin → Audit for `sentry_test`.
 5. In production, run `python tools/reserved_names.py` with DATABASE_URL to see who already uses a bot's name.
+
+# Saved accounts: Google, Facebook, recovery code (branch `accounts`)
+
+One commit per part (1 model, 2 Google, 3 Facebook, 4 recovery code, 5 sign-in / merge, 6 when to ask, 7 security and docs). Setup guide: [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
+
+## What changed
+
+1. **Saving progress.** A guest becomes a saved account when it gets its first method: Google, Facebook or a recovery code. Name, stats, history and friends stay as they are. A method can be unlinked only while another one remains. We store the provider's user id and email only (Google's email only when verified). No access or ID token is kept after the sign-in. Admin → player shows "Saved with".
+2. **Google** (OpenID Connect, code flow with PKCE, state and nonce). The ID token is checked on the server: signature against Google's keys, audience, issuer, expiry, nonce. **Facebook** uses the server flow with state, asks only for `public_profile` and `email`, and checks the token belongs to this app. Its **data deletion callback** (signed request checked) erases the account like "Delete my account" and returns a status URL. Each provider shows only when its two keys are set.
+3. **Provider photo:** offered once after linking ("Keep my current picture" is the default), and later in the profile. Only when chosen is it downloaded once, resized to 128×128 WebP and stored by us; it is never hotlinked. It is deleted on unlink, on account deletion and by the admin's reset. When turned off, only its owner can open it. The provider's first name is suggested once as a nickname (first word only, name filters apply); the full name is never used.
+4. **Recovery code** (K7Q2-M4P9-XR3T): shown once with Copy and Download. "Show again" needs a confirmation, and "New code" makes the old one stop working. It is stored as a keyed hash plus an encrypted copy. Using one is limited per IP (5 per 15 min) and for everyone (60 per 10 min), and wrong tries are audited.
+5. **"I already have an account"**: in the account menu, the profile and the first-visit banner. A sheet offers Google, Facebook and "Use a recovery code". A guest with no finished game just switches. Otherwise the player chooses "Merge" (stats recomputed from the combined history, friends and first goals combined, the saved account's name and picture kept) or "Keep the saved account". Nothing is deleted.
+6. **When to ask:** a home card after the 3rd game, Level 2, the first win or the first Chkobba. Never before the first game or while a game is on. At most once every 3 days, and never after 3 "Not now". **Adding or accepting a friend** needs a saved account (a "Save your progress" dialog); declining doesn't. In **Facebook, Messenger, Instagram and WhatsApp's browsers**, Google is disabled with "Open in browser" and "Copy link"; Facebook and the code still work. **Admin dashboard → "Saving progress"** shows card shown / Not now / saved, by moment.
+7. **Security:** CSRF on every account endpoint (a test fails if a new one is added without it). Redirect URIs come from a fixed base URL, and return paths are allowlisted. A new identity token is issued on sign-in, merge and the first save, and the old one is revoked. Rate limits apply, and link, unlink, sign-in, merge and recovery events are audited (no IP). Apple is prepared, but off.
+
+Checks: 566 tests on SQLite and Postgres (new: `test_accounts`, `test_oauth_google`, `test_oauth_facebook`, `test_recovery`, `test_signin`, `test_account_prompts`, `test_account_security`; all providers faked), lint, and the translation check (803 keys). Docs: `docs/ACCOUNTS.md`, `docs/PRIVACY-NOTES.md`, `locales/GLOSSARY.md`. Screenshots: `docs/media/accounts/`, en and ar-TN, 390×844 and 1920×1080. They show the card (`prompt_*`), the sign-in sheet (`signin_*`), the in-app variant (`inapp_*`), the profile's Account section (`profile_guest_*`, `profile_saved_*`), the merge dialog (`merge_*`) and the photo choice (`photo_*`). Tool: `tools/perf/accountshots.py`.
+
+## Decisions
+
+- **The guest id stays the identity.** A saved account is the same guest plus rows in `account_links`, so nothing moves when saving. The old, unused `accounts` table is left alone.
+- **No new crypto dependency:** RS256 is verified in pure Python. Pillow is added, for WebP only. Photos are stored in the database as base64 (no file storage on Render).
+- **Recovery codes** use `RECOVERY_CODE_KEY`, or `SECRET_KEY` when it is not set. Changing that key invalidates every code; this is written in ACCOUNTS.md.
+- **"Keep the saved account"** leaves this browser's games on the old guest record, which stays in the database; nothing is deleted. A game both players were in stays with the guest, so it is never counted twice.
+- **Friends:** accepting a request also needs a saved account, since it adds a friend just like sending one. The weekly leaderboard doesn't exist yet; `account_required(gid, "leaderboard")` is ready for it.
+- **The card shows only when Google or Facebook is configured.** It counts as shown when the page renders it. Moments reached together (Level 2 often comes with the first win) are shown one at a time, 3 days apart.
+- **Facebook's data deletion** erases the whole account, as "Delete my account" does: the link alone is not the only personal data. Account deletion now also removes the player's settings (`player_prefs`).
+- The admin pages stay in English only.
+
+## Your setup (details in docs/ACCOUNTS.md)
+
+1. Google Cloud Console: create a project, then set up the OAuth consent screen (External; privacy `https://<site>/privacy`, terms `/terms`; scopes openid, email, profile) and publish it.
+2. Google: create a "Web application" client with the redirect URI `https://<site>/auth/google/callback`.
+3. Meta for Developers: create a Consumer app with Facebook Login. Under App settings → Basic, set the privacy and terms URLs, an icon and the category.
+4. Meta: data deletion callback URL `https://<site>/auth/facebook/data-deletion`.
+5. Meta → Facebook Login settings: valid OAuth redirect URI `https://<site>/auth/facebook/callback`, strict mode on, permissions `public_profile` and `email` only.
+6. Meta: switch the app to **Live**.
+7. Render → Environment: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`.
+8. Render: `RECOVERY_CODE_KEY` (a long random string; never change it afterwards).
+9. Render: `PUBLIC_BASE_URL=https://<your domain>`, only if you use a custom domain (otherwise `RENDER_EXTERNAL_URL` is used).
+10. Deploy, then run the checks below.
+
+## Check yourself
+
+1. On your phone: finish 3 games, and the card appears on the home page. "Continue with Google", then come back: Profile → Account says "Your progress is saved", and the photo question appears ("Keep" is the default).
+2. In a private window on a computer: "I already have an account" → Google. You get the same name, stats and friends. Then try once with a few games played first, and choose "Merge".
+3. Create a recovery code, and download it. In another browser, "Use a recovery code" works; after "New code", the old one is refused.
+4. Open the site's link from Instagram or Messenger. Google is greyed out with "Open in browser"; Facebook works.
+5. From a test Facebook account, remove the app (Settings → Apps and websites). The account is erased, and the status page shows the code. Then check Admin → Audit and the dashboard's "Saving progress" panel.

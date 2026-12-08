@@ -117,7 +117,7 @@
 .acct-prompt-text { flex: 1 1 260px; min-width: 0; }
 .acct-prompt-actions { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); flex: 0 1 300px; }
 .acct-prompt-later {
-    background: none; border: 0; padding: var(--space-1); cursor: pointer; font: inherit; font-size: var(--text-sm);
+    background: none; border: 0; min-height: 44px; padding: var(--space-1) var(--space-3); cursor: pointer; font: inherit; font-size: var(--text-sm);
     color: var(--color-text-muted); text-decoration: underline; text-underline-offset: 3px;
 }
 @media (max-width: 820px) {
@@ -130,3 +130,6 @@
 .acct-inapp-note { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
 .acct-inapp-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .acct-inapp-actions .lobby-btn { flex: 1 1 120px; min-height: 40px; }
+
+/* /profile#account (after a sign-in, the menu): below the sticky top bar. */
+#account { scroll-margin-top: 72px; }

@@ -110,6 +110,26 @@ def register(app, game_manager_cls, store_getter) -> None:
             manager.save()
         return jsonify({"ok": True})
 
+    @app.post("/__test/account")
+    def _test_account():
+        """Screenshots of saved accounts without Google or Facebook: link a
+        provider id to this guest ({"link": "google", "email": ...}) and/or
+        offer its photo ({"offer_photo": "google"}), as after a real sign-in."""
+        import secrets
+        import time
+        from flask import session
+        from services import accounts
+        gid = session.get("guest_id")
+        if not gid:
+            return jsonify({"ok": False, "error": "no guest"}), 400
+        b = request.get_json(silent=True) or {}
+        if b.get("link") in ("google", "facebook"):
+            accounts.link(gid, b["link"], "test-" + secrets.token_hex(6), b.get("email"))
+        if b.get("offer_photo") in ("google", "facebook"):
+            session["pending_photo"] = {"guest": gid, "provider": b["offer_photo"],
+                                        "url": "https://lh3.googleusercontent.com/a/test", "exp": time.time() + 600}
+        return jsonify({"ok": True})
+
     @app.post("/__test/finish_game")
     def _test_finish_game():
         """Record a finished game for this browser's guest, as the end of a
