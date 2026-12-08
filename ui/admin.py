@@ -464,7 +464,7 @@ def games():
     q = (request.args.get("q") or "").strip()[:64]
     done, total = G.finished(q, page)
     return render("admin/games.html", live=G.live_games(), done=done, q=q, stale=stale_games.counts,
-                  pg=pager(page, total, G.FINISHED_PER_PAGE))
+                  stale_list=G.stale_ended(), pg=pager(page, total, G.FINISHED_PER_PAGE))
 
 
 nav("admin.games", "Games", "games.view")

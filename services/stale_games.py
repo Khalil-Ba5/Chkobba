@@ -18,7 +18,9 @@ Ending one:
   - online: no stats change, unless the forfeit rule had already applied
     (a reconnect window that ran out; for a restored room, before the
     server stopped), which is then recorded as the normal forfeit.
-The room is deleted; the counts are logged and shown on the admin Games page.
+The room is deleted; the counts are logged and shown on the admin Games page,
+and each game ended is written to the admin audit log (admin "system",
+action "stale_end"), so the Games page lists it with the reason "stale".
 """
 from __future__ import annotations
 
@@ -124,6 +126,17 @@ def _end(room_id: str, blob: dict, now: float) -> str:
     return recorded
 
 
+def _audit(room_id: str, s: dict, recorded: str, idle: float, startup: bool) -> None:
+    """One audit entry per stale game ended (admin Games page: "stale")."""
+    try:
+        from models import admin as A
+        A.audit("system", "stale_end", target_type="game", target_id=room_id, reason="stale",
+                old={"mode": s["mode"], "score": s["score"], "players": [p["name"] for p in s["players"]]},
+                new=recorded, detail={"idle_s": int(idle), "at": "startup" if startup else "running"})
+    except Exception:
+        logger.exception("[stale] could not audit room %.8s", room_id)
+
+
 def _tell(room_id: str) -> None:
     """Any socket still in the room (none, normally) is told the game ended."""
     try:
@@ -165,6 +178,7 @@ def sweep(now: float | None = None, *, startup: bool = False) -> int:
                     continue
                 recorded = _end(room_id, blob, now)
             ended += 1
+            _audit(room_id, s, recorded, idle, startup)
             logger.info("[stale] ended %s room=%.8s idle=%ds recorded=%s", s["mode"], room_id, int(idle), recorded)
         except Exception:
             logger.exception("[stale] could not check room %.8s", room_id)
