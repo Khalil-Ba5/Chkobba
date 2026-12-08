@@ -439,7 +439,7 @@
       if (!busy && !_target) { render(); return; }
       _gen++;
       queue = Promise.resolve();
-      document.querySelectorAll('.opp-reveal-card').forEach(function (n) { n.remove(); });
+      document.querySelectorAll('body > .opp-reveal-card').forEach(function (n) { n.remove(); });
       if (_target) { V = _target; _target = null; }
       busy = false; render();
     });

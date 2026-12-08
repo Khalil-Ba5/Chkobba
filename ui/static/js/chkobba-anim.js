@@ -726,8 +726,12 @@
     var zr = zone.getBoundingClientRect();
     var reveal = document.createElement('div');
     reveal.className = 'opp-reveal-card';
-    reveal.style.left = (pos ? pos.x : ar.left - zr.left + ar.width / 2) + 'px';
-    reveal.style.top = (pos ? pos.y : ar.top - zr.top + ar.height / 2) + 'px';
+    // In the top layer, like every card on the move: placed by the zone, but
+    // never painted under the table (a 2v2 side seat's card overlaps the felt).
+    reveal.style.position = 'fixed';
+    reveal.style.zIndex = '998';
+    reveal.style.left = (zr.left + (pos ? pos.x : ar.left - zr.left + ar.width / 2)) + 'px';
+    reveal.style.top = (zr.top + (pos ? pos.y : ar.top - zr.top + ar.height / 2)) + 'px';
     reveal.style.setProperty('--flip-ms', BOT_REVEAL_FLIP_MS + 'ms');
     var inner = document.createElement('div');
     inner.className = 'opp-reveal-inner';
@@ -740,7 +744,7 @@
     inner.appendChild(front);
     inner.appendChild(face);
     reveal.appendChild(inner);
-    zone.appendChild(reveal);
+    document.body.appendChild(reveal);
     var fullW = reveal.offsetWidth || ar.width;
     var startScale = (fullW > 0 && ar.width > 0) ? Math.min(1, ar.width / fullW) : 1;
     inner.style.setProperty('--start-scale', startScale.toFixed(3));

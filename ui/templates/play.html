@@ -863,11 +863,11 @@ function _clearStaleBotPending(){
 }
 
 function _oppRevealInFlight(){
-    return !!document.querySelector('.opp-zone .opp-reveal-card');
+    return !!document.querySelector('body > .opp-reveal-card');
 }
 
 function _clearOppRevealOverlay(){
-    document.querySelectorAll('.opp-zone .opp-reveal-card').forEach(function(el){
+    document.querySelectorAll('body > .opp-reveal-card').forEach(function(el){
         if(el.parentNode) el.parentNode.removeChild(el);
     });
 }
@@ -983,7 +983,7 @@ function reconcile(serverState){
 
 function onServerConfirm(serverState){
     if(_isDealing || _botAnimating){ _state = serverState; return; }
-    if(_botRevealPipelineActive && document.querySelector('.opp-zone .opp-reveal-card')){ _state = serverState; return; }
+    if(_botRevealPipelineActive && document.querySelector('body > .opp-reveal-card')){ _state = serverState; return; }
     if(serverState.commentary_toast&&window.showCommentaryToast)
         window.showCommentaryToast(serverState.commentary_toast);
     if(!serverState.has_pending_bot) return;
