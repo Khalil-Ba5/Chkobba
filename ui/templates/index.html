@@ -52,6 +52,19 @@
 {% if show_start_screen %}
 <main class="home">
     {% set st = me_stats() %}
+    {# A live table (the same choice on phones and desktop: _running_game):
+       first thing on the page, above everything else. #}
+    {% set rg = running_game() %}
+    {% if rg %}
+    <a class="m-continue" href="{{ rg.url }}" id="m-continue">
+        <span class="m-continue-text">
+            <b>{{ _('home.continue.title') }}</b>
+            <small>{{ _(rg.label_key) }} · {{ opponents(rg.opps) }}</small>
+        </span>
+        <span class="m-continue-score" dir="ltr">{{ rg.score[0] }}–{{ rg.score[1] }}</span>
+        <span class="m-continue-go">{{ _('home.continue.button') }}</span>
+    </a>
+    {% endif %}
     <section class="home-hero">
         <div class="hero-copy">
             <p class="eyebrow">{{ _('home.eyebrow') }}</p>
@@ -76,20 +89,10 @@
 
     {# Phones (≤ 820 px): everything needed to start, on the first screen.
        The friends and bots tiles open their card below as a bottom sheet
-       (the same card, options and button as on desktop). Desktop hides this. #}
+       (the same card, options and button as on desktop). Desktop hides this.
+       The continue card (above) is shown on both. #}
     {% set n_online = players_online() %}
-    {% set rg = running_game() %}
     <section class="m-home" aria-label="{{ _('home.modes_label') }}">
-        {% if rg %}
-        <a class="m-continue" href="{{ rg.url }}" id="m-continue">
-            <span class="m-continue-text">
-                <b>{{ _('home.continue.title') }}</b>
-                <small>{{ _(rg.label_key) }} · {{ opponents(rg.opps) }}</small>
-            </span>
-            <span class="m-continue-score" dir="ltr">{{ rg.score[0] }}–{{ rg.score[1] }}</span>
-            <span class="m-continue-go">{{ _('home.continue.button') }}</span>
-        </a>
-        {% endif %}
         <div class="m-head">
             <a href="{{ url_for('profile') }}" class="m-head-avatar" aria-label="{{ _('home.profile_link') }}">
                 {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}
@@ -194,6 +197,7 @@
         </article>
 
         <article class="play-card" data-card="friends" id="sheet-friends" aria-labelledby="friends-title">
+            <div class="m-sheet-handle" aria-hidden="true"></div>
             <header class="play-card-head">
                 <span class="mode-icon" aria-hidden="true">{{ icon('link', 22) }}</span>
                 <h2 id="friends-title">{{ _('home.friends.title') }}</h2>
@@ -227,6 +231,7 @@
         </article>
 
         <article class="play-card" data-card="practice" id="sheet-practice" aria-labelledby="practice-title">
+            <div class="m-sheet-handle" aria-hidden="true"></div>
             <header class="play-card-head">
                 <span class="mode-icon" aria-hidden="true">{{ icon('robot', 22) }}</span>
                 <h2 id="practice-title">{{ _('home.practice.title') }}</h2>
@@ -3137,6 +3142,7 @@ document.addEventListener('DOMContentLoaded', function(){
         var sheetCard = null, sheetFrom = null;
         function closeSheet(){
             if(!sheetCard) return;
+            sheetCard.style.transform = ''; sheetCard.style.transition = ''; modes.style.background = '';
             sheetCard.classList.remove('sheet-on');
             sheetCard.removeAttribute('role'); sheetCard.removeAttribute('aria-modal');
             modes.classList.remove('sheet-open');
@@ -3162,6 +3168,57 @@ document.addEventListener('DOMContentLoaded', function(){
         modes.addEventListener('click', function(e){ if(e.target === modes) closeSheet(); });   // the dimmed area
         document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeSheet(); });
         window.matchMedia('(min-width: 821px)').addEventListener('change', function(m){ if(m.matches) closeSheet(); });
+
+        // Swipe down to close: from the handle and the title anywhere, from the
+        // rest of the sheet once it is scrolled to the top. The sheet follows
+        // the finger; past 90 px (or a quick flick) it slides away, otherwise
+        // it goes back. Reduced motion: no following and no slide, it closes.
+        var still = window.matchMedia('(prefers-reduced-motion: reduce)');
+        var drag = null;
+        function dimFor(dy){ return 'rgba(0,0,0,' + (0.55 * Math.max(0, 1 - dy / 400)).toFixed(3) + ')'; }
+        modes.addEventListener('touchstart', function(e){
+            var c = sheetCard;
+            if(!c || e.touches.length !== 1 || !c.contains(e.target)) return;
+            var grip = !!e.target.closest('.m-sheet-handle, .play-card-head');
+            if(!grip && c.scrollTop > 0) return;
+            drag = { y: e.touches[0].clientY, t: Date.now(), dy: 0, on: false, grip: grip };
+        }, { passive: true });
+        modes.addEventListener('touchmove', function(e){
+            if(!drag || !sheetCard) return;
+            var dy = e.touches[0].clientY - drag.y;
+            if(!drag.on){
+                if(dy < -6 || (!drag.grip && sheetCard.scrollTop > 0)){ drag = null; return; }   // a scroll
+                if(dy < 8) return;
+                drag.on = true; drag.y += dy; dy = 0;
+                drag.t = Date.now();
+                if(!still.matches) sheetCard.style.transition = 'none';
+            }
+            e.preventDefault();
+            drag.dy = Math.max(0, dy);
+            if(!still.matches){
+                sheetCard.style.transform = 'translateY(' + drag.dy + 'px)';
+                modes.style.background = dimFor(drag.dy);
+            }
+        }, { passive: false });
+        function endDrag(){
+            var d = drag; drag = null;
+            if(!d || !d.on || !sheetCard) return;
+            var fast = d.dy > 30 && d.dy / Math.max(1, Date.now() - d.t) > 0.6;
+            var c = sheetCard;
+            if(d.dy < 90 && !fast){
+                if(still.matches) return;
+                c.style.transition = 'transform .2s ease-out'; c.style.transform = '';
+                modes.style.background = '';
+                return;
+            }
+            if(still.matches){ closeSheet(); return; }
+            c.style.transition = 'transform .18s ease-in';
+            c.style.transform = 'translateY(100%)';
+            modes.style.background = dimFor(400);
+            setTimeout(function(){ if(sheetCard === c) closeSheet(); }, 180);
+        }
+        modes.addEventListener('touchend', endDrag);
+        modes.addEventListener('touchcancel', endDrag);
 
         // Play with friends: a private room; its waiting screen has the link
         // (copy, WhatsApp) and the host's options. 2v2: four seats, the host

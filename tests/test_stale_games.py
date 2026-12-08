@@ -123,6 +123,27 @@ class RunningTests(Base):
         self.assertIn("Stale games ended since start: <strong>5</strong>", html)
         self.assertIn("3 at startup, 2 while running", html)
 
+    def test_admin_games_list_shows_each_stale_game_with_its_reason(self):
+        a, b, online = online_game()                       # no record: listed from the audit
+        p, bots = bot_game()                               # recorded as Abandoned
+        self.sweep(0)
+        self.sweep(STALE + 1)
+        self.assertTrue(self.gone(online) and self.gone(bots))
+        from models import admin as A
+        entries = [e for e in A.audit_list(action="stale_end", per_page=200)[0] if e["target_id"] in (online, bots)]
+        self.assertEqual(len(entries), 2)
+        self.assertEqual({e["admin"] for e in entries}, {"system"})
+        self.assertEqual({e["target_id"]: e["new_value"].strip('"') for e in entries},
+                         {online: "none", bots: "abandoned"})
+        html = self.signed_in().get("/admin/games").get_data(as_text=True)
+        table = html[html.index('id="stale-list"'):html.index("Recently finished")]
+        self.assertIn(online[:8], table)
+        self.assertIn(bots[:8], table)
+        self.assertIn("Abandoned (vs bots)", table)
+        self.assertGreaterEqual(table.count(">stale</td>"), 2)
+        done = html[html.index("Recently finished"):]
+        self.assertIn(">stale</td>", done)                 # the bot game's match row
+
     def test_log_line(self):
         with self.assertLogs("services.stale_games", "INFO") as log:
             self.sweep(0, startup=True)

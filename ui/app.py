@@ -111,7 +111,7 @@ def _choose_bot_move(state, difficulty: str | None = None):
 from engine.utils import card_to_str
 
 from services.game_store import GameStore, get_game_store
-from services.names import ensure_default_display_name, avatar_color, is_clean
+from services.names import ensure_default_display_name, avatar_color, is_clean, is_reserved
 from services.avatars import (
     DEFAULT_PLAYER_AVATAR_KEY,
     avatar_gender,
@@ -803,6 +803,22 @@ def _inject_i18n():
         "i18n_version": i18n.version(),
         "error_tracking": _errors.browser_config(),
     }
+
+
+@app.route("/sentry-test/<test_id>")
+def sentry_test_page(test_id):
+    """The browser half of the admin's Sentry test: works once, for the id the
+    owner's button made (ui/admin.py sentry_test); 404 otherwise."""
+    from flask import abort, make_response
+    if not re.fullmatch(r"[0-9a-f]{8}", test_id or ""):
+        abort(404)
+    valid, server_sent = _errors.take_test(test_id)
+    if not valid:
+        abort(404)
+    resp = make_response(render_template("sentry_test.html", test_id=test_id, server_sent=server_sent))
+    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return resp
 
 
 @app.route("/api/prefs", methods=["POST"])
@@ -3297,6 +3313,8 @@ def api_update_name():
         return jsonify({"error": "name_empty"}), 400
     if not is_clean(name):
         return jsonify({"error": "name_not_allowed"}), 400
+    if is_reserved(name):
+        return jsonify({"error": "name_reserved"}), 400
 
     guest_id = session.get("guest_id")
     if not guest_id:

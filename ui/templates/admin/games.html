@@ -20,6 +20,23 @@
   </tbody>
 </table>
 
+<h2>Ended as stale (latest {{ stale_list|length }})</h2>
+<table class="adm-table" id="stale-list">
+  <thead><tr><th>Ended</th><th>Mode</th><th>Players</th><th>Score</th><th>Recorded</th><th>Reason</th></tr></thead>
+  <tbody>
+  {% for e in stale_list %}
+  <tr>
+    <td data-label="Ended">{{ (e.at or '')[:16]|replace('T', ' ') }}</td>
+    <td data-label="Mode">{{ e.mode|replace('_', ' ') }} <span class="adm-muted">{{ e.room_id[:8] }}</span></td>
+    <td data-label="Players">{{ e.players|join(', ') }}</td>
+    <td data-label="Score">{{ e.score[0] }} – {{ e.score[1] }}</td>
+    <td data-label="Recorded">{{ {'abandoned': 'Abandoned (vs bots)', 'forfeit': 'forfeit', 'none': 'nothing'}.get(e.recorded, e.recorded) }}</td>
+    <td data-label="Reason">{{ e.reason }}</td>
+  </tr>
+  {% else %}<tr><td>No stale game ended yet.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
 <h2>Recently finished</h2>
 <form method="get" class="adm-row">
   <input name="q" value="{{ q }}" placeholder="Player name or internal id" aria-label="Search by player">

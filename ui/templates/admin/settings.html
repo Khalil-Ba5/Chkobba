@@ -23,6 +23,7 @@
       </tbody>
     </table>
     <details><summary class="adm-muted">Built-in words ({{ builtin|length }}, always on)</summary><p class="adm-muted">{{ builtin|join(', ') }}</p></details>
+    <details><summary class="adm-muted">Bots' names ({{ reserved|length }}, reserved: the whole name, any case, with or without accents)</summary><p class="adm-muted" dir="auto">{{ reserved|join(', ') }}</p></details>
   </section>
   <section class="adm-panel">
     <h2>Players online pill</h2>
@@ -34,5 +35,17 @@
       <button class="adm-btn primary">Save</button>
     </form>
   </section>
+  {% if can_test_errors %}
+  <section class="adm-panel" id="sentry-test">
+    <h2>Error tracking (Sentry)</h2>
+    <p class="adm-muted">{% if sentry_on %}On ({{ sentry_env }}).{% else %}Off: SENTRY_DSN is not set.{% endif %}
+      The button sends one server exception, then opens a page that throws one browser error.
+      Both say “Chkobba Sentry test” with the same short id. Recorded in the audit log.</p>
+    <form method="post" action="{{ url_for('admin.sentry_test') }}" class="adm-form">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <button class="adm-btn primary"{% if not sentry_on %} disabled{% endif %}>Send test error to Sentry</button>
+    </form>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

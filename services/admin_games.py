@@ -161,12 +161,48 @@ def finished(q: str = "", page: int = 1, per_page: int = FINISHED_PER_PAGE) -> t
         rows = _match_rows(conn, [k["match_key"] for k in keys])
     finally:
         conn.close()
+    stale = _stale_rooms([_room_of(k["match_key"]) for k in keys])
     out = []
     for k in keys:
         players = rows.get(k["match_key"], [])
-        out.append({"match_key": k["match_key"], "ended_at": k["ended_at"], "players": players,
-                    **_match_facts(players)})
+        facts = _match_facts(players)
+        if _room_of(k["match_key"]) in stale:
+            facts["end_reason"] = "stale"
+        out.append({"match_key": k["match_key"], "ended_at": k["ended_at"], "players": players, **facts})
     return out, total
+
+
+def _stale_rooms(rooms: list[str]) -> set[str]:
+    """The rooms among *rooms* that were ended as stale (services/stale_games.py)."""
+    rooms = sorted({r for r in rooms if r})
+    if not rooms:
+        return set()
+    from models.db import get_connection
+    conn = get_connection()
+    try:
+        return {r[0] for r in conn.execute(
+            "SELECT target_id FROM admin_audit WHERE action = 'stale_end' AND target_id IN (%s)"
+            % ",".join("?" * len(rooms)), rooms).fetchall()}
+    finally:
+        conn.close()
+
+
+def stale_ended(limit: int = 20) -> list[dict]:
+    """The latest games ended as stale, newest first, recorded or not
+    (an online game ended that way changes no stats, so it has no match)."""
+    import json
+    from models import admin as A
+    rows, _n = A.audit_list(page=1, action="stale_end", per_page=limit)
+    out = []
+    for r in rows:
+        try:
+            old = json.loads(r["old_value"] or "{}")
+        except ValueError:
+            old = {}
+        out.append({"at": r["at"], "room_id": r["target_id"] or "", "mode": old.get("mode", ""),
+                    "players": old.get("players") or [], "score": old.get("score") or [0, 0],
+                    "recorded": (r["new_value"] or "").strip('"'), "reason": r["reason"] or "stale"})
+    return out
 
 
 def _match_rows(conn, keys: list[str]) -> dict[str, list[dict]]:
@@ -206,6 +242,8 @@ def match(match_key: str) -> dict | None:
     room = _room_of(match_key)
     ends, _n = A.audit_list(page=1, action="end_game", target_type="game", target_id=room, per_page=5)
     facts = _match_facts(players)
+    if _stale_rooms([room]):
+        facts["end_reason"] = "stale (no person connected for 15 minutes)"
     if ends:
         facts["end_reason"] = "ended by an admin (" + ends[0]["new_value"].strip('"') + ")"
     return {"match_key": match_key, "room_id": room, "players": players,

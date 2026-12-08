@@ -13,12 +13,16 @@ Public surface
 
     is_clean(name: str) -> bool
         Minimal profanity check for custom names.
+
+    is_reserved(name: str) -> bool
+        True for a bot's name (any case, accents or not, Latin or ar-TN).
 """
 
 from __future__ import annotations
 
 import hashlib
 import re
+import unicodedata
 
 
 def format_player_number(player_number: int) -> str:
@@ -101,3 +105,38 @@ def is_clean(name: str) -> bool:
     from services.settings import blocklist
     extra = set(blocklist())
     return not extra or not any(w in extra for w in re.findall(r"\w+", name.lower()))
+
+
+# ---------------------------------------------------------------------------
+# Reserved names: the bots' names
+# ---------------------------------------------------------------------------
+
+# Every bot persona (ui/app.py BOT_NAMES and TEAM_SEAT_NAMES; tests check that
+# none is missing), in Latin letters and in the ar-TN spellings. A player may
+# not take one as a display name, so a person is never mistaken for a bot.
+RESERVED_BOT_NAMES: tuple[str, ...] = (
+    "Sidi Daoued", "Khalti Aïcha", "Houcine el-Kahwagi", "Brahim", "Youssef",
+    "Salah", "Sahbi", "Karim",
+    "سيدي داود", "خالتي عيشة", "خالتي عائشة", "حسين القهواجي", "حسين الكهواجي",
+    "براهيم", "إبراهيم", "يوسف", "صالح", "صحبي", "كريم",
+)
+
+
+def _name_key(name: str) -> str:
+    """Compare form: no case, no accents or Arabic marks, letters only.
+
+    "Khalti Aicha", "khalti aïcha" and "KHALTI-AÏCHA" give the same key, and
+    so do "إبراهيم" and "ابراهيم", or "عيشة" and "عيشه".
+    """
+    s = unicodedata.normalize("NFKD", name.casefold())
+    s = "".join(c for c in s if not unicodedata.combining(c))   # é → e, أ → ا, harakat
+    s = s.replace("ـ", "").replace("ة", "ه").replace("ى", "ي")
+    return "".join(c for c in s if c.isalnum())
+
+
+_RESERVED_KEYS = frozenset(_name_key(n) for n in RESERVED_BOT_NAMES)
+
+
+def is_reserved(name: str) -> bool:
+    """True when *name* is a bot's name (the whole name, not a part of it)."""
+    return _name_key(name) in _RESERVED_KEYS

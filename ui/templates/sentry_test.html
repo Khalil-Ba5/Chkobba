@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+{# Admin → Settings → "Send test error to Sentry" (owner only, one use): the
+   browser half. Throws one error that the page's Sentry reports. #}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sentry test {{ test_id }}</title>
+{% include "partials/error_tracking.html" %}
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; background: #12201a; color: #f3ead8; margin: 0; padding: 2rem; }
+  main { max-width: 40rem; margin: 0 auto; }
+  code { background: rgba(255,255,255,.08); padding: 0 .3em; border-radius: 4px; }
+  a { color: #e3b75c; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sentry test <code>{{ test_id }}</code></h1>
+  <p id="sentry-server">Server exception: {{ "sent." if server_sent else "not sent (Sentry could not send it; see the server log)." }}</p>
+  <p id="sentry-browser">Browser error: {{ "throwing…" if error_tracking else "not sent: Sentry is off." }}</p>
+  <p>In Sentry, search for <code>Chkobba Sentry test {{ test_id }}</code>: one server issue and one browser issue.</p>
+  <p><a href="/admin/settings">Back to Settings</a></p>
+</main>
+{% if error_tracking %}
+<script>
+setTimeout(function () {
+  document.getElementById('sentry-browser').textContent = 'Browser error: thrown (sent by the page).';
+  throw new Error('Chkobba Sentry test (browser) {{ test_id }}');
+}, 300);
+</script>
+{% endif %}
+</body>
+</html>
