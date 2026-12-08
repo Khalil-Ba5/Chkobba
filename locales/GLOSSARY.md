@@ -129,6 +129,11 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 |---|---|---|---|
 | First goals (new players' home card) | Your first goals | Tes premiers objectifs | أهدافك الأولى |
 | Goal: capture the 7♦ | Capture the 7aya | Prendre la 7aya | كول الحيّة |
+| A goal's reward | +50 XP | +50 XP | +50 XP |
+| Badge for the three first goals | Café regular | Habitué du café | قعّاد القهوة |
+| Phones: the big button (online matchmaking) | Play | Jouer | العب |
+| Phones: tiles | With friends / Vs bots | Entre amis / Contre les bots | مع صحابك / ضدّ البوتات |
+| A game still running (home card) | Continue your game | Reprends ta partie | كمّل الطرح متاعك |
 | Legal notice (footer) | Impressum | Mentions légales | معلومات قانونية |
 | Privacy (footer) | Privacy | Confidentialité | الخصوصية |
 | Terms (footer) | Terms | Conditions | شروط الاستعمال |
@@ -148,6 +153,8 @@ A game against bots left before the end of its first round is **Abandoned**
 | Game left early (history badge) | Abandoned | Abandonnée | متروك |
 | History tag: the player left | You left | Tu as quitté | خرجت |
 | History tag: the opponent left (a win) | Opponent left | L’adversaire est parti | الخصم خرج |
+| Recent games: a game ended by someone leaving | Won by forfeit / Lost by forfeit | Gagnée par forfait / Perdue par forfait | ربحت بالفورفي / خسرت بالفورفي |
+| A bot's name | the name and 🤖, in every language | | |
 | Level line | 10 / 25 XP to Level 2 | 10 / 25 XP pour le niveau 2 | 10 / 25 XP للّيفال 2 |
 | Settings (profile section) | Settings | Réglages | الإعدادات |
 | Account (profile section) | Account | Compte | الكونت |

@@ -2273,3 +2273,58 @@ as a sound file.
 1. 2v2: play several rounds and watch the new round's deal: every table card flies in from the deck,
    and no old card flashes back.
 2. Start a game with sound on: the music fades in after the first deal, never while a card is flying.
+
+# Home page v2 (branch `home-v2`)
+
+## What changed
+- **Part 1 (all sizes):**
+  - The rules banner hides once the player has a finished game.
+  - The home level bar shows "260 / 400 XP", with the profile's thresholds.
+  - Each first goal shows "+50 XP" before it is reached. All three give the "Café regular" badge on
+    the profile (☕ placeholder icon).
+  - Recent games say "Won by forfeit" / "Lost by forfeit" instead of the score, and list the last 3
+    games with "See all".
+  - A 🤖 next to bots' names: history, recent games, the bot tag at every table, results titles.
+  - On desktop the two lower cards are always the same height.
+- **Part 2 (phones, ≤ 820 px):**
+  - The first screen holds a compact header, a big Play button (online matchmaking, last size, 1v1
+    by default) with the 1v1/2v2 switch and players online, and two tiles, "With friends" and
+    "Vs bots". A tile opens its card as a bottom sheet.
+  - "Continue your game" sits at the top while the player is seated at a live table.
+  - Below come the first goals, then recent games.
+  - Hidden slots are reserved for the daily reward chip and the weekly top 3.
+  - Desktop is unchanged.
+
+## Decisions
+- **Goal XP is derived, not stored.** XP = 10 per game + 20 per win + 50 per goal reached. A goal is
+  one row in `player_goals`, inserted once, so the bonus can never be counted twice. Players who had
+  already reached goals get their XP now, so some levels go up once.
+- **Bots are stored per game.** Migration 0018 adds `opp_bots` to the history. Older games are
+  inferred: games vs bots are bots, online 1v1 are people, and 2v2 vs bots go by the bots' names.
+- **The phone sheets are the desktop cards.** The friends and bots cards become the sheets, so the
+  options, remembered choices and buttons work the same on every size.
+- **"Continue your game" is on phones only**, as the spec places it; desktop keeps its layout.
+  Online tables come before the 2v2 against bots.
+- **At 1366×768 nothing had to shrink.** A returning player's mode buttons end at 563 px, inside the
+  about 657 px Chrome leaves at 100 % zoom.
+
+## Screenshots (`docs/media/home-v2/`)
+Taken with `tools/perf/homeshots.py`:
+- 390×844 and 375×667 in ar-TN and fr: new player, returning player, running game, each with both
+  bottom sheets open;
+- 1920×1080 and 1366×768 in en: returning player.
+
+In every phone shot the Play button and the tiles end within the first screen (at most 423 px), and
+nothing scrolls sideways.
+
+## Checks run
+Ruff, the translation check, and the full suites on SQLite and Postgres pass.
+
+## Please check (iPhone)
+1. Tap **Play**: matchmaking starts in the size you last chose. Switch to 2v2, go back to the home,
+   and check it is remembered.
+2. Open each tile's sheet: change an option, start a game; close a sheet by the ×, by tapping the
+   dimmed area, and by swiping nothing (there is no swipe yet).
+3. Leave a 2v2 against bots mid-game and open the home: "Continue your game" takes you back.
+4. In ar-TN, read the tiles, the forfeit labels and the XP line: nothing reversed or cut.
+5. On the profile after all three first goals: the "Café regular" badge shows.
