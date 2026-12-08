@@ -4,7 +4,7 @@ jump, pop, flicker, double, start/landing offset, covered or clipped flight.
 usage: python motion.py <outdir> <port> <label> [modes] [configs]
   modes:   solo,botroom,online,online_ar,team,t2   (default all)
   configs: 390x844@1,390x844@4,1920x1080@1,1920x1080@4 (default all)
-TURNS (env, default 14) = moves by the observed player per run.
+TURNS (env, default 14) = moves by the observed player per run; NORIG=1: no rigged scenes.
 Writes <outdir>/<label>.motion.json.
 """
 import json, os, sys, time
@@ -15,6 +15,7 @@ PORT = int(sys.argv[2]); LABEL = sys.argv[3]
 MODES = (sys.argv[4] if len(sys.argv) > 4 else "solo,botroom,online,online_ar,team,t2").split(",")
 CONFIGS = (sys.argv[5] if len(sys.argv) > 5 else "390x844@1,390x844@4,1920x1080@1,1920x1080@4").split(",")
 TURNS = int(os.environ.get("TURNS", "14"))
+NORIG = os.environ.get("NORIG") == "1"          # plain play only (the test suite's check)
 _argv = sys.argv
 sys.argv = [_argv[0], os.path.join(HERE, "out"), str(PORT), "motion"]
 import harness as H  # noqa: E402
@@ -74,7 +75,7 @@ def drive(players, observed, rig=None, secs=240):
     turns, t0, k = 0, time.time(), 0
     while turns < TURNS and time.time() - t0 < secs:
         for c in players:
-            if c is observed and rig and P.my_turn(c):
+            if c is observed and rig and not NORIG and P.my_turn(c):
                 scene = PLAN[k % len(PLAN)]; k += 1
                 if scene: mark(c, "scene " + scene); rig(scene)
             r = c.js(P.STEP)

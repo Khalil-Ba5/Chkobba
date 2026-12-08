@@ -19,6 +19,24 @@
   function now() { return Math.round(performance.now() - T0); }
   var seen = {};
   var quietUntil = 2500;          // page load, and the test rig's resync, are not moves
+  // DOM changes since the last frame, named for the jump reports (what moved the card).
+  var muts = [];
+  function startMuts() {
+    if (!window.MutationObserver || !document.body) { setTimeout(startMuts, 50); return; }
+    new MutationObserver(function (ms) {
+      ms.forEach(function (m) {
+        var t = m.target;
+        if (t.closest && t.closest('.card-in-flight, .chk-particle')) return;
+        var name = t.id || String(t.className || t.nodeName).split(' ').slice(0, 2).join('.');
+        muts.push(m.type === 'attributes' ? m.attributeName + '@' + name : 'dom@' + name);
+      });
+      if (muts.length > 40) muts.splice(0, muts.length - 40);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'] });
+  }
+  startMuts();
+  addEventListener('resize', function () { MO.mark('resize ' + innerWidth + 'x' + innerHeight); });
+  document.addEventListener('visibilitychange', function () { MO.mark('visibility ' + document.visibilityState); });
+  function why() { return muts.length ? ' after ' + muts.slice(-6).join(', ') : ''; }
   function issue(kind, detail, dedupe) {
     var k = kind + '|' + (dedupe || detail);
     var t = now();
@@ -105,7 +123,9 @@
         if (s && prevByStr[s]) {
           var p0 = c(r0), best = Infinity;
           prevByStr[s].forEach(function (q) { if (!q.fly) best = Math.min(best, dist(q, p0)); });
-          if (best !== Infinity && best > 2) issue('start', s + ' ' + Math.round(best) + 'px from ' + (prevByStr[s][0].w ? 'its card' : '?'), 'start' + s);
+          var src = prevByStr[s].filter(function (q) { return !q.fly; })[0];
+          if (best !== Infinity && best > 2) issue('start', s + ' ' + Math.round(best) + 'px from ' + (prevByStr[s][0].w ? 'its card' : '?') +
+            (best > 20 && src ? ' (' + where(src.el) + ' ' + (src.el.parentElement && src.el.parentElement.className) + ' ' + Math.round(src.x) + ',' + Math.round(src.y) + ' → flight ' + Math.round(p0.x) + ',' + Math.round(p0.y) + ' ' + (el.className || '') + ') ' + String(new Error().stack).split(String.fromCharCode(10)).slice(2, 7).map(function (l) { return l.trim().replace(/https?:[^ )]*\//, ''); }).join(' < ') : '') + why(), 'start' + s);
         }
         an.finished.then(function () {
           if (!el.isConnected) return;
@@ -187,19 +207,21 @@
       var q = prev.get(id);
       if (q && !mv && !q.mv && !isFly) {
         var d = dist(p, q.p);
-        if (d > 3) issue('jump', (s || 'back') + ' in ' + where(el) + ' moved ' + Math.round(d) + 'px', 'jump' + (s || id));
+        if (d > 3) issue('jump', (s || 'back') + ' in ' + where(el) + ' moved ' + Math.round(d) + 'px' +
+                          (muts.length ? ' after ' + muts.slice(-6).join(', ') : ''), 'jump' + (s || id));
       }
-      if (s && !q && !mv && !isFly && t > 2500) {
+      if (s && !q && !mv && !isFly && t > 2500 && !el.closest('#cut-choice-overlay')) {   // the cut popup opening is not a move
         // Appeared this frame: was a flight or the same card right there?
         var close = function (f) { return Math.hypot(f.x - p.x, f.y - p.y) < 24; };
         var near = flyPrev.some(close) || (prevByStr[s] || []).some(close);
         var lv = lastVisible[s];
         var gap = -1;
         if (!near) for (var g = flyHist.length - 1; g >= 0 && gap < 0; g--) if (flyHist[g].some(close)) gap = flyHist.length - g;
-        if (gap > 0) issue('gap', s + ' invisible ' + gap + ' frame(s) between its flight and ' + where(el), 'gap' + s);
+        if (gap > 0) issue('gap', s + ' invisible ' + gap + ' frame(s) between its flight and ' + where(el) +
+                           (muts.length ? ' after ' + muts.slice(-6).join(', ') : ''), 'gap' + s);
         else if (!near) {
           if (lv && frameNo - lv.frame <= 6 && Math.hypot(lv.p.x - p.x, lv.p.y - p.y) < 6) issue('flicker', s + ' in ' + where(el), 'flicker' + s);
-          else if (!lv || frameNo - lv.frame > 1) issue('pop', s + ' appeared in ' + where(el) + (lv ? ' (' + Math.round(Math.hypot(lv.p.x - p.x, lv.p.y - p.y)) + 'px from its last place)' : ''), 'pop' + s);
+          else if (!lv || frameNo - lv.frame > 1) issue('pop', s + ' appeared in ' + where(el) + (lv ? ' (' + Math.round(Math.hypot(lv.p.x - p.x, lv.p.y - p.y)) + 'px from its last place)' : '') + why(), 'pop' + s);
         }
       }
     }
@@ -208,7 +230,8 @@
       if (a.length > 1) {
         for (var i = 0; i < a.length; i++) for (var j = i + 1; j < a.length; j++) {
           if (Math.hypot(a[i].x - a[j].x, a[i].y - a[j].y) > 12) {
-            issue('double', s + ' shown twice (' + where(a[i].el) + ' + ' + where(a[j].el) + ')', 'double' + s);
+            var dd = function (q) { return where(q.el) + ' ' + Math.round(q.x) + ',' + Math.round(q.y) + ' ' + q.el.className + ' op ' + getComputedStyle(q.el).opacity; };
+            issue('double', s + ' shown twice (' + dd(a[i]) + ' | ' + dd(a[j]) + ')', 'double' + s);
           }
         }
       }
@@ -238,6 +261,7 @@
     cueWas = cue;
     flyHist.push(fly); if (flyHist.length > 5) flyHist.shift();
     prev = cur; prevByStr = byStr; flyPrev = fly;
+    muts = [];
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

@@ -12,7 +12,22 @@
 (function () {
   'use strict';
 
-  /* ── Tempo — the single knob for all card motion ─────────────────────── */
+  /* ── Tempo — the single knob for all card motion ─────────────────────────
+     Every card movement in every mode takes its duration and easing from here.
+     Rules for all of them:
+     - only transform and opacity move (shadows and glows are separate layers
+       whose opacity moves); no size, filter or layout change while a card moves;
+     - a card on its way is a copy in the top layer (body, z-index 998–1020),
+       never inside the table, panels or bars, so nothing covers or clips it;
+     - the real card is hidden until its copy lands, then shown in the same
+       frame the copy goes (no gap, no double);
+     - travel uses EASE; rows of cards glide over SHIFT_MS with EASE;
+     - prefers-reduced-motion: no travel, copies fade where they are
+       (REDUCED_MOTION), rows do not glide, the cut card is placed directly.
+     Values elsewhere that must stay in step with these:
+     - css/turn.css: the hand lift (.22s) and "Your turn!" (shown only once no
+       card moves or is about to: js/turn-ui.js);
+     - style.css .opp-reveal-inner: --flip-ms is set from BOT_REVEAL_FLIP_MS. */
   var EASE = 'cubic-bezier(0.22,1,0.36,1)';
   // Higher = snappier overall. Deal runs DEAL_ANIM_MULT× faster than base.
   var ANIM_SPEED = 1.0;
