@@ -1183,44 +1183,93 @@
     }));
   }
 
-  /* When the hand is re-rendered with fewer cards, the survivors glide into
-     their new places. Uses the standalone `translate` property so it composes
-     with the fan/hover transforms. */
-  function _watchHand() {
-    var hand = document.getElementById('hand-cards');
-    if (!hand || !window.MutationObserver || REDUCED_MOTION || !hand.animate) return;
-    var last = {};
-    function positions() {
-      var out = {};
-      hand.querySelectorAll('.hand-card').forEach(function (c) {
-        var key = c.getAttribute('data-card-str');
-        if (key) out[key] = { x: c.offsetLeft, el: c };
+  /* Rows of cards (my hand, the opponent's backs, the 2v2 seats): whenever a
+     card leaves, arrives, grows (a revealed card) or the row is pushed by
+     something next to it, the cards glide to their new places instead of
+     jumping. A rebuilt row has new elements: face cards are matched by card,
+     backs by their place in the row. The glide is added on top of the row's
+     own `translate` (the turn lift in css/turn.css): composite 'add'. */
+  var ROWS = [
+    { sel: '#hand-cards', card: '.hand-card', match: 'str' },
+    { sel: '#bot-cards', card: '.card', match: 'index' },
+    { sel: '#seat-cards-1', card: '.card', match: 'index' },
+    { sel: '#seat-cards-2', card: '.card', match: 'index' },
+    { sel: '#seat-cards-3', card: '.card', match: 'index' }
+  ];
+  function _glide(el, dx, dy) {
+    try {
+      el.animate([{ translate: dx.toFixed(1) + 'px ' + dy.toFixed(1) + 'px' }, { translate: '0px 0px' }],
+                 { duration: SHIFT_MS, easing: EASE, composite: 'add' });
+    } catch (e) { /* no composite support: no glide rather than a snap */ }
+  }
+  function _watchRow(row) {
+    var box = document.querySelector(row.sel);
+    if (!box || !window.MutationObserver || REDUCED_MOTION || !box.animate) return;
+    var zone = box.closest('.opp-zone, .player-zone, .team-seat, [id^="seat-"]') || box.parentElement;
+    // Each card: where it is seen (centre, lift and glides included) and where
+    // the layout puts it relative to the page (no transforms).
+    function measure() {
+      var out = [];
+      box.querySelectorAll(row.card).forEach(function (c, i) {
+        var r = c.getBoundingClientRect();
+        if (!r.width) return;
+        var ox = 0, oy = 0;
+        for (var n = c; n; n = n.offsetParent) { ox += n.offsetLeft; oy += n.offsetTop; }
+        out.push({ el: c, key: row.match === 'str' ? c.getAttribute('data-card-str') : String(i),
+                   x: r.left + r.width / 2, y: r.top + r.height / 2,
+                   ox: ox + c.offsetWidth / 2, oy: oy + c.offsetHeight / 2 });
       });
       return out;
     }
-    last = positions();
-    var queued = false;
-    new MutationObserver(function () {
-      // Measured once, at the next frame (before it is painted): reading
-      // positions inside the observer forced an extra layout per change.
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(function () {
-        queued = false;
-        var now = positions();
-        Object.keys(now).forEach(function (key) {
-          var was = last[key], is = now[key];
-          if (was && Math.abs(was.x - is.x) > 2) {
-            is.el.animate([{ translate: (was.x - is.x) + 'px 0px' }, { translate: '0px 0px' }],
-                          { duration: SHIFT_MS, easing: EASE });
-          }
-        });
-        last = now;
+    var last = measure(), timer = null;
+    function check() {
+      var now = measure();
+      // An empty row filled with cards nobody is dealing (a page path that
+      // skipped the deal): they still come from the deck, never just appear.
+      // Not while the page is loading: a reload shows the cards in place.
+      if (!last.length && now.length && window.performance && performance.now() > 2500) {
+        var shown = now.filter(function (p) { return getComputedStyle(p.el).visibility !== 'hidden'; });
+        if (shown.length === now.length) {
+          dealItems(shown.filter(function (p) {
+            return !p.el.classList.contains('bot-capture-card');   // a played card, not a dealt one
+          }).map(function (p) {
+            return { el: p.el, rot: p.el.classList.contains('card-back') ? -8 : 8 };
+          }), { noCount: true });
+          last = now;
+          return;
+        }
+      }
+      var byEl = new Map(), byKey = {};
+      last.forEach(function (p) { byEl.set(p.el, p); if (p.key) byKey[p.key] = p; });
+      now.forEach(function (p) {
+        var was = byEl.get(p.el), dx, dy;
+        if (was) {                               // the same card, moved by the layout
+          dx = was.ox - p.ox; dy = was.oy - p.oy;
+        } else {                                 // a rebuilt row: from where its match was seen
+          was = p.key && byKey[p.key];
+          if (!was || byEl.has(was.el) && was.el.isConnected) return;
+          dx = was.x - p.x; dy = was.y - p.y;
+        }
+        if (Math.abs(dx) > 2 || Math.abs(dy) > 2) _glide(p.el, dx, dy);
       });
-    }).observe(hand, { childList: true });
+      last = now;
+      clearTimeout(timer);                       // where they rest after the glide
+      timer = setTimeout(function () { last = measure(); }, SHIFT_MS + 40);
+    }
+    // Checked as soon as anything changes, before it is painted: the cards
+    // never show in their new places first.
+    var quiet = '.turn-ring, .turn-num, .turn-dots, .card-in-flight, .opp-reveal-card';
+    new MutationObserver(function (ms) {
+      for (var i = 0; i < ms.length; i++) {
+        var t = ms[i].target;
+        if (t === document.body || !(t.closest && t.closest(quiet))) { check(); return; }
+      }
+    }).observe(zone, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+    new MutationObserver(check).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _watchHand);
-  else _watchHand();
+  function _watchRows() { ROWS.forEach(_watchRow); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _watchRows);
+  else _watchRows();
 
   /* ── Chkobba celebration: gold particles + banner + felt flash + sound ── */
   var _GOLD = ['#d4af37', '#f0d060', '#ffe94d', '#c9972a', '#ffd700'];
