@@ -2328,3 +2328,32 @@ Ruff, the translation check, and the full suites on SQLite and Postgres pass.
 3. Leave a 2v2 against bots mid-game and open the home: "Continue your game" takes you back.
 4. In ar-TN, read the tiles, the forfeit labels and the XP line: nothing reversed or cut.
 5. On the profile after all three first goals: the "Café regular" badge shows.
+
+# Home follow-ups and two operational fixes (branch `small-ops`)
+
+One commit per part: stale games in the admin (Part 2), home follow-ups (Part 1, plus one fix), Sentry test button (Part 3).
+
+## What changed
+
+1. **Bots' names are reserved.** `services/names.py is_reserved` refuses, as a whole display name, every bot persona in the code. That is BOT_NAMES (Sidi Daoued, Khalti Aïcha, Houcine el-Kahwagi, Brahim, Youssef) and the 2v2 seats (Salah, Sahbi, Karim), plus their ar-TN spellings (سيدي داود, خالتي عيشة/عائشة, حسين القهواجي, براهيم/إبراهيم, يوسف, صالح, صحبي, كريم). The check ignores case, accents, Arabic short vowels, hamza on alef, ة/ه, ى/ي, tatweel, spaces and hyphens. The error says why (`errors.name_reserved`, en/fr/ar-TN). The list is also shown on Admin → Settings. A test fails if a bot name is added to the code but not to the list.
+2. **Players who already use one:** none in the local database. Production was not queried from here (no access to its data from this machine, by design). To list them there, without renaming anyone: `DATABASE_URL=… python tools/reserved_names.py`.
+3. **Bottom sheets (phones):** a visible drag handle. Swipe down from the handle or the title (or anywhere once the sheet is scrolled to the top) to close it. The sheet follows the finger and dims the page less as it goes. Past 90 px, or on a quick flick, it slides away; otherwise it goes back. With reduced motion the sheet doesn't follow the finger or slide: it just closes. ×, a tap on the dimmed area and Escape still work.
+4. **"Continue your game" on desktop:** the same card, chosen by the same rule (`_running_game`), is now the first thing on the home page on every width. **Fix:** the sheets' × was visible on the desktop cards since home-v2; it is hidden again.
+5. **Stale games in the admin:** each game ended as stale is written to the audit log (`stale_end`, admin "system"). Admin → Games shows them ("Ended as stale", with reason "stale" and what was recorded), and the finished list marks them too. No migration.
+6. **Sentry test (owner only):** Admin → Settings → "Send test error to Sentry". It raises one server exception (`SentryTestError`) and reports it, then opens a one-time page (`/sentry-test/<id>`, valid 5 minutes, works once) that throws one browser error. Both say "Chkobba Sentry test" with the same short id, and the press is audited (`sentry_test`). The button is disabled when SENTRY_DSN is not set. Checked end to end against a fake Sentry on localhost: one Python event and one JavaScript event arrived.
+
+Checks: 484 tests on SQLite and Postgres (new: `tests/test_small_ops.py`, `tests/test_sentry_button.py`, one in `tests/test_stale_games.py`), lint, and the translation check (707 keys). Screenshots: `docs/media/small-ops/`. Each sheet at 390×844 in fr and ar-TN (`*_sheet-friends.png`, `*_sheet-bots.png`); "Continue your game" at 1920×1080 in en (`en_running_1920x1080.png`), and on phones (`*_running_390x844.png`).
+
+## Decisions
+
+- Only the **whole** name is reserved: "Karima", "Salah Eddine" or "Brahim 27" are allowed, so ordinary names that contain a bot's name are not blocked. "Karim", "Salah" and "Youssef" alone are refused, as asked, even though they are common names.
+- The admin pages and the Sentry test page are in English only, like the rest of the admin area.
+- The Sentry test ticket lives in the server's memory, so the button and the page must be served by the same process. That is the case on Render (one process).
+
+## Check yourself
+
+1. Profile → name "khalti aicha" or "كريم": refused with "This is a bot's name in the game…"; "Karima" is accepted.
+2. On a phone: open "With friends", drag the handle down. It follows and closes; a short drag snaps back.
+3. On desktop, with a 2v2 vs bots in progress: "Continue your game" at the top of the home; the cards have no ×.
+4. Admin → Settings → "Send test error to Sentry" (production, as owner). In Sentry, search "Chkobba Sentry test <id>": one server issue and one browser issue. Then check Admin → Audit for `sentry_test`.
+5. In production, run `python tools/reserved_names.py` with DATABASE_URL to see who already uses a bot's name.
