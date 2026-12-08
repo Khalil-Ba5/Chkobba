@@ -100,7 +100,7 @@
     }
     function renderDeck() {
       var n = V.deck || 0;
-      el('deck-count').textContent = n;
+      A.setDeckCount(n);
       var layers = n >= 20 ? 5 : n >= 12 ? 4 : n >= 6 ? 3 : n >= 2 ? 2 : n >= 1 ? 1 : 0;
       var h = ''; for (var i = 0; i < layers; i++) h += '<div class="card card-back pile-card"></div>';
       el('deck-stack').innerHTML = h;

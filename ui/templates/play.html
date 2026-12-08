@@ -1011,7 +1011,7 @@ function _applyHudOnly(st, human, oppName){
     var moodEl=document.querySelector('.bot-mood');
     if(moodEl) moodEl.textContent=st.bot_mood;
     var dCount=document.querySelector('.deck-count');
-    if(dCount) dCount.textContent=st.deck_remaining;
+    if(dCount){ if(window.ChkAnim&&ChkAnim.setDeckCount) ChkAnim.setDeckCount(st.deck_remaining||0); else dCount.textContent=st.deck_remaining; }
     var dStack=document.querySelector('.deck-stack');
     if(dStack){
         var dr=st.deck_remaining||0;
@@ -2212,7 +2212,7 @@ function applyState(st,snap,prevStateOverride){
     if(bCap) bCap.innerHTML=buildCapPile(st.bot_captured_count);
 
     var dCount=document.querySelector('.deck-count');
-    if(dCount) dCount.textContent=st.deck_remaining;
+    if(dCount){ if(window.ChkAnim&&ChkAnim.setDeckCount) ChkAnim.setDeckCount(st.deck_remaining||0); else dCount.textContent=st.deck_remaining; }
     var dStack=document.querySelector('.deck-stack');
     if(dStack){
         var dr=st.deck_remaining||0;

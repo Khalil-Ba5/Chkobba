@@ -1014,16 +1014,46 @@
     setTimeout(function () { if (onDone) onDone(); }, Math.max(0, (els.length - 1) * stag) + dur + 200);
   }
 
+  /* The deck count goes down one card at a time as the cards leave it. The
+     pages set it to what is left after the deal; a deal of n cards shows n
+     more first and takes one off as each card starts its flight. */
+  var _deck = { end: null, shown: null };          // a countdown in progress
+  function _deckCountdown(n) {
+    var el = document.querySelector('.deck-count');
+    var end = _deck.shown != null ? _deck.end : (el ? parseInt(el.textContent, 10) : NaN);
+    if (!el || !(end >= 0) || !(n > 0)) return function () {};
+    _deck.end = end;
+    _deck.shown = (_deck.shown != null ? _deck.shown : end) + n;
+    el.textContent = String(_deck.shown);
+    return function () {
+      if (_deck.shown == null) return;
+      _deck.shown = Math.max(_deck.end, _deck.shown - 1);
+      el.textContent = String(_deck.shown);
+      if (_deck.shown <= _deck.end) _deck.shown = null;
+    };
+  }
+  /* Pages write the deck count through here: during a deal's countdown only
+     its end value changes, so the number never jumps up and down. */
+  function setDeckCount(n) {
+    var el = document.querySelector('.deck-count');
+    if (!el) return;
+    if (_deck.shown != null && _deck.shown > n) { _deck.end = n; return; }
+    _deck.shown = null;
+    el.textContent = String(n);
+  }
+
   function flyFromDeckToEl(el, delayMs, opts) {
     opts = opts || {};
     var dur = opts.dur != null ? opts.dur : DEAL_FLY_MS;
     var rot = opts.rot != null ? opts.rot : 0;
-    var clone = null, landed = false;
+    var clone = null, landed = false, left = false;
+    function leave() { if (!left) { left = true; if (opts.tick) opts.tick(); } }   // off the deck count
     // Live from the call: the card stays hidden until its copy lands, and an
     // early end (tab hidden, resize) must still show it.
     var job = _track(function () {
       if (clone && clone.parentNode) clone.parentNode.removeChild(clone);
       if (el && !landed) el.style.visibility = 'visible';
+      leave();
     });
     setTimeout(function () {
       if (job.ended) return;
@@ -1031,6 +1061,7 @@
       var o = getDeckFlyOrigin();
       var deckX = o.x, deckY = o.y;
       var r = el.getBoundingClientRect();
+      leave();
       el.style.visibility = 'hidden';
       clone = document.createElement('div');
       clone.className = 'card card-back';
@@ -1124,19 +1155,23 @@
         if (botPendingCard) botPendingCard.style.visibility = 'hidden';
 
         seq.forEach(function (item) { item.el.style.visibility = 'hidden'; });
+        var tick = _deckCountdown(seq.length);
         var step = DEAL_STEP_MS;
         // The cut card is seen alone for one beat before the deal starts.
         var lead = 0;
         if (order.shown) { order.shown.style.visibility = 'visible'; lead = step; }
 
         seq.forEach(function (item, idx) {
-          var clone = null, landed = false;
+          var clone = null, landed = false, left = false;
+          function leave() { if (!left) { left = true; tick(); } }        // off the deck count
           var job = _track(function () {
             if (clone && clone.parentNode) clone.parentNode.removeChild(clone);
             if (!landed && !item.isPending) item.el.style.visibility = 'visible';
+            leave();
           });
           setTimeout(function () {
             if (job.ended) return;
+            leave();
             _dealSound();
             var r = item.el.getBoundingClientRect();
             clone = document.createElement('div');
@@ -1187,14 +1222,14 @@
      items: [{el, rot, round}] (rot: -8 toward opponents, 8 toward you). Cards
      with the same round leave together; without one, each card is its own
      beat. Returns ms until the last card is down. */
-  function dealItems(items) {
+  function dealItems(items, opts) {
     items = (items || []).filter(function (it) { return it.el && !it.el.classList.contains('zone-empty'); });
     items.forEach(function (it) { it.el.style.visibility = 'hidden'; });
-    var last = 0, beats = {};
+    var last = 0, beats = {}, tick = opts && opts.noCount ? function () {} : _deckCountdown(items.length);
     items.forEach(function (it, i) {
       var r = it.round != null ? it.round : i;
       last = Math.max(last, r);
-      flyFromDeckToEl(it.el, r * DEAL_STEP_MS, { rot: it.rot });
+      flyFromDeckToEl(it.el, r * DEAL_STEP_MS, { rot: it.rot, tick: tick });
       if (!beats[r]) { beats[r] = true; setTimeout(_dealSound, r * DEAL_STEP_MS); }   // one flick per beat
     });
     return items.length ? last * DEAL_STEP_MS + DEAL_FLY_MS + animMs(240) + 100 : 0;
@@ -1627,6 +1662,7 @@
     buildRoundEndTableFromSweepCards: buildRoundEndTableFromSweepCards,
     // snapshots + FLIP
     takeSnap: takeSnap, scatterAndFlip: scatterAndFlip, fitTable: fitTable,
+    setDeckCount: setDeckCount,
     // opponent card reveal (every mode)
     revealCard: revealCard, floatingCard: floatingCard,
     // live flights + state check

@@ -915,7 +915,7 @@ function _applyHudOnly(st, human){
     var moodEl = document.querySelector('.bot-mood');
     if(moodEl) moodEl.textContent = st.bot_mood;
     var dCount = document.querySelector('.deck-count');
-    if(dCount) dCount.textContent = st.deck_remaining;
+    if(dCount){ if(window.ChkAnim&&ChkAnim.setDeckCount) ChkAnim.setDeckCount(st.deck_remaining||0); else dCount.textContent=st.deck_remaining; }
     var dStack = document.querySelector('.deck-stack');
     if(dStack){
         var dr = st.deck_remaining || 0;
@@ -2093,7 +2093,7 @@ function applyState(st, snap, prevState){
 
     // Deck badge
     var dCount=document.querySelector('.deck-count');
-    if(dCount) dCount.textContent=st.deck_remaining;
+    if(dCount){ if(window.ChkAnim&&ChkAnim.setDeckCount) ChkAnim.setDeckCount(st.deck_remaining||0); else dCount.textContent=st.deck_remaining; }
     var dStack=document.querySelector('.deck-stack');
     if(dStack){
         var dr=st.deck_remaining||0;
