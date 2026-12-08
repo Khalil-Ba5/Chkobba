@@ -221,7 +221,7 @@
                            (muts.length ? ' after ' + muts.slice(-6).join(', ') : ''), 'gap' + s);
         else if (!near) {
           if (lv && frameNo - lv.frame <= 6 && Math.hypot(lv.p.x - p.x, lv.p.y - p.y) < 6) issue('flicker', s + ' in ' + where(el), 'flicker' + s);
-          else if (!lv || frameNo - lv.frame > 1) issue('pop', s + ' appeared in ' + where(el) + (lv ? ' (' + Math.round(Math.hypot(lv.p.x - p.x, lv.p.y - p.y)) + 'px from its last place)' : '') + why(), 'pop' + s);
+          else if (!lv || frameNo - lv.frame > 1) issue('pop', s + ' appeared in ' + where(el) + (lv ? ' (' + Math.round(Math.hypot(lv.p.x - p.x, lv.p.y - p.y)) + 'px from its last place, ' + (lv.p.el ? where(lv.p.el) : '?') + ' ' + Math.round(lv.p.x) + ',' + Math.round(lv.p.y) + ' ' + (frameNo - lv.frame) + ' frames ago)' : '') + why(), 'pop' + s);
         }
       }
     }
