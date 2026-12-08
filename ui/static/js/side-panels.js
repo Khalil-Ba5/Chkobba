@@ -17,9 +17,26 @@
     return [window.innerWidth, window.innerHeight, Math.round(f.left), Math.round(f.top),
             Math.round(f.width), Math.round(f.height)].join(',');
   }
+  // Narrowest window with room for a panel column on each side of a table
+  // (the narrowest column, 204 px, plus its 16 px gap and 12 px margin, twice,
+  // around a 320 px table): below it the panels are always in the bottom bar.
+  var MIN_WIDE = 2 * (204 + 16 + 12) + 320;
   function place() {
     var felt = document.querySelector('.felt');
     if (!root || !felt) return;
+    // Phones: the bottom bar, decided without measuring anything. Measuring
+    // switches the panels to the wide layout and back: two full-page layouts,
+    // which pages used to pay on every move, in the middle of the animations.
+    if (window.innerWidth < MIN_WIDE) {
+      var key = 'narrow:' + window.innerWidth + 'x' + window.innerHeight;
+      if (placedFor === key) return;
+      root.classList.remove('wide'); root.classList.add('dock');
+      var m0 = root.querySelector('.qc-match'), o0 = root.querySelector('.qc-talk');
+      if (m0) m0.removeAttribute('style');
+      if (o0) o0.removeAttribute('style');
+      placedFor = key;
+      return;
+    }
     // Same window and table as last time: the panels are already right, and
     // placing them again costs two full-page layouts (pages call this often).
     if (placedFor && layoutKey(felt) === placedFor) return;
