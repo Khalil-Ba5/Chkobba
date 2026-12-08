@@ -1669,10 +1669,12 @@
     if (wood) pics.push(_decode(wood[1]));
     var fonts = document.fonts && document.fonts.ready ? document.fonts.ready.catch(function () {}) : null;
     var sounds = window.ChkAudio && window.ChkAudio.ready ? Promise.resolve(window.ChkAudio.ready()).catch(function () {}) : null;
+    // The background music is loaded and placed now; it starts after the deal.
+    var music = window.ChkMusic && window.ChkMusic.prepare ? window.ChkMusic.prepare(1000).catch(function () {}) : null;
     var warm = null;
     // Never in the middle of a flight (a page that dealt without waiting).
     if (!_live.length) { try { warm = _warmUp(); } catch (e) {} }
-    return Promise.all(pics.concat([fonts, sounds, warm]));
+    return Promise.all(pics.concat([fonts, sounds, music, warm]));
   }
   function prepare(maxMs) {
     if (!_prepared) {
