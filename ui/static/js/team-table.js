@@ -39,6 +39,9 @@
     /* ── Rendering (stable column slots + FLIP, same as solo) ─────────── */
     function renderTable(slots, sel, flyCard, snap) {
       var tc = el('table-cards');
+      // Where the cards are now, so the ones that stay slide to their new
+      // places (a capture, a card added) instead of jumping.
+      if (!snap) snap = A.takeSnap(null);
       tc.innerHTML = A.buildTable(slots || [], sel, flyCard || null, flyCard ? 'bot' : null);
       tc.querySelectorAll('.table-card:not(.table-slot-empty)').forEach(A.enhance);
       if (!sel) tc.querySelectorAll('.table-card').forEach(function (c) { c.classList.remove('selectable'); });

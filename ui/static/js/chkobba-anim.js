@@ -423,7 +423,10 @@
     var fromBot = newCard && newCard.classList.contains('fly-from-bot');
     if (newCard) {
       newCard.classList.remove('fly-from-human', 'fly-from-bot');
-      if (newCard.dataset.cardStr) _lastAppearedCard = newCard.dataset.cardStr;
+      // Already on the table before this redraw: it was played earlier and
+      // only slides, it does not fly in again from the player.
+      if (snap.table && snap.table[newCard.dataset.cardStr]) newCard = null;
+      else if (newCard.dataset.cardStr) _lastAppearedCard = newCard.dataset.cardStr;
     }
     var fromRect = fromBot ? snap.bot : snap.played;
     var toAnim = [];
@@ -922,6 +925,19 @@
   }
 
   /* opts.small: a 7aya among the cards gets the small cue (2v2, the other team). */
+  // Where a card leaves from: where it is seen now if it is still on the page
+  // (a rect saved before a re-layout may be far off), else the saved rect.
+  function _startRect(el, saved) {
+    var r = null;
+    try {
+      if (el.isConnected && getComputedStyle(el).visibility !== 'hidden') r = rectObj(el.getBoundingClientRect());
+    } catch (e) { r = null; }
+    if (!r || r.width < 2 || r.height < 2) r = saved || null;
+    if (!r || r.width < 2 || r.height < 2) {
+      try { r = rectObj(el.getBoundingClientRect()); } catch (e) { return null; }
+    }
+    return r.width < 2 || r.height < 2 ? null : r;
+  }
   function flyToPile(elements, targetSelector, duration, rects, opts) {
     var small = !!(opts && opts.small);
     var n = elements && elements.length ? elements.length : 0;
@@ -939,11 +955,8 @@
     if (n >= 2 && !REDUCED_MOTION && document.body.animate) {
       var items = [];
       elements.forEach(function (el, i) {
-        var r = (rects && rects[i]) ? rects[i] : null;
-        if (!r || r.width < 2 || r.height < 2) {
-          try { r = rectObj(el.getBoundingClientRect()); } catch (e) { return; }
-        }
-        if (r.width < 2 || r.height < 2) return;
+        var r = _startRect(el, rects && rects[i]);
+        if (!r) return;
         var g = _ghost(el, r);
         document.body.appendChild(g.el);
         if (el.parentNode) { el.style.visibility = 'hidden'; el.style.opacity = '0'; }
@@ -954,11 +967,8 @@
     }
 
     elements.forEach(function (el, i) {
-      var r = (rects && rects[i]) ? rects[i] : null;
-      if (!r || r.width < 2 || r.height < 2) {
-        try { r = rectObj(el.getBoundingClientRect()); } catch (e) { return; }
-      }
-      if (r.width < 2 || r.height < 2) return;
+      var r = _startRect(el, rects && rects[i]);
+      if (!r) return;
 
       var clone = el.cloneNode(true);
       clone.style.position = 'fixed';
