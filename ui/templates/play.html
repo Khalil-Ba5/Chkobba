@@ -863,11 +863,11 @@ function _clearStaleBotPending(){
 }
 
 function _oppRevealInFlight(){
-    return !!document.querySelector('.opp-zone .opp-reveal-card');
+    return !!document.querySelector('body > .opp-reveal-card');
 }
 
 function _clearOppRevealOverlay(){
-    document.querySelectorAll('.opp-zone .opp-reveal-card').forEach(function(el){
+    document.querySelectorAll('body > .opp-reveal-card').forEach(function(el){
         if(el.parentNode) el.parentNode.removeChild(el);
     });
 }
@@ -983,7 +983,7 @@ function reconcile(serverState){
 
 function onServerConfirm(serverState){
     if(_isDealing || _botAnimating){ _state = serverState; return; }
-    if(_botRevealPipelineActive && document.querySelector('.opp-zone .opp-reveal-card')){ _state = serverState; return; }
+    if(_botRevealPipelineActive && document.querySelector('body > .opp-reveal-card')){ _state = serverState; return; }
     if(serverState.commentary_toast&&window.showCommentaryToast)
         window.showCommentaryToast(serverState.commentary_toast);
     if(!serverState.has_pending_bot) return;
@@ -1011,7 +1011,7 @@ function _applyHudOnly(st, human, oppName){
     var moodEl=document.querySelector('.bot-mood');
     if(moodEl) moodEl.textContent=st.bot_mood;
     var dCount=document.querySelector('.deck-count');
-    if(dCount) dCount.textContent=st.deck_remaining;
+    if(dCount){ if(window.ChkAnim&&ChkAnim.setDeckCount) ChkAnim.setDeckCount(st.deck_remaining||0); else dCount.textContent=st.deck_remaining; }
     var dStack=document.querySelector('.deck-stack');
     if(dStack){
         var dr=st.deck_remaining||0;
@@ -1897,7 +1897,11 @@ function _escapeCutHtmlPlay(s){
 function updateCutOverlayPlay(st){
     var el=document.getElementById('cut-choice-overlay');
     if(!el) return;
-    if(!st.awaiting_cut_choice){ el.style.display='none'; return; }
+    if(!st.awaiting_cut_choice){
+        // The deal flies the cut card from here (ChkAnim.noteCutCard).
+        if(el.style.display!=='none' && window.ChkAnim && ChkAnim.noteCutCard) ChkAnim.noteCutCard(document.getElementById('cut-card-display'));
+        el.style.display='none'; return;
+    }
     el.style.display='flex';
     var panel=el.querySelector('.cut-choice-panel');
     if(!panel) return;
@@ -2157,6 +2161,7 @@ function applyState(st,snap,prevStateOverride){
     var wasAwaitingCut=_prevAwaitingCutChoice;
     if(!st.awaiting_cut_choice){
         var cutOvlEarly=document.getElementById('cut-choice-overlay');
+        if(cutOvlEarly && cutOvlEarly.style.display!=='none' && window.ChkAnim && ChkAnim.noteCutCard) ChkAnim.noteCutCard(document.getElementById('cut-card-display'));
         if(cutOvlEarly) cutOvlEarly.style.display='none';
     }
 
@@ -2212,7 +2217,7 @@ function applyState(st,snap,prevStateOverride){
     if(bCap) bCap.innerHTML=buildCapPile(st.bot_captured_count);
 
     var dCount=document.querySelector('.deck-count');
-    if(dCount) dCount.textContent=st.deck_remaining;
+    if(dCount){ if(window.ChkAnim&&ChkAnim.setDeckCount) ChkAnim.setDeckCount(st.deck_remaining||0); else dCount.textContent=st.deck_remaining; }
     var dStack=document.querySelector('.deck-stack');
     if(dStack){
         var dr=st.deck_remaining||0;

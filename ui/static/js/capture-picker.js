@@ -38,11 +38,23 @@
     preview(null);
   }
 
+  /* Above my hand, but never over the table cards it names: when the gap
+     between the table and the hand is too small (a full table on a phone),
+     the buttons sit lower, over my hand, where the chosen card is already
+     picked. */
   function place() {
     var hand = document.getElementById('hand-cards');
     if (!bar || !hand) return;
     var top = hand.getBoundingClientRect().top;
-    bar.style.bottom = Math.max(8, window.innerHeight - top + 14) + 'px';
+    var h = bar.getBoundingClientRect().height;
+    var tableBottom = 0;
+    tableCards().forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.width) tableBottom = Math.max(tableBottom, r.bottom);
+    });
+    var barTop = top - 14 - h;
+    if (tableBottom && barTop < tableBottom + 8) barTop = Math.min(tableBottom + 8, window.innerHeight - 8 - h);
+    bar.style.bottom = Math.max(8, window.innerHeight - barTop - h) + 'px';
   }
 
   /* opts: [{table_indices:[...]}]; onPick(opt) plays that group. */

@@ -12,7 +12,22 @@
 (function () {
   'use strict';
 
-  /* ── Tempo — the single knob for all card motion ─────────────────────── */
+  /* ── Tempo — the single knob for all card motion ─────────────────────────
+     Every card movement in every mode takes its duration and easing from here.
+     Rules for all of them:
+     - only transform and opacity move (shadows and glows are separate layers
+       whose opacity moves); no size, filter or layout change while a card moves;
+     - a card on its way is a copy in the top layer (body, z-index 998–1020),
+       never inside the table, panels or bars, so nothing covers or clips it;
+     - the real card is hidden until its copy lands, then shown in the same
+       frame the copy goes (no gap, no double);
+     - travel uses EASE; rows of cards glide over SHIFT_MS with EASE;
+     - prefers-reduced-motion: no travel, copies fade where they are
+       (REDUCED_MOTION), rows do not glide, the cut card is placed directly.
+     Values elsewhere that must stay in step with these:
+     - css/turn.css: the hand lift (.22s) and "Your turn!" (shown only once no
+       card moves or is about to: js/turn-ui.js);
+     - style.css .opp-reveal-inner: --flip-ms is set from BOT_REVEAL_FLIP_MS. */
   var EASE = 'cubic-bezier(0.22,1,0.36,1)';
   // Higher = snappier overall. Deal runs DEAL_ANIM_MULT× faster than base.
   var ANIM_SPEED = 1.0;
@@ -289,18 +304,41 @@
     return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
   }
-  var _fitMemo = { key: '', w: 0, pad: 0, base: 0 };
+  var _fitMemo = { key: '', w: 0, pad: null, base: 0 };
+  // Per felt size: the biggest table seen to fit with full-size cards.
+  var _roomy = {};
+  // From the slot string: columns, the tallest column (in cards) and cards.
+  function _shape(occ) {
+    var cols = occ.split('|').filter(function (c) { return c.length; });
+    if (!cols.length) cols = [occ];
+    var rows = 0, n = 0;
+    cols.forEach(function (c) {
+      var k = (c.match(/1/g) || []).length;
+      n += k; rows = Math.max(rows, c.length);
+    });
+    return { cols: cols.length, rows: rows, n: n };
+  }
+  // Extra room on the right or below the table cards (pad {r, b}), or none.
+  function _pad(container, pad, basePad) {
+    if (pad && pad.r) container.style.paddingRight = (basePad.r + pad.r) + 'px';
+    else container.style.removeProperty('padding-right');
+    if (pad && pad.b) container.style.paddingBottom = (basePad.b + pad.b) + 'px';
+    else container.style.removeProperty('padding-bottom');
+  }
   function fitTable(container) {
     container = container || document.getElementById('table-cards');
     var felt = container && container.closest('.felt');
     if (!felt) return;
     // Same felt size and the same slots filled as last time: reuse the answer
     // (the search below costs a layout per step; this runs on every render).
+    // Every slot, inside its column: '1' a card, '0' an empty slot, '|' a new column.
     var occ = '';
-    for (var ci = 0; ci < container.children.length; ci++) {
-      occ += container.children[ci].classList.contains('table-slot-empty') ? '0' : '1';
-    }
-    var memoKey = felt.clientWidth + 'x' + felt.clientHeight + ':' + occ;
+    container.querySelectorAll('.table-card, .table-col').forEach(function (n) {
+      occ += n.classList.contains('table-col') ? '|' : (n.classList.contains('table-slot-empty') ? '0' : '1');
+    });
+    var deckLayers = felt.querySelectorAll('.deck-badge .pile-card').length;
+    var fs = _feltSize(felt);
+    var memoKey = fs.w + 'x' + fs.h + ':' + occ + ':' + deckLayers;
     if (memoKey === _fitMemo.key) {
       if (_fitMemo.w && _fitMemo.w < _fitMemo.base) {
         container.style.setProperty('--card-w', _fitMemo.w.toFixed(1) + 'px');
@@ -309,22 +347,44 @@
         container.style.removeProperty('--card-w');
         container.style.removeProperty('--card-h');
       }
-      if (_fitMemo.pad) container.style.paddingRight = _fitMemo.padPx + 'px';
-      else container.style.removeProperty('padding-right');
+      _pad(container, _fitMemo.pad, _fitMemo.basePad);
       return;
     }
     container.style.removeProperty('--card-w');
     container.style.removeProperty('--card-h');
-    container.style.removeProperty('padding-right');
+    _pad(container, null, 0);
+    // No more columns, no taller column and no bigger deck than a table that
+    // fitted at full size here: it fits too, without measuring anything.
+    var shape = _shape(occ), roomy = _roomy[fs.w + 'x' + fs.h];
+    if (roomy && shape.cols <= roomy.cols && shape.rows <= roomy.rows && shape.n <= roomy.n &&
+        deckLayers <= roomy.deck) {
+      _fitMemo = { key: memoKey, w: Infinity, pad: null, base: 0, ratio: 1, basePad: null };
+      return;
+    }
     var cards = container.querySelectorAll('.table-card:not(.table-slot-empty)');
     if (!cards.length) return;
     // Measured, not read from CSS: the variables may hold min()/calc().
     var base = cards[0].offsetWidth, ratio = cards[0].offsetHeight / base;
     if (!(base > 0 && ratio > 0)) return;
     var deck = felt.querySelector('.deck-badge');
-    var basePad = parseFloat(getComputedStyle(container).paddingRight) || 0;
+    // The deck as seen: its count and its fanned stack (which spreads beyond the badge).
+    function deckRect() {
+      if (!deck) return null;
+      var u = null;
+      [deck].concat(Array.from(deck.querySelectorAll('.pile-card, .deck-count'))).forEach(function (n) {
+        var r = n.getBoundingClientRect();
+        if (!r.width || !r.height || getComputedStyle(n).visibility === 'hidden') return;
+        u = u ? { left: Math.min(u.left, r.left), top: Math.min(u.top, r.top),
+                  right: Math.max(u.right, r.right), bottom: Math.max(u.bottom, r.bottom) }
+              : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      });
+      if (u) { u.width = u.right - u.left; u.height = u.bottom - u.top; }
+      return u;
+    }
+    var cs0 = getComputedStyle(container);
+    var basePad = { r: parseFloat(cs0.paddingRight) || 0, b: parseFloat(cs0.paddingBottom) || 0 };
     var EDGE = 6;   // stay inside the felt's rim
-    function set(w, padDeck) {
+    function set(w, pad) {
       if (w < base) {
         container.style.setProperty('--card-w', w.toFixed(1) + 'px');
         container.style.setProperty('--card-h', (w * ratio).toFixed(1) + 'px');
@@ -332,11 +392,10 @@
         container.style.removeProperty('--card-w');
         container.style.removeProperty('--card-h');
       }
-      if (padDeck) container.style.paddingRight = (basePad + padDeck) + 'px';
-      else container.style.removeProperty('padding-right');
+      _pad(container, pad, basePad);
     }
     function fits() {
-      var f = felt.getBoundingClientRect(), d = deck ? deck.getBoundingClientRect() : null;
+      var f = felt.getBoundingClientRect(), d = deckRect();
       for (var i = 0; i < cards.length; i++) {
         var r = cards[i].getBoundingClientRect();
         if (r.left < f.left + EDGE || r.right > f.right - EDGE || r.top < f.top + EDGE || r.bottom > f.bottom - EDGE) return false;
@@ -344,19 +403,55 @@
       }
       return true;
     }
-    // Largest size that fits, with the cards centred or moved off the deck's strip.
-    var deckW = deck ? deck.getBoundingClientRect().width + 6 : 0;
+    // Largest size that fits: the cards centred, or raised above the deck, or
+    // moved left of its strip (the first that keeps them biggest wins).
+    var dr = deckRect();
+    var ways = [null];
+    if (dr && dr.width) {
+      ways.push({ b: dr.height + 6 }, { b: 2 * (dr.height + 6) }, { r: dr.width + 6 });
+    }
     var best = null;
-    [0, deckW].forEach(function (pad, i) {
-      if (i && !pad) return;
+    ways.forEach(function (pad) {
       for (var w = base; w >= 34; w *= 0.96) {
+        if (best && w <= best.w) return;
         set(w, pad);
-        if (fits()) { if (!best || w > best.w) best = { w: w, pad: pad }; return; }
+        if (fits()) { best = { w: w, pad: pad }; return; }
       }
     });
-    if (best) set(best.w, best.pad); else set(34, 0);
-    _fitMemo = { key: memoKey, w: best ? best.w : 34, pad: best ? best.pad : 0, base: base, ratio: ratio,
-                 padPx: basePad + (best ? best.pad : 0) };
+    if (best) set(best.w, best.pad); else set(34, null);
+    if (best && best.w >= base && !best.pad) {
+      var rk = fs.w + 'x' + fs.h, was = _roomy[rk];
+      if (!was || (shape.cols >= was.cols && shape.rows >= was.rows && shape.n >= was.n && deckLayers >= was.deck)) {
+        _roomy[rk] = { cols: shape.cols, rows: shape.rows, n: shape.n, deck: deckLayers };
+      }
+    }
+    _fitMemo = { key: memoKey, w: best ? best.w : 34, pad: best ? best.pad : null, base: base, ratio: ratio,
+                 basePad: basePad };
+  }
+  /* The felt's size, kept by a ResizeObserver: reading clientWidth right
+     after the table is redrawn forced a layout on every play, even when the
+     answer was remembered. A change of size fits the table again. */
+  var _felts = [];
+  function _feltSize(felt) {
+    for (var i = 0; i < _felts.length; i++) {
+      var f = _felts[i];
+      if (f.el !== felt) continue;
+      if (f.live) { f.w = felt.clientWidth; f.h = felt.clientHeight; }   // no ResizeObserver
+      return f;
+    }
+    var s = { el: felt, w: felt.clientWidth, h: felt.clientHeight };
+    _felts.push(s);
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () {
+        var w = felt.clientWidth, h = felt.clientHeight;
+        if (w === s.w && h === s.h) return;
+        s.w = w; s.h = h;
+        requestAnimationFrame(function () { fitTable(); });
+      }).observe(felt);
+    } else {
+      s.live = true;
+    }
+    return s;
   }
   var _fitTimer = null;
   window.addEventListener('resize', function () {
@@ -396,10 +491,16 @@
     var fromBot = newCard && newCard.classList.contains('fly-from-bot');
     if (newCard) {
       newCard.classList.remove('fly-from-human', 'fly-from-bot');
-      if (newCard.dataset.cardStr) _lastAppearedCard = newCard.dataset.cardStr;
+      // Already on the table before this redraw: it was played earlier and
+      // only slides, it does not fly in again from the player.
+      if (snap.table && snap.table[newCard.dataset.cardStr]) newCard = null;
+      else if (newCard.dataset.cardStr) _lastAppearedCard = newCard.dataset.cardStr;
     }
     var fromRect = fromBot ? snap.bot : snap.played;
-    var toAnim = [];
+    var toAnim = [], moves = [];
+    // Every position is read before anything is written: reading after each
+    // card's transform forced one layout per card (the slow frame after an
+    // opponent's card is revealed).
     cards.forEach(function (c) {
       if (c.classList.contains('table-slot-empty')) return;
       var isNew = (c === newCard);
@@ -409,7 +510,12 @@
       // clips its children (rounded corners), which used to cut off the card
       // while it was still crossing the felt's edge.
       if (isNew) { toAnim.push({ el: c, isNew: true, from: old }); return; }
-      var nr = c.getBoundingClientRect();
+      moves.push({ c: c, old: old, nr: c.getBoundingClientRect() });
+    });
+    // The played card takes off while the layout is still clean.
+    toAnim.forEach(function (it) { if (!REDUCED_MOTION) _flyIn(it.el, it.from); });
+    moves.forEach(function (m) {
+      var c = m.c, old = m.old, nr = m.nr, isNew = false;
       var dx = (old.left + old.width / 2) - (nr.left + nr.width / 2);
       var dy = (old.top + old.height / 2) - (nr.top + nr.height / 2);
       if (!isNew && Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) return;
@@ -430,7 +536,7 @@
     }
     toAnim.forEach(function (it) {
       if (REDUCED_MOTION) { it.el.style.transform = ''; settle(it); return; }
-      if (it.isNew) { _flyIn(it.el, it.from); return; }
+      if (it.isNew) return;                     // already on its way
       requestAnimationFrame(function () {
         requestAnimationFrame(function () {
           var ms = it.isNew ? PLAY_MS : SHIFT_MS;
@@ -458,12 +564,14 @@
     document.head.appendChild(s);
     return s;
   }
-  function _flyIn(el, from) {
-    if (!from || REDUCED_MOTION || !document.body) return;
+  function _flyIn(el, from, opts) {
+    if (!from || REDUCED_MOTION || !document.body) return false;
     var to = el.getBoundingClientRect();
-    if (!to.width) return;
+    if (!to.width) return false;
     if (_flyingIn && _flyingIn.ghost.parentNode) _flyingIn.done();
     var g = _ghost(el, from);
+    // From a card shown at another size (the cut popup): start at that size.
+    if (opts && opts.matchSize && g.w) g.el.style.transform += ' scale(' + (from.width / g.w).toFixed(3) + ')';
     g.el.style.zIndex = '999';
     el.style.visibility = 'hidden';
     var hideRule = _hideLanding(el.dataset && el.dataset.cardStr);
@@ -471,7 +579,7 @@
     var dx = (to.left + to.width / 2) - g.cx, dy = (to.top + to.height / 2) - g.cy;
     _arcFly(g.el, dx, dy, { dur: PLAY_MS, endRot: g.rot, endScale: 1, arc: 0.6,
                             shadowEnd: '0 6px 16px rgba(0,0,0,.55)' });
-    var job = { ghost: g.el };
+    var job = { ghost: g.el, card: el.dataset && el.dataset.cardStr };
     var live = _track(function () {
       el.style.visibility = '';
       if (hideRule && hideRule.parentNode) hideRule.parentNode.removeChild(hideRule);
@@ -481,6 +589,15 @@
     job.done = live.end;
     _flyingIn = job;
     setTimeout(job.done, PLAY_MS);
+    return true;
+  }
+
+  /* The cut card: the page notes where the popup showed it just before the
+     popup closes; the deal then flies it from there to the hand or the table. */
+  var _cutFrom = null;
+  function noteCutCard(el) {
+    var r = el && el.getBoundingClientRect();
+    _cutFrom = r && r.width ? { card: cardStrOnEl(el), r: rectObj(r), t: Date.now() } : null;
   }
 
   /* ── Flights: deck deals + capture fly ───────────────────────────────── */
@@ -613,7 +730,8 @@
     // perspective() is per-element, so no ancestor/stacking side effects.
     var zLift = Math.min(50, dist * 0.12);
     var pitch = Math.min(12, 4 + dist * 0.02);
-    var start = getComputedStyle(clone).transform;
+    // The copies carry their transform inline (_ghost): no style pass needed.
+    var start = clone.style.transform || getComputedStyle(clone).transform;
     if (!start || start === 'none') start = 'matrix(1,0,0,1,0,0)';
 
     var frames = [
@@ -688,8 +806,12 @@
     var zr = zone.getBoundingClientRect();
     var reveal = document.createElement('div');
     reveal.className = 'opp-reveal-card';
-    reveal.style.left = (pos ? pos.x : ar.left - zr.left + ar.width / 2) + 'px';
-    reveal.style.top = (pos ? pos.y : ar.top - zr.top + ar.height / 2) + 'px';
+    // In the top layer, like every card on the move: placed by the zone, but
+    // never painted under the table (a 2v2 side seat's card overlaps the felt).
+    reveal.style.position = 'fixed';
+    reveal.style.zIndex = '998';
+    reveal.style.left = (zr.left + (pos ? pos.x : ar.left - zr.left + ar.width / 2)) + 'px';
+    reveal.style.top = (zr.top + (pos ? pos.y : ar.top - zr.top + ar.height / 2)) + 'px';
     reveal.style.setProperty('--flip-ms', BOT_REVEAL_FLIP_MS + 'ms');
     var inner = document.createElement('div');
     inner.className = 'opp-reveal-inner';
@@ -702,7 +824,7 @@
     inner.appendChild(front);
     inner.appendChild(face);
     reveal.appendChild(inner);
-    zone.appendChild(reveal);
+    document.body.appendChild(reveal);
     var fullW = reveal.offsetWidth || ar.width;
     var startScale = (fullW > 0 && ar.width > 0) ? Math.min(1, ar.width / fullW) : 1;
     inner.style.setProperty('--start-scale', startScale.toFixed(3));
@@ -802,7 +924,7 @@
     if (!small) haptic([15, 30, 15]);
   }
 
-  function _captureFly(items, targetSelector, duration, small) {
+  function _captureFly(items, targetSelector, duration, small, pre) {
     var played = items[items.length - 1], taken = items.slice(0, -1);
     var k = duration / CAPTURE_FLY_BASE_MS;
     var travelEnd = Math.min(0.4, CAPTURE_TRAVEL_MS * k / duration);
@@ -813,11 +935,15 @@
     lx += played.w * (taken.length === 1 ? 0.34 : 0.05);
     ly += played.w * (taken.length === 1 ? 0.30 : 0.12);
 
-    var target = document.querySelector(targetSelector);
-    if (!target) { items.forEach(function (it) { it.el.remove(); }); return; }
-    var tr = target.getBoundingClientRect();
+    // The pile and the sizes, measured by the caller before it wrote anything.
+    var tr = pre && pre.tr;
+    if (!tr) {
+      var target = document.querySelector(targetSelector);
+      tr = target && target.getBoundingClientRect();
+    }
+    if (!tr) { items.forEach(function (it) { it.el.remove(); }); return; }
     var px = tr.left + tr.width / 2, py = tr.top + tr.height / 2;
-    var endScale = _cssPx('--card-back-w', 60) / _cssPx('--card-w', 90);
+    var endScale = pre && pre.endScale ? pre.endScale : _cssPx('--card-back-w', 60) / _cssPx('--card-w', 90);
 
     var timing = { duration: duration, fill: 'both' };
     var gather0 = holdEnd + (1 - holdEnd) * 0.38;
@@ -880,11 +1006,39 @@
   }
 
   /* opts.small: a 7aya among the cards gets the small cue (2v2, the other team). */
+  // Where a card leaves from: where it is seen now if it is still on the page
+  // (a rect saved before a re-layout may be far off), else the saved rect.
+  function _startRect(el, saved) {
+    var r = null;
+    // Still on its way to the table (taken right after it was played): it
+    // leaves from where its copy is in the air, and that copy goes, so the
+    // card is never shown twice and never jumps to the table first.
+    var fi = _flyingIn;
+    if (fi && fi.ghost.parentNode && fi.card && fi.card === cardStrOnEl(el)) {
+      var gr = fi.ghost.getBoundingClientRect(), gw = fi.ghost.offsetWidth, gh = fi.ghost.offsetHeight;
+      fi.done();
+      if (gr.width && gw) {
+        var cx = gr.left + gr.width / 2, cy = gr.top + gr.height / 2;
+        return { left: cx - gw / 2, top: cy - gh / 2, width: gw, height: gh, right: cx + gw / 2, bottom: cy + gh / 2 };
+      }
+    }
+    try {
+      if (el.isConnected && getComputedStyle(el).visibility !== 'hidden') r = rectObj(el.getBoundingClientRect());
+    } catch (e) { r = null; }
+    if (!r || r.width < 2 || r.height < 2) r = saved || null;
+    if (!r || r.width < 2 || r.height < 2) {
+      try { r = rectObj(el.getBoundingClientRect()); } catch (e) { return null; }
+    }
+    return r.width < 2 || r.height < 2 ? null : r;
+  }
   function flyToPile(elements, targetSelector, duration, rects, opts) {
     var small = !!(opts && opts.small);
     var n = elements && elements.length ? elements.length : 0;
     if (duration == null || duration === undefined) duration = pileFlyDurationMs(CAPTURE_FLY_BASE_MS, n);
     if (!elements || !elements.length) return;
+    // Where each card leaves from, all measured before any is hidden (one
+    // layout, not one per card).
+    var starts = elements.map(function (el, i) { return _startRect(el, rects && rects[i]); });
 
     // Under reduced motion the cards just go; 7aya still gets its label and sound.
     if (REDUCED_MOTION) elements.forEach(function (el, i) {
@@ -895,28 +1049,26 @@
 
     // Two or more cards means a capture: played card last, taken cards before it.
     if (n >= 2 && !REDUCED_MOTION && document.body.animate) {
-      var items = [];
-      elements.forEach(function (el, i) {
-        var r = (rects && rects[i]) ? rects[i] : null;
-        if (!r || r.width < 2 || r.height < 2) {
-          try { r = rectObj(el.getBoundingClientRect()); } catch (e) { return; }
-        }
-        if (r.width < 2 || r.height < 2) return;
-        var g = _ghost(el, r);
-        document.body.appendChild(g.el);
-        if (el.parentNode) { el.style.visibility = 'hidden'; el.style.opacity = '0'; }
-        items.push(g);
+      var items = [], owners = [];
+      elements.forEach(function (el, i) {        // copies first (reads only)
+        if (!starts[i]) return;
+        items.push(_ghost(el, starts[i])); owners.push(el);
       });
-      if (items.length >= 2) { _captureFly(items, targetSelector, duration, small); return; }
+      var pileEl = document.querySelector(targetSelector);
+      var pre = { tr: pileEl ? rectObj(pileEl.getBoundingClientRect()) : null,
+                  endScale: _cssPx('--card-back-w', 60) / _cssPx('--card-w', 90) };
+      items.forEach(function (g, i) {            // then shown, and the cards hidden
+        document.body.appendChild(g.el);
+        var el = owners[i];
+        if (el.parentNode) { el.style.visibility = 'hidden'; el.style.opacity = '0'; }
+      });
+      if (items.length >= 2) { _captureFly(items, targetSelector, duration, small, pre.tr ? pre : null); return; }
       items.forEach(function (it) { it.el.remove(); });
     }
 
     elements.forEach(function (el, i) {
-      var r = (rects && rects[i]) ? rects[i] : null;
-      if (!r || r.width < 2 || r.height < 2) {
-        try { r = rectObj(el.getBoundingClientRect()); } catch (e) { return; }
-      }
-      if (r.width < 2 || r.height < 2) return;
+      var r = starts[i];
+      if (!r) return;
 
       var clone = el.cloneNode(true);
       clone.style.position = 'fixed';
@@ -987,16 +1139,46 @@
     setTimeout(function () { if (onDone) onDone(); }, Math.max(0, (els.length - 1) * stag) + dur + 200);
   }
 
+  /* The deck count goes down one card at a time as the cards leave it. The
+     pages set it to what is left after the deal; a deal of n cards shows n
+     more first and takes one off as each card starts its flight. */
+  var _deck = { end: null, shown: null };          // a countdown in progress
+  function _deckCountdown(n) {
+    var el = document.querySelector('.deck-count');
+    var end = _deck.shown != null ? _deck.end : (el ? parseInt(el.textContent, 10) : NaN);
+    if (!el || !(end >= 0) || !(n > 0)) return function () {};
+    _deck.end = end;
+    _deck.shown = (_deck.shown != null ? _deck.shown : end) + n;
+    el.textContent = String(_deck.shown);
+    return function () {
+      if (_deck.shown == null) return;
+      _deck.shown = Math.max(_deck.end, _deck.shown - 1);
+      el.textContent = String(_deck.shown);
+      if (_deck.shown <= _deck.end) _deck.shown = null;
+    };
+  }
+  /* Pages write the deck count through here: during a deal's countdown only
+     its end value changes, so the number never jumps up and down. */
+  function setDeckCount(n) {
+    var el = document.querySelector('.deck-count');
+    if (!el) return;
+    if (_deck.shown != null && _deck.shown > n) { _deck.end = n; return; }
+    _deck.shown = null;
+    el.textContent = String(n);
+  }
+
   function flyFromDeckToEl(el, delayMs, opts) {
     opts = opts || {};
     var dur = opts.dur != null ? opts.dur : DEAL_FLY_MS;
     var rot = opts.rot != null ? opts.rot : 0;
-    var clone = null, landed = false;
+    var clone = null, landed = false, left = false;
+    function leave() { if (!left) { left = true; if (opts.tick) opts.tick(); } }   // off the deck count
     // Live from the call: the card stays hidden until its copy lands, and an
     // early end (tab hidden, resize) must still show it.
     var job = _track(function () {
       if (clone && clone.parentNode) clone.parentNode.removeChild(clone);
       if (el && !landed) el.style.visibility = 'visible';
+      leave();
     });
     setTimeout(function () {
       if (job.ended) return;
@@ -1004,6 +1186,7 @@
       var o = getDeckFlyOrigin();
       var deckX = o.x, deckY = o.y;
       var r = el.getBoundingClientRect();
+      leave();
       el.style.visibility = 'hidden';
       clone = document.createElement('div');
       clone.className = 'card card-back';
@@ -1097,19 +1280,32 @@
         if (botPendingCard) botPendingCard.style.visibility = 'hidden';
 
         seq.forEach(function (item) { item.el.style.visibility = 'hidden'; });
+        var tick = _deckCountdown(seq.length);
         var step = DEAL_STEP_MS;
         // The cut card is seen alone for one beat before the deal starts.
         var lead = 0;
-        if (order.shown) { order.shown.style.visibility = 'visible'; lead = step; }
+        if (order.shown) {
+          var cf = _cutFrom; _cutFrom = null;
+          if (cf && Date.now() - cf.t < 5000 && cf.card === cardStrOnEl(order.shown) &&
+              _flyIn(order.shown, cf.r, { matchSize: true })) {
+            lead = Math.max(step, PLAY_MS);
+          } else {
+            order.shown.style.visibility = 'visible';
+            lead = step;
+          }
+        }
 
         seq.forEach(function (item, idx) {
-          var clone = null, landed = false;
+          var clone = null, landed = false, left = false;
+          function leave() { if (!left) { left = true; tick(); } }        // off the deck count
           var job = _track(function () {
             if (clone && clone.parentNode) clone.parentNode.removeChild(clone);
             if (!landed && !item.isPending) item.el.style.visibility = 'visible';
+            leave();
           });
           setTimeout(function () {
             if (job.ended) return;
+            leave();
             _dealSound();
             var r = item.el.getBoundingClientRect();
             clone = document.createElement('div');
@@ -1160,14 +1356,14 @@
      items: [{el, rot, round}] (rot: -8 toward opponents, 8 toward you). Cards
      with the same round leave together; without one, each card is its own
      beat. Returns ms until the last card is down. */
-  function dealItems(items) {
+  function dealItems(items, opts) {
     items = (items || []).filter(function (it) { return it.el && !it.el.classList.contains('zone-empty'); });
     items.forEach(function (it) { it.el.style.visibility = 'hidden'; });
-    var last = 0, beats = {};
+    var last = 0, beats = {}, tick = opts && opts.noCount ? function () {} : _deckCountdown(items.length);
     items.forEach(function (it, i) {
       var r = it.round != null ? it.round : i;
       last = Math.max(last, r);
-      flyFromDeckToEl(it.el, r * DEAL_STEP_MS, { rot: it.rot });
+      flyFromDeckToEl(it.el, r * DEAL_STEP_MS, { rot: it.rot, tick: tick });
       if (!beats[r]) { beats[r] = true; setTimeout(_dealSound, r * DEAL_STEP_MS); }   // one flick per beat
     });
     return items.length ? last * DEAL_STEP_MS + DEAL_FLY_MS + animMs(240) + 100 : 0;
@@ -1183,44 +1379,96 @@
     }));
   }
 
-  /* When the hand is re-rendered with fewer cards, the survivors glide into
-     their new places. Uses the standalone `translate` property so it composes
-     with the fan/hover transforms. */
-  function _watchHand() {
-    var hand = document.getElementById('hand-cards');
-    if (!hand || !window.MutationObserver || REDUCED_MOTION || !hand.animate) return;
-    var last = {};
-    function positions() {
-      var out = {};
-      hand.querySelectorAll('.hand-card').forEach(function (c) {
-        var key = c.getAttribute('data-card-str');
-        if (key) out[key] = { x: c.offsetLeft, el: c };
+  /* Rows of cards (my hand, the opponent's backs, the 2v2 seats): whenever a
+     card leaves, arrives, grows (a revealed card) or the row is pushed by
+     something next to it, the cards glide to their new places instead of
+     jumping. A rebuilt row has new elements: face cards are matched by card,
+     backs by their place in the row. The glide is added on top of the row's
+     own `translate` (the turn lift in css/turn.css): composite 'add'. */
+  var ROWS = [
+    { sel: '#hand-cards', card: '.hand-card', match: 'str' },
+    { sel: '#bot-cards', card: '.card', match: 'index' },
+    { sel: '#seat-cards-1', card: '.card', match: 'index' },
+    { sel: '#seat-cards-2', card: '.card', match: 'index' },
+    { sel: '#seat-cards-3', card: '.card', match: 'index' }
+  ];
+  function _glide(el, dx, dy) {
+    try {
+      el.animate([{ translate: dx.toFixed(1) + 'px ' + dy.toFixed(1) + 'px' }, { translate: '0px 0px' }],
+                 { duration: SHIFT_MS, easing: EASE, composite: 'add' });
+    } catch (e) { /* no composite support: no glide rather than a snap */ }
+  }
+  function _watchRow(row) {
+    var box = document.querySelector(row.sel);
+    if (!box || !window.MutationObserver || REDUCED_MOTION || !box.animate) return;
+    var zone = box.closest('.opp-zone, .player-zone, .team-seat, [id^="seat-"]') || box.parentElement;
+    // Each card: where it is seen (centre, lift and glides included) and where
+    // the layout puts it relative to the page (no transforms).
+    function measure() {
+      var out = [];
+      box.querySelectorAll(row.card).forEach(function (c, i) {
+        var r = c.getBoundingClientRect();
+        if (!r.width) return;
+        var ox = 0, oy = 0;
+        for (var n = c; n; n = n.offsetParent) { ox += n.offsetLeft; oy += n.offsetTop; }
+        out.push({ el: c, key: row.match === 'str' ? c.getAttribute('data-card-str') : String(i),
+                   x: r.left + r.width / 2, y: r.top + r.height / 2,
+                   ox: ox + c.offsetWidth / 2, oy: oy + c.offsetHeight / 2 });
       });
       return out;
     }
-    last = positions();
-    var queued = false;
-    new MutationObserver(function () {
-      // Measured once, at the next frame (before it is painted): reading
-      // positions inside the observer forced an extra layout per change.
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(function () {
-        queued = false;
-        var now = positions();
-        Object.keys(now).forEach(function (key) {
-          var was = last[key], is = now[key];
-          if (was && Math.abs(was.x - is.x) > 2) {
-            is.el.animate([{ translate: (was.x - is.x) + 'px 0px' }, { translate: '0px 0px' }],
-                          { duration: SHIFT_MS, easing: EASE });
-          }
-        });
-        last = now;
+    // First measured after the first frame, when the page is laid out anyway
+    // (measuring at load forced the page's first layout early: 150 ms at 4x CPU).
+    var last = [], timer = null;
+    requestAnimationFrame(function () { setTimeout(function () { if (!last.length) last = measure(); }, 0); });
+    function check() {
+      var now = measure();
+      // An empty row filled with cards nobody is dealing (a page path that
+      // skipped the deal): they still come from the deck, never just appear.
+      // Not while the page is loading: a reload shows the cards in place.
+      if (!last.length && now.length && window.performance && performance.now() > 2500) {
+        var shown = now.filter(function (p) { return getComputedStyle(p.el).visibility !== 'hidden'; });
+        if (shown.length === now.length) {
+          dealItems(shown.filter(function (p) {
+            return !p.el.classList.contains('bot-capture-card');   // a played card, not a dealt one
+          }).map(function (p) {
+            return { el: p.el, rot: p.el.classList.contains('card-back') ? -8 : 8 };
+          }), { noCount: true });
+          last = now;
+          return;
+        }
+      }
+      var byEl = new Map(), byKey = {};
+      last.forEach(function (p) { byEl.set(p.el, p); if (p.key) byKey[p.key] = p; });
+      now.forEach(function (p) {
+        var was = byEl.get(p.el), dx, dy;
+        if (was) {                               // the same card, moved by the layout
+          dx = was.ox - p.ox; dy = was.oy - p.oy;
+        } else {                                 // a rebuilt row: from where its match was seen
+          was = p.key && byKey[p.key];
+          if (!was || byEl.has(was.el) && was.el.isConnected) return;
+          dx = was.x - p.x; dy = was.y - p.y;
+        }
+        if (Math.abs(dx) > 2 || Math.abs(dy) > 2) _glide(p.el, dx, dy);
       });
-    }).observe(hand, { childList: true });
+      last = now;
+      clearTimeout(timer);                       // where they rest after the glide
+      timer = setTimeout(function () { last = measure(); }, SHIFT_MS + 40);
+    }
+    // Checked as soon as anything changes, before it is painted: the cards
+    // never show in their new places first.
+    var quiet = '.turn-ring, .turn-num, .turn-dots, .card-in-flight, .opp-reveal-card';
+    new MutationObserver(function (ms) {
+      for (var i = 0; i < ms.length; i++) {
+        var t = ms[i].target;
+        if (t === document.body || !(t.closest && t.closest(quiet))) { check(); return; }
+      }
+    }).observe(zone, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+    new MutationObserver(check).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _watchHand);
-  else _watchHand();
+  function _watchRows() { ROWS.forEach(_watchRow); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _watchRows);
+  else _watchRows();
 
   /* ── Chkobba celebration: gold particles + banner + felt flash + sound ── */
   var _GOLD = ['#d4af37', '#f0d060', '#ffe94d', '#c9972a', '#ffd700'];
@@ -1550,7 +1798,8 @@
     buildBotHand: buildBotHand, buildCapPile: buildCapPile,
     buildRoundEndTableFromSweepCards: buildRoundEndTableFromSweepCards,
     // snapshots + FLIP
-    takeSnap: takeSnap, scatterAndFlip: scatterAndFlip, fitTable: fitTable,
+    takeSnap: takeSnap, scatterAndFlip: scatterAndFlip, fitTable: fitTable, noteCutCard: noteCutCard,
+    setDeckCount: setDeckCount,
     // opponent card reveal (every mode)
     revealCard: revealCard, floatingCard: floatingCard,
     // live flights + state check

@@ -215,7 +215,7 @@ def main():
                     time.sleep(2)
                     tr = trace_end(obs, os.path.join(OUT, f"{LABEL}_{mode}_{cfg.replace('@', '_cpu')}.json.gz"))
                     pm = obs.js("JSON.stringify(window.__pm)")
-                    open(os.path.join(OUT, f"{LABEL}_{mode}_{cfg.replace('@', '_cpu')}.pm.json"), "w").write(pm)
+                    open(os.path.join(OUT, f"{LABEL}_{mode}_{cfg.replace('@', '_cpu')}.pm.json"), "w", encoding="utf-8").write(pm)
                     pm = json.loads(pm)
                     anims, base = analyze(pm)
                     results[key] = {"turns": turns, "frame_median_ms": round(base, 2) if base else None,
@@ -226,7 +226,7 @@ def main():
                     results[key] = {"error": str(exc)}
                 finally:
                     H.cleanup(); H.PROCS.clear()
-                json.dump(results, open(os.path.join(OUT, LABEL + ".json"), "w"), indent=1, ensure_ascii=False)
+                json.dump(results, open(os.path.join(OUT, LABEL + ".json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     finally:
         H.cleanup(); srv.stop()
 

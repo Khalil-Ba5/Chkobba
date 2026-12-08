@@ -39,6 +39,9 @@
     /* ── Rendering (stable column slots + FLIP, same as solo) ─────────── */
     function renderTable(slots, sel, flyCard, snap) {
       var tc = el('table-cards');
+      // Where the cards are now, so the ones that stay slide to their new
+      // places (a capture, a card added) instead of jumping.
+      if (!snap) snap = A.takeSnap(null);
       tc.innerHTML = A.buildTable(slots || [], sel, flyCard || null, flyCard ? 'bot' : null);
       tc.querySelectorAll('.table-card:not(.table-slot-empty)').forEach(A.enhance);
       if (!sel) tc.querySelectorAll('.table-card').forEach(function (c) { c.classList.remove('selectable'); });
@@ -100,7 +103,7 @@
     }
     function renderDeck() {
       var n = V.deck || 0;
-      el('deck-count').textContent = n;
+      A.setDeckCount(n);
       var layers = n >= 20 ? 5 : n >= 12 ? 4 : n >= 6 ? 3 : n >= 2 ? 2 : n >= 1 ? 1 : 0;
       var h = ''; for (var i = 0; i < layers; i++) h += '<div class="card card-back pile-card"></div>';
       el('deck-stack').innerHTML = h;
@@ -439,7 +442,7 @@
       if (!busy && !_target) { render(); return; }
       _gen++;
       queue = Promise.resolve();
-      document.querySelectorAll('.opp-reveal-card').forEach(function (n) { n.remove(); });
+      document.querySelectorAll('body > .opp-reveal-card').forEach(function (n) { n.remove(); });
       if (_target) { V = _target; _target = null; }
       busy = false; render();
     });
