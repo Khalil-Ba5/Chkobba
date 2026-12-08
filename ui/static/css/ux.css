@@ -515,6 +515,7 @@ main.simple-page {
    opens the friends or bots card as a bottom sheet (.play-modes.sheet-open).
    Desktop keeps the hero, the three cards and the profile card. */
 .m-home, .m-sheet-close, .m-sheet-handle { display: none; }
+main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn would show it */
 
 /* "Continue your game" (a live table): the top of the home, phones and desktop. */
 .m-continue {

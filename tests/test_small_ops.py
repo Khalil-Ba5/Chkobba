@@ -65,6 +65,14 @@ class SwipeSheetTests(WebTestCase):
         self.assertIn("main.home .play-card.sheet-on .m-sheet-handle {", css)
 
 
+class DesktopCardsTests(unittest.TestCase):
+    def test_the_sheet_close_button_stays_hidden_on_desktop(self):
+        css = (ROOT / "ui/static/css/ux.css").read_text(encoding="utf-8")
+        top = css[:css.index("@media (max-width: 820px)")]
+        self.assertIn("main.home .m-sheet-close { display: none; }", top)        # beats .play-card-icon-btn
+        self.assertIn("main.home .play-card.sheet-on .m-sheet-close { display: inline-flex;", css)
+
+
 class DesktopContinueTests(WebTestCase):
     def test_the_card_is_at_the_top_outside_the_phone_block(self):
         p = Player()
