@@ -74,7 +74,8 @@
     "feedback_kind": "اختار النوع.",
     "feedback_empty": "اكتب ميساج قبل.",
     "feedback_too_long": "الميساج طويل برشا (1000 حرف على الأكثر).",
-    "feedback_email": "الإيمايل هذا ما يظهرش صحيح."
+    "feedback_email": "الإيمايل هذا ما يظهرش صحيح.",
+    "name_reserved": "الاسم هذا متاع بوت في اللعبة. اختار اسم آخر."
   },
   "commentary": {
     "chkobba_mine": "مبروك! 🎉",

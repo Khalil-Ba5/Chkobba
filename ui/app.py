@@ -111,7 +111,7 @@ def _choose_bot_move(state, difficulty: str | None = None):
 from engine.utils import card_to_str
 
 from services.game_store import GameStore, get_game_store
-from services.names import ensure_default_display_name, avatar_color, is_clean
+from services.names import ensure_default_display_name, avatar_color, is_clean, is_reserved
 from services.avatars import (
     DEFAULT_PLAYER_AVATAR_KEY,
     avatar_gender,
@@ -3297,6 +3297,8 @@ def api_update_name():
         return jsonify({"error": "name_empty"}), 400
     if not is_clean(name):
         return jsonify({"error": "name_not_allowed"}), 400
+    if is_reserved(name):
+        return jsonify({"error": "name_reserved"}), 400
 
     guest_id = session.get("guest_id")
     if not guest_id:

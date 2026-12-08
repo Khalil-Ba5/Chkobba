@@ -173,7 +173,7 @@ class PhoneHomeTests(WebTestCase):
     def test_desktop_keeps_its_layout(self):
         from pathlib import Path
         css = (Path(__file__).resolve().parents[1] / "ui/static/css/ux.css").read_text(encoding="utf-8")
-        self.assertIn(".m-home, .m-sheet-close { display: none; }", css)
+        self.assertIn(".m-home, .m-sheet-close, .m-sheet-handle { display: none; }", css)
         phone = css[css.index("@media (max-width: 820px) {\n    main.home { padding-top"):]
         self.assertIn("main.home .home-hero, main.home .stats-panel { display: none; }", phone)
 

@@ -74,7 +74,8 @@
     "feedback_kind": "Choose a type.",
     "feedback_empty": "Write a message first.",
     "feedback_too_long": "The message is too long (1000 characters at most).",
-    "feedback_email": "This e-mail address doesn’t look right."
+    "feedback_email": "This e-mail address doesn’t look right.",
+    "name_reserved": "This is a bot's name in the game. Choose another one."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
