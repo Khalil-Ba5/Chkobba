@@ -80,7 +80,13 @@
     "unlink_not_linked": "This sign-in method isn't linked.",
     "photo_failed": "We couldn't get your photo. Try again later.",
     "no_photo": "There's no saved photo.",
-    "invalid_request": "This request isn't valid."
+    "invalid_request": "This request isn't valid.",
+    "confirm_needed": "Please confirm first.",
+    "recovery_exists": "You already have a recovery code.",
+    "no_recovery_code": "You don't have a recovery code yet.",
+    "recovery_wrong": "This code doesn't match any account. Check it and try again.",
+    "signin_expired": "This sign-in has expired. Start again.",
+    "finish_game_first": "Finish your game first."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -289,6 +295,41 @@
       "code": "Confirmation code: {{code}}",
       "done": "Done: the personal data linked to this Facebook account was deleted (name, picture, friends, sign-in methods and messages). Game results stay, without a name.",
       "not_found": "We have no data linked to this Facebook account."
+    },
+    "have_account": "I already have an account",
+    "have_account_note": "Sign in on this browser with your saved account.",
+    "recovery": {
+      "title": "Your recovery code",
+      "note": "Sign in without Google or Facebook. Keep it somewhere safe.",
+      "create": "Create my code",
+      "show": "Show again",
+      "renew": "New code",
+      "show_confirm_title": "Show your recovery code?",
+      "show_confirm": "Make sure nobody is looking at your screen: anyone with this code can sign in as you.",
+      "renew_confirm_title": "Make a new code?",
+      "renew_confirm": "Your current code will stop working at once.",
+      "your_code": "Your recovery code",
+      "keep_it": "Write it down or save it. With it you can sign in on any phone or computer, even without Google or Facebook. Don't share it.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "download": "Download",
+      "file_text": "Chkobba recovery code. Keep it private: it signs in to your account.",
+      "saved_it": "I've saved it",
+      "use": "Use a recovery code",
+      "use_title": "Sign in with a recovery code",
+      "use_note": "Type the code you saved. This browser will get your saved account.",
+      "sign_in": "Sign in"
+    },
+    "merge": {
+      "title": "You already have a saved account",
+      "intro": "Your saved account: {{name}}, level {{level}}.",
+      "here_one": "This browser also has {{count}} finished game.",
+      "here_other": "This browser also has {{count}} finished games.",
+      "merge": "Merge",
+      "merge_note": "Stats, history and friends combined. Your saved account keeps its name and picture.",
+      "keep": "Keep the saved account",
+      "keep_note_one": "This browser's game won't be added.",
+      "keep_note_other": "This browser's {{count}} games won't be added."
     }
   },
   "chat": {

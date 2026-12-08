@@ -1,0 +1,45 @@
+{# Recovery code dialogs (ui/accounts.py api_recovery, api_recovery_use).
+   #recovery-confirm: "show again" / "new code" need a confirmation first.
+   #recovery-show: the code, once, with Copy and Download.
+   #recovery-use: "I already have an account" → type the code. #}
+<dialog id="recovery-confirm" class="ux-dialog acct-dialog" aria-labelledby="recovery-confirm-title">
+    <form method="dialog">
+        <h2 id="recovery-confirm-title" data-show="{{ _('account.recovery.show_confirm_title') }}" data-renew="{{ _('account.recovery.renew_confirm_title') }}"></h2>
+        <p id="recovery-confirm-text" data-show="{{ _('account.recovery.show_confirm') }}" data-renew="{{ _('account.recovery.renew_confirm') }}"></p>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+            <button type="button" class="lobby-btn lobby-btn-ghost" data-close>{{ _('common.cancel') }}</button>
+            <button type="button" class="lobby-btn lobby-btn-primary" id="recovery-confirm-go"
+                    data-show="{{ _('account.recovery.show') }}" data-renew="{{ _('account.recovery.renew') }}"></button>
+        </div>
+    </form>
+</dialog>
+<dialog id="recovery-show" class="ux-dialog acct-dialog" aria-labelledby="recovery-show-title">
+    <form method="dialog">
+        <h2 id="recovery-show-title">{{ _('account.recovery.your_code') }}</h2>
+        <p>{{ _('account.recovery.keep_it') }}</p>
+        <output class="acct-code" id="recovery-code" dir="ltr" translate="no"></output>
+        <div class="dialog-actions">
+            <button type="button" class="lobby-btn lobby-btn-ghost" id="recovery-copy" data-done="{{ _('account.recovery.copied') }}">{{ _('account.recovery.copy') }}</button>
+            <button type="button" class="lobby-btn lobby-btn-ghost" id="recovery-download"
+                    data-filename="chkobba-recovery-code.txt" data-text="{{ _('account.recovery.file_text') }}">{{ _('account.recovery.download') }}</button>
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="lobby-btn lobby-btn-primary" data-close data-reload>{{ _('account.recovery.saved_it') }}</button>
+        </div>
+    </form>
+</dialog>
+<dialog id="recovery-use" class="ux-dialog acct-dialog" aria-labelledby="recovery-use-title">
+    <form method="dialog" id="recovery-use-form" novalidate>
+        <h2 id="recovery-use-title">{{ _('account.recovery.use_title') }}</h2>
+        <p>{{ _('account.recovery.use_note') }}</p>
+        <label for="recovery-input" class="sr-only">{{ _('account.recovery.title') }}</label>
+        <input id="recovery-input" class="acct-code-input" dir="ltr" autocomplete="one-time-code" autocapitalize="characters"
+               spellcheck="false" maxlength="20" placeholder="K7Q2-M4P9-XR3T" inputmode="text">
+        <p class="form-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+            <button type="button" class="lobby-btn lobby-btn-ghost" data-close>{{ _('common.cancel') }}</button>
+            <button type="submit" class="lobby-btn lobby-btn-primary" id="recovery-use-go">{{ _('account.recovery.sign_in') }}</button>
+        </div>
+    </form>
+</dialog>

@@ -1,0 +1,27 @@
+{# Signing in to a saved account while this browser's guest has finished games
+   (ui/accounts.py sign_in / api_choose): keep the saved account, or merge.
+   Nothing happens until the player chooses; Cancel keeps things as they are. #}
+{% set mv = account_info().merge %}
+{% if mv %}
+<dialog id="merge-choice" class="ux-dialog acct-dialog acct-merge" aria-labelledby="merge-title">
+    <form method="dialog">
+        <h2 id="merge-title">{{ _('account.merge.title') }}</h2>
+        <p>{{ _('account.merge.intro', name=mv.target_name, level=mv.target_level) }}</p>
+        <p>{{ _('account.merge.here', count=mv.games_here) }}</p>
+        <div class="acct-choice">
+            <button type="button" class="acct-choice-btn" data-choice="merge">
+                <strong>{{ _('account.merge.merge') }}</strong>
+                <small>{{ _('account.merge.merge_note') }}</small>
+            </button>
+            <button type="button" class="acct-choice-btn" data-choice="keep">
+                <strong>{{ _('account.merge.keep') }}</strong>
+                <small>{{ _('account.merge.keep_note', count=mv.games_here) }}</small>
+            </button>
+        </div>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+            <button type="button" class="lobby-btn lobby-btn-ghost" data-choice="cancel">{{ _('common.cancel') }}</button>
+        </div>
+    </form>
+</dialog>
+{% endif %}

@@ -10,7 +10,7 @@ import time
 
 from flask import Blueprint, jsonify, redirect, request, session
 
-from services import accounts, oauth
+from services import accounts, oauth, recovery
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +85,8 @@ def _account_context():
                 "photo": accounts.photo(gid) if gid else None,
                 "pending_photo": pending_photo(),
                 "providers": providers_on(),
+                "has_code": recovery.has_code(gid) if gid else False,
+                "merge": merge_view(),
             }
         return g.account_info
     return {"account_info": account_info}
@@ -251,3 +253,160 @@ def facebook_deletion_status(code):
     if not row:
         abort(404)
     return render_template("data_deletion.html", code=code, status=row["status"], at=row["created_at"])
+
+
+# ── Signing in to a saved account on this browser ────────────────────────────
+
+PENDING_SIGNIN_S = 600
+
+
+def client_ip() -> str:
+    """For the rate limits only (in memory; players' IPs are never stored).
+    Behind Render's proxy the last X-Forwarded-For entry is the real one."""
+    A = _app()
+    if A.IS_PRODUCTION:
+        parts = [p.strip() for p in (request.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
+        if parts:
+            return parts[-1][:64]
+    return (request.remote_addr or "?")[:64]
+
+
+def _has_progress(guest_id: str) -> bool:
+    from services.stats import finished_games
+    return finished_games(guest_id) > 0
+
+
+def switch_to(target: str, method: str) -> None:
+    """This browser becomes *target*: a new identity token, a fresh session
+    (no value from before the sign-in survives), the old token revoked."""
+    from flask import g
+    from models import admin as A_
+    from models import identity
+    A = _app()
+    old = _guest()
+    identity.revoke(request.cookies.get(A.IDENTITY_COOKIE))
+    session.clear()                         # the language is a cookie of its own: it stays
+    g.identity_cookie = identity.issue(target)
+    g.guest_id = target
+    session["idv2"] = 1
+    session["guest_id"] = target
+    session.permanent = True
+    A._hydrate_guest_profile_from_db(target)
+    A_.audit("player", "account_signin", target_type="player", target_id=target,
+             detail={"method": method, "from": old})
+    logger.info("[account] browser signed in to %.8s with %s", target, method)
+
+
+def sign_in(target: str, method: str) -> str:
+    """A verified sign-in to the saved account *target*. A guest with no
+    finished game simply switches; one with progress is asked first
+    (keep the saved account, or merge): nothing is ever lost silently."""
+    cur = _guest()
+    if cur == target:
+        return "already"
+    if cur and _has_progress(cur) and not accounts.is_saved(cur):
+        session["pending_signin"] = {"from": cur, "target": target, "method": method,
+                                     "exp": time.time() + PENDING_SIGNIN_S}
+        return "choose"
+    switch_to(target, method)
+    return "signed_in"
+
+
+def pending_signin() -> dict | None:
+    p = session.get("pending_signin")
+    if not p or p.get("exp", 0) < time.time() or p.get("from") != _guest():
+        if p:
+            session.pop("pending_signin", None)
+        return None
+    return p
+
+
+def merge_view() -> dict | None:
+    """What the keep-or-merge dialog shows."""
+    p = pending_signin()
+    if not p:
+        return None
+    from models.guests import get_guest
+    from services.stats import finished_games, summary
+    t = get_guest(p["target"]) or {}
+    st = summary(p["target"])
+    return {"games_here": finished_games(p["from"]), "target_name": t.get("display_name") or "",
+            "target_level": st.get("level", 1), "target_games": st.get("games", 0), "method": p["method"]}
+
+
+@bp.route("/api/account/choose", methods=["POST"])
+def api_choose():
+    """{choice: keep | merge | cancel} for a pending sign-in."""
+    data = request.get_json(force=True, silent=True) or {}
+    if not _csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    p = pending_signin()
+    if not p:
+        return jsonify({"error": "signin_expired"}), 400
+    choice = str(data.get("choice", ""))
+    if choice == "cancel":
+        session.pop("pending_signin", None)
+        return jsonify({"ok": True, "redirect": "/profile#account"})
+    if choice not in ("keep", "merge"):
+        return jsonify({"error": "missing_data"}), 400
+    if _app()._running_game(p["from"]):
+        return jsonify({"error": "finish_game_first"}), 409
+    if choice == "merge":
+        accounts.merge(p["from"], p["target"])
+    switch_to(p["target"], p["method"])
+    return jsonify({"ok": True, "redirect": "/?account=" + ("merged" if choice == "merge" else "kept")})
+
+
+# ── Recovery code ────────────────────────────────────────────────────────────
+
+@bp.route("/api/account/recovery", methods=["POST"])
+def api_recovery():
+    """{action: "create"} the first code; {action: "renew", confirm: true} a
+    new one (the old stops working); {action: "show", confirm: true} again."""
+    from services import rate_limit
+    data = request.get_json(force=True, silent=True) or {}
+    if not _csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    gid = _guest()
+    if not gid:
+        return jsonify({"error": "no_session"}), 401
+    action = str(data.get("action", ""))
+    if action not in ("create", "renew", "show"):
+        return jsonify({"error": "missing_data"}), 400
+    if action != "create" and data.get("confirm") is not True:
+        return jsonify({"error": "confirm_needed"}), 400
+    if not rate_limit.hit("recovery_new", gid):
+        return jsonify({"error": "rate_limited", "retry_after": rate_limit.retry_after("recovery_new", gid)}), 429
+    has = recovery.has_code(gid)
+    if action == "create" and has:
+        return jsonify({"error": "recovery_exists"}), 409
+    if action == "show":
+        code = recovery.reveal(gid)
+        if not code:
+            return jsonify({"error": "no_recovery_code"}), 404
+        return jsonify({"ok": True, "code": code})
+    code = recovery.create(gid)
+    return jsonify({"ok": True, "code": code, "renewed": has})
+
+
+@bp.route("/api/account/recovery/use", methods=["POST"])
+def api_recovery_use():
+    """"I already have an account" → the code → this browser gets that account.
+    Strict limits: per IP and for everyone together; every try is audited."""
+    from models import admin as A_
+    from services import rate_limit
+    data = request.get_json(force=True, silent=True) or {}
+    if not _csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    ip = client_ip()
+    if not rate_limit.hit("recovery_ip", ip) or not rate_limit.hit("recovery_all", "all"):
+        A_.audit("player", "recovery_limited", target_type="player", target_id=_guest())
+        return jsonify({"error": "rate_limited", "retry_after": rate_limit.retry_after("recovery_ip", ip)}), 429
+    target = recovery.find(str(data.get("code", ""))[:40])
+    if not target:
+        A_.audit("player", "recovery_failed", target_type="player", target_id=_guest())
+        return jsonify({"error": "recovery_wrong"}), 400
+    status = sign_in(target, "recovery")
+    if status == "choose":
+        return jsonify({"ok": True, "status": status, "redirect": "/profile?account=choose#account"})
+    return jsonify({"ok": True, "status": status, "redirect": "/?account=signed_in"})

@@ -71,6 +71,104 @@
     keep.focus();
   }
 
+  // Dialog buttons: [data-close] closes; [data-reload] also reloads the page.
+  doc.querySelectorAll('dialog.acct-dialog [data-close]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      closeDialog(b.closest('dialog'));
+      if (b.hasAttribute('data-reload')) location.reload();
+    });
+  });
+  function errIn(d, code) { showErr(d && d.querySelector('.form-error'), code); }
+
+  // ── Recovery code: create, show again / renew (after a confirmation) ──
+  var rShow = $('recovery-show'), rConfirm = $('recovery-confirm'), rUse = $('recovery-use');
+  function showCode(code) {
+    $('recovery-code').textContent = code;
+    var copy = $('recovery-copy');
+    copy.textContent = copy.getAttribute('data-label') || copy.textContent;
+    openDialog(rShow);
+  }
+  function recovery(action, confirmed) {
+    return post('/api/account/recovery', { action: action, confirm: !!confirmed }).then(function (d) {
+      if (d.ok) { closeDialog(rConfirm); showCode(d.code); return; }
+      if (rConfirm && rConfirm.open) errIn(rConfirm, d.error); else showErr(acctErr, d.error);
+    }).catch(function () { showErr(acctErr, 'network'); });
+  }
+  doc.querySelectorAll('.js-recovery').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var action = b.getAttribute('data-action');
+      if (action === 'create') { recovery('create'); return; }
+      ['recovery-confirm-title', 'recovery-confirm-text', 'recovery-confirm-go'].forEach(function (id) {
+        $(id).textContent = $(id).getAttribute('data-' + action);
+      });
+      rConfirm.querySelector('.form-error').hidden = true;
+      $('recovery-confirm-go').onclick = function () { recovery(action, true); };
+      openDialog(rConfirm);
+    });
+  });
+  if (rShow) {
+    var copyBtn = $('recovery-copy');
+    copyBtn.setAttribute('data-label', copyBtn.textContent);
+    copyBtn.addEventListener('click', function () {
+      var code = $('recovery-code').textContent;
+      var done = function () { copyBtn.textContent = copyBtn.getAttribute('data-done'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function () {});
+      else {
+        var r = doc.createRange(); r.selectNodeContents($('recovery-code'));
+        var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        try { doc.execCommand('copy'); done(); } catch (e) {}
+      }
+    });
+    $('recovery-download').addEventListener('click', function () {
+      var b = $('recovery-download');
+      var text = b.getAttribute('data-text') + '\n\n' + $('recovery-code').textContent + '\n\n' + location.origin + '\n';
+      var a = doc.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+      a.download = b.getAttribute('data-filename');
+      doc.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    });
+  }
+
+  // ── "I already have an account" → a recovery code ──
+  function openRecoveryUse() {
+    if (!rUse) return;
+    rUse.querySelector('.form-error').hidden = true;
+    $('recovery-input').value = '';
+    openDialog(rUse);
+    $('recovery-input').focus();
+  }
+  doc.querySelectorAll('.js-open-recovery-use').forEach(function (b) { b.addEventListener('click', openRecoveryUse); });
+  if (rUse) {
+    $('recovery-use-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var go = $('recovery-use-go');
+      go.disabled = true;
+      post('/api/account/recovery/use', { code: $('recovery-input').value }).then(function (d) {
+        go.disabled = false;
+        if (d.ok) { location.href = d.redirect || '/'; return; }
+        errIn(rUse, d.error);
+      }).catch(function () { go.disabled = false; errIn(rUse, 'network'); });
+    });
+  }
+
+  // ── Keep the saved account, or merge (a sign-in while this browser has progress) ──
+  var mDlg = $('merge-choice');
+  if (mDlg) {
+    mDlg.querySelectorAll('[data-choice]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        mDlg.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+        post('/api/account/choose', { choice: b.getAttribute('data-choice') }).then(function (d) {
+          if (d.ok) { location.href = d.redirect || '/'; return; }
+          mDlg.querySelectorAll('button').forEach(function (x) { x.disabled = false; });
+          errIn(mDlg, d.error);
+        }).catch(function () { mDlg.querySelectorAll('button').forEach(function (x) { x.disabled = false; }); errIn(mDlg, 'network'); });
+      });
+    });
+    mDlg.addEventListener('cancel', function (e) { e.preventDefault(); });   // a choice is needed (Cancel is a button)
+    openDialog(mDlg);
+  }
+
   // ── Back from Google / Facebook: ?account=<status> says how it went ──
   var FLASH = ['linked', 'already', 'taken', 'other_linked', 'cancelled', 'failed', 'unavailable', 'rate_limited',
                'signed_in', 'merged', 'kept', 'switched', 'deleted'];
@@ -93,5 +191,5 @@
     }
   } catch (e) {}
 
-  window.ChkAccount = { flash: flash, post: post, openDialog: openDialog, closeDialog: closeDialog, showErr: showErr };
+  window.ChkAccount = { openRecoveryUse: openRecoveryUse, flash: flash, post: post, openDialog: openDialog, closeDialog: closeDialog, showErr: showErr };
 })();

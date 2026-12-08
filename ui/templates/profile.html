@@ -170,6 +170,21 @@
             {{ provider_buttons('link', '/profile', 'profile', ai.names) }}
         </div>
         {% endif %}
+        <div class="set-row acct-recovery" id="acct-recovery">
+            <div class="set-label">{{ _('account.recovery.title') }}<small class="dim">{{ _('account.recovery.note') }}</small></div>
+            <div class="acct-recovery-actions">
+            {% if ai.has_code %}
+                <button type="button" class="lobby-btn lobby-btn-ghost js-recovery" data-action="show">{{ _('account.recovery.show') }}</button>
+                <button type="button" class="lobby-btn lobby-btn-ghost js-recovery" data-action="renew">{{ _('account.recovery.renew') }}</button>
+            {% else %}
+                <button type="button" class="lobby-btn lobby-btn-ghost js-recovery" data-action="create">{{ _('account.recovery.create') }}</button>
+            {% endif %}
+            </div>
+        </div>
+        <div class="set-row acct-have">
+            <div class="set-label">{{ _('account.have_account') }}<small class="dim">{{ _('account.have_account_note') }}</small></div>
+            <button type="button" class="lobby-btn lobby-btn-ghost js-open-recovery-use">{{ _('account.recovery.use') }}</button>
+        </div>
         {% if ai.photo %}
         <div class="set-row acct-photo">
             <div class="set-label">{{ _('account.picture') }}<small class="dim">{{ _('account.picture_note', provider=_('account.method.' ~ ai.photo.provider)) }}</small></div>

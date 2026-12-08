@@ -44,3 +44,31 @@
 }
 .acct-flash.ok { border-color: var(--color-border-gold); }
 .acct-flash.out { opacity: 0; }
+
+/* Recovery code */
+.acct-recovery-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
+.acct-code {
+    display: block; text-align: center; direction: ltr; unicode-bidi: isolate;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 1.6rem; letter-spacing: .12em;
+    padding: var(--space-4); border-radius: var(--radius-md);
+    background: rgba(var(--gold-rgb), .08); border: 1px dashed var(--color-border-gold); color: var(--color-gold-light);
+    user-select: all;
+}
+.acct-code-input {
+    width: 100%; min-height: 48px; padding: 0 var(--space-3); border-radius: var(--radius-md);
+    border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text);
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 1.2rem; letter-spacing: .1em;
+    text-transform: uppercase; text-align: center; direction: ltr;
+}
+.acct-code-input:focus { outline: 2px solid var(--color-gold); outline-offset: 1px; }
+
+/* Keep or merge */
+.acct-choice { display: flex; flex-direction: column; gap: var(--space-2); }
+.acct-choice-btn {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: start;
+    padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); cursor: pointer;
+    background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border); font: inherit;
+}
+.acct-choice-btn:hover, .acct-choice-btn:focus-visible { border-color: var(--color-border-gold); }
+.acct-choice-btn small { color: var(--color-text-muted); font-size: var(--text-sm); }
+.acct-choice-btn[data-choice="merge"] { border-color: var(--color-border-gold); }

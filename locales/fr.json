@@ -80,7 +80,13 @@
     "unlink_not_linked": "Ce moyen de connexion n’est pas associé.",
     "photo_failed": "Impossible de récupérer ta photo. Réessaie plus tard.",
     "no_photo": "Aucune photo enregistrée.",
-    "invalid_request": "Cette demande n’est pas valide."
+    "invalid_request": "Cette demande n’est pas valide.",
+    "confirm_needed": "Confirme d’abord.",
+    "recovery_exists": "Tu as déjà un code de récupération.",
+    "no_recovery_code": "Tu n’as pas encore de code de récupération.",
+    "recovery_wrong": "Ce code ne correspond à aucun compte. Vérifie-le et réessaie.",
+    "signin_expired": "Cette connexion a expiré. Recommence.",
+    "finish_game_first": "Termine d’abord ta partie."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -291,6 +297,43 @@
       "code": "Code de confirmation : {{code}}",
       "done": "C’est fait : les données personnelles liées à ce compte Facebook ont été supprimées (nom, image, amis, moyens de connexion et messages). Les résultats des parties restent, sans nom.",
       "not_found": "Nous n’avons aucune donnée liée à ce compte Facebook."
+    },
+    "have_account": "J’ai déjà un compte",
+    "have_account_note": "Connecte-toi sur ce navigateur avec ton compte sauvegardé.",
+    "recovery": {
+      "title": "Ton code de récupération",
+      "note": "Pour te connecter sans Google ni Facebook. Garde-le en lieu sûr.",
+      "create": "Créer mon code",
+      "show": "Afficher à nouveau",
+      "renew": "Nouveau code",
+      "show_confirm_title": "Afficher ton code de récupération ?",
+      "show_confirm": "Vérifie que personne ne regarde ton écran : avec ce code, n’importe qui peut se connecter à ton compte.",
+      "renew_confirm_title": "Créer un nouveau code ?",
+      "renew_confirm": "Ton code actuel cessera de fonctionner tout de suite.",
+      "your_code": "Ton code de récupération",
+      "keep_it": "Note-le ou enregistre-le. Avec lui, tu peux te connecter sur n’importe quel téléphone ou ordinateur, même sans Google ni Facebook. Ne le partage pas.",
+      "copy": "Copier",
+      "copied": "Copié",
+      "download": "Télécharger",
+      "file_text": "Code de récupération Chkobba. Garde-le pour toi : il permet de se connecter à ton compte.",
+      "saved_it": "Je l’ai noté",
+      "use": "Utiliser un code de récupération",
+      "use_title": "Se connecter avec un code de récupération",
+      "use_note": "Tape le code que tu as gardé. Ce navigateur recevra ton compte sauvegardé.",
+      "sign_in": "Se connecter"
+    },
+    "merge": {
+      "title": "Tu as déjà un compte sauvegardé",
+      "intro": "Ton compte sauvegardé : {{name}}, niveau {{level}}.",
+      "here_one": "Ce navigateur a aussi {{count}} partie terminée.",
+      "here_other": "Ce navigateur a aussi {{count}} parties terminées.",
+      "merge": "Fusionner",
+      "merge_note": "Stats, historique et amis réunis. Ton compte sauvegardé garde son nom et son image.",
+      "keep": "Garder le compte sauvegardé",
+      "keep_note_one": "La partie de ce navigateur ne sera pas ajoutée.",
+      "keep_note_other": "Les {{count}} parties de ce navigateur ne seront pas ajoutées.",
+      "here_many": "Ce navigateur a aussi {{count}} parties terminées.",
+      "keep_note_many": "Les {{count}} parties de ce navigateur ne seront pas ajoutées."
     }
   },
   "chat": {
