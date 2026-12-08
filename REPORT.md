@@ -2323,8 +2323,8 @@ Ruff, the translation check, and the full suites on SQLite and Postgres pass.
 ## Please check (iPhone)
 1. Tap **Play**: matchmaking starts in the size you last chose. Switch to 2v2, go back to the home,
    and check it is remembered.
-2. Open each tile's sheet: change an option, start a game; close a sheet by the ×, by tapping the
-   dimmed area, and by swiping nothing (there is no swipe yet).
+2. Open each tile's sheet, change an option and start a game. Close a sheet with the × and by
+   tapping the dimmed area (swiping it down is not supported yet).
 3. Leave a 2v2 against bots mid-game and open the home: "Continue your game" takes you back.
 4. In ar-TN, read the tiles, the forfeit labels and the XP line: nothing reversed or cut.
 5. On the profile after all three first goals: the "Café regular" badge shows.
