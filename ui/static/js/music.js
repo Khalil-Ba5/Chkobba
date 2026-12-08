@@ -11,7 +11,12 @@
      iPhone never plays it at full level.
    - The track keeps its place from page to page (and across a refresh), menu
      and tables alike: it goes on where it was, with a short fade.
-   - Pauses while the tab is hidden. Nothing is downloaded while muted. */
+   - Pauses while the tab is hidden. Nothing is downloaded while muted.
+   - Starts, and changes track, only when no card is moving (calm): starting
+     the player costs a long frame on a phone, which used to land in the
+     flight of the first card played (the first tap). The file is loaded
+     and made ready during the game-start warm-up (ChkAnim.prepare calls
+     prepare() here), and the music fades in. */
 (function () {
   'use strict';
 
@@ -83,7 +88,42 @@
     });
   }
 
+  /* Runs fn once no card moves or is about to (at most 10 s later), at a
+     quiet moment of the page. */
+  var calmWait = null, calmGen = 0;
+  function moving() {
+    var C = window.ChkAnim;
+    if (C && C.flightsActive && C.flightsActive() > 0) return true;
+    if (document.querySelector('body > .card-in-flight, body > .opp-reveal-card')) return true;
+    var hand = document.querySelectorAll('#hand-cards .hand-card');
+    for (var i = 0; i < hand.length; i++) if (hand[i].style.visibility === 'hidden') return true;   // being dealt
+    return false;
+  }
+  // Quiet means: the warm-up is over and no card has moved for QUIET_MS, so
+  // the opening deal (which starts right after the warm-up) has come and gone.
+  var QUIET_MS = 600;
+  function calm(fn) {
+    clearTimeout(calmWait);
+    var g = ++calmGen, until = Date.now() + 10000, since = 0;
+    function check() {
+      if (g !== calmGen) return;               // a newer wait took over
+      if (moving()) since = 0; else if (!since) since = Date.now();
+      if ((!since || Date.now() - since < QUIET_MS) && Date.now() < until) { calmWait = setTimeout(check, 150); return; }
+      calmWait = null;
+      if (window.requestIdleCallback) window.requestIdleCallback(fn, { timeout: 400 });
+      else setTimeout(fn, 0);
+    }
+    var C = window.ChkAnim;
+    if (C && C.prepare) C.prepare(3000).then(check);
+    else check();
+  }
+
   function start() {
+    if (!a || a._broken || A.isMuted() || document.hidden) return;
+    if (a.paused) { calm(play); return; }
+    play();
+  }
+  function play() {
     if (!a || a._broken || A.isMuted() || document.hidden) return;
     if (!a.paused) {
       if (a.muted) unmute();
@@ -137,6 +177,7 @@
   // old one out and starts.
   function switchTo(k) {
     if (k === kind || !TRACKS[k]) return;
+    if (moving()) { calm(function () { switchTo(k); }); return; }   // never during a flight
     if (a && track && TRACKS[k].url === track.url) {
       kind = k; track = TRACKS[k];
       if (!a.paused && !a.muted) fadeTo(target(), 600);
@@ -159,6 +200,8 @@
 
   function init() {
     load(document.body && document.body.getAttribute('data-music'));
+    ready = true;
+    onReady.splice(0).forEach(function (go) { go(); });
     if (!A) return;
     start();
     // The first tap, click or key lets the browser play sound.
@@ -183,7 +226,31 @@
     window.addEventListener('pageshow', function (e) { if (e.persisted) start(); });
   }
 
-  window.ChkMusic = { kind: function () { return kind; }, switchTo: switchTo, el: function () { return a; } };
+  // Load the file and find its place now (the warm-up before the first deal),
+  // so starting it later only has to play. Resolves when it can play through,
+  // after maxMs at the latest; nothing is loaded while muted.
+  var ready = false, onReady = [];
+  function prepare(maxMs) {
+    if (!ready) {                     // asked before the page is parsed
+      return new Promise(function (go) { onReady.push(go); }).then(function () { return prepare(maxMs); });
+    }
+    return new Promise(function (done) {
+      if (!a || a._broken || !A || A.isMuted()) { done(); return; }
+      var el = a, t = setTimeout(ok, maxMs || 1000);
+      function ok() {
+        clearTimeout(t);
+        el.removeEventListener('canplaythrough', ok); el.removeEventListener('error', ok);
+        if (el === a && el.readyState >= 1) restorePos();
+        done();
+      }
+      if (el.preload !== 'auto') { el.preload = 'auto'; el.load(); }
+      if (el.readyState >= 4) { ok(); return; }
+      el.addEventListener('canplaythrough', ok); el.addEventListener('error', ok);
+    });
+  }
+
+  window.ChkMusic = { kind: function () { return kind; }, switchTo: switchTo, prepare: prepare,
+                      el: function () { return a; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
