@@ -2174,3 +2174,102 @@ pass.
 3. Keep the cut card: it flies from the popup into your hand.
 4. Fill the table to 9–10 cards: no card is under the deck, and the capture buttons never hide the cards they name.
 5. Play a full round at low battery (low power mode): no stutter when the opponent's card turns over and flies to the table.
+
+# Card motion follow-up (branch `team-render`)
+
+No game rule changed. Checked with the existing motion and frame tools (`tools/perf/motion.py`,
+`tools/perf/perf.py`) at 390×844 with 4x CPU throttling, one run at a time.
+
+## 1. 2v2 rendering after a move
+**Why it was slow.** After every move the 2v2 table redrew everything: the hand, the table, all three
+seats, the piles and the deck, even when only one seat's count had changed. Each move also measured
+and wrote in turns (the seat, then the turned card, then the last-move box), so the browser laid the
+page out several times in one frame. The four card rows (my hand and the three seats) each re-measured
+their cards in turn, so one change cost four style and layout passes.
+
+**What changed.**
+- `render()` keeps what each part last drew and redraws only the parts that changed. When only
+  "can I play" changed, the hand and table cards change their state in place.
+- After a move only the seat or hand that changed is redrawn.
+- A move measures everything it needs first, then writes. The last-move box restarts its entrance
+  without forcing a layout.
+- The card rows are measured together, then glide together: one layout pass.
+
+**Before and after** (2v2 against bots, 390×844, 4x CPU, about 400 s of play per run; frames after
+the opening deal):
+
+| Run | Worst frame | Next worst | Frames ≥ 100 ms | Frames ≥ 200 ms |
+|---|---|---|---|---|
+| Before (main), run 1 | 250 ms | 200 ms | 12 | 2 |
+| Before (main), run 2 | 316 ms | 183 ms | 8 | 1 |
+| After | 183 ms | 183 ms | 10 | 0 |
+
+**The target (under 100 ms) is not met.** The worst frame after a move dropped by about 40 %, and no
+frame reaches 200 ms now, but about 10 frames per run still take 100–183 ms. With 4x throttling, a
+frame costs about four times the page's real work. The remaining frames are mostly the browser laying
+out and painting the cards that move (about 25–45 ms of real work each), not script. The script left
+in them is the capture timer and the turned card. Getting under 100 ms would mean fewer elements per
+card, or a table that does not rebuild its cards. Both are bigger changes than this follow-up, so I
+did not make them.
+
+The page load and the opening deal (the first 2–3 s) still have long frames (480–580 ms). They are
+not after a move and are listed only so the numbers above are not mixed up with them.
+
+## 2. Background music
+- The warm-up before the first deal now loads the music file and finds its place
+  (`ChkMusic.prepare`, at most 1 s).
+- The music starts, or changes track, only once the warm-up is over and no card has moved for
+  600 ms, at an idle moment. Then it fades in (1.2 s). It never starts during a card flight. On a
+  phone it still needs the first tap. If that tap plays a card, the music waits until the card has
+  landed.
+
+| | Starts | Worst frame in the 300 ms after it starts |
+|---|---|---|
+| Before | during page load (0.3 s), before the deal | 683 ms |
+| After | after the opening deal (3.2 s), no card moving | 17 ms |
+
+## 3. M9: a 2v2 table card appearing without flying in at a new round
+**Cause.** A move plays through timers: the turned card, the flight to the pile, afterMove. None of
+them checked whether a new round had started. When the new round came while a capture was still
+playing, the capture's timer drew the old table back over the new round's deal. The round's final
+draw then showed all the new cards at once, with no flight. It needs that exact timing, which is why
+it was rare and only seen with 4 players.
+
+**Fix.** Each of these timers now stops, and removes its flying copy, once a newer round or view has
+taken over.
+
+**Test.** `tools/perf/m9check.py` reproduces it: an opponent's capture, then a new round 1.3 s later
+(the card is turned over and on its way to the pile). It fails if an old card shows again or if
+several new cards appear at once:
+- before the fix: 3 old cards came back, then 4 new cards appeared together;
+- after: the 4 cards are dealt one by one.
+
+`tests/test_card_motion.py` runs it in the browser test (`CHKOBBA_BROWSER_TESTS=1`). A source test
+checks that every timer has the round check.
+
+## 4. Source and licence of the background music
+`ui/static/sounds/background/oud-c-arabian-400521.mp3` is **"Oud C Arabian" by Adinkra_Audio, from
+Pixabay** (the 400521 in the file name is its Pixabay id; about 22 s long). It is under the
+[Pixabay Content License](https://pixabay.com/service/license-summary/): free to use in a game,
+commercial use included, with no attribution needed. It may not be sold or redistributed on its own
+as a sound file.
+- I found the track by its title and author in Pixabay's oud search
+  (<https://pixabay.com/sound-effects/search/oud/>) and on the author's page
+  (<https://pixabay.com/users/adinkra_audio-47364920/>).
+- Pixabay refused automated access to the track's own page, so please open it once to confirm the
+  author and licence before release.
+
+## Checks run
+- Ruff: pass.
+- Translation check: pass (no new texts).
+- Full suites on SQLite and Postgres: pass.
+- Browser motion test: pass (solo game, plus the M9 check).
+- Motion audit, 2v2 (bots and 4 players) and bot room, at 390×844 with 1x and 4x CPU:
+  - no jumps, gaps or doubles;
+  - pops only during the first 3 s of page load;
+  - play starts within the known 2–7 px (M5).
+
+## To check on the iPhone
+1. 2v2: play several rounds and watch the new round's deal: every table card flies in from the deck,
+   and no old card flashes back.
+2. Start a game with sound on: the music fades in after the first deal, never while a card is flying.
