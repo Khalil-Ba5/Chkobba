@@ -518,7 +518,7 @@
     var dx = (to.left + to.width / 2) - g.cx, dy = (to.top + to.height / 2) - g.cy;
     _arcFly(g.el, dx, dy, { dur: PLAY_MS, endRot: g.rot, endScale: 1, arc: 0.6,
                             shadowEnd: '0 6px 16px rgba(0,0,0,.55)' });
-    var job = { ghost: g.el };
+    var job = { ghost: g.el, card: el.dataset && el.dataset.cardStr };
     var live = _track(function () {
       el.style.visibility = '';
       if (hideRule && hideRule.parentNode) hideRule.parentNode.removeChild(hideRule);
@@ -944,6 +944,18 @@
   // (a rect saved before a re-layout may be far off), else the saved rect.
   function _startRect(el, saved) {
     var r = null;
+    // Still on its way to the table (taken right after it was played): it
+    // leaves from where its copy is in the air, and that copy goes, so the
+    // card is never shown twice and never jumps to the table first.
+    var fi = _flyingIn;
+    if (fi && fi.ghost.parentNode && fi.card && fi.card === cardStrOnEl(el)) {
+      var gr = fi.ghost.getBoundingClientRect(), gw = fi.ghost.offsetWidth, gh = fi.ghost.offsetHeight;
+      fi.done();
+      if (gr.width && gw) {
+        var cx = gr.left + gr.width / 2, cy = gr.top + gr.height / 2;
+        return { left: cx - gw / 2, top: cy - gh / 2, width: gw, height: gh, right: cx + gw / 2, bottom: cy + gh / 2 };
+      }
+    }
     try {
       if (el.isConnected && getComputedStyle(el).visibility !== 'hidden') r = rectObj(el.getBoundingClientRect());
     } catch (e) { r = null; }
