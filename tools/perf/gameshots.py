@@ -89,14 +89,14 @@ def play(c, moves, secs=60):
     """Play `moves` of my cards (answering cuts and captures), then wait for my turn again."""
     done, end = 0, time.time() + secs
     while time.time() < end:
+        if done >= moves and my_turn(c):           # check first: STEP would play the card
+            time.sleep(1.5)
+            return True
         r = c.js(STEP)
         if r == "tap":
             time.sleep(0.4); c.js(PICK); done += 1; time.sleep(1.2)
         elif r in ("cut", "pick"):
             time.sleep(0.8)
-        elif done >= moves and my_turn(c):
-            time.sleep(1.5)
-            return True
         else:
             time.sleep(0.3)
     return False
