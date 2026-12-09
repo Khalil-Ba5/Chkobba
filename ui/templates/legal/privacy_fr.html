@@ -66,7 +66,7 @@
 </ul>
 
 <h3>Suivi des erreurs</h3>
-<p>Quand le jeu plante, nous envoyons un rapport d’erreur à Sentry : l’erreur, l’endroit du code, la version de l’appli, l’adresse de la page (sans paramètres) et le nom de ton navigateur. Les noms, identifiants, e-mails, adresses IP, cookies et le chat sont retirés avant l’envoi. Les erreurs dans ton navigateur sont envoyées par ton navigateur directement à Sentry, qui reçoit donc ton adresse IP. {{ L.verify('Sentry project setting "Prevent storing of IP addresses" is on, and the data region is the EU (Frankfurt)') }} Base f) : corriger les erreurs.</p>
+<p>Quand le jeu plante, nous envoyons un rapport d’erreur à Sentry : l’erreur, l’endroit du code, la version de l’appli, l’adresse de la page (sans paramètres) et le nom de ton navigateur. Les noms, identifiants, e-mails, adresses IP, cookies et le chat sont retirés avant l’envoi. Les erreurs dans ton navigateur sont envoyées par ton navigateur directement à Sentry, qui reçoit donc ton adresse IP. Sentry est réglé pour ne pas enregistrer les adresses IP, et garde ses données dans l’UE. Base f) : corriger les erreurs.</p>
 
 <h2 id="p-signin">4. Sauvegarder ta progression : Google, Facebook, code de récupération</h2>
 <ul>
@@ -80,8 +80,8 @@
 <h2 id="p-services">5. Prestataires</h2>
 <p>Ces sociétés traitent des données pour nous, dans le cadre de contrats de sous-traitance (art. 28 du RGPD) :</p>
 <ul>
-  <li><b>Render</b> (Render Services, Inc., États-Unis) : héberge le jeu. Chaque requête passe par Render, avec ton adresse IP. Nous n’écrivons pas de journaux d’accès, mais Render garde ses propres journaux. {{ L.verify('the Render region of the service (Frankfurt or a US region), the retention of Render logs, and the transfer basis (EU-US Data Privacy Framework and/or Standard Contractual Clauses in Render’s DPA)') }}</li>
-  <li><b>Neon</b> (Neon, Inc., États-Unis) : notre base de données, stockée à Francfort (Allemagne). {{ L.verify('the Neon project region is AWS Europe Central 1 (Frankfurt), and the transfer basis in Neon’s DPA for access from the USA') }}</li>
+  <li><b>Render</b> (Render Services, Inc., États-Unis) : héberge le jeu sur des serveurs à Francfort (Allemagne). Chaque requête passe par Render, avec ton adresse IP. Nous n’écrivons pas de journaux d’accès, mais Render garde ses propres journaux. {{ L.verify('how long Render keeps its logs, and the transfer basis for access from the USA (EU-US Data Privacy Framework and/or Standard Contractual Clauses in Render’s DPA)') }}</li>
+  <li><b>Neon</b> (Neon, Inc., États-Unis) : notre base de données, stockée à Francfort (Allemagne). {{ L.verify('the transfer basis in Neon’s DPA for access from the USA') }}</li>
   <li><b>Sentry</b> (Functional Software, Inc., États-Unis) : suivi des erreurs, données stockées dans l’UE. {{ L.verify('the transfer basis in Sentry’s DPA (EU-US Data Privacy Framework / Standard Contractual Clauses)') }}</li>
 </ul>
 <p>Nous n’utilisons aucun autre service. Nous ne vendons ni ne louons de données, et ne les partageons avec personne d’autre, sauf obligation légale.</p>
@@ -103,7 +103,7 @@
 <h2 id="p-delete">7. Supprimer ton compte</h2>
 <p>Profil et statistiques → Compte → <b>Supprimer mon compte</b> (tape DELETE pour confirmer). Cela supprime ton nom, ton image, ta langue, tes jetons de connexion, tes liens Google / Facebook et leurs e-mails, ton code de récupération, ta photo enregistrée, tes amis et demandes d’ami, l’historique de tes noms, tes jours de jeu, tes réglages, tes messages d’avis, tes lignes de chat et les textes de tes signalements. Ton nom devient « Deleted player » dans l’historique des autres joueurs.</p>
 <p>Conservés, sans ton nom : tes résultats et statistiques, les mises en sourdine et bannissements, les signalements (sans leurs textes) et l’entrée du journal d’audit de la suppression.</p>
-<p>Si tu retires notre appli dans tes réglages Facebook, Facebook nous prévient et nous supprimons ton compte de la même façon. {{ L.verify('if branch accounts-followup is merged: only the Facebook data is deleted when the account has another sign-in method') }}</p>
+<p>Si tu retires notre appli dans tes réglages Facebook, Facebook nous prévient. Si ton compte a un autre moyen de connexion (Google ou un code de récupération), nous supprimons seulement les données Facebook : l’identifiant Facebook, l’e-mail reçu avec et une photo Facebook. Ton compte reste. Sinon, nous supprimons tout le compte de la même façon.</p>
 
 <h2 id="p-rights">8. Tes droits</h2>
 <p>Tu as le droit d’accéder à tes données (art. 15 du RGPD), de les faire rectifier (art. 16), de les faire effacer (art. 17), d’en limiter le traitement (art. 18), de les recevoir dans un format portable (art. 20) et de t’opposer aux traitements fondés sur notre intérêt légitime (art. 21). Tu peux retirer ton consentement à tout moment, pour l’avenir (art. 7, par. 3). Écris à {{ L.email(op) }}. Comme nous ne connaissons pas ton nom, indique ton nom de joueur et, si possible, envoie la demande depuis le navigateur avec lequel tu joues.</p>

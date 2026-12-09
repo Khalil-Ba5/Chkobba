@@ -67,7 +67,7 @@
 </ul>
 
 <h3>تتبّع الأخطاء</h3>
-<p>عندما تتعطل اللعبة، نرسل تقرير خطأ إلى Sentry: الخطأ، وموضعه في الشيفرة، وإصدار التطبيق، وعنوان الصفحة (دون معاملات)، واسم متصفحك. تُزال الأسماء والمعرّفات وعناوين البريد الإلكتروني وعناوين IP وملفات الارتباط والدردشة قبل الإرسال. أخطاء المتصفح يرسلها متصفحك مباشرة إلى Sentry، الذي يتلقى بالتالي عنوان IP الخاص بك. {{ L.verify('Sentry project setting "Prevent storing of IP addresses" is on, and the data region is the EU (Frankfurt)') }} الأساس (و): إصلاح الأخطاء.</p>
+<p>عندما تتعطل اللعبة، نرسل تقرير خطأ إلى Sentry: الخطأ، وموضعه في الشيفرة، وإصدار التطبيق، وعنوان الصفحة (دون معاملات)، واسم متصفحك. تُزال الأسماء والمعرّفات وعناوين البريد الإلكتروني وعناوين IP وملفات الارتباط والدردشة قبل الإرسال. أخطاء المتصفح يرسلها متصفحك مباشرة إلى Sentry، الذي يتلقى بالتالي عنوان IP الخاص بك. وقد ضُبط Sentry على عدم تخزين عناوين IP، وتُحفظ بياناته في الاتحاد الأوروبي. الأساس (و): إصلاح الأخطاء.</p>
 
 <h2 id="p-signin">4. حفظ تقدّمك: Google أو Facebook أو رمز الاسترجاع</h2>
 <ul>
@@ -81,8 +81,8 @@
 <h2 id="p-services">5. مزوّدو الخدمات</h2>
 <p>تعالج هذه الشركات البيانات نيابة عنا بموجب اتفاقيات معالجة البيانات (المادة 28 من اللائحة):</p>
 <ul>
-  <li><b>Render</b> (Render Services, Inc.، الولايات المتحدة): تستضيف اللعبة. يمرّ كل طلب عبر Render، مع عنوان IP الخاص بك. لا نكتب سجلات وصول، لكن Render تحتفظ بسجلاتها الخاصة. {{ L.verify('the Render region of the service (Frankfurt or a US region), the retention of Render logs, and the transfer basis (EU-US Data Privacy Framework and/or Standard Contractual Clauses in Render’s DPA)') }}</li>
-  <li><b>Neon</b> (Neon, Inc.، الولايات المتحدة): قاعدة بياناتنا، المخزّنة في فرانكفورت (ألمانيا). {{ L.verify('the Neon project region is AWS Europe Central 1 (Frankfurt), and the transfer basis in Neon’s DPA for access from the USA') }}</li>
+  <li><b>Render</b> (Render Services, Inc.، الولايات المتحدة): تستضيف اللعبة على خوادم في فرانكفورت (ألمانيا). يمرّ كل طلب عبر Render، مع عنوان IP الخاص بك. لا نكتب سجلات وصول، لكن Render تحتفظ بسجلاتها الخاصة. {{ L.verify('how long Render keeps its logs, and the transfer basis for access from the USA (EU-US Data Privacy Framework and/or Standard Contractual Clauses in Render’s DPA)') }}</li>
+  <li><b>Neon</b> (Neon, Inc.، الولايات المتحدة): قاعدة بياناتنا، المخزّنة في فرانكفورت (ألمانيا). {{ L.verify('the transfer basis in Neon’s DPA for access from the USA') }}</li>
   <li><b>Sentry</b> (Functional Software, Inc.، الولايات المتحدة): تتبّع الأخطاء، والبيانات مخزّنة في الاتحاد الأوروبي. {{ L.verify('the transfer basis in Sentry’s DPA (EU-US Data Privacy Framework / Standard Contractual Clauses)') }}</li>
 </ul>
 <p>لا نستخدم أي خدمة أخرى. لا نبيع البيانات ولا نؤجّرها، ولا نشاركها مع أي أحد آخر إلا إذا ألزمنا القانون بذلك.</p>
@@ -104,7 +104,7 @@
 <h2 id="p-delete">7. حذف حسابك</h2>
 <p>«البروفيل والإحصائيات» ← «الكونت» ← <b>«فسّخ الكونت متاعي»</b> (اكتب DELETE للتأكيد). يحذف ذلك اسمك، وصورتك، ولغتك، ورموز الدخول، وروابط Google / Facebook وعناوين بريدها، ورمز الاسترجاع، والصورة المحفوظة، والأصدقاء وطلبات الصداقة، وسجلّ أسمائك، وأيام لعبك، وإعداداتك، ورسائل ملاحظاتك، وأسطر دردشتك، ونصوص بلاغاتك. يُستبدل اسمك بـ «Deleted player» في سجلّ اللاعبين الآخرين.</p>
 <p>يُحفظ، دون اسمك: نتائجك وإحصاءاتك، وكتم الدردشة والحظر، والبلاغات (دون نصوصها)، وقيد الحذف في سجلّ التدقيق.</p>
-<p>إذا أزلت تطبيقنا من إعدادات Facebook، تُبلغنا Facebook ونحذف حسابك بالطريقة نفسها. {{ L.verify('if branch accounts-followup is merged: only the Facebook data is deleted when the account has another sign-in method') }}</p>
+<p>إذا أزلت تطبيقنا من إعدادات Facebook، تُبلغنا Facebook بذلك. فإذا كانت لحسابك وسيلة تسجيل دخول أخرى (Google أو رمز الاسترجاع)، نحذف بيانات Facebook فقط: معرّف Facebook، والبريد الإلكتروني الذي ورد معه، وصورة Facebook. ويبقى حسابك. وإلا فإننا نحذف الحساب كله بالطريقة نفسها.</p>
 
 <h2 id="p-rights">8. حقوقك</h2>
 <p>لك الحق في الاطلاع على بياناتك (المادة 15 من اللائحة)، وتصحيحها (المادة 16)، وحذفها (المادة 17)، وتقييد معالجتها (المادة 18)، والحصول عليها بصيغة قابلة للنقل (المادة 20)، والاعتراض على المعالجة القائمة على مصلحتنا المشروعة (المادة 21). ويمكنك سحب موافقتك في أي وقت، بالنسبة للمستقبل (المادة 7 الفقرة 3). راسلنا على {{ L.email(op) }}. ولأننا لا نعرف اسمك، اذكر اسمك في اللعبة، وإن أمكن أرسل الطلب من المتصفح الذي تلعب به.</p>

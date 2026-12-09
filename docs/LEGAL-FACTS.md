@@ -81,16 +81,17 @@ The others only store choices the player made (language, sound,
 notifications, the home page's mode). They are kept on the player's own
 device and read by nobody else, so they count as needed for the service as
 well, to remember what the user asked for (§ 25 Abs. 2 Nr. 2 TDDDG). No
-cookie or storage key is set by a third party. **[VERIFY]** this reading of
-the preference keys if you want to be strict.
+cookie or storage key is set by a third party. The operator confirmed this
+reading (2026-12-09): all are strictly necessary, so there is no consent
+banner.
 
 ## 4. External services
 
 | Service | What it gets | When | Location / basis |
 |---|---|---|---|
-| **Render** (hosting) | every request (IP, browser, the page), the app's logs | always | Render Services, Inc., USA. Region of this service: **[VERIFY]** (`render.yaml` sets none, and Render's default is Oregon, USA). Transfer basis: Render's DPA with SCCs / EU-US Data Privacy Framework **[VERIFY]** |
-| **Neon** (database, Postgres) | all stored data (section 1) | always | AWS Europe Central 1, Frankfurt, according to `docs/DATABASE.md`: **[VERIFY]** the project's region. Neon Inc., USA: DPA **[VERIFY]** |
-| **Sentry** (error tracking) | the error, stack trace, release, route (no query string), browser name; never names, ids, tokens, e-mails, IPs, cookies or bodies (`services/errors.py` `scrub`, `partials/error_tracking.html`). The **browser sends its errors directly to Sentry**, so Sentry sees the player's IP when it receives one | only if `SENTRY_DSN` is set; browser errors only | EU region (Frankfurt) per `docs/OPERATIONS.md`: **[VERIFY]** the DSN host is `*.de.sentry.io` and "Prevent storing of IP addresses" is on. Functional Software, Inc., USA: DPA **[VERIFY]** |
+| **Render** (hosting) | every request (IP, browser, the page), the app's logs | always | Render Services, Inc., USA. Region of this service: Frankfurt (EU), checked by the operator in the dashboard (2026-12-09); `render.yaml` sets `region: frankfurt`. Transfer basis: Render's DPA with SCCs / EU-US Data Privacy Framework **[VERIFY]** |
+| **Neon** (database, Postgres) | all stored data (section 1) | always | AWS Europe Central 1 (eu-central-1), Frankfurt, checked by the operator (2026-12-09). Neon Inc., USA: DPA **[VERIFY]** |
+| **Sentry** (error tracking) | the error, stack trace, release, route (no query string), browser name; never names, ids, tokens, e-mails, IPs, cookies or bodies (`services/errors.py` `scrub`, `partials/error_tracking.html`). The **browser sends its errors directly to Sentry**, so Sentry sees the player's IP when it receives one | only if `SENTRY_DSN` is set; browser errors only | EU data region, checked by the operator, who switched off IP address storage in the project settings (2026-12-09). Functional Software, Inc., USA: DPA **[VERIFY]** |
 | **Uptime monitor** (UptimeRobot or Better Stack, `docs/OPERATIONS.md`) | nothing about players: it calls `/health` (no guest is created there) | every few minutes | **[VERIFY]** which one you use |
 | **Google** (sign-in) | the browser goes to Google when the player presses "Continue with Google"; the server calls `oauth2.googleapis.com` (code → token) and `www.googleapis.com/oauth2/v3/certs` (keys); downloads the photo from `*.googleusercontent.com` only if the player chooses it | only when used | Google Ireland / Google LLC, separate controller for its sign-in |
 | **Facebook / Meta** (sign-in, data deletion) | the browser goes to Facebook when the player presses "Continue with Facebook"; the server calls `graph.facebook.com` (token, `debug_token`, `/me`); photo from `*.fbcdn.net` / `*.fbsbx.com` only if chosen; Meta calls our deletion URL | only when used | Meta Platforms Ireland, separate controller for its sign-in |
@@ -123,14 +124,13 @@ on request both call `services/moderation.py` `delete_account`.
   - the audit log entry of the deletion, **with the former name**.
 
 **Facebook data deletion callback** (`ui/accounts.py`
-`facebook_data_deletion`): on `main` today it calls the same
-`delete_account` for the player linked to that Facebook id, **whatever other
-methods they have**, then stores a random code and a status for the status
-page. The branch `accounts-followup` (not merged yet) changes this. With
-another method, only the Facebook link, its e-mail and a Facebook photo are
-deleted; the whole account goes only when Facebook was the only method. When
-it is merged, update section 5 here and the privacy policy's "Facebook"
-paragraph.
+`facebook_data_deletion`) calls
+`accounts.unlink(..., by="facebook")` when the account has another method
+(Google or a recovery code): only the Facebook link, its e-mail and a
+Facebook photo are deleted, and the status page says "unlinked". When
+Facebook was the only method, it calls `delete_account` instead (as above).
+Either way it then stores a random code and a status for the status
+page.
 
 ## 6. Not in the code
 

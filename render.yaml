@@ -2,6 +2,8 @@ services:
   - type: web
     name: chkobba-app
     env: python
+    # Frankfurt (EU), as set in the dashboard; the privacy policy says so.
+    region: frankfurt
     buildCommand: pip install -r requirements.txt
     # serve.py patches with eventlet before anything else is imported (no
     # "RLock(s) were not greened" warning), then serves the app in one process.

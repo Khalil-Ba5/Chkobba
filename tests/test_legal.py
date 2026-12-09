@@ -113,13 +113,19 @@ class LegalPageTests(WebTestCase):
                      "Art. 7(3)", "supervisory authority"):
             self.assertIn(fact, html, fact)
         self.assertIn("[VERIFY:", html)
+        # Facebook's deletion callback: only Facebook's data when another method remains (accounts.unlink).
+        self.assertIn("we delete only the Facebook data", html)
+        self.assertIn("Otherwise, we delete the whole account", html)
+        self.assertIn("servers in Frankfurt", html)
+        self.assertIn("not to store IP addresses", html)
 
     def test_terms_cover_the_rules(self):
         _r, html = self.get("/terms?lang=en")
         for fact in ("no real money", "no gambling", "One account per person", "scripts", "leaderboard",
-                     "mute their chat", "gross negligence", "life, body or health", "German law",
+                     "mute or ban an account, temporarily or permanently", "gross negligence", "life, body or health", "German law",
                      "mandatory law of the country where you live", "at least 16", "Changes to these terms"):
             self.assertIn(fact, html, fact)
+        self.assertNotIn("[VERIFY:", html)                     # no separate warning action: nothing left to check
 
     def test_the_three_languages_have_the_same_sections(self):
         for kind in legal.KINDS:

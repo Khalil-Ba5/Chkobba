@@ -66,7 +66,7 @@
 </ul>
 
 <h3>Error tracking</h3>
-<p>When the game crashes, we send an error report to Sentry: the error, where in the code it happened, the app version, the page address (without parameters) and your browser’s name. Names, ids, e-mail addresses, IP addresses, cookies and chat are removed before sending. Errors in your browser are sent by your browser directly to Sentry, which therefore receives your IP address. {{ L.verify('Sentry project setting "Prevent storing of IP addresses" is on, and the data region is the EU (Frankfurt)') }} Basis (f): fixing errors.</p>
+<p>When the game crashes, we send an error report to Sentry: the error, where in the code it happened, the app version, the page address (without parameters) and your browser’s name. Names, ids, e-mail addresses, IP addresses, cookies and chat are removed before sending. Errors in your browser are sent by your browser directly to Sentry, which therefore receives your IP address. Sentry is set not to store IP addresses, and keeps its data in the EU. Basis (f): fixing errors.</p>
 
 <h2 id="p-signin">4. Saving your progress: Google, Facebook, recovery code</h2>
 <ul>
@@ -80,8 +80,8 @@
 <h2 id="p-services">5. Service providers</h2>
 <p>These companies process data for us under data processing agreements (GDPR Art. 28):</p>
 <ul>
-  <li><b>Render</b> (Render Services, Inc., USA): hosts the game. Every request passes through Render, with your IP address. We write no access logs, but Render keeps its own logs. {{ L.verify('the Render region of the service (Frankfurt or a US region), the retention of Render logs, and the transfer basis (EU-US Data Privacy Framework and/or Standard Contractual Clauses in Render’s DPA)') }}</li>
-  <li><b>Neon</b> (Neon, Inc., USA): our database, stored in Frankfurt (Germany). {{ L.verify('the Neon project region is AWS Europe Central 1 (Frankfurt), and the transfer basis in Neon’s DPA for access from the USA') }}</li>
+  <li><b>Render</b> (Render Services, Inc., USA): hosts the game on servers in Frankfurt (Germany). Every request passes through Render, with your IP address. We write no access logs, but Render keeps its own logs. {{ L.verify('how long Render keeps its logs, and the transfer basis for access from the USA (EU-US Data Privacy Framework and/or Standard Contractual Clauses in Render’s DPA)') }}</li>
+  <li><b>Neon</b> (Neon, Inc., USA): our database, stored in Frankfurt (Germany). {{ L.verify('the transfer basis in Neon’s DPA for access from the USA') }}</li>
   <li><b>Sentry</b> (Functional Software, Inc., USA): error tracking, with data stored in the EU. {{ L.verify('the transfer basis in Sentry’s DPA (EU-US Data Privacy Framework / Standard Contractual Clauses)') }}</li>
 </ul>
 <p>We use no other services. We don’t sell or rent data, and we don’t share it with anyone else unless the law requires it.</p>
@@ -103,7 +103,7 @@
 <h2 id="p-delete">7. Deleting your account</h2>
 <p>Profile &amp; stats → Account → <b>Delete my account</b> (type DELETE to confirm). This deletes your name, picture, language, sign-in tokens, Google / Facebook links and e-mails, recovery code, stored photo, friends and friend requests, name history, days played, settings, your feedback messages, your chat lines and the texts of your reports. Your name is replaced by “Deleted player” in other players’ history.</p>
 <p>Kept, without your name: your game results and statistics, mutes and bans, reports (without their texts), and the audit log entry of the deletion.</p>
-<p>If you remove our app in your Facebook settings, Facebook tells us and we delete your account in the same way. {{ L.verify('if branch accounts-followup is merged: only the Facebook data is deleted when the account has another sign-in method') }}</p>
+<p>If you remove our app in your Facebook settings, Facebook tells us. If your account has another sign-in method (Google or a recovery code), we delete only the Facebook data: the Facebook id, the e-mail that came with it and a Facebook photo. Your account stays. Otherwise, we delete the whole account in the same way.</p>
 
 <h2 id="p-rights">8. Your rights</h2>
 <p>You have the right to access your data (Art. 15 GDPR), to correct it (Art. 16), to have it deleted (Art. 17), to restrict its processing (Art. 18), to receive it in a portable format (Art. 20), and to object to processing based on our legitimate interest (Art. 21). You can withdraw your consent at any time, for the future (Art. 7(3)). Write to {{ L.email(op) }}. Because we don’t know your name, tell us your player name and, if possible, send the request from the browser you play with.</p>

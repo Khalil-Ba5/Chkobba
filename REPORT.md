@@ -2433,18 +2433,17 @@ One commit per part: 1 the fact sheet ([docs/LEGAL-FACTS.md](docs/LEGAL-FACTS.md
 | `LEGAL_ADDRESS` | `Straße 1\|12345 Stadt\|Deutschland` | a summonable address. Separate lines with `\|`, a literal `\n`, or real line breaks |
 | `LEGAL_EMAIL` | `kontakt@…` | an address you read |
 
-## [VERIFY]: please check these
+## [VERIFY]: still open
 
-1. **Render region and logs:** `render.yaml` sets no region, and Render's default is Oregon, USA. Check the service's region (Frankfurt is better), how long Render keeps request logs and whether they hold IPs, and that Render's DPA covers the US transfer (DPF or SCCs).
-2. **Neon:** the project's region is AWS Europe Central 1 (Frankfurt), and Neon's DPA covers access from the USA.
-3. **Sentry:** the organisation's data region is the EU, "Prevent storing of IP addresses" is on (browser errors reach Sentry directly, with the IP), and the DPA covers the transfer.
-4. **Uptime monitor:** which one you use (UptimeRobot or Better Stack). It only calls `/health`, so the policy doesn't name it; add it if you prefer.
-5. **Supervisory authority:** the data protection authority of your federal state, with its address (privacy policy, "Your rights").
-6. **Cookies without a banner:** every cookie and storage key is set by us and needed for something the player asked for (identity, sign-in, language, sound, dismissed notices), so § 25(2) no. 2 TDDDG applies and there's no consent banner. Please confirm that reading.
-7. **Facebook deletion:** the pages describe `main`, where it deletes the whole account. Branch `accounts-followup` (not merged) changes this to "only the Facebook data when another sign-in method remains". After merging it, remove the [VERIFY] note and update that sentence in the 3 languages.
-8. **Warnings:** the code has no "warning" action, only mute and ban. The terms say a short mute serves as a warning. Either keep that, or ask for a warning feature.
-9. **Contact (§ 5 DDG):** the Impressum gives your e-mail plus the in-game feedback form as a second fast channel. Check that this is enough for you, or add a phone number.
-10. **Old data:** the old `accounts` table (email, password hash) is never written by the code; check it is empty in production. Also, turning the provider photo "off" keeps the stored copy (it is only hidden from others). If you read consent strictly, it should be deleted instead; that's a small change.
+Settled on 2026-12-09 (marks removed): Render runs in Frankfurt (`render.yaml` now says `region: frankfurt`), Neon in Frankfurt (eu-central-1), Sentry in the EU with IP storage off, and all cookies are strictly necessary (no banner). After `accounts-followup` was merged, the privacy page describes the Facebook deletion as it now works: only the Facebook data goes if another sign-in method remains, and the whole account goes otherwise. The terms now say "we may mute or ban an account, temporarily or permanently, depending on how serious the violation is", and keep the name/picture reset and account deletion, which the admin really has.
+
+1. **Render:** how long Render keeps its logs and whether they hold IPs, and the transfer basis for access from the USA (DPF or SCCs in Render's DPA). On the page.
+2. **Neon:** the transfer basis in Neon's DPA for access from the USA. On the page.
+3. **Sentry:** the transfer basis in Sentry's DPA. On the page. The page now states that IP storage is off, so please make sure the switch is saved.
+4. **Supervisory authority:** your federal state's data protection authority, with its address. On the page ("Your rights").
+5. **Uptime monitor:** which one you use (UptimeRobot or Better Stack). It only calls `/health`, so the policy doesn't name it. Fact sheet only.
+6. **Contact (§ 5 DDG):** the Impressum gives your e-mail, plus the in-game feedback form as a second fast channel. Check that this is enough, or add a phone number. Not marked on the page.
+7. **Old data:** check that the old `accounts` table (email, password hash) is empty in production. Also, turning the provider photo "off" keeps the stored copy. If you read consent strictly, it should be deleted instead (a small change). Fact sheet only.
 
 ## Decisions
 
@@ -2465,7 +2464,7 @@ Tool: `tools/perf/legalshots.py`. On all 6 pages: no horizontal scroll, the righ
 
 ## Checks run
 
-All tests pass: 582 on SQLite, 583 on Postgres (new: `tests/test_legal.py`: pages in 3 languages, no third-party hosts, no guest created, missing-config notice and dashboard warning, links in every place), lint, and the translation check (802 keys).
+All tests pass: 586 on SQLite, 587 on Postgres (new: `tests/test_legal.py`: pages in 3 languages, no third-party hosts, no guest created, missing-config notice and dashboard warning, links in every place), lint, and the translation check (804 keys).
 
 ## Check yourself
 
