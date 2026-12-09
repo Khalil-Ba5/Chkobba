@@ -143,9 +143,11 @@ def touch_login(provider: str, subject: str) -> None:
         conn.close()
 
 
-def unlink(guest_id: str, method: str) -> str:
+def unlink(guest_id: str, method: str, *, by: str = "player") -> str:
     """Remove one method, only when another remains. The photo taken from that
-    provider goes with it."""
+    provider goes with it, and so does the email stored with it (each method
+    keeps its own). *by*: who asked, for the audit log ("facebook": its data
+    deletion request)."""
     if method not in METHODS:
         return "not_linked"
     have = method_names(guest_id)
@@ -163,7 +165,7 @@ def unlink(guest_id: str, method: str) -> str:
             row = conn.execute("SELECT provider FROM player_photos WHERE guest_id = ?", (guest_id,)).fetchone()
             if row and row["provider"] == method:
                 _delete_photo(conn, guest_id)
-        _audit("account_unlink", guest_id, detail={"method": method}, conn=conn)
+        _audit("account_unlink", guest_id, detail={"method": method}, conn=conn, admin=by)
         conn.commit()
     except Exception:
         conn.rollback()

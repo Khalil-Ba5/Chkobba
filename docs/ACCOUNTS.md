@@ -56,8 +56,10 @@ Replace `<site>` below with your public address, for example
    the page; Meta checks the privacy policy URL first). While it is in
    Development, only people with a role in the app can sign in.
 6. Check the data deletion callback: remove the app from a test Facebook
-   account (Settings → Apps and websites → Remove). Facebook calls the URL. The
-   player's account is erased, and the status page
+   account (Settings → Apps and websites → Remove). Facebook calls the URL.
+   If the player also saved with Google or a recovery code, only Facebook is
+   unlinked (its id, email and photo deleted). Otherwise the whole account is
+   erased. Either way, the status page
    `https://<site>/auth/facebook/deletion/<code>` shows the confirmation code.
 
 ## 3. Render (environment variables)
