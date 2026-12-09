@@ -292,7 +292,8 @@
       "kept": "Tu es connecté à ton compte sauvegardé.",
       "switched": "Tu es connecté à ton compte sauvegardé.",
       "deleted": "Tes données ont été supprimées.",
-      "no_photo": "Ce compte n’a pas de photo."
+      "no_photo": "Ce compte n’a pas de photo.",
+      "reward": "Progression sauvegardée : +100 XP et le cadre Fondateur sont à toi ! 🎉"
     },
     "deletion": {
       "title": "Demande de suppression des données",
@@ -347,12 +348,18 @@
       "level2": "Tu as atteint le niveau 2 ! Sauvegarde ta progression avec Google ou Facebook pour la garder.",
       "first_win": "Première victoire ! Sauvegarde ta progression avec Google ou Facebook pour la garder.",
       "first_chkobba": "Première Chkobba ! Sauvegarde ta progression avec Google ou Facebook pour la garder.",
-      "not_now": "Pas maintenant"
+      "not_now": "Pas maintenant",
+      "results_win": "Tu as gagné ! Sauvegarde ta progression pour garder cette victoire.",
+      "results_chkobba": "Belle Chkobba ! Sauvegarde ta progression pour la garder sur n’importe quel téléphone ou ordinateur.",
+      "reminder_one": "Ta partie n’est enregistrée que dans ce navigateur.",
+      "reminder_many": "Tes {{count}} parties ne sont enregistrées que dans ce navigateur.",
+      "reminder_other": "Tes {{count}} parties ne sont enregistrées que dans ce navigateur."
     },
     "save": {
       "title": "Sauvegarde ta progression",
       "friend": "Pour ajouter des amis, sauvegarde d’abord ta progression. Tes amis te retrouveront sur n’importe quel téléphone ou ordinateur.",
-      "code_note": "Un code de récupération sauvegarde aussi ta progression : garde-le en lieu sûr, il te rend ton compte sur n’importe quel téléphone ou ordinateur."
+      "code_note": "Un code de récupération sauvegarde aussi ta progression : garde-le en lieu sûr, il te rend ton compte sur n’importe quel téléphone ou ordinateur.",
+      "other": "Garde tes parties, ton niveau et tes amis sur n’importe quel téléphone ou ordinateur."
     },
     "inapp": {
       "note": "Ouvre cette page dans ton navigateur pour utiliser Google.",
@@ -361,7 +368,12 @@
       "copied": "Lien copié"
     },
     "continue_apple": "Continuer avec Apple",
-    "photo_again_note": "Pour utiliser ta photo Google ou Facebook, reconnecte-toi avec."
+    "photo_again_note": "Pour utiliser ta photo Google ou Facebook, reconnecte-toi avec.",
+    "reward": {
+      "line": "Sauvegarde ta progression et gagne +100 XP et le cadre Fondateur."
+    },
+    "not_saved": "Progression non sauvegardée",
+    "unsaved_dot": "Progression non sauvegardée"
   },
   "chat": {
     "title": "À table",
@@ -1015,6 +1027,8 @@
   "badges": {
     "title": "Badges",
     "cafe_regular": "Habitué du café",
-    "cafe_regular_desc": "Tu as atteint tes trois premiers objectifs."
+    "cafe_regular_desc": "Tu as atteint tes trois premiers objectifs.",
+    "founder": "Fondateur",
+    "founder_desc": "Tu as sauvegardé ta progression : le cadre Fondateur est à toi."
   }
 }

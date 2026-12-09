@@ -567,6 +567,20 @@ def _m0020_hidden_photos(cur) -> None:
     """)
 
 
+
+def _m0021_founder(cur) -> None:
+    """The reward for saving progress (+100 XP, the "Founder" frame) is a
+    player_goals row 'founder'. Accounts saved before it existed get it too:
+    they saved already (services/accounts.py grant_founder)."""
+    if "avatar_key" not in _columns(cur, "guests"):
+        return                      # a new database: nobody saved yet
+    now = datetime.now(timezone.utc).isoformat()
+    for table in ("account_links", "recovery_codes"):
+        cur.execute(f"INSERT INTO player_goals (guest_id, goal, achieved_at) "
+                    f"SELECT DISTINCT guest_id, 'founder', ? FROM {table} WHERE guest_id IS NOT NULL "
+                    f"ON CONFLICT DO NOTHING", (now,))
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -588,6 +602,7 @@ MIGRATIONS = [
     ("0018_opponent_bots", _m0018_opponent_bots),
     ("0019_accounts", _m0019_accounts),
     ("0020_hidden_photos", _m0020_hidden_photos),
+    ("0021_founder", _m0021_founder),
 ]
 
 

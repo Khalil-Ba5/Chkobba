@@ -116,8 +116,10 @@
     <tr><td data-label="Moment">{{ r.moment }}</td><td data-label="Shown">{{ r.shown }}</td>
       <td data-label="Not now">{{ r.dismissed }}</td><td data-label="Saved">{{ r.linked }}</td></tr>
     {% endfor %}</tbody>
+    <tfoot><tr><th scope="row" data-label="Moment">Total</th><td data-label="Shown">{{ saves|sum(attribute='shown') }}</td>
+      <td data-label="Not now">{{ saves|sum(attribute='dismissed') }}</td><td data-label="Saved">{{ saves|sum(attribute='linked') }}</td></tr></tfoot>
   </table>
   {% else %}<p class="adm-muted">Nothing yet.</p>{% endif %}
-  <p class="adm-muted">"Saved" counts each Google, Facebook or recovery-code save by where it started. Moments without a card (Profile, Adding a friend) only have saves.</p>
+  <p class="adm-muted">"Saved" counts each Google, Facebook or recovery-code save by where it started. The home card, the results screen (after a win or a Chkobba) and the loss reminders share one limit: one card every 3 days, none after 3 "Not now". Moments without a card (Profile, Adding a friend, Sign-in sheet) only have saves.</p>
 </section>
 {% endblock %}

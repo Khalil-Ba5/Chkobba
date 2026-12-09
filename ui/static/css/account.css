@@ -142,3 +142,45 @@
 .acct-sheet-legal { justify-content: center; margin-top: var(--space-3); }
 .hud-menu-legal { padding: var(--space-2) var(--space-3) var(--space-1); margin-top: var(--space-1); border-top: 1px solid var(--color-border); }
 .acct-save-note { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+
+/* The "Founder" frame: the reward for saving progress (placeholder art: a gold
+   ring and a star). On the player's own avatar: top bar and profile. */
+.human-avatar-slot.has-frame-founder { position: relative; display: inline-flex; border-radius: 50%; }
+.has-frame-founder > .avatar-img,
+.has-frame-founder > .avatar-dot { border-radius: 50%; box-shadow: 0 0 0 2px #e8c35a, 0 0 0 4px rgba(0, 0, 0, .45), 0 0 10px 2px rgba(232, 195, 90, .5); }
+.has-frame-founder::after {
+    content: "★"; position: absolute; inset-inline-end: -4px; bottom: -4px;
+    width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 10px; line-height: 1; color: #2a1d05; background: #e8c35a; border: 1px solid rgba(0, 0, 0, .5);
+    pointer-events: none;
+}
+/* "Save your progress and get +100 XP and the Founder frame." */
+.acct-reward-line, .acct-prompt .acct-reward-line { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--color-gold); font-weight: 600; }
+small.acct-reward-line { display: block; }
+
+/* The save card on the results screen (partials/account_results.html): small,
+   below the results' own buttons, its own dark card on the notebook page. */
+.acct-results-slot { margin-top: var(--space-3); text-align: start; }
+.acct-results-slot[hidden] { display: none; }
+.acct-results {
+    padding: var(--space-3); gap: var(--space-2); color: var(--color-text); font-family: var(--font-ui);
+    /* Opaque: --color-surface is see-through, and the notebook paper is light. */
+    background: linear-gradient(135deg, rgba(var(--gold-rgb), .16), rgba(var(--gold-rgb), 0) 60%), var(--color-bg);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
+}
+.acct-results h2 { font-size: var(--text-base); }
+.acct-results .acct-prompt-actions { flex: 1 1 100%; }
+.acct-results .acct-provider, .acct-results .acct-recovery-btn { min-height: 44px; }
+
+/* A guest with finished games, not saved: a dot on the top bar's avatar,
+   and the status with the save button at the top of the profile. */
+.human-avatar-slot.has-unsaved-dot { position: relative; display: inline-flex; }
+.has-unsaved-dot::after {
+    content: ""; position: absolute; top: -1px; inset-inline-end: -1px; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--color-gold); box-shadow: 0 0 0 2px var(--color-bg); pointer-events: none;
+}
+.pf-unsaved { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
+.pf-unsaved-status { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.pf-unsaved-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-gold); flex: none; }
+.pf-unsaved .lobby-btn { min-height: 40px; }
+.pf-unsaved .acct-reward-line { flex-basis: 100%; margin: 0; }

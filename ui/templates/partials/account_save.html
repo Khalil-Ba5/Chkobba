@@ -6,7 +6,8 @@
 <dialog id="save-dialog" class="ux-dialog acct-dialog" aria-labelledby="save-title">
     <form method="dialog">
         <h2 id="save-title">{{ _('account.save.title') }}</h2>
-        <p id="save-why" data-friend="{{ _('account.save.friend') }}">{{ _('account.save.friend') }}</p>
+        <p id="save-why" data-friend="{{ _('account.save.friend') }}" data-other="{{ _('account.save.other') }}">{{ _('account.save.friend') }}</p>
+        <p class="acct-reward-line">{{ _('account.reward.line') }}</p>
     </form>
     {% set _any = account_info().providers %}
     {% if _any %}

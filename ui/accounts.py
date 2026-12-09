@@ -84,11 +84,12 @@ def _account_context():
                 "can_unlink": len(ms) > 1,
                 "photo": accounts.photo(gid) if gid else None,
                 "pending_photo": pending_photo(),
-                "providers": providers_on(),
                 "has_code": recovery.has_code(gid) if gid else False,
                 "merge": merge_view(),
                 "in_app": account_prompts.in_app_browser(request.headers.get("User-Agent")),
             }
+            # In the order the buttons show (Facebook first inside its own apps).
+            g.account_info["providers"] = account_prompts.button_order(providers_on(), g.account_info["in_app"])
         return g.account_info
 
     def account_prompt():
@@ -98,7 +99,14 @@ def _account_context():
             gid = _guest()
             g.account_prompt = account_prompts.pick(gid) if gid and providers_on() else None
         return g.account_prompt
-    return {"account_info": account_info, "account_prompt": account_prompt}
+    def account_reward_new():
+        """True once, on the page after a save that granted the reward."""
+        from flask import g
+        if "account_reward_new" not in g:
+            g.account_reward_new = bool(session.pop("reward_new", False))
+        return g.account_reward_new
+    return {"account_info": account_info, "account_prompt": account_prompt,
+            "account_reward_new": account_reward_new}
 
 
 def account_required(guest_id: str | None, moment: str):
@@ -107,6 +115,23 @@ def account_required(guest_id: str | None, moment: str):
     if guest_id and accounts.is_saved(guest_id):
         return None
     return jsonify({"error": "account_required", "moment": moment}), 403
+
+
+@bp.route("/api/account/results-prompt", methods=["POST"])
+def api_results_prompt():
+    """The results screen asks, once the game is over: {html} of the save card
+    after a win or a game with a Chkobba (services/account_prompts.py
+    pick_results, same rules as the home card), or {html: null}."""
+    from flask import render_template
+    data = request.get_json(force=True, silent=True) or {}
+    if not _csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    gid = _guest()
+    kind = account_prompts.pick_results(gid) if gid and providers_on() else None
+    if not kind:
+        return jsonify({"ok": True, "html": None})
+    return jsonify({"ok": True, "moment": account_prompts.RESULTS,
+                    "html": render_template("partials/account_results.html", kind=kind)})
 
 
 @bp.route("/api/account/prompt", methods=["POST"])
@@ -236,9 +261,12 @@ def complete(ident, flow: dict) -> str:
         accounts.touch_login(ident.provider, ident.subject)
         return status
     was_saved = accounts.is_saved(gid)
+    had_reward = accounts.has_founder(gid)
     res = accounts.link(gid, ident.provider, ident.subject, ident.email)
     if res == "linked" and not was_saved:
         rotate_token(gid)
+    if res == "linked" and not had_reward and accounts.has_founder(gid):
+        session["reward_new"] = True                    # the next page says "+100 XP and the Founder frame"
     if res == "linked":
         from services import account_prompts
         account_prompts.record("linked", flow.get("moment", ""))
@@ -453,13 +481,15 @@ def api_recovery():
             return jsonify({"error": "no_recovery_code"}), 404
         return jsonify({"ok": True, "code": code})
     was_saved = accounts.is_saved(gid)
+    had_reward = accounts.has_founder(gid)
     code = recovery.create(gid)
     if not was_saved:
         rotate_token(gid)
+    reward = not had_reward and accounts.has_founder(gid)
     if not has:                                          # a new save method: counted where it started
         moment = str(data.get("moment", ""))
         account_prompts.record("linked", moment)
-    return jsonify({"ok": True, "code": code, "renewed": has})
+    return jsonify({"ok": True, "code": code, "renewed": has, "reward": reward})
 
 
 @bp.route("/api/account/recovery/use", methods=["POST"])

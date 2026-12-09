@@ -443,6 +443,7 @@
       el('team-match-over').style.display = 'flex';
       if (win && !_celebrated) { _celebrated = true; A.matchWinCelebration(); }
       if (opts.onMatchOver) opts.onMatchOver(V);
+      if (window.ChkSaveCard) window.ChkSaveCard.show(el('tmo-save'));   // a guest's save card, if it's time
       document.dispatchEvent(new CustomEvent('chk-match-over'));   // the post-game name popup
     }
 

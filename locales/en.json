@@ -290,7 +290,8 @@
       "kept": "You're signed in to your saved account.",
       "switched": "You're signed in to your saved account.",
       "deleted": "Your data was deleted.",
-      "no_photo": "There's no photo on that account."
+      "no_photo": "There's no photo on that account.",
+      "reward": "Progress saved: +100 XP and the Founder frame are yours! 🎉"
     },
     "deletion": {
       "title": "Data deletion request",
@@ -343,12 +344,17 @@
       "level2": "You reached Level 2! Save your progress with Google or Facebook to keep it.",
       "first_win": "First win! Save your progress with Google or Facebook to keep it.",
       "first_chkobba": "First Chkobba! Save your progress with Google or Facebook to keep it.",
-      "not_now": "Not now"
+      "not_now": "Not now",
+      "results_win": "You won! Save your progress so this win stays yours.",
+      "results_chkobba": "Nice Chkobba! Save your progress to keep it on any phone or computer.",
+      "reminder_one": "Your {{count}} game is only saved in this browser.",
+      "reminder_other": "Your {{count}} games are only saved in this browser."
     },
     "save": {
       "title": "Save your progress",
       "friend": "To add friends, save your progress first. Your friends will find you on any phone or computer.",
-      "code_note": "A recovery code saves your progress too: keep it somewhere safe, and it brings your account back on any phone or computer."
+      "code_note": "A recovery code saves your progress too: keep it somewhere safe, and it brings your account back on any phone or computer.",
+      "other": "Keep your games, level and friends on any phone or computer."
     },
     "inapp": {
       "note": "Open this page in your browser to use Google.",
@@ -357,7 +363,12 @@
       "copied": "Link copied"
     },
     "continue_apple": "Continue with Apple",
-    "photo_again_note": "To use your Google or Facebook photo, sign in with it again."
+    "photo_again_note": "To use your Google or Facebook photo, sign in with it again.",
+    "reward": {
+      "line": "Save your progress and get +100 XP and the Founder frame."
+    },
+    "not_saved": "Not saved",
+    "unsaved_dot": "Progress not saved"
   },
   "chat": {
     "title": "Table talk",
@@ -1003,6 +1014,8 @@
   "badges": {
     "title": "Badges",
     "cafe_regular": "Café regular",
-    "cafe_regular_desc": "You reached your three first goals."
+    "cafe_regular_desc": "You reached your three first goals.",
+    "founder": "Founder",
+    "founder_desc": "You saved your progress: the Founder frame is yours."
   }
 }

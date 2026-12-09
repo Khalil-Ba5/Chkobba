@@ -78,6 +78,31 @@ def is_saved(guest_id: str) -> bool:
     return bool(guest_id) and bool(methods(guest_id))
 
 
+# ── The reward for saving: +100 XP and the "Founder" frame ──────────────────
+
+def grant_founder(conn, guest_id: str) -> bool:
+    """In the transaction that adds a save method: the reward, once per account
+    (player_goals' primary key; merge() keeps one). True when granted now."""
+    from services.stats import FOUNDER
+    cur = conn.execute("INSERT INTO player_goals (guest_id, goal, achieved_at) VALUES (?, ?, ?) "
+                       "ON CONFLICT DO NOTHING", (guest_id, FOUNDER, _now()))
+    if cur.rowcount:
+        _audit("account_reward", guest_id, detail={"reward": FOUNDER}, conn=conn)
+    return bool(cur.rowcount)
+
+
+def has_founder(guest_id: str) -> bool:
+    from services.stats import FOUNDER
+    if not guest_id:
+        return False
+    conn = get_connection()
+    try:
+        return conn.execute("SELECT 1 FROM player_goals WHERE guest_id = ? AND goal = ?",
+                            (guest_id, FOUNDER)).fetchone() is not None
+    finally:
+        conn.close()
+
+
 def find(provider: str, subject: str) -> str | None:
     """The guest this provider account is linked to (a deleted one counts as none)."""
     if provider not in PROVIDERS or not subject:
@@ -123,6 +148,7 @@ def link(guest_id: str, provider: str, subject: str, email: str | None) -> str:
         conn.execute("INSERT INTO account_links (guest_id, provider, subject, email, created_at, last_login_at) "
                      "VALUES (?, ?, ?, ?, ?, ?)", (guest_id, provider, subject, email, _now(), _now()))
         _audit("account_link", guest_id, detail={"method": provider}, conn=conn)
+        grant_founder(conn, guest_id)
         conn.commit()
         logger.info("[account] %.8s linked %s", guest_id, provider)
         return "linked"

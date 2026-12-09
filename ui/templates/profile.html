@@ -30,7 +30,7 @@
 
 <main class="profile">
     <section class="profile-head panel">
-        <span id="landing-player-avatar" class="human-avatar-slot profile-avatar">
+        <span id="landing-player-avatar" class="human-avatar-slot profile-avatar{% if st.founder %} has-frame-founder{% endif %}">
             {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}
         </span>
         <div class="profile-id">
@@ -38,12 +38,20 @@
                 <button class="landing-name-edit" id="open-name-modal" title="{{ _('profile.change_name') }}" aria-label="{{ _('profile.change_name') }}">{{ icon('edit', 14) }}</button></h1>
             <p class="profile-sub"><strong>{{ _('account.level', level=st.level) }}</strong> · <span id="profile-xp-line">{{ _('profile.level_line', xp=st.xp, next=st.next_xp, level=st.level + 1) }}</span></p>
             <div class="lvl-bar" role="progressbar" aria-labelledby="profile-xp-line" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
+            {% if not account_info().saved %}
+            {# Not saved: the status and the save button, at the top (the Account section below has the details). #}
+            <div class="pf-unsaved" id="pf-unsaved">
+                <span class="pf-unsaved-status"><span class="pf-unsaved-dot" aria-hidden="true"></span>{{ _('account.not_saved') }}</span>
+                <button type="button" class="lobby-btn lobby-btn-primary js-open-save" data-moment="profile">{{ _('account.save_progress') }}</button>
+                <small class="acct-reward-line">{{ _('account.reward.line') }}</small>
+            </div>
+            {% endif %}
             {% if st.badges %}
             {# Badges (services/stats.py BADGES). The icon is a placeholder for now. #}
             <ul class="badges" aria-label="{{ _('badges.title') }}">
                 {% for b in st.badges %}
                 <li class="badge" data-badge="{{ b }}" title="{{ _('badges.' ~ b ~ '_desc') }}">
-                    <span class="badge-icon" aria-hidden="true">☕</span>
+                    <span class="badge-icon" aria-hidden="true">{{ '★' if b == 'founder' else '☕' }}</span>
                     <span class="badge-name">{{ _('badges.' ~ b) }}</span>
                 </li>
                 {% endfor %}
@@ -152,7 +160,8 @@
         <h2 class="panel-title" id="account-title">{{ _('account.section') }}</h2>
         <div class="set-row acct-status{% if ai.saved %} is-saved{% endif %}" id="acct-status">
             <div class="set-label">{% if ai.saved %}{{ _('account.status_saved') }}{% else %}{{ _('account.status_guest') }}{% endif %}
-                <small class="dim">{% if ai.saved %}{{ _('account.status_saved_note') }}{% else %}{{ _('account.status_guest_note') }}{% endif %}</small></div>
+                <small class="dim">{% if ai.saved %}{{ _('account.status_saved_note') }}{% else %}{{ _('account.status_guest_note') }}{% endif %}</small>
+                {% if not ai.saved %}<small class="acct-reward-line">{{ _('account.reward.line') }}</small>{% endif %}</div>
         </div>
         {% for m in ai.methods %}
         <div class="set-row acct-method" data-method="{{ m.method }}">

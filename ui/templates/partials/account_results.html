@@ -1,0 +1,17 @@
+{# The save card on the results screen (ui/accounts.py api_results_prompt):
+   after a win or a game with a Chkobba, for a guest, by the rules of the home
+   card. Inserted by js/save-card.js; the recovery code opens the profile's
+   "Save your progress" dialog. #}
+{% from 'partials/account_buttons.html' import provider_buttons with context %}
+<section class="acct-prompt acct-results" id="acct-results" data-moment="results" aria-labelledby="acct-results-title">
+    <div class="acct-prompt-text">
+        <h2 id="acct-results-title">{{ _('account.prompt.title') }}</h2>
+        <p>{% if kind == 'win' %}{{ _('account.prompt.results_win') }}{% else %}{{ _('account.prompt.results_chkobba') }}{% endif %}</p>
+        <p class="acct-reward-line">{{ _('account.reward.line') }}</p>
+    </div>
+    <div class="acct-prompt-actions">
+        {{ provider_buttons('link', '/', 'results') }}
+        <a class="lobby-btn lobby-btn-ghost acct-recovery-btn" href="{{ url_for('profile') }}?save=results#account">{{ _('account.recovery.create') }}</a>
+        <button type="button" class="acct-prompt-later" id="acct-results-later">{{ _('account.prompt.not_now') }}</button>
+    </div>
+</section>

@@ -6,4 +6,5 @@
 {% include 'partials/account_recovery.html' %}
 {% include 'partials/account_signin.html' %}
 {% if account_info().saved is false %}{% include 'partials/account_save.html' %}{% endif %}
+{% if account_reward_new() %}<span id="acct-reward-new" hidden></span>{% endif %}
 <script src="{{ static_url('js/account.js') }}" defer></script>
