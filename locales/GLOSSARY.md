@@ -133,6 +133,8 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Badge for the three first goals | Café regular | Habitué du café | قعّاد القهوة |
 | Reward for saving progress (badge and avatar frame) | Founder · the Founder frame | Fondateur · le cadre Fondateur | المؤسّس · الإطار متاع «المؤسّس» |
 | Phones: the big button (online matchmaking) | Play online | Jouer en ligne | العب أونلاين |
+| Phones: the two mode tiles' hints (one line at 375 px) | Private link to share · 1v1 or 2v2 · 3 levels | Lien privé à partager · 1v1 ou 2v2 · 3 niveaux | رابط خاصّ تبعثو · 3 مستويات · 1v1 ولا 2v2 |
+| First goals: a goal reached (not reached: the empty circle, no text) | Done | Fait | تعمل |
 | Under it: the online target (ONLINE_TARGET_POINTS) | 11-point game | Partie en 11 points | طرح على 11 نقطة |
 | Under a player at the table: 🧹 and their Chkobbas (tooltip) | 2 Chkobbas this match | 2 Chkobbas dans ce match | زوز شكبّات في الماتش هذا |
 | Phones: tiles | With friends / Vs bots | Entre amis / Contre les bots | مع صحابك / ضدّ البوتات |

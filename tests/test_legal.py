@@ -213,7 +213,8 @@ class LegalLinkTests(WebTestCase):
         home = p.http.get("/").get_data(as_text=True)
         self.assertIn('class="site-footer"', home)
         fv = home[home.index('id="first-visit"'):home.index("</aside>", home.index('id="first-visit"'))]
-        self.has_links(fv, "first visit")
+        for link in self.LINKS:                                       # home-polish: not in the card
+            self.assertNotIn(link, fv)
         sheet = home[home.index('id="signin-sheet"'):home.index("</dialog>", home.index('id="signin-sheet"'))]
         self.has_links(sheet, "sign-in sheet")
         for path in ("/lobby", "/profile", "/rules", "/friends", "/privacy"):
