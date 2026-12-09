@@ -1,14 +1,20 @@
 {# "Save your progress" when a moment needs a saved account (adding a friend):
-   ChkAccount.openSave(moment) opens it; Google / Facebook, or a recovery code. #}
+   ChkAccount.openSave(moment) opens it; Google / Facebook, or a recovery code.
+   The code is a full way to save: with no provider configured it is the only
+   one (the main button), so a saved account is never out of reach. #}
 {% from 'partials/account_buttons.html' import provider_buttons with context %}
 <dialog id="save-dialog" class="ux-dialog acct-dialog" aria-labelledby="save-title">
     <form method="dialog">
         <h2 id="save-title">{{ _('account.save.title') }}</h2>
         <p id="save-why" data-friend="{{ _('account.save.friend') }}">{{ _('account.save.friend') }}</p>
     </form>
+    {% set _any = account_info().providers %}
+    {% if _any %}
     {{ provider_buttons('link', request.path if request.path in ('/', '/profile', '/friends', '/lobby') else '/profile', 'friend') }}
     <div class="acct-or" aria-hidden="true"><span>{{ _('account.or') }}</span></div>
-    <button type="button" class="lobby-btn lobby-btn-ghost acct-recovery-btn js-recovery" data-action="create" data-moment="friend">{{ _('account.recovery.create') }}</button>
+    {% endif %}
+    <button type="button" class="lobby-btn {{ 'lobby-btn-ghost' if _any else 'lobby-btn-primary' }} acct-recovery-btn js-recovery" id="save-with-code" data-action="create" data-moment="friend">{{ _('account.recovery.create') }}</button>
+    <p class="acct-save-note dim">{{ _('account.save.code_note') }}</p>
     <div class="dialog-actions">
         <button type="button" class="lobby-btn lobby-btn-ghost" data-close>{{ _('account.prompt.not_now') }}</button>
     </div>

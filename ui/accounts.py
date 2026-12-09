@@ -252,8 +252,11 @@ def complete(ident, flow: dict) -> str:
 
 # ── Facebook data deletion callback ──────────────────────────────────────────
 # Registered in Meta for Developers as the "Data deletion request URL". The
-# signed_request is checked with the app secret; the linked player's personal
-# data is erased as by "Delete my account" (services/moderation.delete_account).
+# signed_request is checked with the app secret. When the account has another
+# method too (Google, a recovery code), only what came from Facebook goes: the
+# Facebook id, the email stored with it and a Facebook photo. When Facebook
+# was its only method, the whole account is erased as by "Delete my account"
+# (services/moderation.delete_account).
 
 @bp.route("/auth/facebook/data-deletion", methods=["POST"])
 def facebook_data_deletion():
@@ -266,7 +269,10 @@ def facebook_data_deletion():
         return jsonify({"error": "invalid_request"}), 400
     gid = accounts.find("facebook", str(data["user_id"]))
     status = "not_found"
-    if gid:
+    if gid and len(accounts.method_names(gid)) > 1:
+        accounts.unlink(gid, "facebook", by="facebook")
+        status = "unlinked"
+    elif gid:
         from services.moderation import delete_account
         delete_account(gid, reason="Facebook data deletion request", admin="facebook", ip=None)
         status = "done"

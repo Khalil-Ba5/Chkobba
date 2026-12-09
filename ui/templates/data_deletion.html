@@ -5,7 +5,7 @@
 <section class="panel simple-panel" id="data-deletion">
     <h1 class="simple-title">{{ _('account.deletion.title') }}</h1>
     <p>{{ _('account.deletion.code', code=code) }}</p>
-    <p>{% if status == 'done' %}{{ _('account.deletion.done') }}{% else %}{{ _('account.deletion.not_found') }}{% endif %}</p>
+    <p>{% if status == 'done' %}{{ _('account.deletion.done') }}{% elif status == 'unlinked' %}{{ _('account.deletion.unlinked') }}{% else %}{{ _('account.deletion.not_found') }}{% endif %}</p>
     <p class="dim"><span dir="ltr">{{ at[:16]|replace('T', ' ') }} UTC</span></p>
 </section>
 {% endblock %}

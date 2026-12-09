@@ -180,3 +180,39 @@ class AdminNumbersTests(AdminTestCase):
         self.assertIn('id="account-saves"', html)
         self.assertIn("After 3 games", html)
         self.assertIn("Profile", html)
+
+
+class NoProviderTests(WebTestCase):
+    """Neither Google nor Facebook configured: the recovery code alone saves
+    the progress, so friends (and later the leaderboard) are never blocked."""
+    OFF = {k: "" for k in (*GOOGLE_ENV, *FB_ENV)}
+
+    def test_a_recovery_code_alone_is_a_saved_account(self):
+        with mock.patch.dict("os.environ", self.OFF):
+            a, b = Player(), Player()
+            self.assertEqual(a.post("/api/friends/add", guest_id=b.guest_id).status_code, 403)
+            html = a.http.get("/friends").get_data(as_text=True)
+            dialog = html[html.index('id="save-dialog"'):html.index("</dialog>", html.index('id="save-dialog"'))]
+            self.assertNotIn("/auth/google/start", dialog)
+            self.assertNotIn("/auth/facebook/start", dialog)
+            self.assertNotIn("acct-or", dialog)                              # no "or" before a lone option
+            self.assertRegex(dialog, r'lobby-btn-primary acct-recovery-btn js-recovery" id="save-with-code"')
+            self.assertIn("A recovery code saves your progress too", dialog)
+            self.assertEqual(a.post("/api/account/recovery", action="create", moment="friend").status_code, 200)
+            self.assertTrue(accounts.is_saved(a.guest_id))
+            self.assertNotIn('id="save-dialog"', a.http.get("/friends").get_data(as_text=True))
+            self.assertTrue(a.post("/api/friends/add", guest_id=b.guest_id).get_json()["ok"])
+            b.post("/api/account/recovery", action="create")
+            req = b.http.get("/api/friends/requests").get_json()["requests"][0]["request_id"]
+            self.assertTrue(b.post("/api/friends/respond", request_id=req, accept=True).get_json()["ok"])
+            from ui.accounts import account_required
+            with app.test_request_context():
+                self.assertIsNone(account_required(a.guest_id, "leaderboard"))
+
+    def test_with_providers_the_code_is_still_offered(self):
+        with mock.patch.dict("os.environ", {**GOOGLE_ENV, **FB_ENV}):
+            html = Player().http.get("/friends").get_data(as_text=True)
+        dialog = html[html.index('id="save-dialog"'):html.index("</dialog>", html.index('id="save-dialog"'))]
+        self.assertIn("/auth/google/start", dialog)
+        self.assertIn('id="save-with-code"', dialog)
+        self.assertIn("acct-or", dialog)

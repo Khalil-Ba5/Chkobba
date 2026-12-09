@@ -133,3 +133,4 @@
 
 /* /profile#account (after a sign-in, the menu): below the sticky top bar. */
 #account { scroll-margin-top: 72px; }
+.acct-save-note { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
