@@ -247,7 +247,7 @@
 
   // ── Back from Google / Facebook: ?account=<status> says how it went ──
   var FLASH = ['linked', 'already', 'taken', 'other_linked', 'cancelled', 'failed', 'unavailable', 'rate_limited',
-               'signed_in', 'merged', 'kept', 'switched', 'deleted'];
+               'signed_in', 'merged', 'kept', 'switched', 'deleted', 'no_photo'];
   function flash(status) {
     if (FLASH.indexOf(status) < 0 || !window.ChkI18n) return;
     var el = doc.createElement('div');

@@ -16,6 +16,36 @@ _EXTERNAL_LOAD = re.compile(
     r"""|@import\s+url\(\s*["']?(?:https?:)?//|url\(\s*["']?https?://""", re.I)
 
 
+class NoIpInLogsTests(WebTestCase):
+    """The privacy page says our own logs hold no IP addresses: only Render's
+    server logs may (7 days). Rate limits keep IPs in memory only."""
+
+    LEVELS = {"debug", "info", "warning", "error", "exception", "critical", "log"}
+    IP = re.compile(r"client_ip|remote_addr|access_route|X-Forwarded-For|REMOTE_ADDR|ip", re.I)
+
+    def test_no_log_call_takes_an_ip(self):
+        import ast
+        bad = []
+        files = [ROOT / "serve.py"] + [f for d in ("ui", "services", "models", "engine") for f in (ROOT / d).rglob("*.py")]
+        for f in files:
+            for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+                if not isinstance(node, ast.Call):
+                    continue
+                fn = node.func
+                is_log = (isinstance(fn, ast.Attribute) and fn.attr in self.LEVELS
+                          and isinstance(fn.value, ast.Name) and fn.value.id in ("logger", "logging", "log", "LOG"))
+                is_print = isinstance(fn, ast.Name) and fn.id == "print"
+                if (is_log or is_print) and self.IP.search(ast.unparse(node)):
+                    bad.append(f"{f.relative_to(ROOT)}:{node.lineno}")
+        self.assertEqual(bad, [])
+
+    def test_no_access_log(self):
+        self.assertIn("log_output=False", (ROOT / "serve.py").read_text(encoding="utf-8"))
+        app_py = (ROOT / "ui/app.py").read_text(encoding="utf-8")
+        self.assertIn("logger=False", app_py)
+        self.assertIn("engineio_logger=False", app_py)
+
+
 class NoThirdPartyTests(WebTestCase):
     def test_templates_and_css_load_nothing_from_other_hosts(self):
         bad = []
@@ -118,6 +148,11 @@ class LegalPageTests(WebTestCase):
         self.assertIn("Otherwise, we delete the whole account", html)
         self.assertIn("servers in Frankfurt", html)
         self.assertIn("not to store IP addresses", html)
+        self.assertIn("deleted after 7 days", html)
+        self.assertIn("EU-U.S. Data Privacy Framework", html)
+        self.assertIn("Better Stack", html)
+        self.assertIn("we delete the stored photo at once", html)
+        self.assertEqual(html.count("legal-verify"), 1)                   # only the supervisory authority
 
     def test_terms_cover_the_rules(self):
         _r, html = self.get("/terms?lang=en")

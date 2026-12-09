@@ -265,7 +265,7 @@
     "unlink": "Unlink",
     "unlink_last": "Keep at least one way to sign in.",
     "picture": "Profile picture",
-    "picture_note": "Your {{provider}} photo is saved for your profile.",
+    "picture_note": "Your {{provider}} photo is your profile picture. If you stop using it, we delete it.",
     "use_photo": "Use my photo",
     "use_picture": "Use a picture instead",
     "photo_title": "Use your {{provider}} photo?",
@@ -289,7 +289,8 @@
       "merged": "Done: your progress was combined into your saved account.",
       "kept": "You're signed in to your saved account.",
       "switched": "You're signed in to your saved account.",
-      "deleted": "Your data was deleted."
+      "deleted": "Your data was deleted.",
+      "no_photo": "There's no photo on that account."
     },
     "deletion": {
       "title": "Data deletion request",
@@ -355,7 +356,8 @@
       "copy": "Copy link",
       "copied": "Link copied"
     },
-    "continue_apple": "Continue with Apple"
+    "continue_apple": "Continue with Apple",
+    "photo_again_note": "To use your Google or Facebook photo, sign in with it again."
   },
   "chat": {
     "title": "Table talk",

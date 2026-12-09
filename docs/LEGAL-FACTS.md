@@ -31,13 +31,13 @@ someone removes it by hand.
 | Feedback / bug reports: type, message, optional e-mail, page, browser, screen size, language, app version, game id | `feedback` (`services/feedback.py`) | fixing bugs, answering | **kept**; account deletion removes the message, the e-mail and the link to the player |
 | Google / Facebook user id and e-mail (Google: only if verified), link and last sign-in times | `account_links` (`services/accounts.py`) | signing in on another device; account messages | until unlinked or account deletion |
 | Recovery code: keyed hash + encrypted copy | `recovery_codes` (`services/recovery.py`) | sign-in without Google / Facebook; "show again" | until replaced, or account deletion |
-| Provider photo, only if chosen: 128×128 WebP | `player_photos` (`services/accounts.py`) | the player's picture | until unlink of that provider, admin reset, or account deletion. Turned off: kept, shown to its owner only |
+| Provider photo, only if chosen: 128×128 WebP | `player_photos` (`services/accounts.py`) | the player's picture | until the player turns it off (Profile → Account, or another picture in the name popup): **deleted at once** (`use_photo(..., False)`, `ui/app.py` `_forget_provider_photo`); to use it again, they sign in with the provider again. Also deleted on unlink of that provider, admin reset, account deletion. Photos turned off before 2026-12-09 were kept hidden (owner only) and are still stored until one of these |
 | Provider first name | the signed session cookie only (`ui/accounts.py` `provider_first_name`) | one nickname suggestion | the session |
 | Save-card numbers: event, moment, time, **no player id** | `account_events` | our own statistics | **kept** |
 | Facebook deletion requests: random code, status, time, **no player id** | `data_deletions` | Facebook's status page | **kept** |
 | Audit log: time, actor, action, target player id, reason, old / new value, detail; **the admin's IP** for admin actions (players' entries: no IP) | `admin_audit` (`models/admin.py`) | security, accountability | **kept**, append-only (no code deletes it). It keeps a deleted player's former name (`delete_account` audit entry) |
 | Admin accounts and sessions | `admin_sessions`, `admin_settings` (`services/admin_auth.py`) | the admin area | sessions: 30 min idle, 8 h max |
-| Old `accounts` table (email, password hash): **not written by any code** (only `UPDATE` in `models/guests.py`, `services/moderation.py`) | `accounts` | none (left from an early version) | **[VERIFY]** that it is empty in production |
+| Old `accounts` table (email, password hash): **not written by any code** (only `UPDATE` in `models/guests.py`, `services/moderation.py`) | `accounts` | none (left from an early version) | empty in production (count = 0, checked by the operator 2026-12-09) |
 
 Players' **IP addresses are not stored** by the app: rate limits keep them in
 memory only (`services/rate_limit.py`), the `client_ip()` helpers
@@ -48,12 +48,14 @@ records an IP only for admin actions (`ui/admin.py`).
 
 - The app writes **no access log**: `serve.py` runs with `log_output=False`.
   Its own log lines don't contain IP addresses (no logger call takes
-  `client_ip` or `remote_addr`). Some contain a short guest id prefix
-  (`%.8s`).
+  `client_ip` or `remote_addr`; `tests/test_legal.py` checks this). With
+  `log_output=False`, eventlet's WSGI server logs nothing at all
+  (`LoggerNull`), so not even its error lines with the client address. Some
+  lines contain a short guest id prefix (`%.8s`).
 - Render keeps the app's log output, and Render's proxy sees every request
-  (with the IP). How long Render keeps logs and whether it records the IPs of
-  HTTP requests on this plan: **[VERIFY]** in the Render dashboard (Logs; plan
-  retention).
+  (with the IP). Hobby workspace: logs are kept **7 days** (checked by the
+  operator, 2026-12-09). The privacy policy says: server logs may contain IP
+  addresses and are deleted after 7 days.
 
 ## 3. Cookies and browser storage
 
@@ -89,10 +91,10 @@ banner.
 
 | Service | What it gets | When | Location / basis |
 |---|---|---|---|
-| **Render** (hosting) | every request (IP, browser, the page), the app's logs | always | Render Services, Inc., USA. Region of this service: Frankfurt (EU), checked by the operator in the dashboard (2026-12-09); `render.yaml` sets `region: frankfurt`. Transfer basis: Render's DPA with SCCs / EU-US Data Privacy Framework **[VERIFY]** |
-| **Neon** (database, Postgres) | all stored data (section 1) | always | AWS Europe Central 1 (eu-central-1), Frankfurt, checked by the operator (2026-12-09). Neon Inc., USA: DPA **[VERIFY]** |
-| **Sentry** (error tracking) | the error, stack trace, release, route (no query string), browser name; never names, ids, tokens, e-mails, IPs, cookies or bodies (`services/errors.py` `scrub`, `partials/error_tracking.html`). The **browser sends its errors directly to Sentry**, so Sentry sees the player's IP when it receives one | only if `SENTRY_DSN` is set; browser errors only | EU data region, checked by the operator, who switched off IP address storage in the project settings (2026-12-09). Functional Software, Inc., USA: DPA **[VERIFY]** |
-| **Uptime monitor** (UptimeRobot or Better Stack, `docs/OPERATIONS.md`) | nothing about players: it calls `/health` (no guest is created there) | every few minutes | **[VERIFY]** which one you use |
+| **Render** (hosting) | every request (IP, browser, the page), the app's logs | always | Render Services, Inc., USA. Region of this service: Frankfurt (EU), checked by the operator in the dashboard (2026-12-09); `render.yaml` sets `region: frankfurt`. Transfers to the USA (all three, operator's decision 2026-12-09): EU-U.S. Data Privacy Framework where the provider is certified, otherwise the EU Standard Contractual Clauses in its DPA. Logs: 7 days (Hobby workspace) |
+| **Neon** (database, Postgres) | all stored data (section 1) | always | AWS Europe Central 1 (eu-central-1), Frankfurt, checked by the operator (2026-12-09). Neon Inc., USA: Transfers to the USA (all three, operator's decision 2026-12-09): EU-U.S. Data Privacy Framework where the provider is certified, otherwise the EU Standard Contractual Clauses in its DPA |
+| **Sentry** (error tracking) | the error, stack trace, release, route (no query string), browser name; never names, ids, tokens, e-mails, IPs, cookies or bodies (`services/errors.py` `scrub`, `partials/error_tracking.html`). The **browser sends its errors directly to Sentry**, so Sentry sees the player's IP when it receives one | only if `SENTRY_DSN` is set; browser errors only | EU data region, checked by the operator, who switched off IP address storage in the project settings (2026-12-09). Functional Software, Inc., USA: Transfers to the USA (all three, operator's decision 2026-12-09): EU-U.S. Data Privacy Framework where the provider is certified, otherwise the EU Standard Contractual Clauses in its DPA |
+| **Uptime monitor: Better Stack** (operator, 2026-12-09) | nothing about players: it calls `/health` (no guest is created there), so no personal data | every few minutes | named on the privacy page as receiving no personal data |
 | **Google** (sign-in) | the browser goes to Google when the player presses "Continue with Google"; the server calls `oauth2.googleapis.com` (code → token) and `www.googleapis.com/oauth2/v3/certs` (keys); downloads the photo from `*.googleusercontent.com` only if the player chooses it | only when used | Google Ireland / Google LLC, separate controller for its sign-in |
 | **Facebook / Meta** (sign-in, data deletion) | the browser goes to Facebook when the player presses "Continue with Facebook"; the server calls `graph.facebook.com` (token, `debug_token`, `/me`); photo from `*.fbcdn.net` / `*.fbsbx.com` only if chosen; Meta calls our deletion URL | only when used | Meta Platforms Ireland, separate controller for its sign-in |
 | **Fonts** | **none any more**: Cinzel, Inter, Caveat and IBM Plex Sans Arabic are served from this site (`ui/static/fonts`, `css/fonts.css`, `css/fonts-arabic.css`, this branch). Before, every page loaded them from Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`) | – | – |

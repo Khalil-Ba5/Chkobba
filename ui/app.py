@@ -3352,6 +3352,12 @@ def api_update_name():
     if not guest_id:
         return jsonify({"error": "no_session"}), 401
 
+    def _forget_provider_photo(gid: str) -> None:
+        # Another picture chosen: the provider photo is off, so its stored copy goes.
+        from services import accounts
+        if accounts.photo(gid):
+            accounts.delete_photo(gid)
+
     avatar_key_raw = data.get("avatar_key")
     avatar_key: str | None
     if avatar_key_raw is None:
@@ -3360,12 +3366,14 @@ def api_update_name():
         avatar_key = None
         session.pop("avatar_key", None)
         _update_avatar_key(guest_id, None)
+        _forget_provider_photo(guest_id)
     elif is_valid_player_avatar_key(str(avatar_key_raw)):
         avatar_key = str(avatar_key_raw)
         session["avatar_key"] = avatar_key
         _update_avatar_key(guest_id, avatar_key)
         from models.guests import update_gender
         update_gender(guest_id, avatar_gender(avatar_key))
+        _forget_provider_photo(guest_id)
     elif is_shown_avatar_key(str(avatar_key_raw)):
         # Their own provider photo, chosen again (never someone else's).
         from services import accounts

@@ -188,6 +188,15 @@
             <div class="set-label">{{ _('account.picture') }}<small class="dim">{{ _('account.picture_note', provider=_('account.method.' ~ ai.photo.provider)) }}</small></div>
             <button type="button" class="lobby-btn lobby-btn-ghost js-photo-toggle" data-choice="{{ 'off' if ai.photo.in_use else 'on' }}">{{ _('account.use_picture') if ai.photo.in_use else _('account.use_photo') }}</button>
         </div>
+        {% else %}
+        {# Turning the photo off deleted it: signing in with the provider again offers it again. #}
+        {% set _photo_from = ai.names|select('in', ai.providers)|select('in', ('google', 'facebook'))|list %}
+        {% if _photo_from %}
+        <div class="set-row acct-photo" id="acct-photo-again">
+            <div class="set-label">{{ _('account.picture') }}<small class="dim">{{ _('account.photo_again_note') }}</small></div>
+            {{ provider_buttons('photo', '/profile', '', ai.providers|reject('in', _photo_from)|list) }}
+        </div>
+        {% endif %}
         {% endif %}
         <p class="form-error" id="acct-error" role="alert" hidden></p>
         <div class="set-row">

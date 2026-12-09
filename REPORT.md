@@ -2435,15 +2435,21 @@ One commit per part: 1 the fact sheet ([docs/LEGAL-FACTS.md](docs/LEGAL-FACTS.md
 
 ## [VERIFY]: still open
 
-Settled on 2026-12-09 (marks removed): Render runs in Frankfurt (`render.yaml` now says `region: frankfurt`), Neon in Frankfurt (eu-central-1), Sentry in the EU with IP storage off, and all cookies are strictly necessary (no banner). After `accounts-followup` was merged, the privacy page describes the Facebook deletion as it now works: only the Facebook data goes if another sign-in method remains, and the whole account goes otherwise. The terms now say "we may mute or ban an account, temporarily or permanently, depending on how serious the violation is", and keep the name/picture reset and account deletion, which the admin really has.
+Settled on 2026-12-09, marks removed:
+- Render runs in Frankfurt (`render.yaml` says `region: frankfurt`), on the Hobby workspace with logs kept 7 days. The page says: server logs may contain IP addresses and are deleted after 7 days.
+- Neon runs in Frankfurt (eu-central-1). Sentry is in the EU, with IP storage off.
+- Transfers to the USA (Render, Neon, Sentry): the EU-U.S. Data Privacy Framework where the provider is certified, otherwise the EU Standard Contractual Clauses in its DPA.
+- All cookies are strictly necessary, so there's no banner.
+- The uptime monitor is Better Stack. It calls `/health` only, and the page names it as receiving no personal data.
+- Contact: e-mail plus the in-game feedback form, no phone.
+- The old `accounts` table is empty in production.
+- The Facebook deletion and the terms' sanctions sentence describe what the code does.
 
-1. **Render:** how long Render keeps its logs and whether they hold IPs, and the transfer basis for access from the USA (DPF or SCCs in Render's DPA). On the page.
-2. **Neon:** the transfer basis in Neon's DPA for access from the USA. On the page.
-3. **Sentry:** the transfer basis in Sentry's DPA. On the page. The page now states that IP storage is off, so please make sure the switch is saved.
-4. **Supervisory authority:** your federal state's data protection authority, with its address. On the page ("Your rights").
-5. **Uptime monitor:** which one you use (UptimeRobot or Better Stack). It only calls `/health`, so the policy doesn't name it. Fact sheet only.
-6. **Contact (§ 5 DDG):** the Impressum gives your e-mail, plus the in-game feedback form as a second fast channel. Check that this is enough, or add a phone number. Not marked on the page.
-7. **Old data:** check that the old `accounts` table (email, password hash) is empty in production. Also, turning the provider photo "off" keeps the stored copy. If you read consent strictly, it should be deleted instead (a small change). Fact sheet only.
+Our own logs were checked for IP addresses. No log call takes one, and with `log_output=False` eventlet's server logs nothing at all, not even error lines with the client address. Nothing needed to change. A test now keeps it that way (`NoIpInLogsTests`).
+
+**Provider photo:** turning it off deletes the stored copy at once. This applies to "Use a picture instead" in Profile → Account, and to picking another picture in the name popup. To use the photo again, Profile → Account shows "sign in with it again", which offers "Use my photo" once more. Photos that players turned off before this change are still stored, hidden from everyone but their owner. They go on unlink, admin reset or account deletion.
+
+1. **Supervisory authority:** your federal state's data protection authority, with its address (privacy page, "Your rights"). This is the only mark left.
 
 ## Decisions
 
@@ -2464,7 +2470,7 @@ Tool: `tools/perf/legalshots.py`. On all 6 pages: no horizontal scroll, the righ
 
 ## Checks run
 
-All tests pass: 586 on SQLite, 587 on Postgres (new: `tests/test_legal.py`: pages in 3 languages, no third-party hosts, no guest created, missing-config notice and dashboard warning, links in every place), lint, and the translation check (804 keys).
+All tests pass: 590 on SQLite, 591 on Postgres (new: `tests/test_legal.py`: pages in 3 languages, no third-party hosts, no guest created, missing-config notice and dashboard warning, links in every place), lint, and the translation check (806 keys).
 
 ## Check yourself
 
