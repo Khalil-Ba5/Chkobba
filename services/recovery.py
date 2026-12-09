@@ -110,6 +110,8 @@ def create(guest_id: str) -> str:
                      (guest_id, code_hash(norm), encrypt(norm), datetime.now(timezone.utc).isoformat()))
         A.audit("player", "recovery_code_renew" if had else "recovery_code_new", target_type="player",
                 target_id=guest_id, conn=conn)
+        from services.accounts import grant_founder
+        grant_founder(conn, guest_id)                   # saving progress: the reward, once
         conn.commit()
     except Exception:
         conn.rollback()

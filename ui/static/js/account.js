@@ -90,7 +90,7 @@
   }
   function recovery(action, confirmed, moment) {
     return post('/api/account/recovery', { action: action, confirm: !!confirmed, moment: moment || '' }).then(function (d) {
-      if (d.ok) { closeDialog(rConfirm); var sd = $('save-dialog'); if (sd && sd.open) closeDialog(sd); showCode(d.code); return; }
+      if (d.ok) { closeDialog(rConfirm); var sd = $('save-dialog'); if (sd && sd.open) closeDialog(sd); showCode(d.code); if (d.reward) flash('reward'); return; }
       if (rConfirm && rConfirm.open) errIn(rConfirm, d.error); else showErr(acctErr, d.error);
     }).catch(function () { showErr(acctErr, 'network'); });
   }
@@ -247,11 +247,11 @@
 
   // ── Back from Google / Facebook: ?account=<status> says how it went ──
   var FLASH = ['linked', 'already', 'taken', 'other_linked', 'cancelled', 'failed', 'unavailable', 'rate_limited',
-               'signed_in', 'merged', 'kept', 'switched', 'deleted', 'no_photo'];
+               'signed_in', 'merged', 'kept', 'switched', 'deleted', 'no_photo', 'reward'];
   function flash(status) {
     if (FLASH.indexOf(status) < 0 || !window.ChkI18n) return;
     var el = doc.createElement('div');
-    el.className = 'acct-flash' + (/^(linked|already|signed_in|merged|kept|switched)$/.test(status) ? ' ok' : '');
+    el.className = 'acct-flash' + (/^(linked|already|signed_in|merged|kept|switched|reward)$/.test(status) ? ' ok' : '');
     el.setAttribute('role', 'status');
     el.textContent = ChkI18n.t('account.flash.' + status);
     doc.body.appendChild(el);
@@ -263,8 +263,10 @@
     if (st) {
       q.delete('account');
       history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
-      flash(st);
+      // A first save: the reward says it all ("saved: +100 XP and the Founder frame").
+      if (!(st === 'linked' && $('acct-reward-new'))) flash(st);
     }
+    if ($('acct-reward-new')) flash('reward');
   } catch (e) {}
 
   window.ChkAccount = { openSave: openSave, openSignin: openSignin, openRecoveryUse: openRecoveryUse, flash: flash, post: post, openDialog: openDialog, closeDialog: closeDialog, showErr: showErr };

@@ -98,7 +98,14 @@ def _account_context():
             gid = _guest()
             g.account_prompt = account_prompts.pick(gid) if gid and providers_on() else None
         return g.account_prompt
-    return {"account_info": account_info, "account_prompt": account_prompt}
+    def account_reward_new():
+        """True once, on the page after a save that granted the reward."""
+        from flask import g
+        if "account_reward_new" not in g:
+            g.account_reward_new = bool(session.pop("reward_new", False))
+        return g.account_reward_new
+    return {"account_info": account_info, "account_prompt": account_prompt,
+            "account_reward_new": account_reward_new}
 
 
 def account_required(guest_id: str | None, moment: str):
@@ -236,9 +243,12 @@ def complete(ident, flow: dict) -> str:
         accounts.touch_login(ident.provider, ident.subject)
         return status
     was_saved = accounts.is_saved(gid)
+    had_reward = accounts.has_founder(gid)
     res = accounts.link(gid, ident.provider, ident.subject, ident.email)
     if res == "linked" and not was_saved:
         rotate_token(gid)
+    if res == "linked" and not had_reward and accounts.has_founder(gid):
+        session["reward_new"] = True                    # the next page says "+100 XP and the Founder frame"
     if res == "linked":
         from services import account_prompts
         account_prompts.record("linked", flow.get("moment", ""))
@@ -453,13 +463,15 @@ def api_recovery():
             return jsonify({"error": "no_recovery_code"}), 404
         return jsonify({"ok": True, "code": code})
     was_saved = accounts.is_saved(gid)
+    had_reward = accounts.has_founder(gid)
     code = recovery.create(gid)
     if not was_saved:
         rotate_token(gid)
+    reward = not had_reward and accounts.has_founder(gid)
     if not has:                                          # a new save method: counted where it started
         moment = str(data.get("moment", ""))
         account_prompts.record("linked", moment)
-    return jsonify({"ok": True, "code": code, "renewed": has})
+    return jsonify({"ok": True, "code": code, "renewed": has, "reward": reward})
 
 
 @bp.route("/api/account/recovery/use", methods=["POST"])

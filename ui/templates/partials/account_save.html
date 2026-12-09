@@ -7,6 +7,7 @@
     <form method="dialog">
         <h2 id="save-title">{{ _('account.save.title') }}</h2>
         <p id="save-why" data-friend="{{ _('account.save.friend') }}">{{ _('account.save.friend') }}</p>
+        <p class="acct-reward-line">{{ _('account.reward.line') }}</p>
     </form>
     {% set _any = account_info().providers %}
     {% if _any %}

@@ -46,6 +46,11 @@ GOALS = ("win", "chkobba", "haya")
 GOAL_XP = 50
 # All three first goals: the "Café regular" badge on the profile.
 BADGES = {"cafe_regular": GOALS}
+# The reward for saving progress (services/accounts.py grant_founder): one
+# player_goals row 'founder', once per account (its primary key; a merge keeps
+# one), worth REWARD_XP and the "Founder" avatar frame.
+FOUNDER = "founder"
+REWARD_XP = 100
 # The home page shows the first goals instead of the stats until this many
 # games were played to the end.
 GOALS_UNTIL_GAMES = 3
@@ -123,10 +128,10 @@ def apply_result(totals: dict | None, result: str) -> dict:
     return t
 
 
-def level(games: int, wins: int, goals_done: int = 0) -> dict:
+def level(games: int, wins: int, goals_done: int = 0, founder: bool = False) -> dict:
     """Experience: 10 per game played, 20 more per win, GOAL_XP per first goal
-    reached. Level n needs 25·(n-1)² XP."""
-    xp = 10 * games + 20 * wins + GOAL_XP * goals_done
+    reached, REWARD_XP for saving progress (*founder*). Level n needs 25·(n-1)² XP."""
+    xp = 10 * games + 20 * wins + GOAL_XP * goals_done + (REWARD_XP if founder else 0)
     lvl = int(math.sqrt(xp / 25)) + 1
     floor_xp, next_xp = 25 * (lvl - 1) ** 2, 25 * lvl ** 2
     return {"level": lvl, "xp": xp, "next_xp": next_xp,
@@ -335,6 +340,7 @@ def summary(guest_id: str, recent: int = 5) -> dict:
     out["streak"] = 0
     out["goals_done"] = []
     out["badges"] = []
+    out["founder"] = False
     if not guest_id:
         return out
     try:
@@ -361,7 +367,10 @@ def summary(guest_id: str, recent: int = 5) -> dict:
         out["recent"] = history(guest_id, limit=recent)
         out["goals_done"] = [g for g in GOALS if g in done]
         out["badges"] = [b for b, need in BADGES.items() if all(g in done for g in need)]
-        out.update(level(out["games"], out["wins"], len(out["goals_done"])))
+        out["founder"] = FOUNDER in done
+        if out["founder"]:
+            out["badges"].append(FOUNDER)
+        out.update(level(out["games"], out["wins"], len(out["goals_done"]), out["founder"]))
     except Exception:
         logger.exception("[stats] summary failed")
     return out
@@ -504,10 +513,15 @@ def levels_for(guest_ids: list[str]) -> dict:
             goal_n = {g[0]: g[1] for g in conn.execute(
                 f"SELECT guest_id, COUNT(*) FROM player_goals WHERE guest_id IN ({marks}) "
                 f"AND goal IN ({','.join('?' * len(GOALS))}) GROUP BY guest_id", ids + list(GOALS)).fetchall()}
+            founders = {g[0] for g in conn.execute(
+                f"SELECT guest_id FROM player_goals WHERE guest_id IN ({marks}) AND goal = ?",
+                ids + [FOUNDER]).fetchall()}
         finally:
             conn.close()
         for r in rows:
-            out[r[0]] = level(int(r[1] or 0), int(r[2] or 0), int(goal_n.get(r[0], 0)))["level"]
+            out[r[0]] = level(int(r[1] or 0), int(r[2] or 0), int(goal_n.get(r[0], 0)), r[0] in founders)["level"]
+        for gid in founders - {r[0] for r in rows}:        # saved before a first game
+            out[gid] = level(0, 0, 0, True)["level"]
     except Exception:
         logger.exception("[stats] levels_for failed")
     return out

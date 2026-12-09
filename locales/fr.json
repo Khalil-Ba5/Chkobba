@@ -292,7 +292,8 @@
       "kept": "Tu es connecté à ton compte sauvegardé.",
       "switched": "Tu es connecté à ton compte sauvegardé.",
       "deleted": "Tes données ont été supprimées.",
-      "no_photo": "Ce compte n’a pas de photo."
+      "no_photo": "Ce compte n’a pas de photo.",
+      "reward": "Progression sauvegardée : +100 XP et le cadre Fondateur sont à toi ! 🎉"
     },
     "deletion": {
       "title": "Demande de suppression des données",
@@ -361,7 +362,10 @@
       "copied": "Lien copié"
     },
     "continue_apple": "Continuer avec Apple",
-    "photo_again_note": "Pour utiliser ta photo Google ou Facebook, reconnecte-toi avec."
+    "photo_again_note": "Pour utiliser ta photo Google ou Facebook, reconnecte-toi avec.",
+    "reward": {
+      "line": "Sauvegarde ta progression et gagne +100 XP et le cadre Fondateur."
+    }
   },
   "chat": {
     "title": "À table",
@@ -1015,6 +1019,8 @@
   "badges": {
     "title": "Badges",
     "cafe_regular": "Habitué du café",
-    "cafe_regular_desc": "Tu as atteint tes trois premiers objectifs."
+    "cafe_regular_desc": "Tu as atteint tes trois premiers objectifs.",
+    "founder": "Fondateur",
+    "founder_desc": "Tu as sauvegardé ta progression : le cadre Fondateur est à toi."
   }
 }

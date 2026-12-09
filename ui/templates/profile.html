@@ -30,7 +30,7 @@
 
 <main class="profile">
     <section class="profile-head panel">
-        <span id="landing-player-avatar" class="human-avatar-slot profile-avatar">
+        <span id="landing-player-avatar" class="human-avatar-slot profile-avatar{% if st.founder %} has-frame-founder{% endif %}">
             {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}
         </span>
         <div class="profile-id">
@@ -43,7 +43,7 @@
             <ul class="badges" aria-label="{{ _('badges.title') }}">
                 {% for b in st.badges %}
                 <li class="badge" data-badge="{{ b }}" title="{{ _('badges.' ~ b ~ '_desc') }}">
-                    <span class="badge-icon" aria-hidden="true">☕</span>
+                    <span class="badge-icon" aria-hidden="true">{{ '★' if b == 'founder' else '☕' }}</span>
                     <span class="badge-name">{{ _('badges.' ~ b) }}</span>
                 </li>
                 {% endfor %}
@@ -152,7 +152,8 @@
         <h2 class="panel-title" id="account-title">{{ _('account.section') }}</h2>
         <div class="set-row acct-status{% if ai.saved %} is-saved{% endif %}" id="acct-status">
             <div class="set-label">{% if ai.saved %}{{ _('account.status_saved') }}{% else %}{{ _('account.status_guest') }}{% endif %}
-                <small class="dim">{% if ai.saved %}{{ _('account.status_saved_note') }}{% else %}{{ _('account.status_guest_note') }}{% endif %}</small></div>
+                <small class="dim">{% if ai.saved %}{{ _('account.status_saved_note') }}{% else %}{{ _('account.status_guest_note') }}{% endif %}</small>
+                {% if not ai.saved %}<small class="acct-reward-line">{{ _('account.reward.line') }}</small>{% endif %}</div>
         </div>
         {% for m in ai.methods %}
         <div class="set-row acct-method" data-method="{{ m.method }}">

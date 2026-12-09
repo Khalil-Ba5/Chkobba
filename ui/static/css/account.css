@@ -142,3 +142,18 @@
 .acct-sheet-legal { justify-content: center; margin-top: var(--space-3); }
 .hud-menu-legal { padding: var(--space-2) var(--space-3) var(--space-1); margin-top: var(--space-1); border-top: 1px solid var(--color-border); }
 .acct-save-note { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+
+/* The "Founder" frame: the reward for saving progress (placeholder art: a gold
+   ring and a star). On the player's own avatar: top bar and profile. */
+.human-avatar-slot.has-frame-founder { position: relative; display: inline-flex; border-radius: 50%; }
+.has-frame-founder > .avatar-img,
+.has-frame-founder > .avatar-dot { border-radius: 50%; box-shadow: 0 0 0 2px #e8c35a, 0 0 0 4px rgba(0, 0, 0, .45), 0 0 10px 2px rgba(232, 195, 90, .5); }
+.has-frame-founder::after {
+    content: "★"; position: absolute; inset-inline-end: -4px; bottom: -4px;
+    width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 10px; line-height: 1; color: #2a1d05; background: #e8c35a; border: 1px solid rgba(0, 0, 0, .5);
+    pointer-events: none;
+}
+/* "Save your progress and get +100 XP and the Founder frame." */
+.acct-reward-line { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--color-gold, #e8c35a); font-weight: 600; }
+small.acct-reward-line { display: block; }

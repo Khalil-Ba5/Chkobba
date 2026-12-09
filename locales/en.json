@@ -290,7 +290,8 @@
       "kept": "You're signed in to your saved account.",
       "switched": "You're signed in to your saved account.",
       "deleted": "Your data was deleted.",
-      "no_photo": "There's no photo on that account."
+      "no_photo": "There's no photo on that account.",
+      "reward": "Progress saved: +100 XP and the Founder frame are yours! 🎉"
     },
     "deletion": {
       "title": "Data deletion request",
@@ -357,7 +358,10 @@
       "copied": "Link copied"
     },
     "continue_apple": "Continue with Apple",
-    "photo_again_note": "To use your Google or Facebook photo, sign in with it again."
+    "photo_again_note": "To use your Google or Facebook photo, sign in with it again.",
+    "reward": {
+      "line": "Save your progress and get +100 XP and the Founder frame."
+    }
   },
   "chat": {
     "title": "Table talk",
@@ -1003,6 +1007,8 @@
   "badges": {
     "title": "Badges",
     "cafe_regular": "Café regular",
-    "cafe_regular_desc": "You reached your three first goals."
+    "cafe_regular_desc": "You reached your three first goals.",
+    "founder": "Founder",
+    "founder_desc": "You saved your progress: the Founder frame is yours."
   }
 }

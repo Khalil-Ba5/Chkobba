@@ -5,7 +5,8 @@
     <button type="button" class="hud-user-trigger" id="hud-user-trigger"
             aria-expanded="false" aria-haspopup="true" aria-controls="hud-user-dropdown"
             title="{{ _('account.menu_title', name=display_name) }}" aria-label="{{ _('account.menu_label', name=display_name, level=me_stats().level) }}">
-        <span id="hud-player-avatar" class="human-avatar-slot">
+        {# The "Founder" frame: the reward for saving progress (services/stats.py FOUNDER). #}
+        <span id="hud-player-avatar" class="human-avatar-slot{% if me_stats().founder %} has-frame-founder{% endif %}">
             {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}
         </span>
         {% set _s = me_stats() %}
