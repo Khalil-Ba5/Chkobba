@@ -163,6 +163,14 @@ class ScoreLabelTests(WebTestCase):
         self.assertIn('<span class="hs-label">Us</span>', html)              # teams: "Us" and "Them"
         self.assertIn('<span class="hs-label">Them</span>', html)
 
+    def test_this_match_names_the_opponents_column_in_1v1(self):
+        panel = re.search(r'id="qc-match".*?</section>', solo_page(), re.S).group(0)
+        heads = re.findall(r'<th scope="col">([^<]*)</th>', panel)
+        self.assertEqual(heads[0], "You")
+        self.assertNotEqual(heads[1], "Them")
+        team = re.search(r'id="qc-match".*?</section>', team_page(), re.S).group(0)
+        self.assertIn('<th scope="col">Them</th>', team)
+
     def test_script_updates_the_label(self):
         js = _src("static", "js", "side-panels.js")
         self.assertIn("function scoreName", js)

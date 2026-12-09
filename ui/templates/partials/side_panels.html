@@ -21,7 +21,7 @@
         </div>
         <span class="sr-only" id="qc-name-opp">{{ sp_them or _('common.opponent') }}</span>
         <table class="qc-stats">
-            <thead><tr><th scope="col"><span class="sr-only">{{ _('panels.this_round') }}</span></th><th scope="col">{{ sp_you or _('common.you') }}</th><th scope="col">{{ _('common.them') }}</th></tr></thead>
+            <thead><tr><th scope="col"><span class="sr-only">{{ _('panels.this_round') }}</span></th><th scope="col">{{ sp_you or _('common.you') }}</th><th scope="col">{{ sp_them or _('common.them') }}</th></tr></thead>
             <tbody>
                 <tr><th scope="row">{{ _('panels.cards_taken') }}</th><td id="qc-cards-you">0</td><td id="qc-cards-opp">0</td></tr>
                 <tr><th scope="row">{{ _('panels.chkobbas') }}</th><td id="qc-chk-you">0</td><td id="qc-chk-opp">0</td></tr>
