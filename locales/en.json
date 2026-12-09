@@ -366,7 +366,9 @@
     "photo_again_note": "To use your Google or Facebook photo, sign in with it again.",
     "reward": {
       "line": "Save your progress and get +100 XP and the Founder frame."
-    }
+    },
+    "not_saved": "Not saved",
+    "unsaved_dot": "Progress not saved"
   },
   "chat": {
     "title": "Table talk",

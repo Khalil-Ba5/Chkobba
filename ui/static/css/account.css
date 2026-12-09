@@ -166,3 +166,16 @@ small.acct-reward-line { display: block; }
 .acct-results h2 { font-size: var(--text-base); }
 .acct-results .acct-prompt-actions { flex: 1 1 100%; }
 .acct-results .acct-provider, .acct-results .acct-recovery-btn { min-height: 44px; }
+
+/* A guest with finished games, not saved: a dot on the top bar's avatar,
+   and the status with the save button at the top of the profile. */
+.human-avatar-slot.has-unsaved-dot { position: relative; display: inline-flex; }
+.has-unsaved-dot::after {
+    content: ""; position: absolute; top: -1px; inset-inline-end: -1px; width: 10px; height: 10px; border-radius: 50%;
+    background: #e0533d; box-shadow: 0 0 0 2px var(--color-surface, #14231c); pointer-events: none;
+}
+.pf-unsaved { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
+.pf-unsaved-status { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.pf-unsaved-dot { width: 10px; height: 10px; border-radius: 50%; background: #e0533d; flex: none; }
+.pf-unsaved .lobby-btn { min-height: 40px; }
+.pf-unsaved .acct-reward-line { flex-basis: 100%; margin: 0; }

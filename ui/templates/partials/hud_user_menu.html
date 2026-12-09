@@ -1,12 +1,14 @@
 {% from 'partials/player_avatar.html' import player_avatar %}
 {% from 'partials/legal_links.html' import legal_links %}
 {% include 'partials/lang_switcher.html' %}
+{# The "Founder" frame: the reward for saving progress (services/stats.py FOUNDER).
+   The dot: a guest whose finished games are only in this browser. #}
+{% set _unsaved = me_stats().finished > 0 and not account_info().saved %}
 <div class="hud-user-wrap">
-    <button type="button" class="hud-user-trigger" id="hud-user-trigger"
+    <button type="button" class="hud-user-trigger{% if _unsaved %} is-unsaved{% endif %}" id="hud-user-trigger"
             aria-expanded="false" aria-haspopup="true" aria-controls="hud-user-dropdown"
-            title="{{ _('account.menu_title', name=display_name) }}" aria-label="{{ _('account.menu_label', name=display_name, level=me_stats().level) }}">
-        {# The "Founder" frame: the reward for saving progress (services/stats.py FOUNDER). #}
-        <span id="hud-player-avatar" class="human-avatar-slot{% if me_stats().founder %} has-frame-founder{% endif %}">
+            title="{{ _('account.menu_title', name=display_name) }}" aria-label="{{ _('account.menu_label', name=display_name, level=me_stats().level) }}{% if _unsaved %} · {{ _('account.unsaved_dot') }}{% endif %}">
+        <span id="hud-player-avatar" class="human-avatar-slot{% if me_stats().founder %} has-frame-founder{% elif _unsaved %} has-unsaved-dot{% endif %}">
             {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}
         </span>
         {% set _s = me_stats() %}

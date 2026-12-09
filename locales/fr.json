@@ -371,7 +371,9 @@
     "photo_again_note": "Pour utiliser ta photo Google ou Facebook, reconnecte-toi avec.",
     "reward": {
       "line": "Sauvegarde ta progression et gagne +100 XP et le cadre Fondateur."
-    }
+    },
+    "not_saved": "Progression non sauvegardée",
+    "unsaved_dot": "Progression non sauvegardée"
   },
   "chat": {
     "title": "À table",

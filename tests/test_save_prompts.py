@@ -253,3 +253,38 @@ class LossReminderTests(WebTestCase):
             game(p.guest_id, n)
         accounts.link(p.guest_id, "google", "g-reminder", None)
         self.assertEqual(self.seen(p.guest_id), [])
+
+
+class StatusTests(WebTestCase):
+    """The dot on the top bar's avatar and "Not saved" on the profile."""
+
+    def test_dot_after_a_finished_game_until_saved(self):
+        p = Player()
+        self.assertNotIn("has-unsaved-dot", p.http.get("/profile").get_data(as_text=True))   # no game yet
+        game(p.guest_id, 1)
+        html = p.http.get("/profile").get_data(as_text=True)
+        self.assertIn("has-unsaved-dot", html)
+        self.assertIn("· Progress not saved", html)                            # in the menu's label
+        accounts.link(p.guest_id, "google", "g-dot", None)
+        html = p.http.get("/profile").get_data(as_text=True)
+        self.assertNotIn("has-unsaved-dot", html)
+        self.assertIn("has-frame-founder", html)
+
+    def test_profile_says_not_saved_with_the_button(self):
+        p = Player()
+        html = p.http.get("/profile").get_data(as_text=True)
+        self.assertIn('id="pf-unsaved"', html)
+        self.assertIn(">Not saved<", html)
+        self.assertIn('class="lobby-btn lobby-btn-primary js-open-save" data-moment="profile"', html)
+        self.assertIn('id="save-dialog"', html)                                # what the button opens
+        p.post("/api/account/recovery", action="create")
+        self.assertNotIn('id="pf-unsaved"', p.http.get("/profile").get_data(as_text=True))
+
+    def test_in_french_and_arabic(self):
+        p = Player()
+        game(p.guest_id, 1)
+        fr = p.http.get("/profile", headers={"Accept-Language": "fr"}).get_data(as_text=True)
+        self.assertIn("Progression non sauvegardée", fr)
+        p.http.set_cookie("chk_lang", "ar-TN")
+        ar = p.http.get("/profile").get_data(as_text=True)
+        self.assertIn("موش مسجّل", ar)

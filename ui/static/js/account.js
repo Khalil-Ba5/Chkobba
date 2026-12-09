@@ -228,6 +228,9 @@
     openDialog(saveDlg);
     return true;
   }
+  doc.querySelectorAll('.js-open-save').forEach(function (b) {
+    b.addEventListener('click', function () { openSave(b.getAttribute('data-moment') || 'profile'); });
+  });
   // ?save=<moment>: from a card on another page (the results screen's "recovery code").
   try {
     var sq = new URLSearchParams(location.search), sm = sq.get('save');

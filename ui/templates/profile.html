@@ -38,6 +38,14 @@
                 <button class="landing-name-edit" id="open-name-modal" title="{{ _('profile.change_name') }}" aria-label="{{ _('profile.change_name') }}">{{ icon('edit', 14) }}</button></h1>
             <p class="profile-sub"><strong>{{ _('account.level', level=st.level) }}</strong> · <span id="profile-xp-line">{{ _('profile.level_line', xp=st.xp, next=st.next_xp, level=st.level + 1) }}</span></p>
             <div class="lvl-bar" role="progressbar" aria-labelledby="profile-xp-line" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
+            {% if not account_info().saved %}
+            {# Not saved: the status and the save button, at the top (the Account section below has the details). #}
+            <div class="pf-unsaved" id="pf-unsaved">
+                <span class="pf-unsaved-status"><span class="pf-unsaved-dot" aria-hidden="true"></span>{{ _('account.not_saved') }}</span>
+                <button type="button" class="lobby-btn lobby-btn-primary js-open-save" data-moment="profile">{{ _('account.save_progress') }}</button>
+                <small class="acct-reward-line">{{ _('account.reward.line') }}</small>
+            </div>
+            {% endif %}
             {% if st.badges %}
             {# Badges (services/stats.py BADGES). The icon is a placeholder for now. #}
             <ul class="badges" aria-label="{{ _('badges.title') }}">
