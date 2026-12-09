@@ -811,27 +811,6 @@ body.table-3d .felt {
     font-weight: 700;
 }
 
-/* ── Brand watermark (orchom logo as mask) ── */
-.felt-logo {
-    position: absolute;
-    top: 50%; left: 50%;
-    transform: translate(-50%, -50%);
-    width: 260px; height: 260px;
-    background-color: #c9a961;
-    -webkit-mask: url('/static/orchom-chkobba-logo.svg') center / contain no-repeat;
-    mask:          url('/static/orchom-chkobba-logo.svg') center / contain no-repeat;
-    opacity: .22;
-    pointer-events: none;
-    z-index: 0;
-    flex-shrink: 0;
-}
-@media (max-width: 600px) {
-    .felt-logo { width: 160px; height: 160px; }
-}
-@media (max-width: 380px) {
-    .felt-logo { width: 120px; height: 120px; }
-}
-
 /* ── Syncing / in-flight indicator ── */
 #syncing-dot {
     position: fixed; bottom: 14px; inset-inline-end: 14px;
@@ -1218,13 +1197,13 @@ body:not(.session-game) .hud .conn-dot { display: none; }
     border: none;
 }
 
-/* Card back — OC (Orchom Chkobba) SVG design.
+/* Card back: a neutral SVG design (diamond medallion, no letters).
    The SVG carries its own border, rounded corners and colour — we only keep the
    shadow and dimensions here so ALL card-back instances stay in sync. */
 .card-back {
     width: var(--card-back-w); height: var(--card-back-h);
     border-radius: var(--radius-sm);
-    background: url('/static/oc-card-back.svg') center / cover no-repeat;
+    background: url('/static/card-back.svg') center / cover no-repeat;
     border: none;
     box-shadow: 0 2px 0 rgba(0,0,0,.4), 0 6px 16px rgba(0,0,0,.45);
     position: relative; overflow: hidden; flex-shrink: 0;
@@ -3536,7 +3515,6 @@ img.team-avatar { object-fit: cover; }
     pointer-events: none;
 }
 /* Quieter watermark so it never competes with the cards lying on it. */
-.felt-logo { opacity: .13; }
 /* Empty capture piles: a soft recess instead of a dashed placeholder. */
 .cap-pile::after {
     border: 1px solid rgba(255,255,255,.06);
@@ -3953,7 +3931,7 @@ body:has(.team-board):has(#side-panels.dock) .team-board { padding-bottom: 58px;
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: url('/static/oc-card-back.svg') center / cover no-repeat, #7a1420;
+    background: url('/static/card-back.svg') center / cover no-repeat, #7a1420;
     transform: rotateY(180deg) translateZ(1px);
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;

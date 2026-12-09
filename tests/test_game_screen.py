@@ -73,3 +73,20 @@ class LastMovesTests(WebTestCase):
         self.assertIn(".qc.dock.qc-moved .qc-talk > .qc-latest.qc-hello", css)
         js = _src("static", "js", "side-panels.js")
         self.assertIn("root.classList.add('qc-moved')", js)
+
+
+class BrandPlaceholderTests(WebTestCase):
+    def test_no_placeholder_brand_on_the_table(self):
+        for name, html in all_pages().items():
+            with self.subTest(name):
+                self.assertNotIn("felt-logo", html)                 # the felt watermark is gone
+                self.assertNotIn("orchom", html.lower())
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "ui", "static", "orchom-chkobba-logo.svg")))
+        self.assertNotIn("orchom", _src("static", "style.css").lower())
+
+    def test_card_back_has_no_letters(self):
+        svg = _src("static", "card-back.svg")
+        self.assertNotIn("<text", svg)
+        self.assertNotIn("OC", re.sub(r"<!--.*?-->", "", svg, flags=re.S))
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "ui", "static", "oc-card-back.svg")))
+        self.assertIn("/static/card-back.svg", _src("static", "style.css"))

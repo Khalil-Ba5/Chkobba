@@ -24,7 +24,7 @@ LCP = r"""(function(){try{new PerformanceObserver(function(l){l.getEntries().for
 
 def kind(url, mime):
     u = url.split("?")[0]
-    if "/img/court/" in u or "card" in u.rsplit("/", 1)[-1] or u.endswith("oc-card-back.svg"): return "card image"
+    if "/img/court/" in u or "card" in u.rsplit("/", 1)[-1] or u.endswith("card-back.svg"): return "card image"
     if "/sounds/" in u or (mime or "").startswith("audio"): return "sound"
     if (mime or "").startswith("font") or "fonts.g" in u: return "font"
     if u.endswith(".js") or "javascript" in (mime or "") or "/i18n/" in u: return "script"
