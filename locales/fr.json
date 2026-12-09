@@ -120,7 +120,9 @@
     "lost": "Connexion perdue. Reconnexion…",
     "connected": "Connecté",
     "disconnected": "Déconnecté",
-    "status": "État de la connexion"
+    "status": "État de la connexion",
+    "connecting": "Connexion…",
+    "reconnecting": "Reconnexion…"
   },
   "panels": {
     "first_to_one": "Premier à {{count}} point",
@@ -130,7 +132,7 @@
     "this_round": "Cette manche",
     "cards_taken": "Cartes prises",
     "chkobbas": "Chkobbas",
-    "last_moves": "Derniers coups",
+    "last_moves": "Derniers coups (le plus récent en haut)",
     "moves_empty": "Les coups s’afficheront ici."
   },
   "moves": {
@@ -219,7 +221,10 @@
     "captured_sr_many": "{{count}} cartes prises",
     "captured_sr_other": "{{count}} cartes prises",
     "opp_connection": "Connexion de l’adversaire",
-    "opp_mood": "Humeur de l’adversaire"
+    "opp_mood": "Humeur de l’adversaire",
+    "chkobbas_count_one": "{{count}} Chkobba dans ce match",
+    "chkobbas_count_many": "{{count}} Chkobbas dans ce match",
+    "chkobbas_count_other": "{{count}} Chkobbas dans ce match"
   },
   "fx": {
     "haya": "7aya !",
@@ -427,7 +432,7 @@
     "msg_cancel_room": "Annuler cette table et revenir à l’accueil ?",
     "msg_waiting": "Quitter cette table et revenir à l’accueil ?",
     "msg_home": "Revenir à l’écran d’accueil ?",
-    "msg_online": "Quitter ce match ? Ton adversaire peut le gagner par forfait."
+    "msg_online": "Quitter ce match ? Si tu ne reviens pas dans les 30 secondes, un bot prend ta place : tu perds par forfait et ton adversaire gagne."
   },
   "profile_modal": {
     "title": "Ton profil",

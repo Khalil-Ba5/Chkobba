@@ -187,6 +187,12 @@ a.hud-brand-link:hover { opacity: .85; }
 }
 .hud-user-menu-item:hover { background: rgba(255,255,255,.08); }
 a.hud-user-menu-item { text-decoration: none; }
+/* In a game the globe leaves the top bar; the languages are in the menu. */
+body.session-game .hud .lang-wrap { display: none; }
+.hud-menu-langs { display: none; }
+body.session-game .hud-menu-langs { display: block; border-top: 1px solid rgba(255,255,255,.1); margin-top: 4px; padding-top: 4px; }
+.hud-menu-lang[aria-checked="true"] { color: var(--color-gold-light); font-weight: 700; }
+.hud-menu-lang[aria-checked="true"]::after { content: '\2713'; margin-inline-start: auto; }
 
 .hud-scores {
     flex: 1;
@@ -692,6 +698,10 @@ body.session-game .felt.chkobba-flash {
 .zone-stats { color: var(--color-text-subtle); font-size: .73rem; flex: 1; }
 .zone-meta-bottom .zone-stats { flex: none; }
 .chk-star { color: var(--gold); font-weight: 700; }
+/* Chkobbas this match, under a player's name (partials/chk_count.html) */
+.chk-count { display: inline-flex; align-items: center; gap: 3px; color: var(--color-text-subtle); font-size: .75rem; white-space: nowrap; cursor: default; }
+.chk-count b { color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
+.chk-count > span { font-size: 1.15em; line-height: 1; }
 .zone-status { display: flex; align-items: center; }
 .zone-empty  { color: var(--color-text-subtle); font-style: italic; font-size: .82rem; }
 
@@ -809,27 +819,6 @@ body.table-3d .felt {
     font-size: .6rem; text-transform: uppercase;
     letter-spacing: .12em; color: var(--color-text-subtle);
     font-weight: 700;
-}
-
-/* ── Brand watermark (orchom logo as mask) ── */
-.felt-logo {
-    position: absolute;
-    top: 50%; left: 50%;
-    transform: translate(-50%, -50%);
-    width: 260px; height: 260px;
-    background-color: #c9a961;
-    -webkit-mask: url('/static/orchom-chkobba-logo.svg') center / contain no-repeat;
-    mask:          url('/static/orchom-chkobba-logo.svg') center / contain no-repeat;
-    opacity: .22;
-    pointer-events: none;
-    z-index: 0;
-    flex-shrink: 0;
-}
-@media (max-width: 600px) {
-    .felt-logo { width: 160px; height: 160px; }
-}
-@media (max-width: 380px) {
-    .felt-logo { width: 120px; height: 120px; }
 }
 
 /* ── Syncing / in-flight indicator ── */
@@ -1218,13 +1207,13 @@ body:not(.session-game) .hud .conn-dot { display: none; }
     border: none;
 }
 
-/* Card back — OC (Orchom Chkobba) SVG design.
+/* Card back: a neutral SVG design (diamond medallion, no letters).
    The SVG carries its own border, rounded corners and colour — we only keep the
    shadow and dimensions here so ALL card-back instances stay in sync. */
 .card-back {
     width: var(--card-back-w); height: var(--card-back-h);
     border-radius: var(--radius-sm);
-    background: url('/static/oc-card-back.svg') center / cover no-repeat;
+    background: url('/static/card-back.svg') center / cover no-repeat;
     border: none;
     box-shadow: 0 2px 0 rgba(0,0,0,.4), 0 6px 16px rgba(0,0,0,.45);
     position: relative; overflow: hidden; flex-shrink: 0;
@@ -1843,6 +1832,8 @@ img.team-avatar { object-fit: cover; }
 .table-score-you .table-score-val { color: var(--green); }
 .table-score-opp .table-score-val { color: var(--orange); }
 .table-score-val-gold { color: var(--gold); }
+/* The opponent's name on the 1v1 score bar: never wider than the bar allows. */
+.table-score-name { max-width: 7.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .table-opp-name {
     font-weight: 600;
     text-transform: none;
@@ -3535,8 +3526,6 @@ img.team-avatar { object-fit: cover; }
     box-shadow: 0 0 0 3px #f0d060, 0 18px 30px rgba(0,0,0,.42);
     pointer-events: none;
 }
-/* Quieter watermark so it never competes with the cards lying on it. */
-.felt-logo { opacity: .13; }
 /* Empty capture piles: a soft recess instead of a dashed placeholder. */
 .cap-pile::after {
     border: 1px solid rgba(255,255,255,.06);
@@ -3953,7 +3942,7 @@ body:has(.team-board):has(#side-panels.dock) .team-board { padding-bottom: 58px;
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: url('/static/oc-card-back.svg') center / cover no-repeat, #7a1420;
+    background: url('/static/card-back.svg') center / cover no-repeat, #7a1420;
     transform: rotateY(180deg) translateZ(1px);
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;

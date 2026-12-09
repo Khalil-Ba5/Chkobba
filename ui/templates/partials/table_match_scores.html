@@ -1,5 +1,10 @@
-{# Match scores above the table (not in the top HUD): "You", the target, "Them".
-   No names here: the opponent's name is under their avatar. #}
+{# Match scores above the table, 1v1 only (2v2 has "Us" / "Them" in its own
+   bar): "You", the target, and the opponent's short name (the full name if
+   it is short, else its first word; js/side-panels.js ChkPanels.scoreName
+   does the same when the opponent changes). Not "Them": there is one. #}
+{% set opp_full = (bot_name|default('') or '')|trim %}
+{% set opp_first = opp_full.split(' ')[0] if opp_full else '' %}
+{% set opp_short = opp_full if opp_full|length <= 12 else (opp_first[:10] ~ ('…' if opp_first|length > 10 else '')) %}
 <div class="table-match-scores" id="table-match-scores" aria-label="{{ _('score.match_score') }}">
     <div class="table-score table-score-you">
         <span class="table-score-lbl">{{ _('common.you') }}</span>
@@ -10,7 +15,7 @@
         <span class="table-score-val table-score-val-gold" id="table-score-target">{{ (target_score if target_score is defined else none) or (blob.target_score_mp if blob is defined and blob else none) or 11 }}</span>
     </div>
     <div class="table-score table-score-opp">
-        <span class="table-score-lbl">{{ _('common.them') }}</span>
+        <span class="table-score-lbl table-score-name" id="table-score-opp-lbl" dir="auto"{% if opp_full %} title="{{ opp_full }}"{% endif %}>{{ opp_short or _('common.opponent') }}</span>
         <span class="table-score-val" id="table-score-opp">{{ match_scores[1] if match_scores is defined else 0 }}</span>
     </div>
 </div>

@@ -1663,7 +1663,7 @@
   function _prepareAll() {
     var urls = window.CHK_ASSET_URLS || {};
     var pics = _courtCache.map(function (img) { return img.decode ? img.decode().catch(function () {}) : null; });
-    pics.push(_decode(urls['oc-card-back.svg'] || '/static/oc-card-back.svg'));
+    pics.push(_decode(urls['card-back.svg'] || '/static/card-back.svg'));
     // The table texture this screen uses (style.css picks a smaller one on phones).
     var wood = /url\(\s*['"]?([^'")]+)/.exec(getComputedStyle(document.documentElement).getPropertyValue('--wood-texture'));
     if (wood) pics.push(_decode(wood[1]));

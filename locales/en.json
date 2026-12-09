@@ -120,7 +120,9 @@
     "lost": "Connection lost — reconnecting…",
     "connected": "Connected",
     "disconnected": "Disconnected",
-    "status": "Connection status"
+    "status": "Connection status",
+    "connecting": "Connecting…",
+    "reconnecting": "Reconnecting…"
   },
   "panels": {
     "first_to_one": "First to {{count}} point",
@@ -129,7 +131,7 @@
     "this_round": "This round",
     "cards_taken": "Cards taken",
     "chkobbas": "Chkobbas",
-    "last_moves": "Last moves",
+    "last_moves": "Last moves (newest at the top)",
     "moves_empty": "Moves will appear here."
   },
   "moves": {
@@ -217,7 +219,9 @@
     "captured_sr_one": "{{count}} card captured",
     "captured_sr_other": "{{count}} cards captured",
     "opp_connection": "Opponent connection",
-    "opp_mood": "Opponent mood"
+    "opp_mood": "Opponent mood",
+    "chkobbas_count_one": "{{count}} Chkobba this match",
+    "chkobbas_count_other": "{{count}} Chkobbas this match"
   },
   "fx": {
     "haya": "7aya!",
@@ -422,7 +426,7 @@
     "msg_cancel_room": "Cancel this table and go home?",
     "msg_waiting": "Leave this table and go back home?",
     "msg_home": "Go back to the home screen?",
-    "msg_online": "Leave this match? Your opponent may win it by forfeit."
+    "msg_online": "Leave this match? If you are not back within 30 seconds, a bot takes your seat: you lose by forfeit and your opponent wins."
   },
   "profile_modal": {
     "title": "Your profile",

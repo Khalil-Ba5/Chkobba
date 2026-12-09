@@ -89,4 +89,4 @@ COURT_FILES = [f"img/court/{r}{s}.webp" for r in "KQJ" for s in "SHDC"]
 # Handed to page scripts (window.CHK_ASSET_URLS): the picture cards, plus the
 # card back, which ChkAnim.prepare() decodes before the first deal (it takes
 # the table texture from the stylesheet, which picks one per screen size).
-PAGE_ASSET_FILES = COURT_FILES + ["oc-card-back.svg"]
+PAGE_ASSET_FILES = COURT_FILES + ["card-back.svg"]

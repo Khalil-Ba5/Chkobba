@@ -35,6 +35,7 @@
       if (m0) m0.removeAttribute('style');
       if (o0) o0.removeAttribute('style');
       placedFor = key;
+      fitLast();
       return;
     }
     // Same window and table as last time: the panels are already right, and
@@ -102,7 +103,58 @@
     if (d.opp) put('qc-name-opp', d.opp);
   }
 
+  /* Phones: the last two moves in the free space between my hand and the
+     bar, newest on top; a tap opens "This match". Before the first move it
+     is empty and hidden (the hello hint has that space then). */
+  var LM_LINE = 20;                       // px per line (css/bar.css .lm-line)
+  var lmQuiet = false;                    // seeding after a page load: no slide
+  var still = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  function lastMoves(li) {
+    var lm = $('last-moves');
+    if (!lm) return;
+    var line = document.createElement('span');
+    line.className = 'lm-line ' + li.className;
+    Array.from(li.childNodes).forEach(function (n) { line.appendChild(n.cloneNode(true)); });
+    var old = lm.querySelector('.lm-line');
+    lm.insertBefore(line, lm.firstChild);
+    while (lm.children.length > MOVES_SHOWN) lm.lastChild.remove();
+    lm.classList.add('has-moves');
+    fitLast();
+    // Slide in (transform and opacity only); the older line moves down a line.
+    if (lmQuiet || still.matches || !line.animate) return;
+    line.animate([{ transform: 'translateY(-8px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+                 { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    if (old) old.animate([{ transform: 'translateY(-' + LM_LINE + 'px)' }, { transform: 'none' }],
+                         { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+  /* How many lines fit between my hand and the bar: 2, 1 or none. The strip
+     sits in the middle of that space. One read per move or resize. */
+  function fitLast() {
+    var lm = $('last-moves');
+    if (!lm || !root || !root.classList.contains('dock') || !lm.classList.contains('has-moves')) return;
+    var bar = root.querySelector('.qc-talk');
+    var top = bar ? bar.getBoundingClientRect().top : window.innerHeight;
+    var bottom = 0;
+    document.querySelectorAll('.player-zone #hand-cards, .player-zone .zone-identity, #player-cap, #team-cap-us')
+      .forEach(function (el) { var r = el.getBoundingClientRect(); if (r.height) bottom = Math.max(bottom, r.bottom); });
+    var free = top - bottom - 6;
+    var rows = free >= 2 * LM_LINE + 6 ? 2 : free >= LM_LINE + 2 ? 1 : 0;
+    lm.setAttribute('data-rows', rows);
+    var need = Math.min(rows, lm.children.length) * LM_LINE;
+    lm.style.bottom = Math.round(window.innerHeight - top + Math.max(2, (free - need) / 2)) + 'px';
+  }
+
+  /* A card code as a small chip, its suit in its colour ("7♦" red, "K♣" dark). */
+  function chip(code) {
+    var c = document.createElement('span');
+    c.className = 'card-chip' + (/[♦♥]/.test(code) ? ' red' : '');
+    c.setAttribute('dir', 'ltr');
+    c.textContent = code;
+    return c;
+  }
+
   /* One line per event, newest last; the bar shows only the latest.
+     *text*: a string, or nodes (a move, with its card chips).
      *from*: the sender's seat element (talk): a bubble by their avatar for 4 s. */
   function add(listId, who, text, mine, big, from) {
     var list = $(listId);
@@ -114,11 +166,13 @@
     var name = document.createElement('b');
     name.textContent = who;
     li.appendChild(name);
-    li.appendChild(document.createTextNode(' ' + text));
+    if (typeof text === 'string') li.appendChild(document.createTextNode(' ' + text));
+    else { li.appendChild(document.createTextNode(' ')); li.appendChild(text); }
     // Moves: only the two most recent, newest first. Talk: a running log.
     if (listId === 'qc-moves') {
       list.insertBefore(li, list.firstChild);
       while (list.children.length > MOVES_SHOWN) list.lastChild.remove();
+      lastMoves(li);
     } else {
       list.appendChild(li);
       while (list.children.length > 30) list.firstChild.remove();
@@ -144,13 +198,24 @@
     var chk = a.chkobba || a.is_chkobba;
     // Your moves and theirs are separate texts: verbs agree with the subject.
     var k = mine ? 'moves.mine.' : 'moves.theirs.';
-    // Card codes ("K♣") always read left to right, also inside Arabic text.
-    var ltr = function (s) { return '\u2066' + s + '\u2069'; };
-    var text = (a.captured && a.captured.length)
-      ? t(k + (chk ? 'took_chkobba' : 'took'), { cards: a.captured.map(ltr).join(' '), card: ltr(a.played) })
-      : t(k + 'played', { card: ltr(a.played) });
+    // The text with markers where the cards go, then the cards as chips
+    // (each reads left to right, also inside Arabic text).
+    var CARDS = '\u0001', CARD = '\u0002';
+    var took = a.captured && a.captured.length;
+    var raw = took ? t(k + (chk ? 'took_chkobba' : 'took'), { cards: CARDS, card: CARD })
+                   : t(k + 'played', { card: CARD });
+    var frag = document.createDocumentFragment();
+    raw.split(/([\u0001\u0002])/).forEach(function (part) {
+      if (part === CARDS) {
+        a.captured.forEach(function (c, i) {
+          if (i) frag.appendChild(document.createTextNode(' '));
+          frag.appendChild(chip(c));
+        });
+      } else if (part === CARD) frag.appendChild(chip(a.played));
+      else if (part) frag.appendChild(document.createTextNode(part));
+    });
     // The subject of "played …" (fr "Tu", not the label "Toi").
-    add('qc-moves', mine ? t('moves.you') : who, text, mine);
+    add('qc-moves', mine ? t('moves.you') : who, frag, mine);
   }
 
   /* Solo keeps one "last action" per side in its state; list each new one. */
@@ -185,7 +250,9 @@
     seen.seeded = true;
     var rows = [[t('common.you'), st.last_human_action, true], [oppName, st.last_bot_action, false]];
     if (st.last_played_by === 'human') rows.reverse();
+    lmQuiet = true;
     rows.forEach(function (r) { if (r[1] && r[1].played) move(r[0], r[1], r[2]); });
+    lmQuiet = false;
   }
 
   /* Narrow screens: three sheets above the bar (chat or the bot guide,
@@ -301,7 +368,10 @@
       if (back) back.focus();
     });
     keyboard();
+    var lm = $('last-moves');
+    if (lm) lm.addEventListener('click', function (e) { e.stopPropagation(); setMatch(true); });
     window.addEventListener('resize', place);
+    window.addEventListener('resize', fitLast);
     var felt = document.querySelector('.felt');
     if (window.ResizeObserver && felt) new ResizeObserver(place).observe(felt);
     // Fonts and card faces can shift the seats after the first measure.
@@ -310,7 +380,30 @@
     return true;
   }
 
+  /* A player's Chkobbas under their name (partials/chk_count.html): a broom
+     and the number, named in full as a tooltip and for screen readers. */
+  function chkCount(n) {
+    n = Number(n) || 0;
+    var label = String(t('table.chkobbas_count', { count: n })).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+    return '<span class="chk-count" role="img" aria-label="' + label + '" title="' + label + '">' +
+           '<span aria-hidden="true">🧹</span> <b>' + n + '</b></span>';
+  }
+
+  /* The opponent's label on the 1v1 score bar (partials/table_match_scores.html):
+     the full name if short, else its first word (at most 10 letters). */
+  function scoreName(full) {
+    var el = $('table-score-opp-lbl');
+    full = String(full || '').trim();
+    if (!el || !full) return;
+    var first = full.split(' ')[0];
+    el.textContent = full.length <= 12 ? full : (first.length > 10 ? first.slice(0, 10) + '…' : first);
+    el.title = full;
+  }
+
   window.ChkPanels = {
+    chkCount: chkCount, scoreName: scoreName,
     init: init, place: place, stats: stats, add: add, move: move, solo: solo, seed: seed,
     close: function () { if (root) closeAll(); },
     bubble: bubble

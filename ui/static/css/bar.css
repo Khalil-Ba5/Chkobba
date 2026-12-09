@@ -48,6 +48,40 @@
 .qc.dock.open-match .qc-talk > .qc-latest.qc-hello,
 .qc.dock.open-rules .qc-talk > .qc-latest.qc-hello { display: none; }
 
+/* The last moves, between my hand and the bar (js/side-panels.js sets
+   data-rows from the free space and the bottom offset): newest on top and
+   bright, the older one faded. Small phones: the newest line only. */
+.last-moves { display: none; }
+.qc.dock .last-moves.has-moves {
+    display: flex; flex-direction: column; align-items: center;
+    position: fixed; left: 0; right: 0; bottom: calc(var(--qc-bar-h) + env(safe-area-inset-bottom) + 6px); z-index: 110;
+    margin: 0 auto; max-width: min(100%, 560px); padding: 0 12px;
+    border: 0; background: none; color: var(--color-text); font: inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.qc.dock .last-moves .lm-line {
+    display: block; max-width: 100%; height: 20px; line-height: 20px;
+    font-size: .8rem; text-align: center; text-shadow: 0 1px 2px #000;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: opacity .24s ease;
+}
+.qc.dock .last-moves .lm-line + .lm-line { opacity: .5; }
+.qc.dock .last-moves .lm-line b { color: #ffb48a; font-weight: 700; }
+.qc.dock .last-moves .lm-line.mine b { color: #9af2bd; }
+.qc.dock .last-moves[data-rows="1"] .lm-line + .lm-line,
+.qc.dock .last-moves[data-rows="0"] { display: none; }
+@media (max-height: 700px) { .qc.dock .last-moves .lm-line + .lm-line { display: none; } }
+.qc.dock .last-moves:focus-visible { outline: 2px solid var(--color-gold-light); outline-offset: 2px; border-radius: 6px; }
+.qc.dock.open .last-moves, .qc.dock.open-match .last-moves, .qc.dock.open-rules .last-moves { visibility: hidden; }
+
+/* A card code in a move ("7♦"): a small chip, the suit in its colour. */
+.card-chip {
+    display: inline-block; unicode-bidi: isolate; padding: 0 .28em; border-radius: 3px;
+    background: #f7efdc; color: #1b140c; font-weight: 700; line-height: 1.35; text-shadow: none;
+    font-variant-numeric: tabular-nums;
+}
+.card-chip.red { color: #c0262d; }
+
 /* Short bars: the reactions fold behind one button that opens a small picker */
 @media (max-width: 460px) {
     .qc.dock .qc-emojis { display: none; }
@@ -147,15 +181,19 @@ body.session-game:has(#side-panels.dock) .site-footer { display: none; }
 .team-side-left .qc-bubble { left: 0; transform: none; animation: none; }
 .team-side-left .qc-bubble::before { left: 14px; }
 
-/* ── Empty capture piles: a faint outline only, until the first capture ── */
+/* ── Capture piles: nothing at all until the first capture ──
+   An empty pile keeps its place (the hand does not move, and captured cards
+   still fly to the right spot) but draws nothing: no dashed or sunken slot.
+   With its first card it fades and grows in (opacity and scale only; scale,
+   not transform, keeps the 2v2 pile's own translate). */
+.cap-pile { transition: opacity .28s ease, scale .28s cubic-bezier(.2,.8,.2,1); }
 .cap-pile:not(:has(.pile-card)) {
+    opacity: 0; scale: .9; pointer-events: none;
     background: none !important; border-color: transparent !important; box-shadow: none !important;
 }
-.cap-pile:not(.team-cap):not(:has(.pile-card))::before { display: none !important; }
-.cap-pile:not(:has(.pile-card))::after {
-    display: block; border: 1.5px dashed rgba(255,255,255,.16); background: none;
-}
+.cap-pile::after { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
     .qc.dock .qc-talk > *, .qc.dock .qc-sheet, .qc-bubble { animation: none !important; }
+    .cap-pile { transition: none; }
 }

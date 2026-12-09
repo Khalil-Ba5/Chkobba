@@ -68,9 +68,11 @@
         self.socket.emit('game_join', { room_id: self.roomId });
       });
 
+      // Lost: socket.io keeps trying (orange); offline or out of tries (red).
       this.socket.on('disconnect', function () {
-        self._setStatus('disconnected');
+        self._setStatus(navigator.onLine === false ? 'disconnected' : 'reconnecting');
       });
+      this.socket.io.on('reconnect_failed', function () { self._setStatus('disconnected'); });
 
       // The same player opened this game in another tab, which now has it.
       this.socket.on('session_moved', function () {
@@ -194,7 +196,7 @@
       });
       setInterval(function () {
         if (!self.socket.connected || self._gone || document.hidden) { lastPacket = Date.now(); return; }
-        if (!silent && Date.now() - lastPacket > 6500) { silent = true; self._setStatus('disconnected'); }
+        if (!silent && Date.now() - lastPacket > 6500) { silent = true; self._setStatus('reconnecting'); }
       }, 1000);
 
       // Back online or back in front: reconnect now rather than at the next retry.
@@ -339,12 +341,15 @@
       }
       if (bar) bar.classList.toggle('show', status !== 'connected');
 
+      var text = t('connection.' + (status === 'connected' || status === 'reconnecting' ? status : 'disconnected'));
       var dot = document.querySelector('.conn-dot');
-      if (dot) dot.className = 'conn-dot ' + status;
-      var label = document.getElementById('conn-status-text');
-      if (label) {
-        label.textContent = t(status === 'connected' ? 'connection.connected' : 'connection.disconnected');
+      if (dot) {
+        dot.className = 'conn-dot ' + status;            // green, orange or red (style.css)
+        dot.setAttribute('aria-label', text);
+        dot.title = text;
       }
+      var label = document.getElementById('conn-status-text');
+      if (label) label.textContent = text;
     }
   };
 

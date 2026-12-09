@@ -80,7 +80,7 @@ class VersionTests(unittest.TestCase):
         self.assertIn("img/court/KS.webp?v=", m.group(1))
         # Decoded by ChkAnim.prepare() before the first deal. Not the table
         # texture: it comes from the stylesheet, one per screen size.
-        self.assertIn("oc-card-back.svg?v=", m.group(1))
+        self.assertIn("card-back.svg?v=", m.group(1))
         self.assertNotIn("wood-table", m.group(1))
 
 

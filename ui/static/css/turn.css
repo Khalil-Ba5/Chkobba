@@ -46,7 +46,9 @@ body.turn-me #hand-cards::before { opacity: 1; }
 .turn-dots i:nth-child(3) { animation-delay: .36s; }
 @keyframes turnDot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 
-/* The clock ring around the active avatar, the seconds in a small badge */
+/* The clock ring around the active avatar, the seconds in a small badge.
+   The badge sits on the avatar's top-start corner: the name is below the
+   avatar (1v1, side seats) or after it (the 2v2 partner), never there. */
 .turn-ring-host { position: relative; }
 .turn-ring {
     position: absolute; inset: -5px; border-radius: 50%; pointer-events: none; z-index: 2;
@@ -61,7 +63,7 @@ body.turn-me #hand-cards::before { opacity: 1; }
 @keyframes turnPulse { from { transform: scale(1); opacity: 1; } to { transform: scale(1.12); opacity: .7; } }
 .turn-num {
     --tr: var(--turn-ok);
-    position: absolute; bottom: -9px; inset-inline-end: -10px; z-index: 3; min-width: 20px; height: 20px; padding: 0 4px;
+    position: absolute; top: -9px; inset-inline-start: -10px; z-index: 3; min-width: 20px; height: 20px; padding: 0 4px;
     border-radius: 10px; background: #14100a; color: #fff; border: 2px solid var(--tr);
     font: 700 11px/16px Inter, system-ui, sans-serif; text-align: center;
     direction: ltr;

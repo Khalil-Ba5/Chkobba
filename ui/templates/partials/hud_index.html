@@ -4,7 +4,9 @@
     {% include 'partials/hud_brand.html' %}
     <div class="hud-spacer"></div>
     <nav class="hud-nav">
-        <span class="conn-dot" title="{{ _('connection.status') }}" aria-hidden="true"></span>
+        {# The connection: green connected, orange reconnecting, red offline
+           (js/socket-client.js _setStatus keeps the label and tooltip in step). #}
+        <span class="conn-dot" id="conn-dot" role="img" aria-label="{{ _('connection.connecting') }}" title="{{ _('connection.connecting') }}"></span>
         <span id="conn-status-text" class="sr-only" aria-live="polite"></span>
         <div class="sound-wrap">
             <button id="sound-btn" class="hud-icon-btn" title="{{ _('sound.cafe_on') }}" aria-label="{{ _('sound.ambient_toggle') }}">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>

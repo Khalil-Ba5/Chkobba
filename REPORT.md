@@ -2517,3 +2517,39 @@ Checks: all tests pass (633 on SQLite, 634 on Postgres; new file: `tests/test_pl
 1. On two phones, both set to 1v1, tap "Play online" one after the other: both land in the same game, at 11 points. With `ONLINE_TARGET_POINTS=21` on Render, the home says "21-point game" and games go to 21.
 2. Open "Play with friends", pick 21, create the table, send the link to another phone: the invite page says "1v1 · to 21" before Join. Back on the home page, 21 is still selected. Try it on another device signed in to the same account.
 3. Lobby → Create a table: there's no target choice, only "11-point game"; the new table's row says "to 11 points".
+
+# Game screen polish on phones (branch `game-screen-polish`)
+
+One commit per point. No game rule changed. Checked in 1v1 and 2v2, against bots and online, at 390×844, 375×667 and 1920×1080 (`tools/perf/gameshots.py`, with layout checks: no sideways scroll, no timer over a name, no visible empty pile).
+
+## What changed, and decisions
+
+1. **The last moves under my hand.** On phones, the free space between the hand and the bottom bar shows the last two moves. The newest is on top and bright; the older one is faded. Cards appear as small chips in their suit colours ("Tu as pris `2♦` `7♦` avec `J♦`"). A new move slides in using transform and opacity only, with no motion when reduced motion is on. If the space is short (or the screen is 700 px tall or less, e.g. 375×667), only the newest line shows; with no room at all, the strip hides. Tapping it opens "This match". The strip is empty and hidden before the first move, when the hello hint uses that space, and the hint goes away after the first move. Desktop keeps the side panel, because it has its own "Last moves" list.
+2. **Brand placeholders.** The felt watermark (the "orchom" logo with CHKOBBA, partly covered by the cards) is **removed**. I chose removal over moving it, because no area of the felt reliably stays empty. The card back keeps its crimson zellige pattern, but the "OC" monogram is now a gold diamond (7aya) medallion with no letters. The file is renamed `card-back.svg`.
+3. **Timer badge.** The badge moved from the avatar's bottom-end corner to its top-start corner. The name sits below the avatar (1v1, side seats) or after it (2v2 partner), so the top-start corner is always free. Checked with long names in fr and ar-TN.
+4. **"0✦"** was each player's Chkobba count this match. That's useful (a scoring point, already public), so it stays, as "🧹 0". Its full name ("2 Chkobbas this match", with correct plurals) is the tooltip and the screen-reader label.
+5. **Capture piles.** An empty pile draws nothing, but keeps its place so the hand doesn't move. With its first card it fades and grows in.
+6. **Score bar (1v1).** The opponent's side shows the opponent's short name: the full name up to 12 letters, otherwise its first word, with the full name as a tooltip. I chose this over "Lui/Him" because a name isn't gendered and opponents can be women. The "This match" table heads that column the same way: the bot's name, or "Adversaire" online. 2v2 keeps "Us / Them": those are teams. The player's own side stays "You": the bar has one player per side.
+7. **"This match"** heading: "Derniers coups (le plus récent en haut)" (en and ar-TN too). The content is unchanged; a test makes sure it never shows Karta, Dinari, 7aya or Bermila.
+8. **Top bar.**
+   - "Salon" was a plain link to the lobby that left an online game without warning. It's now "Quitter", which asks first. Online, the dialog says what the server actually does: if you're not back within 30 seconds, a bot takes your seat, you lose by forfeit and your opponent wins.
+   - The language globe is hidden during a game; the three languages are in the account menu.
+   - The green dot is the connection status. It now has a label and tooltip ("Connecté") and turns orange while reconnecting and red when offline.
+
+Checks: all tests pass on SQLite and Postgres (new: `tests/test_game_screen.py`), plus lint and the translation check.
+
+Screenshots are in `docs/media/game-screen/`: `before_*` (main) and `after_*` (this branch), fr and ar-TN at 390×844 and 375×667:
+- `my_turn` (1v1 vs bots);
+- `opp_turn` (1v1 online, waiting for the opponent, long names);
+- `match` ("This match" open);
+- `team` (2v2 vs bots);
+- `after_team_online_*` (2v2 online, clock on the partner);
+- `after_*_1920x1080` (desktop).
+
+## Check yourself (max 5)
+
+1. On a phone, play two moves against the bots: two lines appear under your hand, newest on top. Tap them: "This match" opens. On a small iPhone, only one line shows.
+2. Start an online game with a friend: "Say hello" shows until the first move, then the moves take its place, with no overlap. The opponent's name is on the score bar.
+3. Tap "Quitter" in an online game. Read the dialog, tap "Continuer à jouer", and the game goes on. Then leave for real: after 30 s your friend sees the bot take your seat and wins by forfeit.
+4. Look at the card backs and the felt: no letters, no "orchom", nothing behind the cards.
+5. Turn on airplane mode for a few seconds during an online game: the dot turns red (or orange while reconnecting), and back to green with "Connecté" as its tooltip.
