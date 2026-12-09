@@ -134,3 +134,7 @@ body.adm {
 .adm-chart-val { fill: var(--color-text); font-size: 12px; font-weight: 600; }
 .adm-scroll { overflow-x: auto; }
 .adm-pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+
+/* Something the owner must fix (dashboard). */
+.adm-warning { border-color: #c0392b; background: rgba(192, 57, 43, .12); }
+.adm-warning h2 { color: #e8806f; }

@@ -27,7 +27,7 @@ someone removes it by hand.
 | Days played (one row per player per day) | `player_activity` (`services/activity.py`) | admin dashboard (daily active players) | 35 days (`KEEP_DAYS`), deleted as new rows are written |
 | Play time per day (number of sessions, seconds; no time of day, no IP) | `player_sessions` (`services/sessions.py`) | admin dashboard (average session) | 35 days |
 | Reports: reporter, reported player, reason, the reporter's text, game id; **evidence** = the last 20 chat lines and the reported name at that time | `reports` (`services/reports.py`) | moderation | the report is **kept**; the evidence is emptied after 90 days (`EVIDENCE_DAYS`, `purge_evidence`) |
-| Warnings, mutes, bans (category, reason, dates, the admin) | `sanctions` | moderation | **kept** (also after account deletion) |
+| Mutes and bans (category, reason, dates, the admin); there is no separate "warning" action (`services/moderation.py`) | `sanctions` | moderation | **kept** (also after account deletion) |
 | Feedback / bug reports: type, message, optional e-mail, page, browser, screen size, language, app version, game id | `feedback` (`services/feedback.py`) | fixing bugs, answering | **kept**; account deletion removes the message, the e-mail and the link to the player |
 | Google / Facebook user id and e-mail (Google: only if verified), link and last sign-in times | `account_links` (`services/accounts.py`) | signing in on another device; account messages | until unlinked or account deletion |
 | Recovery code: keyed hash + encrypted copy | `recovery_codes` (`services/recovery.py`) | sign-in without Google / Facebook; "show again" | until replaced, or account deletion |
@@ -118,7 +118,7 @@ on request both call `services/moderation.py` `delete_account`.
   - the guest row (empty, `deleted_at`);
   - the player's own results and totals (anonymous);
   - first goals;
-  - warnings, mutes and bans;
+  - mutes and bans;
   - reports (without their texts);
   - the audit log entry of the deletion, **with the former name**.
 

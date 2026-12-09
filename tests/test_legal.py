@@ -49,3 +49,111 @@ class NoThirdPartyTests(WebTestCase):
         p.post("/api/profile/locale", locale="ar-TN")
         self.assertIn("/static/css/fonts-arabic.css", p.http.get("/").get_data(as_text=True))
         self.assertEqual(p.http.get("/static/fonts/" + os.listdir(ROOT / "ui/static/fonts")[0]).status_code, 200)
+
+
+from unittest import mock  # noqa: E402
+
+from tests.admin_helpers import AdminTestCase  # noqa: E402
+from services import legal  # noqa: E402
+
+OP = {"LEGAL_NAME": "Max Mustermann", "LEGAL_ADDRESS": "Musterstraße 1\n12345 Berlin\nGermany",
+      "LEGAL_EMAIL": "kontakt@example.org"}
+NONE = {k: "" for k in OP}
+
+
+def guests():
+    from models.db import get_connection
+    conn = get_connection()
+    try:
+        return conn.execute("SELECT COUNT(*) FROM guests").fetchone()[0]
+    finally:
+        conn.close()
+
+
+class LegalPageTests(WebTestCase):
+    def get(self, path, env=OP, client=None):
+        with mock.patch.dict(os.environ, env):
+            r = (client or app.test_client()).get(path)
+        self.assertEqual(r.status_code, 200, path)
+        return r, r.get_data(as_text=True)
+
+    def test_every_page_in_every_language_without_a_guest(self):
+        before = guests()
+        for kind in legal.KINDS:
+            for q, tl, d in (("en", "en", "ltr"), ("fr", "fr", "ltr"), ("ar", "ar", "rtl")):
+                r, html = self.get(f"/{kind}?lang={q}")
+                self.assertIn(f'id="legal-{kind}" lang="{tl}" dir="{d}"', html)
+                self.assertNotIn("chk_id=", r.headers.get("Set-Cookie", ""))
+                self.assertIn("legal-prevails", html)
+                self.assertIn('<time datetime="2026-12-09">', html)
+                self.assertNotIn("legal-missing", html)
+        self.assertEqual(guests(), before)                       # reading them never makes a guest
+
+    def test_operator_from_the_environment(self):
+        _r, html = self.get("/impressum?lang=en")
+        self.assertIn("Impressum / Legal notice", html)
+        for part in ("Max Mustermann", "Musterstraße 1", "12345 Berlin", "mailto:kontakt@example.org",
+                     "§ 5 DDG", "§ 18 Abs. 2 MStV", "§ 36 VSBG"):
+            self.assertIn(part, html)
+        self.assertEqual(legal.operator()["address"], [])        # outside the patch: nothing hard-coded
+        with mock.patch.dict(os.environ, {"LEGAL_ADDRESS": "A 1 | 2 B"}):
+            self.assertEqual(legal.operator()["address"], ["A 1", "2 B"])
+
+    def test_not_configured_is_visible(self):
+        for kind in legal.KINDS:
+            _r, html = self.get(f"/{kind}", env=NONE)
+            self.assertIn('id="legal-missing"', html)
+            self.assertIn("LEGAL_NAME, LEGAL_ADDRESS, LEGAL_EMAIL", html)
+
+    def test_privacy_states_the_facts(self):
+        _r, html = self.get("/privacy?lang=en")
+        for fact in ("Art. 6(1)", "<b>(b)</b>", "<b>(f)</b>", "<b>(a)</b>", "separate controllers", "Render",
+                     "Neon", "Sentry", "35 days", "90 days", "2 to 24 hours", "§ 25(2) no. 2 TDDDG", "at least 16",
+                     "Delete my account", "chk_id", "No ads, no selling of data", "Art. 15", "Art. 20", "Art. 21",
+                     "Art. 7(3)", "supervisory authority"):
+            self.assertIn(fact, html, fact)
+        self.assertIn("[VERIFY:", html)
+
+    def test_terms_cover_the_rules(self):
+        _r, html = self.get("/terms?lang=en")
+        for fact in ("no real money", "no gambling", "One account per person", "scripts", "leaderboard",
+                     "mute their chat", "gross negligence", "life, body or health", "German law",
+                     "mandatory law of the country where you live", "at least 16", "Changes to these terms"):
+            self.assertIn(fact, html, fact)
+
+    def test_the_three_languages_have_the_same_sections(self):
+        for kind in legal.KINDS:
+            counts = {}
+            for q in ("en", "fr", "ar"):
+                _r, html = self.get(f"/{kind}?lang={q}")
+                art = html.split('<article class="panel simple-panel legal-page"')[1].split("</article>")[0]
+                counts[q] = (art.count("<h2"), art.count("legal-verify"), art.count("<li"), art.count("<tr"))
+            self.assertEqual(counts["en"], counts["fr"], kind)
+            self.assertEqual(counts["en"], counts["ar"], kind)
+
+    def test_french_typography(self):
+        _r, html = self.get("/privacy?lang=fr")
+        text = re.sub(r"<[^>]+>", " ", html.split('class="legal-prevails"')[1].split("</article>")[0])
+        self.assertNotRegex(text, r"\w [:;!?](\s|$)")           # U+202F before : ; ! ?
+
+    def test_lang_link_does_not_change_the_saved_language(self):
+        p = Player()
+        p.post("/api/profile/locale", locale="fr")
+        _r, html = self.get("/privacy?lang=ar", client=p.http)
+        self.assertIn('lang="ar" dir="rtl"', html)
+        self.assertIn('<html lang="fr"', p.http.get("/profile").get_data(as_text=True))
+
+
+class LegalAdminTests(AdminTestCase):
+    def test_dashboard_warns_in_production_when_missing(self):
+        a = self.signed_in()
+        with mock.patch.dict(os.environ, {**NONE, "RENDER": "true"}):
+            self.assertEqual(legal.dashboard_warning(), ["LEGAL_NAME", "LEGAL_ADDRESS", "LEGAL_EMAIL"])
+        with mock.patch.object(legal, "dashboard_warning", return_value=["LEGAL_EMAIL"]):
+            html = a.get("/admin/").get_data(as_text=True)
+        self.assertIn('id="legal-missing"', html)
+        self.assertIn("<code>LEGAL_EMAIL</code>", html)
+        with mock.patch.dict(os.environ, {**OP, "RENDER": "true"}):
+            self.assertIsNone(legal.dashboard_warning())
+        with mock.patch.dict(os.environ, NONE):
+            self.assertIsNone(legal.dashboard_warning())          # locally: the pages' notice is enough

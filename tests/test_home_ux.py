@@ -31,11 +31,12 @@ class FooterTests(WebTestCase):
             for link in ("/impressum", "/privacy", "/terms", "mailto:", "data-footer-lang"):
                 self.assertIn(link, html, (path, link))
 
-    def test_legal_pages_are_placeholders(self):
+    def test_legal_pages_have_their_texts(self):            # the texts: tests/test_legal.py
         p = Player()
         for kind in ("impressum", "privacy", "terms"):
             html = p.http.get(f"/{kind}").get_data(as_text=True)
-            self.assertIn("Content coming soon.", html, kind)
+            self.assertIn(f'id="legal-{kind}"', html, kind)
+            self.assertNotIn("Content coming soon.", html, kind)
 
     def test_social_links_hidden_until_configured(self):
         p = Player()

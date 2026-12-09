@@ -1,0 +1,46 @@
+{# Keep the three languages in step. #}
+<h2>1. The game</h2>
+<p>Chkobba is a free online version of the Tunisian card game, run by a private person for fun ({{ op.name or '—' }}, see the <a href="{{ url_for('legal_page', kind='impressum') }}">Impressum</a>). By playing, you accept these terms.</p>
+
+<h2>2. No money, no gambling</h2>
+<p>The game is free. There is no real money, no betting, no gambling and no prizes. Points, levels and statistics have no money value and can’t be exchanged or sold.</p>
+
+<h2>3. Who can play</h2>
+<ul>
+  <li>You must be at least 16. If you are younger, you need a parent’s or guardian’s permission.</li>
+  <li>One account per person. Don’t share your account, recovery code or sign-in with others.</li>
+</ul>
+
+<h2>4. Fair play</h2>
+<p>Not allowed:</p>
+<ul>
+  <li>cheating, or using bugs to your advantage;</li>
+  <li>scripts, bots or other programs that play for you or read hidden information;</li>
+  <li>several accounts for one person, or playing against your own accounts;</li>
+  <li>arranging games to push up your results or someone else’s, for example on a leaderboard;</li>
+  <li>attacking, overloading or disturbing the service.</li>
+</ul>
+
+<h2>5. Names and chat</h2>
+<p>Your name, picture and messages must not insult, threaten or harass anyone, and must not be hateful, sexual, violent or illegal. No spam, no advertising, no personal data of other people. Don’t pretend to be someone else, a bot of the game or the team.</p>
+
+<h2>6. Reports, mutes and bans</h2>
+<p>You can report a player from the game. We look at reports and may, depending on how serious it is: reset the player’s name or picture, mute their chat, block online play for a time or for good, or delete the account. {{ L.verify('the game has no separate warning message to a player; a short mute serves as a warning') }} Games against bots stay open while a ban lasts. If you think a decision is wrong, write to {{ L.email(op) }}.</p>
+
+<h2>7. Availability</h2>
+<p>We run the game in our free time. We don’t promise that it is always available or free of errors, and we may change features, reset parts of the game or close it. A game in progress can be lost, for example after a long loss of connection.</p>
+
+<h2>8. Liability</h2>
+<p>We are liable without limit for intent and gross negligence, and for injury to life, body or health. For slight negligence we are liable only if an essential obligation is breached, and then only for the typical, foreseeable damage. Otherwise our liability is excluded, as far as German law allows. Liability under the Product Liability Act stays unaffected.</p>
+
+<h2>9. Your data</h2>
+<p>How we handle your data is explained in the <a href="{{ url_for('legal_page', kind='privacy') }}">privacy policy</a>. You can delete your account at any time in Profile &amp; stats → Account.</p>
+
+<h2>10. Changes to these terms</h2>
+<p>We may change these terms, for example when the game changes. The date at the top shows the current version. Important changes are announced in the game. If you keep playing afterwards, the new terms apply. If you don’t agree, you can stop playing and delete your account.</p>
+
+<h2>11. Law</h2>
+<p>German law applies. If you are a consumer, this does not take away the protection given to you by the mandatory law of the country where you live.</p>
+
+<h2>12. Contact</h2>
+<p>{{ L.email(op) }}, or “Feedback / Report a bug” at the bottom of every page.</p>
