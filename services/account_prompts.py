@@ -57,9 +57,12 @@ MOMENT_LABELS = {"games3": "After 3 games", "level2": "Level 2", "first_win": "F
 
 
 def table(days: int = 30) -> list[dict]:
-    """Admin dashboard rows: shown / dismissed / linked by moment (labels in English)."""
+    """Admin dashboard rows: shown / dismissed / linked by moment (labels in
+    English). Every card's moment has a row, at 0 too (home card, results
+    screen, loss reminders); the others only once something happened there."""
     c = counts(days)
-    keys = [m for m in MOMENT_LABELS if any(m in c[e] for e in EVENTS)]
+    cards = set(MOMENTS) | {"results"}
+    keys = [m for m in MOMENT_LABELS if m in cards or any(m in c[e] for e in EVENTS)]
     keys += sorted({m for e in EVENTS for m in c[e]} - set(keys))
     return [{"moment": MOMENT_LABELS.get(m, m), "shown": c["prompt_shown"].get(m, 0),
              "dismissed": c["prompt_dismissed"].get(m, 0), "linked": c["linked"].get(m, 0)} for m in keys]

@@ -164,6 +164,7 @@ class ResultsCardTests(WebTestCase):
     def test_not_now_counts_with_the_home_cards(self):
         from datetime import datetime, timedelta, timezone
         from services import account_prompts as AP
+        before = AP.counts()["prompt_dismissed"].get("results", 0)
         p = Player()
         for _ in range(AP.MAX_DISMISSALS - 1):
             AP.dismiss(p.guest_id, "games3")
@@ -171,7 +172,7 @@ class ResultsCardTests(WebTestCase):
         self.ask(p)
         p.post("/api/account/prompt", action="dismiss", moment="results")    # the third "Not now"
         self.assertIsNone(AP.pick(p.guest_id, datetime.now(timezone.utc) + timedelta(days=30)))
-        self.assertEqual(AP.counts()["prompt_dismissed"].get("results"), 1)
+        self.assertEqual(AP.counts()["prompt_dismissed"].get("results", 0), before + 1)
 
     def test_the_game_pages_have_the_slot(self):
         from pathlib import Path
@@ -341,3 +342,54 @@ class ButtonOrderTests(WebTestCase):
         g, fb = card.find('data-provider="google"'), card.find('data-provider="facebook"')
         code = card.find('data-action="create"')
         self.assertTrue(0 <= g < fb < code)
+
+
+from tests.admin_helpers import AdminTestCase  # noqa: E402
+
+
+class MetricsTests(AdminTestCase):
+    """Admin → "Saving progress": shown / Not now / saved per moment, the new ones included."""
+
+    def test_new_moments_are_counted_end_to_end(self):
+        from unittest import mock
+        from tests.oauth_helpers import GOOGLE_ENV
+        from services import account_prompts as AP
+        def snap():
+            c = AP.counts()
+            return {(e, m): c[e].get(m, 0) for e in AP.EVENTS for m in ("results", "reminder_games10")}
+        before = snap()
+        rows_before = {r["moment"]: r for r in AP.table()}
+        p = Player()
+        game(p.guest_id, 1, "W")
+        with mock.patch.dict("os.environ", GOOGLE_ENV):
+            self.assertTrue(p.post("/api/account/results-prompt").get_json()["html"])     # shown
+        p.post("/api/account/prompt", action="dismiss", moment="results")                 # Not now
+        q = Player()
+        q.post("/api/account/recovery", action="create", moment="reminder_games10")        # saved from the reminder
+        q2 = Player()
+        q2.post("/api/account/recovery", action="create", moment="results")                # saved from the results card
+        after = snap()
+        delta = {k: after[k] - before[k] for k in after}
+        self.assertEqual((delta[("prompt_shown", "results")], delta[("prompt_dismissed", "results")],
+                          delta[("linked", "results")]), (1, 1, 1))
+        self.assertEqual(delta[("linked", "reminder_games10")], 1)
+        rows = {r["moment"]: r for r in AP.table()}
+        res, rem = "Results screen (win or Chkobba)", "Loss reminder: 10 games"
+        self.assertEqual(rows[res]["linked"] - rows_before[res]["linked"], 1)
+        self.assertEqual(rows[rem]["linked"] - rows_before[rem]["linked"], 1)
+        self.assertIn("Loss reminder: 3-day streak", rows)                                 # listed at 0 too
+
+    def test_dashboard_panel_lists_every_card_moment(self):
+        html = self.signed_in().get("/admin/").get_data(as_text=True)
+        panel = html.split('id="account-saves"')[1].split("</section>")[0]
+        for label in ("After 3 games", "Level 2", "First win", "First Chkobba", "Results screen (win or Chkobba)",
+                      "Loss reminder: Level 3", "Loss reminder: 10 games", "Loss reminder: 3-day streak", "Total"):
+            self.assertIn(label, panel)
+
+    def test_google_save_from_the_results_card_counts_there(self):
+        from services import account_prompts as AP
+        before = AP.counts()["linked"].get("results", 0)
+        p = Player()
+        with fake_google() as fg:
+            sign_in(p, fg, moment="results")
+        self.assertEqual(AP.counts()["linked"].get("results", 0), before + 1)
