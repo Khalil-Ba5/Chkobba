@@ -47,9 +47,18 @@ Saving is optional: nothing below exists for a player who never saves.
   this browser's guest into the saved account; the guest record stays, empty,
   marked `merged_into`, and its sign-in tokens are deleted.
 - **Facebook data deletion request** (Facebook → Settings → Apps → Remove):
-  Facebook calls `/auth/facebook/data-deletion`; the account is erased exactly
-  as by "Delete my account" (below). A random confirmation code, the status and
-  the time are kept in `data_deletions` (no player id), for the status page.
+  Facebook calls `/auth/facebook/data-deletion`.
+  - If the account also has another method (Google or a recovery code), only
+    what came from Facebook is deleted: the Facebook user id, the email stored
+    with it (an email from Google is stored with the Google link and stays),
+    and the photo if it came from Facebook. The account, its name, games and
+    friends stay, saved with the other method. The audit log records the
+    unlink (admin = `facebook`).
+  - If Facebook was its only method, the whole account is erased exactly as by
+    "Delete my account" (below).
+  - Either way, a random confirmation code, the status (`unlinked`, `done` or
+    `not_found`) and the time are kept in `data_deletions` (no player id), for
+    the status page.
 - **Audit log entries for players** (`admin_audit`, admin = `player`): saving
   with a method, unlinking, signing in on another browser, merging, recovery
   code created / renewed / shown, wrong or rate-limited recovery code tries.
@@ -75,7 +84,8 @@ Saving is optional: nothing below exists for a player who never saves.
 ## Account deletion (GDPR erasure)
 
 Done by the player (Profile → Account → Delete my account), by an admin on
-request, or by a Facebook data deletion request. The same erasure in all three.
+request, or by a Facebook data deletion request when Facebook was the account's
+only method (see above). The same erasure in all three.
 
 Removed: the name (replaced by "Deleted player"), the picture, the
 language, the sign-in tokens (the cookie stops working), the linked Google /

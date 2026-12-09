@@ -2382,7 +2382,7 @@ Checks: 566 tests on SQLite and Postgres (new: `test_accounts`, `test_oauth_goog
 - **"Keep the saved account"** leaves this browser's games on the old guest record, which stays in the database; nothing is deleted. A game both players were in stays with the guest, so it is never counted twice.
 - **Friends:** accepting a request also needs a saved account, since it adds a friend just like sending one. The weekly leaderboard doesn't exist yet; `account_required(gid, "leaderboard")` is ready for it.
 - **The card shows only when Google or Facebook is configured.** It counts as shown when the page renders it. Moments reached together (Level 2 often comes with the first win) are shown one at a time, 3 days apart.
-- **Facebook's data deletion** erases the whole account, as "Delete my account" does: the link alone is not the only personal data. Account deletion now also removes the player's settings (`player_prefs`).
+- **Facebook's data deletion** unlinks Facebook only when the account has another method, and erases the whole account when Facebook was its only method (changed in `accounts-followup`, below). Account deletion now also removes the player's settings (`player_prefs`).
 - The admin pages stay in English only.
 
 ## Your setup (details in docs/ACCOUNTS.md)
@@ -2405,6 +2405,13 @@ Checks: 566 tests on SQLite and Postgres (new: `test_accounts`, `test_oauth_goog
 3. Create a recovery code, and download it. In another browser, "Use a recovery code" works; after "New code", the old one is refused.
 4. Open the site's link from Instagram or Messenger. Google is greyed out with "Open in browser"; Facebook works.
 5. From a test Facebook account, remove the app (Settings → Apps and websites). The account is erased, and the status page shows the code. Then check Admin → Audit and the dashboard's "Saving progress" panel.
+
+## Follow-up (branch `accounts-followup`)
+
+1. **A recovery code alone is a saved account** (it always was: `is_saved` counts it). With neither Google nor Facebook configured, the "Save your progress" dialog now makes the code the main button, with a line explaining it, and no lone "or". With providers, the code stays a full option below them. The sign-in sheet drops its "or" too. A test runs with no providers: creating a code from the friends page lets the player add a friend, accept one, and pass the leaderboard check.
+2. **Facebook data deletion:** when the account also has Google or a recovery code, only Facebook goes (its id, the email stored with it, a Facebook photo); the account, name, games and friends stay. The status page says so ("unlinked"). The whole account is erased only when Facebook was its only method. The audit log records `account_unlink` by `facebook`. Tests and docs/PRIVACY-NOTES.md are updated.
+3. **Changing the domain later needs no code change:** add the new redirect URIs (`https://<new>/auth/google/callback`, `/auth/facebook/callback`) and the new domain in Google and Meta, update Meta's data deletion URL, and set `PUBLIC_BASE_URL` on Render.
+   Redirect URIs are built from that variable at runtime (or Render's own address); no domain is written in the code.
 
 # Legal pages: Impressum, privacy policy, terms (branch `legal-pages`)
 

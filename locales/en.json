@@ -295,7 +295,8 @@
       "title": "Data deletion request",
       "code": "Confirmation code: {{code}}",
       "done": "Done: the personal data linked to this Facebook account was deleted (name, picture, friends, sign-in methods and messages). Game results stay, without a name.",
-      "not_found": "We have no data linked to this Facebook account."
+      "not_found": "We have no data linked to this Facebook account.",
+      "unlinked": "Done: Facebook is no longer linked to this account, and what came from Facebook was deleted (Facebook ID, email and photo). The account stays, saved with its other sign-in method."
     },
     "have_account": "I already have an account",
     "have_account_note": "Sign in on this browser with your saved account.",
@@ -345,7 +346,8 @@
     },
     "save": {
       "title": "Save your progress",
-      "friend": "To add friends, save your progress first. Your friends will find you on any phone or computer."
+      "friend": "To add friends, save your progress first. Your friends will find you on any phone or computer.",
+      "code_note": "A recovery code saves your progress too: keep it somewhere safe, and it brings your account back on any phone or computer."
     },
     "inapp": {
       "note": "Open this page in your browser to use Google.",

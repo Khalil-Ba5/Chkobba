@@ -90,7 +90,7 @@
   }
   function recovery(action, confirmed, moment) {
     return post('/api/account/recovery', { action: action, confirm: !!confirmed, moment: moment || '' }).then(function (d) {
-      if (d.ok) { closeDialog(rConfirm); showCode(d.code); return; }
+      if (d.ok) { closeDialog(rConfirm); var sd = $('save-dialog'); if (sd && sd.open) closeDialog(sd); showCode(d.code); return; }
       if (rConfirm && rConfirm.open) errIn(rConfirm, d.error); else showErr(acctErr, d.error);
     }).catch(function () { showErr(acctErr, 'network'); });
   }
