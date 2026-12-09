@@ -120,7 +120,9 @@
     "lost": "Connection lost — reconnecting…",
     "connected": "Connected",
     "disconnected": "Disconnected",
-    "status": "Connection status"
+    "status": "Connection status",
+    "connecting": "Connecting…",
+    "reconnecting": "Reconnecting…"
   },
   "panels": {
     "first_to_one": "First to {{count}} point",
@@ -424,7 +426,7 @@
     "msg_cancel_room": "Cancel this table and go home?",
     "msg_waiting": "Leave this table and go back home?",
     "msg_home": "Go back to the home screen?",
-    "msg_online": "Leave this match? Your opponent may win it by forfeit."
+    "msg_online": "Leave this match? If you are not back within 30 seconds, a bot takes your seat: you lose by forfeit and your opponent wins."
   },
   "profile_modal": {
     "title": "Your profile",

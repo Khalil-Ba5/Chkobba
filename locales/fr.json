@@ -120,7 +120,9 @@
     "lost": "Connexion perdue. Reconnexion…",
     "connected": "Connecté",
     "disconnected": "Déconnecté",
-    "status": "État de la connexion"
+    "status": "État de la connexion",
+    "connecting": "Connexion…",
+    "reconnecting": "Reconnexion…"
   },
   "panels": {
     "first_to_one": "Premier à {{count}} point",
@@ -430,7 +432,7 @@
     "msg_cancel_room": "Annuler cette table et revenir à l’accueil ?",
     "msg_waiting": "Quitter cette table et revenir à l’accueil ?",
     "msg_home": "Revenir à l’écran d’accueil ?",
-    "msg_online": "Quitter ce match ? Ton adversaire peut le gagner par forfait."
+    "msg_online": "Quitter ce match ? Si tu ne reviens pas dans les 30 secondes, un bot prend ta place : tu perds par forfait et ton adversaire gagne."
   },
   "profile_modal": {
     "title": "Ton profil",

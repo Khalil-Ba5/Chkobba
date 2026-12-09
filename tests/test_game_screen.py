@@ -186,3 +186,47 @@ class ThisMatchTests(WebTestCase):
         self.assertEqual(rows, ["Cards taken", "Chkobbas"])
         for word in ("Karta", "Dinari", "7aya", "Bermila"):
             self.assertNotIn(word, panel)
+
+
+class TopBarTests(WebTestCase):
+    def test_leave_replaces_the_lobby_link_online(self):
+        html = online_page()
+        hud = re.search(r'<header class="hud">.*?</header>', html, re.S).group(0)
+        self.assertNotIn(">Lobby<", hud)
+        self.assertIn('<button type="button" class="hud-btn" id="hud-leave-btn">Leave</button>', hud)
+        self.assertIn("document.getElementById('hud-leave-btn')", html)        # opens the confirmation
+        self.assertIn('id="leave-game-modal"', html)
+
+    def test_the_confirmation_explains_the_forfeit(self):
+        # The dialog's online text comes from the page's i18n bundle (leave.msg_online).
+        p = Player()
+        for lang, part in (("en", "If you are not back within 30 seconds, a bot takes your seat: "
+                                  "you lose by forfeit and your opponent wins."),
+                           ("fr", "Quitter ce match ? Si tu ne reviens pas dans les 30 secondes, un bot "
+                                  "prend ta place : tu perds par forfait et ton adversaire gagne."),
+                           ("ar-TN", "كان ما ترجعش في 30 ثانية، بوت ياخو بلاصتك: تخسر بالفورفي والخصم يربح.")):
+            with self.subTest(lang):
+                js = p.http.get(f"/i18n/{lang}.js").get_data(as_text=True)     # ensure_ascii=False
+                self.assertIn(part, js)
+
+    def test_no_globe_in_a_game_and_languages_in_the_menu(self):
+        css = _src("static", "style.css")
+        self.assertIn("body.session-game .hud .lang-wrap { display: none; }", css)
+        self.assertIn("body.session-game .hud-menu-langs { display: block;", css)
+        html = solo_page()
+        self.assertIn('class="session-game', html)
+        menu = re.search(r'<div class="hud-menu-langs".*?</div>', html, re.S).group(0)
+        self.assertEqual(len(re.findall(r'data-lang="', menu)), 3)
+        self.assertIn('data-lang="en"\n                    aria-checked="true"', menu)
+
+    def test_connection_dot_is_labelled_and_reconnecting_is_orange(self):
+        for name, html in (("solo", solo_page()), ("online", online_page())):
+            with self.subTest(name):
+                self.assertIn('<span class="conn-dot" id="conn-dot" role="img" aria-label="Connecting…" title="Connecting…"></span>', html)
+        js = _src("static", "js", "socket-client.js")
+        self.assertIn("'reconnecting'", js)
+        self.assertIn("dot.setAttribute('aria-label', text)", js)
+        self.assertIn("reconnect_failed", js)
+        css = _src("static", "style.css")
+        self.assertIn(".conn-dot.reconnecting {\n    background: #ffa726;", css)
+        self.assertIn(".conn-dot.disconnected {\n    background: #e53935;", css)

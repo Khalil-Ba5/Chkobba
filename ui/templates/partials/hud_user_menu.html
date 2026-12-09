@@ -24,6 +24,14 @@
         {% if not account_info().saved %}<a href="{{ url_for('profile') }}?signin=1#account" class="hud-user-menu-item" id="hud-menu-signin" role="menuitem">{{ _('account.have_account') }}</a>{% endif %}
         <button type="button" class="hud-user-menu-item" id="hud-menu-feedback" role="menuitem" data-feedback-open>{{ _('feedback.open') }}</button>
         {{ legal_links('hud-menu-legal', new_tab=True) }}
+        {# During a game the top bar has no globe: the languages are here. #}
+        <div class="hud-menu-langs" role="group" aria-label="{{ _('language.choose') }}">
+            {% for code in LOCALES %}
+            <button type="button" class="hud-user-menu-item hud-menu-lang" role="menuitemradio" lang="{{ code }}"
+                    dir="{{ 'rtl' if code == 'ar-TN' else 'ltr' }}" data-lang="{{ code }}"
+                    aria-checked="{{ 'true' if code == lang else 'false' }}">{{ LOCALE_NAMES[code] }}</button>
+            {% endfor %}
+        </div>
     </div>
 </div>
 <script>
@@ -67,6 +75,14 @@
             document.dispatchEvent(new CustomEvent('chk-open-name-modal'));
         });
     }
+
+    menu.querySelectorAll('.hud-menu-lang').forEach(function(b){
+        b.addEventListener('click', function(){
+            if (b.getAttribute('aria-checked') === 'true') { closeMenu(); return; }
+            menu.querySelectorAll('.hud-menu-lang').forEach(function(o){ o.disabled = true; });
+            window.ChkI18n.setLanguage(b.dataset.lang);
+        });
+    });
 
     var friendsBtn = document.getElementById('hud-menu-friends');
     if (friendsBtn) {

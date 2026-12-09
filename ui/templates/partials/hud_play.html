@@ -4,10 +4,14 @@
     {% include 'partials/hud_brand.html' %}
     <div class="hud-spacer"></div>
     <nav class="hud-nav">
-        <span class="conn-dot" title="{{ _('connection.status') }}" aria-hidden="true"></span>
+        {# The connection: green connected, orange reconnecting, red offline
+           (js/socket-client.js _setStatus keeps the label and tooltip in step). #}
+        <span class="conn-dot" id="conn-dot" role="img" aria-label="{{ _('connection.connecting') }}" title="{{ _('connection.connecting') }}"></span>
         <span id="conn-status-text" class="sr-only" aria-live="polite"></span>
         <button class="hud-icon-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
-        <a href="{{ url_for('lobby') }}" class="hud-btn">{{ _('nav.lobby') }}</a>
+        {# Leaving the table: a confirmation first (partials/leave_game_modal.html),
+           which says what leaving costs (online: a forfeit after 30 s). #}
+        <button type="button" class="hud-btn" id="hud-leave-btn">{{ _('leave.go') }}</button>
         {% include 'partials/hud_user_menu.html' %}
     </nav>
 </header>

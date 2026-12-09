@@ -187,6 +187,12 @@ a.hud-brand-link:hover { opacity: .85; }
 }
 .hud-user-menu-item:hover { background: rgba(255,255,255,.08); }
 a.hud-user-menu-item { text-decoration: none; }
+/* In a game the globe leaves the top bar; the languages are in the menu. */
+body.session-game .hud .lang-wrap { display: none; }
+.hud-menu-langs { display: none; }
+body.session-game .hud-menu-langs { display: block; border-top: 1px solid rgba(255,255,255,.1); margin-top: 4px; padding-top: 4px; }
+.hud-menu-lang[aria-checked="true"] { color: var(--color-gold-light); font-weight: 700; }
+.hud-menu-lang[aria-checked="true"]::after { content: '\2713'; margin-inline-start: auto; }
 
 .hud-scores {
     flex: 1;

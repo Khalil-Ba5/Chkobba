@@ -6,6 +6,8 @@ usage: python gameshots.py <port> <outdir> [sizes] [langs] [scenes] [prefix]
           opp_turn   1v1 online, seen by the player waiting for the other's move
           match      1v1 vs bots, "This match" open
           team       2v2 vs bots, my turn after a few moves
+          leave      opp_turn, then "Leave" in the top bar (the confirmation)
+          menu       opp_turn, then the account menu (the languages are there)
           team_online 2v2 online: me, a person as partner (long name), two bots;
                       seen by me while my partner plays (the clock on the partner)
   prefix: added to the file names (e.g. "before_")
@@ -54,6 +56,10 @@ CHECKS = r"""(() => {
   const hello = document.querySelector('.qc-hello');
   if (lm && hello && vis(lm) && vis(hello) && hit(lm, hello)) bad.push('hello/lastMoves');
   if (bad.length) out.overlaps = bad;
+  const dot = document.querySelector('.conn-dot');
+  if (dot) out.connDot = [dot.className, dot.getAttribute('aria-label')];
+  const lw = document.querySelector('.hud .lang-wrap');
+  out.globe = !!(lw && vis(lw));
   out.emptyPiles = Array.from(document.querySelectorAll('.capture-pile, .pile, .t2-pile')).filter(e => vis(e) && !e.querySelector('img, .pile-back, .card')).length;
   return JSON.stringify(out);
 })()"""
@@ -105,6 +111,14 @@ def scene(name, lang, w, h):
         if name == "match":
             c.js("document.getElementById('qc-match-btn').click()"); time.sleep(0.8)
         return [c]
+    if name in ("leave", "menu"):
+        cs = scene("opp_turn", lang, w, h)
+        if name == "leave":
+            cs[0].js("document.getElementById('hud-leave-btn').click()")
+        else:
+            cs[0].js("document.getElementById('hud-user-trigger').click()")
+        time.sleep(0.6)
+        return cs
     if name == "opp_turn":
         a = player(w, h, lang, LONG[lang][0]); b = player(w, h, lang, LONG[lang][1])
         room = H.start_online(a, b, BASE)

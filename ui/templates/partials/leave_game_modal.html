@@ -137,6 +137,8 @@
     }
 
     window.openLeaveGameModal = open;
+    var hudLeave = document.getElementById('hud-leave-btn');      // the top bar's "Leave"
+    if (hudLeave) hudLeave.addEventListener('click', open);
 
     if (stayBtn) stayBtn.addEventListener('click', close);
     if (goBtn) goBtn.addEventListener('click', function(){
