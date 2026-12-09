@@ -83,6 +83,7 @@
             var id = req.request_id;
             postJson('/api/friends/respond', {request_id: id, accept: true}).then(function(res){
                 if (!res.ok) {
+                    if (res.data.error === 'account_required' && window.ChkAccount && ChkAccount.openSave('friend')) return;
                     if (errEl) { errEl.textContent = ChkI18n.err(res.data.error || 'request_failed'); errEl.hidden = false; }
                     return;
                 }

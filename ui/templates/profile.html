@@ -19,6 +19,7 @@
 {% from 'partials/icons.html' import icon %}
 {% from 'partials/player_avatar.html' import player_avatar %}
 {% from 'partials/opponents.html' import opponents with context %}
+{% from 'partials/account_buttons.html' import provider_buttons with context %}
 <header class="hud hud-contained">
     {% include 'partials/hud_brand.html' %}
     <div class="hud-spacer"></div>
@@ -148,12 +149,49 @@
         </div>
     </section>
 
+    {% set ai = account_info() %}
     <section class="panel profile-account" id="account" aria-labelledby="account-title">
         <h2 class="panel-title" id="account-title">{{ _('account.section') }}</h2>
-        <div class="set-row">
-            <div class="set-label">{{ _('account.save_progress') }}<small class="dim">{{ _('account.save_progress_note') }}</small></div>
-            <button type="button" class="lobby-btn lobby-btn-ghost" disabled aria-disabled="true">{{ _('account.coming_soon') }}</button>
+        <div class="set-row acct-status{% if ai.saved %} is-saved{% endif %}" id="acct-status">
+            <div class="set-label">{% if ai.saved %}{{ _('account.status_saved') }}{% else %}{{ _('account.status_guest') }}{% endif %}
+                <small class="dim">{% if ai.saved %}{{ _('account.status_saved_note') }}{% else %}{{ _('account.status_guest_note') }}{% endif %}</small></div>
         </div>
+        {% for m in ai.methods %}
+        <div class="set-row acct-method" data-method="{{ m.method }}">
+            <div class="set-label">{{ _('account.method.' ~ m.method) }}{% if m.email %}<small class="dim" dir="ltr">{{ m.email }}</small>{% endif %}</div>
+            <button type="button" class="lobby-btn lobby-btn-ghost js-unlink" data-method="{{ m.method }}"{% if not ai.can_unlink %} disabled aria-disabled="true" title="{{ _('account.unlink_last') }}"{% endif %}>{{ _('account.unlink') }}</button>
+        </div>
+        {% endfor %}
+        {% if ai.methods and not ai.can_unlink %}<p class="dim acct-hint">{{ _('account.unlink_last') }}</p>{% endif %}
+        {% set _missing = ai.providers|reject('in', ai.names)|list %}
+        {% if _missing %}
+        <div class="set-row acct-link" id="acct-link">
+            <div class="set-label">{{ _('account.save_progress') if not ai.saved else _('account.add_method') }}<small class="dim">{{ _('account.save_progress_note') if not ai.saved else _('account.add_method_note') }}</small></div>
+            {{ provider_buttons('link', '/profile', 'profile', ai.names) }}
+        </div>
+        {% endif %}
+        <div class="set-row acct-recovery" id="acct-recovery">
+            <div class="set-label">{{ _('account.recovery.title') }}<small class="dim">{{ _('account.recovery.note') }}</small></div>
+            <div class="acct-recovery-actions">
+            {% if ai.has_code %}
+                <button type="button" class="lobby-btn lobby-btn-ghost js-recovery" data-action="show">{{ _('account.recovery.show') }}</button>
+                <button type="button" class="lobby-btn lobby-btn-ghost js-recovery" data-action="renew">{{ _('account.recovery.renew') }}</button>
+            {% else %}
+                <button type="button" class="lobby-btn lobby-btn-ghost js-recovery" data-action="create" data-moment="profile">{{ _('account.recovery.create') }}</button>
+            {% endif %}
+            </div>
+        </div>
+        <div class="set-row acct-have">
+            <div class="set-label">{{ _('account.have_account') }}<small class="dim">{{ _('account.have_account_note') }}</small></div>
+            <button type="button" class="lobby-btn lobby-btn-ghost js-open-signin">{{ _('account.sign_in') }}</button>
+        </div>
+        {% if ai.photo %}
+        <div class="set-row acct-photo">
+            <div class="set-label">{{ _('account.picture') }}<small class="dim">{{ _('account.picture_note', provider=_('account.method.' ~ ai.photo.provider)) }}</small></div>
+            <button type="button" class="lobby-btn lobby-btn-ghost js-photo-toggle" data-choice="{{ 'off' if ai.photo.in_use else 'on' }}">{{ _('account.use_picture') if ai.photo.in_use else _('account.use_photo') }}</button>
+        </div>
+        {% endif %}
+        <p class="form-error" id="acct-error" role="alert" hidden></p>
         <div class="set-row">
             <div class="set-label">{{ _('account.delete') }}<small class="dim">{{ _('account.delete_note') }}</small></div>
             <button type="button" class="lobby-btn pf-danger" id="delete-account-btn">{{ _('account.delete') }}</button>
@@ -179,5 +217,6 @@
 {% include 'partials/friends_hub_modal.html' %}
 {% if guest_id %}{% include 'partials/friend_social.html' %}{% endif %}
 {% include 'partials/guest_persist.html' %}
+{% include 'partials/account.html' %}
 </body>
 </html>

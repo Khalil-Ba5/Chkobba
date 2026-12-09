@@ -117,8 +117,10 @@ from services.avatars import (
     avatar_gender,
     bot_avatar_file_exists,
     bot_avatar_static_path,
+    is_shown_avatar_key,
     is_valid_player_avatar_key,
     list_player_avatar_keys,
+    photo_url_path,
     player_avatar_static_path,
     PLAYER_AVATAR_LABELS,
 )
@@ -368,7 +370,8 @@ def _guest_id_from_restore_token(token: str | None) -> str | None:
 
 
 # Pages anyone (a crawler too) may open without a guest account being made.
-_ANONYMOUS_GET_ENDPOINTS = frozenset({"static", "index", "i18n_bundle", "api_online", "api_bot_status"})
+_ANONYMOUS_GET_ENDPOINTS = frozenset({"static", "index", "i18n_bundle", "api_online", "api_bot_status", "player_photo",
+                                      "accounts.facebook_deletion_status"})
 # Link previews, crawlers and scripts: never given a guest account on a GET.
 _BOT_UA = re.compile(
     r"bot|crawl|spider|slurp|facebookexternalhit|embedly|preview|curl|wget|python-requests|"
@@ -805,6 +808,23 @@ def _inject_i18n():
     }
 
 
+@app.route("/avatar/p/<photo_id>.webp")
+def player_photo(photo_id):
+    """A provider photo a player chose (services/accounts.py): stored by us,
+    never fetched from the provider when shown."""
+    from flask import abort
+    from services import accounts
+    ok_id = re.fullmatch(r"[0-9a-f]{16}", photo_id or "")
+    found = accounts.photo_bytes(photo_id, g.get("guest_id")) if ok_id else None   # g: _identify_request
+    if not found:
+        abort(404)
+    data, shown = found
+    resp = app.response_class(data, mimetype="image/webp")
+    resp.headers["Cache-Control"] = "public, max-age=600" if shown else "private, no-store"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
 @app.route("/sentry-test/<test_id>")
 def sentry_test_page(test_id):
     """The browser half of the admin's Sentry test: works once, for the id the
@@ -910,6 +930,9 @@ app.jinja_env.filters["bot_avatar_url_filter"] = _bot_avatar_url
 
 
 def _player_avatar_url(avatar_key: str | None) -> str | None:
+    photo = photo_url_path(avatar_key)                 # a provider photo the player chose
+    if photo:
+        return photo
     rel = player_avatar_static_path(avatar_key)
     if not rel:
         return None
@@ -922,12 +945,12 @@ def _avatar_key_for_guest(guest_id: str) -> str | None:
         return None
     if guest_id == session.get("guest_id"):
         key = session.get("avatar_key")
-        if key and is_valid_player_avatar_key(key):
+        if key and is_shown_avatar_key(key):
             return key
     guest = _get_guest(guest_id)
     if guest:
         db_key = guest.get("avatar_key")
-        if db_key and is_valid_player_avatar_key(db_key):
+        if db_key and is_shown_avatar_key(db_key):
             return db_key
     if is_valid_player_avatar_key(DEFAULT_PLAYER_AVATAR_KEY):
         return DEFAULT_PLAYER_AVATAR_KEY
@@ -944,12 +967,12 @@ def _resolve_guest_avatar_key(guest_id: str) -> str | None:
     if guest_id != session.get("guest_id"):
         return _avatar_key_for_guest(guest_id)
     key = session.get("avatar_key")
-    if key and is_valid_player_avatar_key(key):
+    if key and is_shown_avatar_key(key):
         return key
     guest = _get_guest(guest_id) if guest_id else None
     if guest:
         db_key = guest.get("avatar_key")
-        if db_key and is_valid_player_avatar_key(db_key):
+        if db_key and is_shown_avatar_key(db_key):
             session["avatar_key"] = db_key
             return db_key
     if is_valid_player_avatar_key(DEFAULT_PLAYER_AVATAR_KEY):
@@ -1186,8 +1209,8 @@ def _apply_guest_profile(ctx: dict, in_game: bool | None = None) -> None:
     # answered, and never once the player has finished a game (they know).
     ctx["show_rules_banner"] = not guest or (not int(guest.get("rules_banner_done") or 0)
                                              and not _has_finished_game(guest))
-    from services.nicknames import suggest
-    ctx["nickname_suggestions"] = suggest(get_locale(), 4)
+    from services.nicknames import suggest, with_first_name
+    ctx["nickname_suggestions"] = with_first_name(suggest(get_locale(), 4), session.get("provider_first_name"))
 
 
 def _has_finished_game(guest: dict) -> bool:
@@ -3334,6 +3357,14 @@ def api_update_name():
         _update_avatar_key(guest_id, avatar_key)
         from models.guests import update_gender
         update_gender(guest_id, avatar_gender(avatar_key))
+    elif is_shown_avatar_key(str(avatar_key_raw)):
+        # Their own provider photo, chosen again (never someone else's).
+        from services import accounts
+        mine = accounts.photo(guest_id)
+        if not mine or mine["key"] != str(avatar_key_raw):
+            return jsonify({"error": "invalid_avatar"}), 400
+        avatar_key = accounts.use_photo(guest_id, True)
+        session["avatar_key"] = avatar_key
     else:
         return jsonify({"error": "invalid_avatar"}), 400
 
@@ -3399,8 +3430,8 @@ def api_profile_later():
 @app.route("/api/profile/suggestions")
 def api_profile_suggestions():
     """Four nickname ideas in the page's language (the 🎲 button)."""
-    from services.nicknames import suggest
-    return jsonify({"names": suggest(get_locale(), 4)})
+    from services.nicknames import suggest, with_first_name
+    return jsonify({"names": with_first_name(suggest(get_locale(), 4), session.get("provider_first_name"))})
 
 
 @app.route("/api/identity/migrate", methods=["POST"])
@@ -3552,6 +3583,10 @@ def api_friends_add():
         return jsonify({"error": "missing_guest"}), 400
     if friend_id == viewer_id:
         return jsonify({"error": "cannot_add_self"}), 400
+    from ui.accounts import account_required
+    need = account_required(viewer_id, "friend")         # friends need a saved account
+    if need:
+        return need
 
     from models.social import send_friend_request, get_friend_relation
 
@@ -3596,6 +3631,11 @@ def api_friends_respond():
 
     if not viewer_id or not request_id:
         return jsonify({"error": "missing_data"}), 400
+    if accept:
+        from ui.accounts import account_required
+        need = account_required(viewer_id, "friend")     # accepting adds a friend: a saved account first
+        if need:
+            return need
 
     from models.social import respond_friend_request
 
@@ -5263,6 +5303,10 @@ import ui.team_online  # noqa: F401, E402  (online 2v2: rooms, matchmaking, the 
 # ADMIN_TOTP_SECRET are set (services/admin_auth.py).
 from ui.admin import bp as _admin_bp  # noqa: E402
 app.register_blueprint(_admin_bp)
+
+# Saved accounts: sign-in methods, recovery code, photo (ui/accounts.py, docs/ACCOUNTS.md).
+from ui.accounts import bp as _accounts_bp  # noqa: E402
+app.register_blueprint(_accounts_bp)
 
 # Games nobody has been at for 15 minutes end on their own (services/stale_games.py):
 # the restored rooms now, then a background sweep.

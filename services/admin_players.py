@@ -105,9 +105,12 @@ def profile(guest_id: str) -> dict | None:
     finally:
         conn.close()
     path = player_avatar_static_path(g.get("avatar_key"))
+    from services import accounts
+    from services.avatars import photo_url_path
     return {
         "g": g,
-        "avatar_url": ("/static/" + path) if path else None,
+        "avatar_url": photo_url_path(g.get("avatar_key")) or (("/static/" + path) if path else None),
+        "methods": accounts.methods(guest_id),
         "stats": stats.summary(guest_id, recent=0),
         "games": last_games(guest_id),
         "friends": friends,

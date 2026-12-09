@@ -285,6 +285,9 @@
             postJson('/api/friends/add', {guest_id: currentGuestId})
             .then(function(res){
                 if (!res.ok) {
+                    if (res.data.error === 'account_required' && window.ChkAccount && ChkAccount.openSave('friend')) {
+                        friendBtn.disabled = false; return;
+                    }
                     showError(ChkI18n.err(res.data.error || 'request_failed'));
                     friendBtn.disabled = false;
                     return;
@@ -310,6 +313,9 @@
             postJson('/api/friends/respond', {request_id: currentRequestId, accept: true})
             .then(function(res){
                 if (!res.ok) {
+                    if (res.data.error === 'account_required' && window.ChkAccount && ChkAccount.openSave('friend')) {
+                        acceptBtn.disabled = false; return;
+                    }
                     showError(ChkI18n.err(res.data.error || 'request_failed'));
                     acceptBtn.disabled = false;
                     return;

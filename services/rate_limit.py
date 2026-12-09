@@ -26,6 +26,10 @@ LIMITS: dict[str, tuple[int, float]] = {
     "friend":      (10, 60.0),     # friend requests and play invitations
     "name":        (5, 600.0),     # name changes
     "feedback":    (3, 600.0),     # feedback / bug reports
+    "auth":        (20, 600.0),    # starting a Google / Facebook sign-in
+    "recovery_ip": (5, 900.0),     # recovery codes typed, per IP (guessing one is hopeless at this pace)
+    "recovery_all": (60, 600.0),   # recovery codes typed, everyone together (key "all")
+    "recovery_new": (5, 3600.0),   # new recovery codes made / shown again, per player
 }
 
 _hits: dict[tuple[str, str], deque] = {}

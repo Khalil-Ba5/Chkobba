@@ -487,6 +487,68 @@ def _m0018_opponent_bots(cur) -> None:
     _add_column(cur, "player_matches", "opp_bots", "TEXT")
 
 
+def _m0019_accounts(cur) -> None:
+    """Saved accounts (services/accounts.py): the guest stays the identity.
+
+    - account_links: Google / Facebook (Apple later) linked to a guest; only
+      the provider's user id and e-mail, never a token, name or photo URL.
+    - recovery_codes: one per guest; HMAC for sign-in, encrypted to show again.
+    - player_photos: the provider photo, only when the player chose it
+      (128×128 WebP, base64), served by us.
+    - account_events: prompt shown / dismissed / linked, by moment (no guest).
+    - data_deletions: Facebook data deletion requests and their status.
+    - guests.merged_into: the saved account a guest was merged into.
+    """
+    cur.execute(f"""
+        CREATE TABLE IF NOT EXISTS account_links (
+            id            {_id_column(cur)},
+            guest_id      TEXT NOT NULL,
+            provider      TEXT NOT NULL,             -- google | facebook | apple
+            subject       TEXT NOT NULL,             -- the provider's user id
+            email         TEXT,
+            created_at    TEXT NOT NULL,
+            last_login_at TEXT,
+            UNIQUE (provider, subject)
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_account_links_guest ON account_links(guest_id)")
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS recovery_codes (
+            guest_id   TEXT PRIMARY KEY,
+            code_hash  TEXT NOT NULL UNIQUE,
+            code_enc   TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS player_photos (
+            guest_id   TEXT PRIMARY KEY,
+            photo_id   TEXT NOT NULL UNIQUE,
+            provider   TEXT NOT NULL,
+            webp_b64   TEXT NOT NULL,
+            prev_avatar_key TEXT,
+            created_at TEXT NOT NULL
+        )
+    """)
+    cur.execute(f"""
+        CREATE TABLE IF NOT EXISTS account_events (
+            id     {_id_column(cur)},
+            at     TEXT NOT NULL,
+            event  TEXT NOT NULL,                    -- prompt_shown | prompt_dismissed | linked
+            moment TEXT NOT NULL DEFAULT ''
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS data_deletions (
+            code       TEXT PRIMARY KEY,
+            provider   TEXT NOT NULL,
+            status     TEXT NOT NULL,                -- done | not_found
+            created_at TEXT NOT NULL
+        )
+    """)
+    _add_column(cur, "guests", "merged_into", "TEXT")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -506,6 +568,7 @@ MIGRATIONS = [
     ("0016_player_sessions", _m0016_player_sessions),
     ("0017_feedback", _m0017_feedback),
     ("0018_opponent_bots", _m0018_opponent_bots),
+    ("0019_accounts", _m0019_accounts),
 ]
 
 

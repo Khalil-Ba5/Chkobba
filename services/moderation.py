@@ -205,6 +205,7 @@ def reset_name(guest_id: str, *, reason: str, admin: str, ip: str) -> str | None
             return None
         conn.execute("UPDATE guests SET display_name = ?, avatar_key = ?, gender = 'neutral' WHERE guest_id = ?",
                      (new, DEFAULT_PLAYER_AVATAR_KEY, guest_id))
+        conn.execute("DELETE FROM player_photos WHERE guest_id = ?", (guest_id,))   # a provider photo goes too
         record_name_change(guest_id, g["display_name"], new, by_admin=admin, conn=conn)
         A.audit(admin, "reset_name", target_type="player", target_id=guest_id, reason=reason,
                 old={"name": g["display_name"], "avatar": g.get("avatar_key")},
@@ -266,8 +267,11 @@ def delete_account(guest_id: str, *, reason: str, admin: str, ip: str) -> bool:
         conn.execute("DELETE FROM name_history WHERE guest_id = ?", (guest_id,))
         conn.execute("DELETE FROM player_activity WHERE guest_id = ?", (guest_id,))
         conn.execute("DELETE FROM player_sessions WHERE guest_id = ?", (guest_id,))
+        conn.execute("DELETE FROM player_prefs WHERE guest_id = ?", (guest_id,))  # settings, save-card counts
         from services.feedback import forget_guest
         forget_guest(conn, guest_id)
+        from services.accounts import forget as forget_account
+        forget_account(conn, guest_id)                  # sign-in methods, recovery code, photo
         conn.execute("UPDATE accounts SET display_name = ? WHERE guest_id = ?", (DELETED_NAME, guest_id))
         # Other players' history: the deleted player's name becomes "Deleted player".
         keys = [r[0] for r in conn.execute("SELECT match_key FROM player_matches WHERE guest_id = ?", (guest_id,))]

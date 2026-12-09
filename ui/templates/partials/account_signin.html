@@ -1,0 +1,17 @@
+{# "I already have an account" (ui/accounts.py): Google, Facebook (when on) and
+   "Use a recovery code". A bottom sheet on phones, a dialog on wider screens.
+   Opened by any .js-open-signin, or by ?signin=1 in the address. #}
+{% from 'partials/account_buttons.html' import provider_buttons with context %}
+<dialog id="signin-sheet" class="ux-dialog acct-dialog acct-sheet" aria-labelledby="signin-title">
+    <div class="acct-sheet-handle" aria-hidden="true"></div>
+    <form method="dialog" class="acct-sheet-body">
+        <header class="acct-sheet-head">
+            <h2 id="signin-title">{{ _('account.have_account') }}</h2>
+            <button type="button" class="play-card-icon-btn acct-sheet-close" data-close aria-label="{{ _('common.close') }}">&times;</button>
+        </header>
+        <p>{{ _('account.signin_note') }}</p>
+    </form>
+    {{ provider_buttons('signin', request.path if request.path in ('/', '/profile', '/friends', '/lobby') else '/', 'signin') }}
+    <div class="acct-or" aria-hidden="true"><span>{{ _('account.or') }}</span></div>
+    <button type="button" class="lobby-btn lobby-btn-ghost acct-recovery-btn js-open-recovery-use">{{ _('account.recovery.use') }}</button>
+</dialog>

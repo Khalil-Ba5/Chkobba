@@ -1,0 +1,9 @@
+{# Saved accounts on a page (ui/accounts.py): the dialogs that may open here
+   and their script (js/account.js). Pages: home, profile, lobby,
+   and those built on page_base (friends, ...). #}
+{% include 'partials/account_photo_choice.html' %}
+{% include 'partials/account_merge.html' %}
+{% include 'partials/account_recovery.html' %}
+{% include 'partials/account_signin.html' %}
+{% if account_info().saved is false %}{% include 'partials/account_save.html' %}{% endif %}
+<script src="{{ static_url('js/account.js') }}" defer></script>

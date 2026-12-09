@@ -100,4 +100,17 @@
   </div>
   <p class="adm-muted">Sessions: from opening the game to leaving it (a return within 5 minutes continues the same session), counted since this version.</p>
 </section>
+<section class="adm-panel" id="account-saves">
+  <h2>Saving progress, last 30 days</h2>
+  {% if saves %}
+  <table class="adm-table">
+    <thead><tr><th>Moment</th><th>Card shown</th><th>Not now</th><th>Saved</th></tr></thead>
+    <tbody>{% for r in saves %}
+    <tr><td data-label="Moment">{{ r.moment }}</td><td data-label="Shown">{{ r.shown }}</td>
+      <td data-label="Not now">{{ r.dismissed }}</td><td data-label="Saved">{{ r.linked }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<p class="adm-muted">Nothing yet.</p>{% endif %}
+  <p class="adm-muted">"Saved" counts each Google, Facebook or recovery-code save by where it started. Moments without a card (Profile, Adding a friend) only have saves.</p>
+</section>
 {% endblock %}

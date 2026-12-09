@@ -1,0 +1,17 @@
+{# After a sign-in with Google or Facebook: use the provider photo, or keep the
+   current picture (the default). Shown once; nothing is downloaded unless the
+   player chooses "Use my photo" (ui/accounts.py api_photo). Never in a game. #}
+{% set _pp = account_info().pending_photo %}
+{% if _pp %}
+<dialog id="photo-choice" class="ux-dialog acct-dialog" aria-labelledby="photo-choice-title">
+    <form method="dialog">
+        <h2 id="photo-choice-title">{{ _('account.photo_title', provider=_('account.method.' ~ _pp.provider)) }}</h2>
+        <p>{{ _('account.photo_note') }}</p>
+        <p class="form-error" id="photo-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+            <button type="button" class="lobby-btn lobby-btn-ghost" id="photo-use">{{ _('account.photo_use') }}</button>
+            <button type="button" class="lobby-btn lobby-btn-primary" id="photo-keep" autofocus>{{ _('account.photo_keep') }}</button>
+        </div>
+    </form>
+</dialog>
+{% endif %}
