@@ -90,3 +90,13 @@ class BrandPlaceholderTests(WebTestCase):
         self.assertNotIn("OC", re.sub(r"<!--.*?-->", "", svg, flags=re.S))
         self.assertFalse(os.path.exists(os.path.join(ROOT, "ui", "static", "oc-card-back.svg")))
         self.assertIn("/static/card-back.svg", _src("static", "style.css"))
+
+
+class TimerBadgeTests(WebTestCase):
+    def test_badge_on_the_top_start_corner(self):
+        css = _src("static", "css", "turn.css")
+        rule = re.search(r"\.turn-num \{(.*?)\}", css, re.S).group(1)
+        self.assertIn("top: -9px", rule)
+        self.assertIn("inset-inline-start: -10px", rule)
+        self.assertNotIn("bottom:", rule)                 # never below the avatar, where the name is
+        self.assertNotIn("inset-inline-end", rule)        # never after it (2v2 partner: the name)

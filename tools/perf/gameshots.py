@@ -6,7 +6,8 @@ usage: python gameshots.py <port> <outdir> [sizes] [langs] [scenes] [prefix]
           opp_turn   1v1 online, seen by the player waiting for the other's move
           match      1v1 vs bots, "This match" open
           team       2v2 vs bots, my turn after a few moves
-          team_online 2v2 online (me + 3 bots filled by the host), my turn
+          team_online 2v2 online: me, a person as partner (long name), two bots;
+                      seen by me while my partner plays (the clock on the partner)
   prefix: added to the file names (e.g. "before_")
 Prints one JSON line per screenshot: {file, checks}.
 """
@@ -44,9 +45,11 @@ CHECKS = r"""(() => {
   if (lm && vis(lm)) { out.lastMoves = Array.from(lm.querySelectorAll('.lm-line')).filter(vis).map(e => e.textContent.trim()); out.lastMovesBox = box(lm); }
   // Overlaps that must not happen.
   const bad = [];
-  document.querySelectorAll('.turn-timer, .seat-timer, .timer-badge, [data-timer]').forEach(t => {
+  const names = '.zone-name, .team-name, .t2-name, .opp-name';
+  document.querySelectorAll('.turn-num').forEach(t => {
     if (!vis(t)) return;
-    document.querySelectorAll('.player-name, .seat-name, .opp-name, .t2-name, .hand-name').forEach(n => { if (vis(n) && hit(t, n)) bad.push('timer/name'); });
+    out.timer = t.textContent;
+    document.querySelectorAll(names).forEach(n => { if (vis(n) && hit(t, n)) bad.push('timer/name:' + n.textContent.trim()); });
   });
   const hello = document.querySelector('.qc-hello');
   if (lm && hello && vis(lm) && vis(hello) && hit(lm, hello)) bad.push('hello/lastMoves');
@@ -54,6 +57,12 @@ CHECKS = r"""(() => {
   out.emptyPiles = Array.from(document.querySelectorAll('.capture-pile, .pile, .t2-pile')).filter(e => vis(e) && !e.querySelector('img, .pile-back, .card')).length;
   return JSON.stringify(out);
 })()"""
+
+
+# Long names, for the timer and name checks.
+LONG = {"fr": ("Khalil Ben Slimane", "Abdelwaheb Ben Salah"),
+        "ar-TN": ("خليل بن سليمان", "عبد الوهاب بن صالح"),
+        "en": ("Khalil Ben Slimane", "Abdelwaheb Ben Salah")}
 
 
 def player(w, h, lang, name):
@@ -97,7 +106,7 @@ def scene(name, lang, w, h):
             c.js("document.getElementById('qc-match-btn').click()"); time.sleep(0.8)
         return [c]
     if name == "opp_turn":
-        a = player(w, h, lang, "Khalil"); b = player(w, h, lang, "Abdelwaheb")
+        a = player(w, h, lang, LONG[lang][0]); b = player(w, h, lang, LONG[lang][1])
         room = H.start_online(a, b, BASE)
         time.sleep(6)
         end = time.time() + 60
@@ -116,6 +125,30 @@ def scene(name, lang, w, h):
         time.sleep(1.0)
         _ = room
         return [b, a]          # b: waiting for the opponent (Khalil)
+    if name == "team_online":
+        a = player(w, h, lang, LONG[lang][0]); b = player(w, h, lang, LONG[lang][1])
+        H.go(a, BASE, "/lobby", 0.5)
+        room = json.loads(H.post(a, "/api/t/create", "{target_score:11}"))["room_id"]
+        H.go(b, BASE, "/lobby", 0.5)
+        seat = json.loads(H.post(b, "/api/t/%s/join" % room)).get("seat")
+        # B to the partner's seat (2), bots in the two others.
+        if seat != 2:
+            H.post(a, "/api/t/%s/seat" % room, "{action:'swap',a:%d,b:2}" % seat)
+        for i in (1, 3):
+            H.post(a, "/api/t/%s/seat" % room, "{action:'bot',seat:%d}" % i)
+        H.go(a, BASE, "/t/" + room, 0.5); H.go(b, BASE, "/t/" + room, 0.5)
+        H.post(a, "/api/t/%s/start" % room)
+        time.sleep(5)
+        end = time.time() + 90
+        while time.time() < end:
+            if a.js("!!document.querySelector('#seat-head-2 .turn-num')"):
+                break
+            for x in (a, b):
+                r = x.js(STEP)
+                if r == "tap": time.sleep(0.4); x.js(PICK); time.sleep(1.0)
+            time.sleep(0.3)
+        time.sleep(0.8)
+        return [a, b]
     if name == "team":
         c = player(w, h, lang, "Khalil")
         H.go(c, BASE, "/", 1.0)
