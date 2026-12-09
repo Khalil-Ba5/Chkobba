@@ -167,3 +167,22 @@ class ScoreLabelTests(WebTestCase):
         js = _src("static", "js", "side-panels.js")
         self.assertIn("function scoreName", js)
         self.assertEqual(_src("templates", "play.html").count("ChkPanels.scoreName("), 3)
+
+
+class ThisMatchTests(WebTestCase):
+    def test_the_order_is_explicit_in_three_languages(self):
+        for lang, text in (("en", "Last moves (newest at the top)"),
+                           ("fr", "Derniers coups (le plus récent en haut)"),
+                           ("ar-TN", "آخر اللعبات (الجديدة الفوق)")):
+            with self.subTest(lang):
+                html = solo_page(lang=lang)
+                self.assertIn(f'<h3 class="qc-sub">{text}</h3>', html)
+
+    def test_no_live_standing_of_the_points(self):
+        # Counting Karta, Dinari, the 7aya and Bermila is part of the game:
+        # the sheet keeps cards taken and Chkobbas, nothing else.
+        panel = re.search(r'id="qc-match".*?</section>', solo_page(), re.S).group(0)
+        rows = re.findall(r'<th scope="row">([^<]*)</th>', panel)
+        self.assertEqual(rows, ["Cards taken", "Chkobbas"])
+        for word in ("Karta", "Dinari", "7aya", "Bermila"):
+            self.assertNotIn(word, panel)

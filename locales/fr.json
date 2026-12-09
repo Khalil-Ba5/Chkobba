@@ -130,7 +130,7 @@
     "this_round": "Cette manche",
     "cards_taken": "Cartes prises",
     "chkobbas": "Chkobbas",
-    "last_moves": "Derniers coups",
+    "last_moves": "Derniers coups (le plus récent en haut)",
     "moves_empty": "Les coups s’afficheront ici."
   },
   "moves": {

@@ -129,7 +129,7 @@
     "this_round": "This round",
     "cards_taken": "Cards taken",
     "chkobbas": "Chkobbas",
-    "last_moves": "Last moves",
+    "last_moves": "Last moves (newest at the top)",
     "moves_empty": "Moves will appear here."
   },
   "moves": {
