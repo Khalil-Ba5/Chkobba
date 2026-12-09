@@ -11,6 +11,9 @@
 {% from 'partials/rules_guide.html' import rules_guide %}
 {% set guide_open = sp_chat or score_help_open() %}
 <div id="side-panels" class="qc dock{% if not sp_chat %} no-chat{% endif %}{% if not guide_open %} guide-closed{% endif %}">
+    {# Phones: the last two moves between the hand and the bar, newest on top
+       (js/side-panels.js); a tap opens "This match". Empty, hidden, until the first move. #}
+    <button type="button" class="last-moves" id="last-moves" aria-controls="qc-match" title="{{ _('panels.this_match') }}"></button>
     <section class="qc-card qc-match qc-sheet" id="qc-match" aria-labelledby="qc-match-title">
         <div class="qc-drawer-head">
             <h2 class="qc-title" id="qc-match-title">{{ _('panels.this_match') }}</h2>

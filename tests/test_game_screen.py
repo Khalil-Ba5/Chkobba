@@ -1,0 +1,75 @@
+"""Game screen polish on phones: the last moves under the hand, neutral brand
+placeholders, the timer badge, the Chkobba counts, the capture piles, the
+score labels, the "This match" order and the in-game top bar. The browser
+side is checked with tools/perf/gameshots.py; these check what the server
+sends and the shared scripts and styles."""
+from __future__ import annotations
+
+import os
+import re
+
+from tests.test_web import Player, WebTestCase, app, web  # noqa: F401  (sets up the test DB)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _src(*parts):
+    return open(os.path.join(ROOT, "ui", *parts), encoding="utf-8").read()
+
+
+def solo_page(p=None, lang=None):
+    p = p or Player()
+    p.http.post("/start", data={"target_score": 11, "_csrf_token": p.csrf})
+    headers = {"Accept-Language": lang} if lang else {}
+    return p.http.get("/", headers=headers).get_data(as_text=True)
+
+
+def team_page(p=None):
+    p = p or Player()
+    p.http.post("/team/start", data={"target_score": 11, "_csrf_token": p.csrf})
+    return p.http.get("/team").get_data(as_text=True)
+
+
+def online_page(lang=None):
+    """An online 1v1 table with both players in, seen by the host."""
+    host, guest = Player(), Player()
+    room = host.post("/api/rooms/invite", target_score=11).get_json()["room_id"]
+    guest.post(f"/api/rooms/{room}/join")
+    headers = {"Accept-Language": lang} if lang else {}
+    return host.http.get(f"/play/{room}", headers=headers).get_data(as_text=True)
+
+
+def all_pages():
+    """The three tables a test can open here (2v2 online shows its table only
+    once a game runs; its template shares the same partials, checked below)."""
+    return {"solo": solo_page(), "team": team_page(), "online": online_page()}
+
+
+class LastMovesTests(WebTestCase):
+    def test_every_game_page_has_the_strip(self):
+        for name, html in all_pages().items():
+            with self.subTest(name):
+                m = re.search(r'<button type="button" class="last-moves" id="last-moves"[^>]*>', html)
+                self.assertIsNotNone(m)
+                self.assertIn('aria-controls="qc-match"', m.group(0))           # a tap opens This match
+        self.assertIn("{% include 'partials/side_panels.html' %}", _src("templates", "team_online.html"))
+
+    def test_script_and_styles(self):
+        js = _src("static", "js", "side-panels.js")
+        for s in ("function lastMoves", "function fitLast", "setMatch(true)", "card-chip",
+                  "prefers-reduced-motion", "translateY("):
+            self.assertIn(s, js)
+        # Only transform and opacity are animated.
+        for frames in re.findall(r"\.animate\(\[(.*?)\]", js, re.S):
+            self.assertNotRegex(frames, r"\b(top|left|height|width|margin)\s*:")
+        css = _src("static", "css", "bar.css")
+        self.assertIn('.last-moves[data-rows="1"] .lm-line + .lm-line', css)
+        self.assertRegex(css, r"@media \(max-height: 700px\) \{ \.qc\.dock \.last-moves \.lm-line \+ \.lm-line \{ display: none; \} \}")
+        self.assertIn(".qc.dock .last-moves .lm-line + .lm-line { opacity: .5; }", css)
+        self.assertIn(".last-moves { display: none; }", css)                     # wide screens: the panel
+
+    def test_hello_hint_only_before_the_first_move(self):
+        css = _src("static", "css", "bar.css")
+        self.assertIn(".qc.dock.qc-moved .qc-talk > .qc-latest.qc-hello", css)
+        js = _src("static", "js", "side-panels.js")
+        self.assertIn("root.classList.add('qc-moved')", js)
