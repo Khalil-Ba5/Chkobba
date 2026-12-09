@@ -95,16 +95,13 @@
        The continue card (above) is shown on both. #}
     {% set n_online = players_online() %}
     <section class="m-home" aria-label="{{ _('home.modes_label') }}">
-        <div class="m-head">
-            <a href="{{ url_for('profile') }}" class="m-head-avatar" aria-label="{{ _('home.profile_link') }}">
-                {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}
-            </a>
-            <div class="m-head-who">
-                <span class="m-head-name landing-player-name">{{ display_name }}</span>
-                <span class="m-head-lvl">{{ _('account.level', level=st.level) }} · <span dir="ltr">{{ _('home.xp', xp=st.xp, next=st.next_xp) }}</span></span>
-                <div class="lvl-bar" aria-hidden="true"><span style="width:{{ st.progress }}%"></span></div>
-            </div>
-        </div>
+        {# One compact line: name · XP bar. The avatar and the level are in the
+           top bar's chip, so they are not repeated here. #}
+        <a href="{{ url_for('profile') }}" class="m-head" title="{{ _('home.profile_link') }}">
+            <span class="m-head-name landing-player-name" dir="auto">{{ display_name }}</span>
+            <span class="m-head-sep" aria-hidden="true">·</span>
+            <span class="lvl-bar" role="progressbar" aria-label="{{ _('profile.progress_to', level=st.level + 1) }}" aria-valuetext="{{ _('home.xp', xp=st.xp, next=st.next_xp) }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100" title="{{ _('home.xp', xp=st.xp, next=st.next_xp) }}"><span style="width:{{ st.progress }}%"></span></span>
+        </a>
         {# Reserved: the daily reward chip (hidden until the feature exists). #}
         <div class="m-slot m-daily" data-slot="daily-reward" hidden></div>
         <div class="m-play">
@@ -142,8 +139,8 @@
             <button type="button" class="fv-btn fv-yes" id="fv-yes">{{ _('first_visit.yes') }}</button>
             <button type="button" class="fv-btn fv-rules" id="fv-rules">{{ _('first_visit.rules') }}</button>
         </div>
+        {# The legal links are in the footer and the sign-in sheet, not here. #}
         <button type="button" class="fv-account js-open-signin" id="fv-account">{{ _('account.have_account') }}</button>
-        {% from 'partials/legal_links.html' import legal_links %}{{ legal_links('fv-legal') }}
         <button type="button" class="fv-close" id="fv-close" aria-label="{{ _('common.close') }}" title="{{ _('common.close') }}">&times;</button>
     </aside>
     <div class="rules-modal-backdrop" id="rules-modal" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title" hidden>
@@ -349,7 +346,8 @@
                     <span class="goal-check" aria-hidden="true">{{ icon('check', 16) if done }}</span>
                     <span class="goal-name">{{ _('goals.' ~ key) }}</span>
                     <span class="goal-reward" dir="ltr">{{ _('goals.reward', xp=st.goal_xp) }}</span>
-                    <span class="goal-state">{{ _('goals.done' if done else 'goals.todo') }}</span>
+                    {# Not reached yet: the empty circle says it; no "Not yet" text. #}
+                    {% if done %}<span class="goal-state">{{ _('goals.done') }}</span>{% endif %}
                 </li>
                 {% endfor %}
             </ul>

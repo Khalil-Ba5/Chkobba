@@ -2553,3 +2553,25 @@ Screenshots are in `docs/media/game-screen/`: `before_*` (main) and `after_*` (t
 3. Tap "Quitter" in an online game. Read the dialog, tap "Continuer à jouer", and the game goes on. Then leave for real: after 30 s your friend sees the bot take your seat and wins by forfeit.
 4. Look at the card backs and the felt: no letters, no "orchom", nothing behind the cards.
 5. Turn on airplane mode for a few seconds during an online game: the dot turns red (or orange while reconnecting), and back to green with "Connecté" as its tooltip.
+
+# Home page polish on phones (branch `home-polish`)
+
+One commit. Checked at 390×844 and 375×667 (also 360 and 320 wide for the tiles), fr and ar-TN, first visit and returning player (`tools/perf/homeshots.py`).
+
+## What changed, and decisions
+
+1. **First-visit card.** The legal links (Mentions légales, Confidentialité, Conditions) are gone from the card. They stay in the footer and the sign-in sheet; "J'ai déjà un compte" stays.
+2. **One identity on phones.** The top bar keeps the avatar and level chip. The profile row is now one line, name · XP bar, with no second avatar and no level. The line links to the profile, and the bar keeps its XP numbers as tooltip and screen-reader text.
+3. **Mode tiles.** The icon and title share the first line, and the hint takes the second, so both titles sit at the same height on one line. Hints: "Lien privé à partager" / "1v1 ou 2v2 · 3 niveaux" (en "Private link to share" / "1v1 or 2v2 · 3 levels"). In ar-TN, the hints are "رابط خاصّ تبعثو" / "3 مستويات · 1v1 ولا 2v2". The levels come first because "1v1 ولا 2v2 · 3 مستويات" displays out of order (the 3 joins the 2v2). All of them fit on one line at 375 px. Below 370 px the tiles drop their icons so the titles still fit.
+4. **First goals.** A goal not reached shows only its empty circle; a goal reached still says "Fait". The unused "Not yet" key is removed.
+5. **Players online.** `MIN_ONLINE_TO_SHOW` already existed: an environment value, default 0, which an admin can also change in /admin/ Settings. Below that number, both pills (under Play and on the online card) are hidden, and `/api/online` hides them on refresh too. It's now in `render.yaml` as `"0"`. Raise it to 20 there, or in /admin/ Settings, before the beta. A value saved in the admin wins over the environment value.
+
+Checks: all tests pass on SQLite and Postgres (new: `tests/test_home_polish.py`), plus lint and the translation check.
+
+Screenshots in `docs/media/home-polish/`: `before_*` (main) and `after_*` (this branch), `{fr,ar-TN}_{new,returning}_{390x844,375x667}`.
+
+## Check yourself (max 3)
+
+1. In a private window on a phone: the "Tu sais jouer ?" card has no legal links, but the footer still does. The avatar shows only in the top bar, and the line above "Jouer en ligne" reads "name · XP bar".
+2. Both mode tiles: titles on the same line, each hint on one line (fr and ar-TN, small iPhone).
+3. Set `MIN_ONLINE_TO_SHOW=20` (Render or /admin/ Settings) while fewer than 20 players are online: the "joueurs en ligne" pill disappears; at 0 it's back.

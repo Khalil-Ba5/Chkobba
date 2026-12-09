@@ -20,6 +20,11 @@ services:
       # The app refuses to start on Render without it.
       - key: DATABASE_URL
         sync: false
+      # Home page: the "players online" pill shows only from this many players
+      # (0 = always). Raise it (e.g. 20) before the beta. A value saved in
+      # /admin/ Settings wins over this one.
+      - key: MIN_ONLINE_TO_SHOW
+        value: "0"
       # Add REDIS_URL here once you attach a Redis addon in the Render dashboard:
       # - key: REDIS_URL
       #   fromService:

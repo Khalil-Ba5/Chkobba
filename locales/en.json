@@ -705,9 +705,9 @@
     "m": {
       "play": "Play online",
       "friends": "With friends",
-      "friends_hint": "Private table, share a link",
+      "friends_hint": "Private link to share",
       "bots": "Vs bots",
-      "bots_hint": "1v1 or 2v2, 3 levels"
+      "bots_hint": "1v1 or 2v2 · 3 levels"
     },
     "continue": {
       "title": "Continue your game",
@@ -977,7 +977,6 @@
     "chkobba": "Make a Chkobba",
     "haya": "Capture the 7aya",
     "done": "Done",
-    "todo": "Not yet",
     "progress": "{{n}}/3 done",
     "note": "Every mode counts, bots included. Your stats show up here after 3 finished games.",
     "reward": "+{{xp}} XP"

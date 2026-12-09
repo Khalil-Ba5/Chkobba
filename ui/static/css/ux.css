@@ -101,6 +101,7 @@ main.simple-page {
 .goal-name { font-weight: var(--weight-semibold); color: var(--color-text); }
 .goal-state { font-size: var(--text-xs); color: var(--color-text-muted); }
 .goal-done .goal-state { color: #a6f0c6; }
+.goal:not(.goal-done) { grid-template-columns: 28px minmax(0, 1fr) auto; }   /* no "Not yet": three columns */
 .goals-note { font-size: var(--text-sm); color: var(--color-text-muted); }
 /* Each goal shows its reward before it is reached; reached, the reward stays, dimmed. */
 .goal { grid-template-columns: 28px minmax(0, 1fr) auto auto; }
@@ -558,13 +559,13 @@ main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn w
     .m-home { display: flex; flex-direction: column; gap: var(--space-3); }
 
 
-    .m-head { display: flex; align-items: center; gap: var(--space-3); }
-    .m-head-avatar { flex: none; display: inline-flex; }
-    .m-head-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-    .m-head-name { font-weight: var(--weight-bold); font-size: var(--text-lg); color: var(--color-text);
+    /* One line: name · XP bar (the avatar and level are in the top bar). */
+    .m-head { display: flex; align-items: center; gap: var(--space-2); min-height: 28px;
+              color: var(--color-text); text-decoration: none; }
+    .m-head-name { flex: 0 1 auto; min-width: 0; max-width: 60%; font-weight: var(--weight-bold); font-size: var(--text-md);
                    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .m-head-lvl { font-size: var(--text-xs); color: var(--color-gold); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
-    .m-head .lvl-bar { margin: 2px 0 0; height: 4px; }
+    .m-head-sep { flex: none; color: var(--color-text-muted); }
+    .m-head .lvl-bar { flex: 1 1 0; min-width: 48px; margin: 0; height: 6px; }
 
     .m-play { display: flex; flex-direction: column; gap: var(--space-2); }
     .m-play-btn {
@@ -581,16 +582,20 @@ main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn w
     .m-play-sub .online-pill { margin-top: 0; }
 
     .m-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+    /* Icon and title on the first line, the hint on the second: both tiles'
+       titles sit at the same height, each on one line. */
     .m-tile {
         display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto;
-        column-gap: var(--space-2); align-items: center; text-align: start;
-        padding: var(--space-3); min-height: 72px;
+        column-gap: 6px; row-gap: var(--space-1); align-items: center; align-content: start; text-align: start;
+        padding: var(--space-3) 10px; min-height: 72px;
         border-radius: var(--radius-md, 14px); border: 1px solid var(--color-border);
         background: var(--color-surface); color: var(--color-text); font: inherit; cursor: pointer;
     }
-    .m-tile .mode-icon { grid-row: span 2; width: 36px; height: 36px; }
+    .m-tile .mode-icon { width: 28px; height: 28px; }
+    .m-tile .mode-icon svg { width: 16px; height: 16px; }
+    .m-tile b, .m-tile small { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .m-tile b { font-weight: var(--weight-semibold); font-size: var(--text-md); line-height: 1.2; }
-    .m-tile small { font-size: var(--text-2xs); color: var(--color-text-muted); line-height: 1.25; }
+    .m-tile small { grid-column: 1 / -1; font-size: var(--text-2xs); color: var(--color-text-muted); line-height: 1.25; }
     .m-tile[aria-expanded="true"], .m-tile:active { border-color: var(--color-border-gold); }
 
     /* The rules banner sits under the actions on phones. */
@@ -652,5 +657,9 @@ main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn w
     main.home { padding-top: var(--space-3); gap: var(--space-3); }
     .m-home { gap: var(--space-2); }
     .m-play-btn { min-height: 56px; }
-    .m-tile { min-height: 64px; padding: var(--space-2) var(--space-3); }
+    .m-tile { min-height: 64px; padding: var(--space-2) 10px; }
+}
+/* Narrower than 375 px: the titles get the icon's room. */
+@media (max-width: 370px) {
+    .m-tile .mode-icon { display: none; }
 }
