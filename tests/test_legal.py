@@ -157,3 +157,44 @@ class LegalAdminTests(AdminTestCase):
             self.assertIsNone(legal.dashboard_warning())
         with mock.patch.dict(os.environ, NONE):
             self.assertIsNone(legal.dashboard_warning())          # locally: the pages' notice is enough
+
+
+class LegalLinkTests(WebTestCase):
+    LINKS = ('href="/impressum"', 'href="/privacy"', 'href="/terms"')
+
+    def has_links(self, html, where):
+        for link in self.LINKS:
+            self.assertIn(link, html, (where, link))
+
+    def test_footer_menu_sheet_and_first_visit(self):
+        p = Player()
+        home = p.http.get("/").get_data(as_text=True)
+        self.assertIn('class="site-footer"', home)
+        fv = home[home.index('id="first-visit"'):home.index("</aside>", home.index('id="first-visit"'))]
+        self.has_links(fv, "first visit")
+        sheet = home[home.index('id="signin-sheet"'):home.index("</dialog>", home.index('id="signin-sheet"'))]
+        self.has_links(sheet, "sign-in sheet")
+        for path in ("/lobby", "/profile", "/rules", "/friends", "/privacy"):
+            html = p.http.get(path).get_data(as_text=True)
+            self.assertIn('class="site-footer"', html, path)
+            self.has_links(html.split('class="site-footer"')[1], path)
+
+    def test_game_pages_have_them_in_the_menu(self):
+        a, _b, room_id, _m = self.room_1v1()
+        html = a.http.get(f"/play/{room_id}").get_data(as_text=True)
+        menu = html[html.index('id="hud-user-dropdown"'):html.index("</div>", html.index("hud-menu-legal"))]
+        self.has_links(menu, "game menu")
+        self.assertIn('target="_blank" rel="noopener"', menu)           # the game stays open
+
+    def test_pages_work_without_script_or_cookies(self):
+        html = app.test_client().get("/terms?lang=en", headers={"User-Agent": "curl/8"}).get_data(as_text=True)
+        body = re.sub(r"<script\b.*?</script>", "", html, flags=re.S)
+        self.assertIn("One account per person", body)                   # the text is in the HTML itself
+
+
+class AdminLoginLinkTests(AdminTestCase):
+    def test_admin_login_links(self):
+        from tests.admin_helpers import AdminClient
+        html = AdminClient().get("/admin/login").get_data(as_text=True)
+        for kind in ("impressum", "privacy", "terms"):
+            self.assertIn(f'href="/{kind}?lang=en"', html)

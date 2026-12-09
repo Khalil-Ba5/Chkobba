@@ -14,4 +14,5 @@
     {{ provider_buttons('signin', request.path if request.path in ('/', '/profile', '/friends', '/lobby') else '/', 'signin') }}
     <div class="acct-or" aria-hidden="true"><span>{{ _('account.or') }}</span></div>
     <button type="button" class="lobby-btn lobby-btn-ghost acct-recovery-btn js-open-recovery-use">{{ _('account.recovery.use') }}</button>
+    {% from 'partials/legal_links.html' import legal_links %}{{ legal_links('acct-sheet-legal') }}
 </dialog>

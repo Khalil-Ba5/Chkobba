@@ -138,3 +138,5 @@ body.adm {
 /* Something the owner must fix (dashboard). */
 .adm-warning { border-color: #c0392b; background: rgba(192, 57, 43, .12); }
 .adm-warning h2 { color: #e8806f; }
+.adm-login-legal { margin-top: 24px; font-size: .85rem; color: var(--color-text-muted, #aaa); text-align: center; }
+.adm-login-legal a { color: inherit; }
