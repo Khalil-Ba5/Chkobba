@@ -17,6 +17,8 @@
     </div>
     <div class="acct-prompt-actions">
         {{ provider_buttons('link', '/', _moment) }}
+        {# The recovery code: always after Google and Facebook. #}
+        <button type="button" class="lobby-btn lobby-btn-ghost acct-recovery-btn js-recovery" data-action="create" data-moment="{{ _moment }}">{{ _('account.recovery.create') }}</button>
         <button type="button" class="acct-prompt-later" id="acct-prompt-later">{{ _('account.prompt.not_now') }}</button>
     </div>
 </section>

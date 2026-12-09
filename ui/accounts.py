@@ -84,11 +84,12 @@ def _account_context():
                 "can_unlink": len(ms) > 1,
                 "photo": accounts.photo(gid) if gid else None,
                 "pending_photo": pending_photo(),
-                "providers": providers_on(),
                 "has_code": recovery.has_code(gid) if gid else False,
                 "merge": merge_view(),
                 "in_app": account_prompts.in_app_browser(request.headers.get("User-Agent")),
             }
+            # In the order the buttons show (Facebook first inside its own apps).
+            g.account_info["providers"] = account_prompts.button_order(providers_on(), g.account_info["in_app"])
         return g.account_info
 
     def account_prompt():

@@ -288,3 +288,56 @@ class StatusTests(WebTestCase):
         p.http.set_cookie("chk_lang", "ar-TN")
         ar = p.http.get("/profile").get_data(as_text=True)
         self.assertIn("موش مسجّل", ar)
+
+
+class ButtonOrderTests(WebTestCase):
+    """Google, Facebook, then the recovery code; Facebook first inside its own apps."""
+    FB_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 [FBAN/FBIOS;FBAV/440.0]"
+    IG_UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Instagram 300.0.0.0 Android"
+    MSG_UA = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 [FBAN/MessengerForiOS;FBAV/440.0]"
+    WA_UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 WhatsApp/2.24"
+    PHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile Safari/604.1"
+
+    def test_the_rule(self):
+        from services.account_prompts import button_order
+        both = ["facebook", "google"]
+        self.assertEqual(button_order(both, None), ["google", "facebook"])
+        for app_name in ("facebook", "messenger", "instagram"):
+            self.assertEqual(button_order(both, app_name), ["facebook", "google"], app_name)
+        self.assertEqual(button_order(both, "whatsapp"), ["google", "facebook"])
+        self.assertEqual(button_order(["google"], "facebook"), ["google"])
+
+    def order_on_profile(self, ua):
+        from unittest import mock
+        from tests.oauth_helpers import FB_ENV, GOOGLE_ENV
+        p = Player()
+        with mock.patch.dict("os.environ", {**GOOGLE_ENV, **FB_ENV}):
+            html = p.http.get("/profile", headers={"User-Agent": ua}).get_data(as_text=True)
+        dialog = html.split('id="save-dialog"')[1].split("</dialog>")[0]
+        return [dialog.find(x) for x in ('data-provider="google"', 'class="acct-provider acct-google"',
+                                         'data-provider="facebook"', 'id="save-with-code"')]
+
+    def test_everywhere_else_google_facebook_then_the_code(self):
+        for ua in (self.PHONE_UA, self.WA_UA):
+            g, g_off, fb, code = self.order_on_profile(ua)
+            g = g if g >= 0 else g_off                                         # WhatsApp: Google greyed out
+            self.assertTrue(0 <= g < fb < code, ua)
+
+    def test_facebook_first_in_its_apps(self):
+        for ua in (self.FB_UA, self.IG_UA, self.MSG_UA):
+            g, g_off, fb, code = self.order_on_profile(ua)
+            g = g if g >= 0 else g_off
+            self.assertTrue(0 <= fb < g < code, ua)
+
+    def test_home_card_has_the_code_last(self):
+        from unittest import mock
+        from tests.oauth_helpers import FB_ENV, GOOGLE_ENV
+        p = Player()
+        for n in range(3):
+            game(p.guest_id, n)
+        with mock.patch.dict("os.environ", {**GOOGLE_ENV, **FB_ENV}):
+            html = p.http.get("/", headers={"User-Agent": self.PHONE_UA}).get_data(as_text=True)
+        card = html.split('id="acct-prompt"')[1].split("</section>")[0]
+        g, fb = card.find('data-provider="google"'), card.find('data-provider="facebook"')
+        code = card.find('data-action="create"')
+        self.assertTrue(0 <= g < fb < code)

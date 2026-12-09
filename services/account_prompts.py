@@ -245,6 +245,21 @@ _IN_APP = [("messenger", re.compile(r"messenger", re.I)),
            ("whatsapp", re.compile(r"WhatsApp"))]
 
 
+# The order of the save buttons: Google, Facebook, then the recovery code
+# (always last, in the templates). Inside Facebook's own apps (Facebook,
+# Messenger, Instagram) Facebook comes first: Google can't be used there.
+ORDER = ("google", "facebook", "apple")
+FACEBOOK_FIRST = ("facebook", "messenger", "instagram")
+
+
+def button_order(providers: list[str], in_app: str | None) -> list[str]:
+    out = sorted(providers, key=lambda p: ORDER.index(p) if p in ORDER else len(ORDER))
+    if in_app in FACEBOOK_FIRST and "facebook" in out:
+        out.remove("facebook")
+        out.insert(0, "facebook")
+    return out
+
+
 def in_app_browser(user_agent: str | None) -> str | None:
     """"facebook" | "messenger" | "instagram" | "whatsapp" | None."""
     ua = user_agent or ""
