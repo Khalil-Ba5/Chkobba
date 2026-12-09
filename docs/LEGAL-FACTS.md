@@ -1,0 +1,143 @@
+# Legal facts: what the code really does
+
+The source for the privacy policy, terms and impressum
+(`ui/templates/legal/`). Every line comes from the code (file references),
+or is marked **[VERIFY]** when the code can't prove it (settings at Render,
+Neon, Sentry, Google, Meta). Update this file first when the code changes.
+
+There is no `docs/COOKIES.md`: cookies and browser storage are listed here
+(section 3).
+
+## 1. Personal data stored
+
+"Kept" means no code deletes it: it stays until the account is deleted or
+someone removes it by hand.
+
+| Data | Where (table / file) | Purpose | How long |
+|---|---|---|---|
+| Random player id (`guest_id`, a UUID; other players can see it) | `guests` (`models/guests.py`) | identify the player's records | **kept**. Never deleted, not even when inactive. On account deletion the row stays, emptied, as "Deleted player" |
+| Sign-in token: only its SHA-256 hash, the times created / renewed / expires | `guest_tokens` (`models/identity.py`) | recognise the browser (`chk_id` cookie) | 365 days after the last renewal (renewed at most daily). Expired rows are **not deleted** (they no longer work). Deleted on account deletion, on sign-in elsewhere (old token), on the first save (old token) |
+| Display name, picture choice, language, gender (from the picture), first-visit answers, last visit time, player number | `guests` | shown to other players; settings | while the account exists; account deletion replaces the name, clears picture, language and last visit (`services/moderation.py` `delete_account`) |
+| Name changes (old → new, who changed it, when) | `name_history` | moderation | while the account exists; deleted with it |
+| Game results: mode, opponents' names, scores, result, duration, Chkobbas / 7aya / bermila counts, time | `player_matches`, `player_stats`, `player_goals` (`services/stats.py`) | the player's history, stats, levels, first goals | **kept**, also after account deletion (anonymous: the name becomes "Deleted player" in other players' history) |
+| Online games: players' names and ids, scores, winner | `mp_matches` | game records | **kept**; on account deletion the name becomes "Deleted player" |
+| Running games, including **chat lines** (quick phrases and emoji; free text only at friends tables, `free_chat_allowed`) | in memory, and `game_rooms` (`services/game_store.py`) | the game and its chat | until the table expires: 2 to 24 hours after the last save (`ttl_seconds` 7200 or 86400 in `ui/app.py`; expired rows are deleted, `game_store.py`); on account deletion the player's chat lines are removed from live tables (`_scrub_live_rooms`) |
+| Friends and friend requests | `guest_friends`, `guest_friend_requests` (`models/social.py`) | friends list, invitations | until removed by the player; deleted on account deletion |
+| Settings: "How to score" panel, sound on/off, volume, turn vibration, countdown ticks; when the save card was shown and how often "Not now" | `player_prefs` (`services/stats.py` `PREFS`, `services/account_prompts.py`) | settings on every device; the save card's frequency | while the account exists; deleted on account deletion |
+| Days played (one row per player per day) | `player_activity` (`services/activity.py`) | admin dashboard (daily active players) | 35 days (`KEEP_DAYS`), deleted as new rows are written |
+| Play time per day (number of sessions, seconds; no time of day, no IP) | `player_sessions` (`services/sessions.py`) | admin dashboard (average session) | 35 days |
+| Reports: reporter, reported player, reason, the reporter's text, game id; **evidence** = the last 20 chat lines and the reported name at that time | `reports` (`services/reports.py`) | moderation | the report is **kept**; the evidence is emptied after 90 days (`EVIDENCE_DAYS`, `purge_evidence`) |
+| Warnings, mutes, bans (category, reason, dates, the admin) | `sanctions` | moderation | **kept** (also after account deletion) |
+| Feedback / bug reports: type, message, optional e-mail, page, browser, screen size, language, app version, game id | `feedback` (`services/feedback.py`) | fixing bugs, answering | **kept**; account deletion removes the message, the e-mail and the link to the player |
+| Google / Facebook user id and e-mail (Google: only if verified), link and last sign-in times | `account_links` (`services/accounts.py`) | signing in on another device; account messages | until unlinked or account deletion |
+| Recovery code: keyed hash + encrypted copy | `recovery_codes` (`services/recovery.py`) | sign-in without Google / Facebook; "show again" | until replaced, or account deletion |
+| Provider photo, only if chosen: 128×128 WebP | `player_photos` (`services/accounts.py`) | the player's picture | until unlink of that provider, admin reset, or account deletion. Turned off: kept, shown to its owner only |
+| Provider first name | the signed session cookie only (`ui/accounts.py` `provider_first_name`) | one nickname suggestion | the session |
+| Save-card numbers: event, moment, time, **no player id** | `account_events` | our own statistics | **kept** |
+| Facebook deletion requests: random code, status, time, **no player id** | `data_deletions` | Facebook's status page | **kept** |
+| Audit log: time, actor, action, target player id, reason, old / new value, detail; **the admin's IP** for admin actions (players' entries: no IP) | `admin_audit` (`models/admin.py`) | security, accountability | **kept**, append-only (no code deletes it). It keeps a deleted player's former name (`delete_account` audit entry) |
+| Admin accounts and sessions | `admin_sessions`, `admin_settings` (`services/admin_auth.py`) | the admin area | sessions: 30 min idle, 8 h max |
+| Old `accounts` table (email, password hash): **not written by any code** (only `UPDATE` in `models/guests.py`, `services/moderation.py`) | `accounts` | none (left from an early version) | **[VERIFY]** that it is empty in production |
+
+Players' **IP addresses are not stored** by the app: rate limits keep them in
+memory only (`services/rate_limit.py`), the `client_ip()` helpers
+(`ui/accounts.py`, `ui/admin.py`) only feed those limits, and the audit log
+records an IP only for admin actions (`ui/admin.py`).
+
+## 2. Server logs
+
+- The app writes **no access log**: `serve.py` runs with `log_output=False`.
+  Its own log lines don't contain IP addresses (no logger call takes
+  `client_ip` or `remote_addr`). Some contain a short guest id prefix
+  (`%.8s`).
+- Render keeps the app's log output, and Render's proxy sees every request
+  (with the IP). How long Render keeps logs and whether it records the IPs of
+  HTTP requests on this plan: **[VERIFY]** in the Render dashboard (Logs; plan
+  retention).
+
+## 3. Cookies and browser storage
+
+All are first-party. None is used for advertising, analytics or tracking.
+
+| Name | Type | Purpose | Lifetime | Set in |
+|---|---|---|---|---|
+| `chk_id` | cookie, HttpOnly, SameSite=Lax, Secure in production | who the player is (random token) | 365 days, renewed daily | `ui/app.py` `_persist_guest_cookie` |
+| `session` | cookie (Flask, signed, not encrypted), SameSite=Lax, Secure in production | CSRF token, a copy of the player id / name / picture, the sign-in flow (state, nonce, PKCE verifier, 10 min), pending photo offer (10 min), pending sign-in choice (10 min), provider first name, current room ids | 365 days (`PERMANENT_SESSION_LIFETIME`) | Flask |
+| `chk_lang` | cookie, SameSite=Lax | the chosen language | 365 days | `ui/app.py` `api_update_locale` |
+| `chk_admin`, `chk_admin_pending`, `chk_admin_pre` | cookies, path `/admin`, HttpOnly, SameSite=Strict, Secure in production | admin sign-in (admins only) | 8 h max (30 min idle) / 5 min / 30 min | `ui/admin.py` |
+| `chk_guest_token`, `chk_guest_id` | old cookies | **deleted** when seen (moved to `chk_id`) | – | `ui/app.py` |
+| `chk_audio` (and the older `chk_sound`) | localStorage | sound settings | until cleared | `ui/static/js/audio.js` |
+| `chk_lang` | localStorage; `chk_lang_restored` sessionStorage | restore the language once per tab | until cleared / the tab | `ui/static/js/i18n.js` |
+| `chk_toasts` | localStorage | notifications on/off | until cleared | `ui/templates/index.html`, `play.html` |
+| `chk_qc_muted` | localStorage | quick-chat sounds muted | until cleared | `play.html`, `team_online.html` |
+| `chk_home:<player id>` | localStorage | the home page's last choices (1v1/2v2, level) | until cleared | `index.html` |
+| `chk_dismissed_announcements` | localStorage | announcements already closed | until cleared | `ui/static/js/notices.js` |
+| `chk_music_pos:…` | sessionStorage | where the music was, between pages | the tab | `ui/static/js/music.js` |
+| `chk_guest_token`, `chk_guest_id` | localStorage (old version) | sent once to move the player, then **deleted** | – | `partials/guest_persist.html` |
+
+**Strictly necessary?** `chk_id`, `session` and the admin cookies are needed
+for the service the player asks for (playing as the same player, security).
+The others only store choices the player made (language, sound,
+notifications, the home page's mode). They are kept on the player's own
+device and read by nobody else, so they count as needed for the service as
+well, to remember what the user asked for (§ 25 Abs. 2 Nr. 2 TDDDG). No
+cookie or storage key is set by a third party. **[VERIFY]** this reading of
+the preference keys if you want to be strict.
+
+## 4. External services
+
+| Service | What it gets | When | Location / basis |
+|---|---|---|---|
+| **Render** (hosting) | every request (IP, browser, the page), the app's logs | always | Render Services, Inc., USA. Region of this service: **[VERIFY]** (`render.yaml` sets none, and Render's default is Oregon, USA). Transfer basis: Render's DPA with SCCs / EU-US Data Privacy Framework **[VERIFY]** |
+| **Neon** (database, Postgres) | all stored data (section 1) | always | AWS Europe Central 1, Frankfurt, according to `docs/DATABASE.md`: **[VERIFY]** the project's region. Neon Inc., USA: DPA **[VERIFY]** |
+| **Sentry** (error tracking) | the error, stack trace, release, route (no query string), browser name; never names, ids, tokens, e-mails, IPs, cookies or bodies (`services/errors.py` `scrub`, `partials/error_tracking.html`). The **browser sends its errors directly to Sentry**, so Sentry sees the player's IP when it receives one | only if `SENTRY_DSN` is set; browser errors only | EU region (Frankfurt) per `docs/OPERATIONS.md`: **[VERIFY]** the DSN host is `*.de.sentry.io` and "Prevent storing of IP addresses" is on. Functional Software, Inc., USA: DPA **[VERIFY]** |
+| **Uptime monitor** (UptimeRobot or Better Stack, `docs/OPERATIONS.md`) | nothing about players: it calls `/health` (no guest is created there) | every few minutes | **[VERIFY]** which one you use |
+| **Google** (sign-in) | the browser goes to Google when the player presses "Continue with Google"; the server calls `oauth2.googleapis.com` (code → token) and `www.googleapis.com/oauth2/v3/certs` (keys); downloads the photo from `*.googleusercontent.com` only if the player chooses it | only when used | Google Ireland / Google LLC, separate controller for its sign-in |
+| **Facebook / Meta** (sign-in, data deletion) | the browser goes to Facebook when the player presses "Continue with Facebook"; the server calls `graph.facebook.com` (token, `debug_token`, `/me`); photo from `*.fbcdn.net` / `*.fbsbx.com` only if chosen; Meta calls our deletion URL | only when used | Meta Platforms Ireland, separate controller for its sign-in |
+| **Fonts** | **none any more**: Cinzel, Inter, Caveat and IBM Plex Sans Arabic are served from this site (`ui/static/fonts`, `css/fonts.css`, `css/fonts-arabic.css`, this branch). Before, every page loaded them from Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`) | – | – |
+| Scripts | none from other hosts: socket.io, i18next and Sentry's SDK are in `ui/static/js/vendor/` | – | – |
+| Links the player may click | `wa.me` (WhatsApp share of an invitation link), the in-app "open in browser" | only on a click | – |
+
+No e-mail is sent by the app (no mail code). No ads, no analytics, no
+tracking pixel, no data sold.
+
+## 5. Account deletion
+
+**"Delete my account"** (Profile → Account, `ui/app.py`
+`api_delete_account`, typed confirmation "DELETE") and an admin's deletion
+on request both call `services/moderation.py` `delete_account`.
+
+- **Removed:** name (→ "Deleted player"), picture, language, last visit,
+  sign-in tokens (the cookie stops working), Google / Facebook links and
+  e-mails, recovery code, stored photo, friends and friend requests (both
+  directions), name history, days played, play time, settings, feedback
+  messages and e-mails, the player's chat lines in live tables and in report
+  evidence, the texts of reports they wrote. The player's name is also
+  replaced in other players' history.
+- **Kept:**
+  - the guest row (empty, `deleted_at`);
+  - the player's own results and totals (anonymous);
+  - first goals;
+  - warnings, mutes and bans;
+  - reports (without their texts);
+  - the audit log entry of the deletion, **with the former name**.
+
+**Facebook data deletion callback** (`ui/accounts.py`
+`facebook_data_deletion`): on `main` today it calls the same
+`delete_account` for the player linked to that Facebook id, **whatever other
+methods they have**, then stores a random code and a status for the status
+page. The branch `accounts-followup` (not merged yet) changes this. With
+another method, only the Facebook link, its e-mail and a Facebook photo are
+deleted; the whole account goes only when Facebook was the only method. When
+it is merged, update section 5 here and the privacy policy's "Facebook"
+paragraph.
+
+## 6. Not in the code
+
+- **Age:** no check. The terms say 16+ (younger players need a parent's
+  permission).
+- **Payments, prizes, money:** none.
+- **Profiling, automated decisions:** none. Matchmaking only pairs players
+  who are waiting; moderation actions are taken by admins.
+- **Export of a player's data (portability):** no button. On request, by
+  e-mail.
