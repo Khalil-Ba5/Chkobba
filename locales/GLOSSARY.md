@@ -132,7 +132,8 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | A goal's reward | +50 XP | +50 XP | +50 XP |
 | Badge for the three first goals | Café regular | Habitué du café | قعّاد القهوة |
 | Reward for saving progress (badge and avatar frame) | Founder · the Founder frame | Fondateur · le cadre Fondateur | المؤسّس · الإطار متاع «المؤسّس» |
-| Phones: the big button (online matchmaking) | Play | Jouer | العب |
+| Phones: the big button (online matchmaking) | Play online | Jouer en ligne | العب أونلاين |
+| Under it: the online target (ONLINE_TARGET_POINTS) | 11-point game | Partie en 11 points | طرح على 11 نقطة |
 | Phones: tiles | With friends / Vs bots | Entre amis / Contre les bots | مع صحابك / ضدّ البوتات |
 | A game still running (home card) | Continue your game | Reprends ta partie | كمّل الطرح متاعك |
 | Legal notice (footer) | Impressum | Mentions légales | معلومات قانونية |

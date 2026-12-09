@@ -2501,3 +2501,19 @@ Admin → Saving progress lists every card moment, even at 0 (the 4 home moments
 3. In a private window, play as a guest, then sign in to your saved account and choose "Merge". The XP grows only by the guest's games; there's no second +100.
 4. Open the site from Instagram or Messenger: Facebook is the first button. In Safari or Chrome, Google is first.
 5. Admin → Saving progress: "Results screen" and the three "Loss reminder" rows are there, and they count up as you go.
+
+# Play online: a clearer button and the game target (branch `play-online`)
+
+## Decisions
+
+- **One target for random online games:** `ONLINE_TARGET_POINTS` (11, 21 or 31; default 11; any other value means 11), read by `online_target()` in `ui/app.py`. The server ignores any target the browser sends for 1v1 and 2v2 matchmaking. **Lobby tables use it too:** 2v2 matchmaking also fills public lobby tables, so a 21-point lobby table would split the queue. The lobby's "Create a table" dialog loses its 11/21/31 choice and shows "11-point game" instead. Lobby rows still show each table's target.
+- **The phone home's big button is now "Play online" / "Jouer en ligne" / "العب أونلاين"**, with "11-point game" under it. On one line at 360 px in all three languages (checked; the label also can't wrap). On desktop the online card keeps "Find a game" (its title already says "Play online") and gets the same line under the button.
+- **Friends and bots:** on phones, the sheet now shows the 11/21/31 choice directly, above its button (no gear there). Bots also show who starts. Desktop cards keep the target behind their gear. The last choice is saved on the server as two player settings in the existing settings table (`friends_target`, `bots_target`; default 11). They're saved when you tap a choice and when you start a table or game. They replace the copy this browser used to keep. Friends tables already showed their target in the waiting room; the invite page now also shows it ("1v1 · to 21") before you join. 2v2 invites already did.
+
+Checks: all tests pass (633 on SQLite, 634 on Postgres; new file: `tests/test_play_online.py`), plus lint and the translation check. Screenshots: `docs/media/play-online/` (390×844, fr and ar-TN: `home_*`, `friends_*`, `bots_*` with a remembered 21). Tool: `tools/perf/onlineshots.py`.
+
+## Check yourself (max 3)
+
+1. On two phones, both set to 1v1, tap "Play online" one after the other: both land in the same game, at 11 points. With `ONLINE_TARGET_POINTS=21` on Render, the home says "21-point game" and games go to 21.
+2. Open "Play with friends", pick 21, create the table, send the link to another phone: the invite page says "1v1 · to 21" before Join. Back on the home page, 21 is still selected. Try it on another device signed in to the same account.
+3. Lobby → Create a table: there's no target choice, only "11-point game"; the new table's row says "to 11 points".

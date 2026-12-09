@@ -75,12 +75,8 @@
                 <label class="seg-btn"><input type="radio" name="mode" value="2v2"> {{ _('mode.2v2') }}</label>
             </div>
         </fieldset>
-        <fieldset class="lobby-field">
-            <legend>{{ _('options.play_to') }}</legend>
-            <div class="seg" role="radiogroup">
-                {% for n in (11, 21, 31) %}<label class="seg-btn"><input type="radio" name="target" value="{{ n }}"{{ ' checked' if n == 11 }}> {{ n }}</label>{% endfor %}
-            </div>
-        </fieldset>
+        {# Lobby tables are online games: one fixed target (ONLINE_TARGET_POINTS). #}
+        <p class="lobby-target-note">{{ _('home.online.target', count=online_target()) }}</p>
         <div class="lobby-dialog-actions">
             <button type="button" class="lobby-btn lobby-btn-ghost" id="lobby-dialog-cancel">{{ _('common.cancel') }}</button>
             <button type="submit" class="btn-gold lobby-btn" id="lobby-dialog-create">{{ _('common.create') }}</button>
@@ -188,7 +184,7 @@
         }
     });
 
-    // ── Create a table: mode and target, then Create ──
+    // ── Create a table: mode, then Create (the target is the online one) ──
     var dlg = document.getElementById('lobby-dialog'), form = document.getElementById('lobby-dialog-form');
     var opener = null;
     function openDlg(e){ opener = e && e.currentTarget; dlg.hidden = false; form.querySelector('input:checked').focus(); }
@@ -200,10 +196,10 @@
     document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !dlg.hidden) closeDlg(); });
     form.addEventListener('submit', function(e){
         e.preventDefault();
-        var mode = form.mode.value, target = +form.target.value;
+        var mode = form.mode.value;
         var btn = document.getElementById('lobby-dialog-create');
         btn.disabled = true; btn.textContent = t('common.creating');
-        post(mode === '2v2' ? '/api/t/public' : '/api/rooms/public', {target_score: target}).then(function(d){
+        post(mode === '2v2' ? '/api/t/public' : '/api/rooms/public', {}).then(function(d){
             if(d.room_id) location.href = (mode === '2v2' ? '/t/' : '/play/') + d.room_id;
             else { btn.disabled = false; btn.textContent = t('common.create'); alert(ChkI18n.err(d.error || 'room_create_failed')); }
         }).catch(function(){ btn.disabled = false; btn.textContent = t('common.create'); });
@@ -213,7 +209,7 @@
     document.getElementById('lobby-find-btn').addEventListener('click', function(){
         var two = tab === '2v2', b = this;
         b.disabled = true;
-        post(two ? '/api/t/quickmatch' : '/api/rooms/quickmatch', {target_score: 11}).then(function(d){
+        post(two ? '/api/t/quickmatch' : '/api/rooms/quickmatch', {}).then(function(d){
             if(d.room_id) location.href = (two ? '/t/' : '/play/') + d.room_id;
             else { b.disabled = false; alert(ChkI18n.err(d.error || 'find_game_failed')); }
         }).catch(function(){ b.disabled = false; });

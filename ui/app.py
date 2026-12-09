@@ -323,6 +323,27 @@ _friend_play_invites: dict[str, dict] = {}
 TARGET_SCORES = [11, 21, 31]
 MP_TARGET_SCORES = [11, 21, 31]   # available target scores for multiplayer rooms
 
+
+def online_target() -> int:
+    """The one target of every random online game (1v1 and 2v2 matchmaking,
+    and the lobby's public tables, which 2v2 matchmaking also fills). One
+    value, no choice for players, so the queue is never split. Config:
+    ONLINE_TARGET_POINTS (11, 21 or 31; anything else means 11)."""
+    try:
+        n = int(os.environ.get("ONLINE_TARGET_POINTS", "11"))
+    except ValueError:
+        return 11
+    return n if n in MP_TARGET_SCORES else 11
+
+
+def _remember_target(guest_id: str, key: str, target: int) -> None:
+    """Keep the player's last chosen target (friends tables or bots) for next time."""
+    from services.stats import set_pref
+    try:
+        set_pref(guest_id, key, str(target))
+    except Exception:
+        logger.exception("[prefs] could not save %s", key)
+
 # ---------------------------------------------------------------------------
 # Deployment note (Gunicorn / multi-worker / horizontal scale)
 # ---------------------------------------------------------------------------
@@ -666,6 +687,7 @@ QUICK_CHAT_EMOJIS = {
 QUICK_CHAT_PHRASES = ("salam", "ya3tik", "mabrouk", "fisa3", "malich", "gg")
 app.jinja_env.globals["QUICK_CHAT_EMOJIS"] = QUICK_CHAT_EMOJIS
 app.jinja_env.globals["QUICK_CHAT_PHRASES"] = QUICK_CHAT_PHRASES
+app.jinja_env.globals["online_target"] = online_target
 
 
 def _static_url(filename: str) -> str:
@@ -3169,6 +3191,10 @@ def index():
 
 
     ctx["friends"] = _friends_list_for_session()
+    from services.stats import get_prefs
+    prefs = get_prefs(session.get("guest_id", ""))
+    ctx["friends_target"] = int(prefs["friends_target"])
+    ctx["bots_target"] = int(prefs["bots_target"])
 
     return render_template("index.html", **ctx)
 
@@ -3219,6 +3245,8 @@ def start():
     if target_score not in TARGET_SCORES:
         flash("invalid_target")
         return redirect(url_for("index"))
+    _ensure_guest_session()
+    _remember_target(session.get("guest_id", ""), "bots_target", target_score)
     opening_mode = request.form.get("opening_mode", "alternate")
     if opening_mode not in ("alternate", "human", "bot", "random"):
         opening_mode = "alternate"
@@ -4450,9 +4478,7 @@ def api_quickmatch():
 
     guest_id     = session.get("guest_id", "")
     display_name = session.get("display_name", "Guest")
-    target_score = _safe_int(data.get("target_score"), 11)
-    if target_score not in MP_TARGET_SCORES:
-        target_score = 11
+    target_score = online_target()        # never the client's: one queue for everyone
 
     queue: MatchmakingQueue = app.matchmaking_queue
 
@@ -4561,6 +4587,7 @@ def api_create_invite():
     if target_score not in MP_TARGET_SCORES:
         target_score = 11
 
+    _remember_target(guest_id, "friends_target", target_score)
     blob     = _create_mp_room("private", guest_id, display_name, target_score)
     room_id  = blob["room_id"]
     invite_url = request.host_url.rstrip("/") + f"/play/{room_id}"
@@ -4579,9 +4606,7 @@ def api_create_public_room():
 
     guest_id     = session.get("guest_id", "")
     display_name = session.get("display_name", "Guest")
-    target_score = _safe_int(data.get("target_score"), 11)
-    if target_score not in MP_TARGET_SCORES:
-        target_score = 11
+    target_score = online_target()        # lobby tables are online games too
 
     blob    = _create_mp_room("public", guest_id, display_name, target_score, source="lobby")
     room_id = blob["room_id"]
@@ -5225,6 +5250,7 @@ def team_start():
     target = request.form.get("target_score", type=int)
     if target not in TARGET_SCORES:
         target = 11
+    _remember_target(session.get("guest_id", ""), "bots_target", target)
     difficulty = request.form.get("bot_difficulty", "medium")
     old = TeamGame.load(session.get("team_room_id", "")) if session.get("team_room_id") else None
     if old is not None and old.state is not None and not old.match_over:
