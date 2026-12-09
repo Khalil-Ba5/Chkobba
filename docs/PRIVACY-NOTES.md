@@ -3,6 +3,11 @@
 What Chkobba keeps about people, how long, and why. Facts from the code, to
 copy into the privacy policy in your own words.
 
+The full fact sheet behind the published pages (`/privacy`, `/terms`,
+`/impressum`) is [LEGAL-FACTS.md](LEGAL-FACTS.md), with cookies, external
+services and the open **[VERIFY]** points. Fonts are self-hosted
+(`ui/static/fonts/`): the browser contacts no font or script CDN.
+
 ## Players
 
 | Data | Where | How long | Why |

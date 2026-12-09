@@ -2405,3 +2405,63 @@ Checks: 566 tests on SQLite and Postgres (new: `test_accounts`, `test_oauth_goog
 3. Create a recovery code, and download it. In another browser, "Use a recovery code" works; after "New code", the old one is refused.
 4. Open the site's link from Instagram or Messenger. Google is greyed out with "Open in browser"; Facebook works.
 5. From a test Facebook account, remove the app (Settings → Apps and websites). The account is erased, and the status page shows the code. Then check Admin → Audit and the dashboard's "Saving progress" panel.
+
+# Legal pages: Impressum, privacy policy, terms (branch `legal-pages`)
+
+One commit per part: 1 the fact sheet ([docs/LEGAL-FACTS.md](docs/LEGAL-FACTS.md)) and self-hosted fonts, 2 the pages, 3 the links.
+
+## What changed
+
+1. **Fact sheet**: every stored data item with its purpose and retention (including what nothing deletes), logs, cookies and storage keys, external services, and what account deletion removes. Each fact has a file reference. There was no `docs/COOKIES.md`, so cookies are listed in the fact sheet.
+2. **No third-party requests:** Google Fonts (Cinzel, Inter, Caveat, IBM Plex Sans Arabic) are now served from `ui/static/fonts/`, with their OFL licences. A test fails if any template links to an external font, script or stylesheet.
+3. **`/impressum`, `/privacy`, `/terms`** in English, French and Arabic (Modern Standard Arabic, RTL). Each page says the English version prevails, shows "Last updated", and switches language with `?lang=en|fr|ar`. The pages work without JavaScript, without signing in and without loading the game, and they create no guest. Points the code can't prove are marked **[VERIFY]** in yellow on the pages.
+4. **Operator details** come from `LEGAL_NAME`, `LEGAL_ADDRESS` and `LEGAL_EMAIL`. When one is missing on Render, the pages show a "not configured" notice and the admin dashboard a warning. The app still starts.
+5. **Links** to Impressum, Privacy and Terms: in the user menu (on every game page, opening in a new tab so a game isn't left), the sign-in sheet, the first-visit screen, and the admin login. The home and other pages already had them in their footer.
+
+## Env vars to set (Render → Environment)
+
+| Var | Example | Note |
+|---|---|---|
+| `LEGAL_NAME` | `Vorname Nachname` | your full name |
+| `LEGAL_ADDRESS` | `Straße 1\|12345 Stadt\|Deutschland` | a summonable address. Separate lines with `\|`, a literal `\n`, or real line breaks |
+| `LEGAL_EMAIL` | `kontakt@…` | an address you read |
+
+## [VERIFY]: please check these
+
+1. **Render region and logs:** `render.yaml` sets no region, and Render's default is Oregon, USA. Check the service's region (Frankfurt is better), how long Render keeps request logs and whether they hold IPs, and that Render's DPA covers the US transfer (DPF or SCCs).
+2. **Neon:** the project's region is AWS Europe Central 1 (Frankfurt), and Neon's DPA covers access from the USA.
+3. **Sentry:** the organisation's data region is the EU, "Prevent storing of IP addresses" is on (browser errors reach Sentry directly, with the IP), and the DPA covers the transfer.
+4. **Uptime monitor:** which one you use (UptimeRobot or Better Stack). It only calls `/health`, so the policy doesn't name it; add it if you prefer.
+5. **Supervisory authority:** the data protection authority of your federal state, with its address (privacy policy, "Your rights").
+6. **Cookies without a banner:** every cookie and storage key is set by us and needed for something the player asked for (identity, sign-in, language, sound, dismissed notices), so § 25(2) no. 2 TDDDG applies and there's no consent banner. Please confirm that reading.
+7. **Facebook deletion:** the pages describe `main`, where it deletes the whole account. Branch `accounts-followup` (not merged) changes this to "only the Facebook data when another sign-in method remains". After merging it, remove the [VERIFY] note and update that sentence in the 3 languages.
+8. **Warnings:** the code has no "warning" action, only mute and ban. The terms say a short mute serves as a warning. Either keep that, or ask for a warning feature.
+9. **Contact (§ 5 DDG):** the Impressum gives your e-mail plus the in-game feedback form as a second fast channel. Check that this is enough for you, or add a phone number.
+10. **Old data:** the old `accounts` table (email, password hash) is never written by the code; check it is empty in production. Also, turning the provider photo "off" keeps the stored copy (it is only hidden from others). If you read consent strictly, it should be deleted instead; that's a small change.
+
+## Decisions
+
+- **The Arabic pages are in MSA**, as the task asked. Button and menu names are quoted in the Derja the game shows (e.g. «فسّخ الكونت متاعي»), so players find them. "Deleted player" is quoted in English, because that's the name the game stores.
+- **The policy names only what the code does:** no ads, no selling, no profiling, no automated decisions, no data export endpoint (access requests go by e-mail), minimum age 16 (not checked in the app, so the terms ask younger players for a parent's permission).
+- **Retention without an end** is said plainly (e.g. game history, feedback, audit log, guests who never come back) rather than inventing a deletion period.
+- **The admin login links** go to the English pages, because the admin is English only.
+
+## Screenshots (`docs/media/legal/`, 390×844, en and ar, example operator details)
+
+| Page | First screen | Whole page |
+|---|---|---|
+| Impressum | `impressum_en_390x844_top.png`, `impressum_ar_…_top.png` | `impressum_en_390x844_full.png`, `impressum_ar_…_full.png` |
+| Privacy | `privacy_en_390x844_top.png`, `privacy_ar_…_top.png` | `privacy_en_390x844_full.png`, `privacy_ar_…_full.png` |
+| Terms | `terms_en_390x844_top.png`, `terms_ar_…_top.png` | `terms_en_390x844_full.png`, `terms_ar_…_full.png` |
+
+Tool: `tools/perf/legalshots.py`. On all 6 pages: no horizontal scroll, the right direction (rtl for ar), only the game's own host loaded, and the self-hosted fonts in use.
+
+## Checks run
+
+All tests pass: 582 on SQLite, 583 on Postgres (new: `tests/test_legal.py`: pages in 3 languages, no third-party hosts, no guest created, missing-config notice and dashboard warning, links in every place), lint, and the translation check (802 keys).
+
+## Check yourself
+
+1. Set the three `LEGAL_*` vars on Render, deploy, and open `/impressum`: your details appear, and the dashboard warning is gone.
+2. Work through the [VERIFY] list. For each point, edit the sentence in `ui/templates/legal/*_{en,fr,ar}.html` and remove its `L.verify(...)`.
+3. On your phone, open the menu during a game → Privacy: it opens in a new tab, and the game keeps running.
