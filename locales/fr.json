@@ -350,7 +350,10 @@
       "first_chkobba": "Première Chkobba ! Sauvegarde ta progression avec Google ou Facebook pour la garder.",
       "not_now": "Pas maintenant",
       "results_win": "Tu as gagné ! Sauvegarde ta progression pour garder cette victoire.",
-      "results_chkobba": "Belle Chkobba ! Sauvegarde ta progression pour la garder sur n’importe quel téléphone ou ordinateur."
+      "results_chkobba": "Belle Chkobba ! Sauvegarde ta progression pour la garder sur n’importe quel téléphone ou ordinateur.",
+      "reminder_one": "Ta partie n’est enregistrée que dans ce navigateur.",
+      "reminder_many": "Tes {{count}} parties ne sont enregistrées que dans ce navigateur.",
+      "reminder_other": "Tes {{count}} parties ne sont enregistrées que dans ce navigateur."
     },
     "save": {
       "title": "Sauvegarde ta progression",

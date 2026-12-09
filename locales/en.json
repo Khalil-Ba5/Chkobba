@@ -346,7 +346,9 @@
       "first_chkobba": "First Chkobba! Save your progress with Google or Facebook to keep it.",
       "not_now": "Not now",
       "results_win": "You won! Save your progress so this win stays yours.",
-      "results_chkobba": "Nice Chkobba! Save your progress to keep it on any phone or computer."
+      "results_chkobba": "Nice Chkobba! Save your progress to keep it on any phone or computer.",
+      "reminder_one": "Your {{count}} game is only saved in this browser.",
+      "reminder_other": "Your {{count}} games are only saved in this browser."
     },
     "save": {
       "title": "Save your progress",

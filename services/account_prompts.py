@@ -16,7 +16,8 @@ logger = logging.getLogger(__name__)
 EVENTS = ("prompt_shown", "prompt_dismissed", "linked")
 # Where a save can start (the card's moments, the friend gate, the profile);
 # anything else the browser sends is counted as "" (Other).
-TRACKED = ("games3", "level2", "first_win", "first_chkobba", "results", "friend", "profile", "signin")
+TRACKED = ("games3", "level2", "first_win", "first_chkobba", "results",
+           "reminder_level3", "reminder_games10", "reminder_streak3", "friend", "profile", "signin")
 
 
 def record(event: str, moment: str = "") -> None:
@@ -49,6 +50,8 @@ def counts(days: int = 30) -> dict:
 
 MOMENT_LABELS = {"games3": "After 3 games", "level2": "Level 2", "first_win": "First win",
                  "first_chkobba": "First Chkobba", "results": "Results screen (win or Chkobba)",
+                 "reminder_level3": "Loss reminder: Level 3", "reminder_games10": "Loss reminder: 10 games",
+                 "reminder_streak3": "Loss reminder: 3-day streak",
                  "friend": "Adding a friend", "profile": "Profile", "signin": "Sign-in sheet",
                  "other": "Other"}
 
@@ -64,10 +67,14 @@ def table(days: int = 30) -> list[dict]:
 
 # ── The "save your progress" card (home page) ────────────────────────────────
 # Never before the first finished game, never in a game (home page only).
-# Moments: the 3rd finished game, Level 2, the first win, the first Chkobba.
+# Moments: the 3rd finished game, Level 2, the first win, the first Chkobba;
+# then the loss reminders ("Your N games are only saved in this browser."):
+# Level 3, 10 finished games, 3 days in a row with a finished game.
 # At most once every 3 days; never again after 3 "Not now".
 
-MOMENTS = ("games3", "level2", "first_win", "first_chkobba")
+REMINDERS = ("reminder_level3", "reminder_games10", "reminder_streak3")
+MOMENTS = ("games3", "level2", "first_win", "first_chkobba") + REMINDERS
+STREAK_DAYS = 3
 EVERY = timedelta(days=3)
 MAX_DISMISSALS = 3
 _K_LAST, _K_DISMISSED, _K_SHOWN = "acct_prompt_last", "acct_prompt_dismissed", "acct_prompt_shown"
@@ -96,13 +103,41 @@ def _set(gid: str, values: dict) -> None:
         conn.close()
 
 
-def reached(gid: str) -> list[str]:
+def daily_streak(gid: str, today=None) -> int:
+    """Days in a row (UTC dates) with at least one finished game, ending today
+    or yesterday (today's game may still come)."""
+    today = today or datetime.now(timezone.utc).date()
+    conn = get_connection()
+    try:
+        rows = conn.execute("SELECT ended_at FROM player_matches WHERE guest_id = ? AND abandoned = 0 "
+                            "ORDER BY ended_at DESC LIMIT 400", (gid,)).fetchall()
+    finally:
+        conn.close()
+    days = set()
+    for r in rows:
+        try:
+            days.add(datetime.fromisoformat(r["ended_at"]).astimezone(timezone.utc).date())
+        except (TypeError, ValueError):
+            pass
+    day = today if today in days else today - timedelta(days=1)
+    n = 0
+    while day in days:
+        n += 1
+        day -= timedelta(days=1)
+    return n
+
+
+def reached(gid: str, now: datetime | None = None) -> list[str]:
     """The moments this player has reached, in MOMENTS order."""
     from services.stats import finished_games, summary
     st = summary(gid)
     done = set(st.get("goals_done") or [])
-    ok = {"games3": finished_games(gid) >= 3, "level2": st.get("level", 1) >= 2,
-          "first_win": "win" in done, "first_chkobba": "chkobba" in done}
+    games = finished_games(gid)
+    lvl = st.get("level", 1)
+    ok = {"games3": games >= 3, "level2": lvl >= 2,
+          "first_win": "win" in done, "first_chkobba": "chkobba" in done,
+          "reminder_level3": lvl >= 3, "reminder_games10": games >= 10,
+          "reminder_streak3": daily_streak(gid, (now or datetime.now(timezone.utc)).date()) >= STREAK_DAYS}
     return [m for m in MOMENTS if ok[m]]
 
 
@@ -134,7 +169,7 @@ def pick(gid: str, now: datetime | None = None) -> str | None:
     if p is None:
         return None
     shown = [m for m in (p.get(_K_SHOWN) or "").split(",") if m]
-    moment = next((m for m in reached(gid) if m not in shown), None)
+    moment = next((m for m in reached(gid, now) if m not in shown), None)
     if not moment:
         return None
     _set(gid, {_K_LAST: now.isoformat(), _K_SHOWN: ",".join(shown + [moment])})

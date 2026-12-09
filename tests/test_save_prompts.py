@@ -182,3 +182,74 @@ class ResultsCardTests(WebTestCase):
             self.assertIn(slot, text, page)
             self.assertIn("js/save-card.js", text, page)
         self.assertIn("ChkSaveCard.show(el('tmo-save'))", (root / "static/js/team-table.js").read_text(encoding="utf-8"))
+
+
+class LossReminderTests(WebTestCase):
+    """The home card's loss reminder: Level 3, 10 finished games, 3 days in a row."""
+
+    def set_days(self, gid, days_ago):
+        from datetime import datetime, timedelta, timezone
+        conn = get_connection()
+        try:
+            ids = [r[0] for r in conn.execute("SELECT id FROM player_matches WHERE guest_id = ? ORDER BY id", (gid,))]
+            for i, ago in zip(ids, days_ago):
+                at = (datetime.now(timezone.utc) - timedelta(days=ago)).isoformat()
+                conn.execute("UPDATE player_matches SET ended_at = ? WHERE id = ?", (at, i))
+            conn.commit()
+        finally:
+            conn.close()
+
+    def seen(self, gid):
+        """Every home moment shown, 3 days apart, until none is left."""
+        from datetime import datetime, timedelta, timezone
+        from services import account_prompts as AP
+        now, out = datetime.now(timezone.utc), []
+        for k in range(12):
+            m = AP.pick(gid, now + timedelta(days=3 * k, minutes=1))
+            if m is None:
+                break
+            out.append(m)
+        return out
+
+    def test_ten_games(self):
+        p = Player()
+        for n in range(10):
+            game(p.guest_id, n)
+        self.assertEqual(self.seen(p.guest_id), ["games3", "level2", "reminder_level3", "reminder_games10"])
+
+    def test_daily_streak(self):
+        from datetime import datetime, timezone
+        from services import account_prompts as AP
+        p = Player()
+        for n in range(3):
+            game(p.guest_id, n)
+        today = datetime.now(timezone.utc).date()
+        self.set_days(p.guest_id, [2, 1, 0])
+        self.assertEqual(AP.daily_streak(p.guest_id, today), 3)
+        self.set_days(p.guest_id, [3, 2, 1])                                  # ends yesterday: still on
+        self.assertEqual(AP.daily_streak(p.guest_id, today), 3)
+        self.set_days(p.guest_id, [4, 2, 1])                                  # a gap
+        self.assertEqual(AP.daily_streak(p.guest_id, today), 2)
+        self.set_days(p.guest_id, [2, 1, 0])
+        self.assertIn("reminder_streak3", AP.reached(p.guest_id))
+
+    def test_home_card_text_with_the_number_of_games(self):
+        from unittest import mock
+        from tests.oauth_helpers import GOOGLE_ENV
+        from services import account_prompts as AP
+        p = Player()
+        for n in range(10):
+            game(p.guest_id, n)
+        AP._set(p.guest_id, {AP._K_SHOWN: "games3,level2,reminder_level3"})   # the earlier moments were shown
+        with mock.patch.dict("os.environ", GOOGLE_ENV):
+            html = p.http.get("/").get_data(as_text=True)
+        self.assertIn('data-moment="reminder_games10"', html)
+        self.assertIn("Your 10 games are only saved in this browser.", html)
+        self.assertIn("+100 XP and the Founder frame", html)
+
+    def test_never_for_a_saved_player(self):
+        p = Player()
+        for n in range(10):
+            game(p.guest_id, n)
+        accounts.link(p.guest_id, "google", "g-reminder", None)
+        self.assertEqual(self.seen(p.guest_id), [])

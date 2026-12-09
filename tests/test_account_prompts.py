@@ -43,8 +43,9 @@ class PickTests(WebTestCase):
         self.assertIsNone(AP.pick(p.guest_id, T0 + timedelta(hours=1)))       # not again so soon
         game(p.guest_id, 3, "W", feats={"chk": 1, "haya": 0, "berm": 0})       # level 2, first win, first Chkobba
         self.assertIsNone(AP.pick(p.guest_id, T0 + timedelta(days=2, hours=23)))
-        seen = [AP.pick(p.guest_id, T0 + timedelta(days=3 * k)) for k in (1, 2, 3, 4)]
-        self.assertEqual(seen, ["level2", "first_win", "first_chkobba", None])  # each moment once
+        seen = [AP.pick(p.guest_id, T0 + timedelta(days=3 * k)) for k in (1, 2, 3, 4, 5)]
+        # Each moment once; 160 XP is Level 3: then the loss reminder.
+        self.assertEqual(seen, ["level2", "first_win", "first_chkobba", "reminder_level3", None])
 
     def test_three_not_nows_end_it(self):
         p = Player()
