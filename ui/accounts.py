@@ -116,6 +116,23 @@ def account_required(guest_id: str | None, moment: str):
     return jsonify({"error": "account_required", "moment": moment}), 403
 
 
+@bp.route("/api/account/results-prompt", methods=["POST"])
+def api_results_prompt():
+    """The results screen asks, once the game is over: {html} of the save card
+    after a win or a game with a Chkobba (services/account_prompts.py
+    pick_results, same rules as the home card), or {html: null}."""
+    from flask import render_template
+    data = request.get_json(force=True, silent=True) or {}
+    if not _csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    gid = _guest()
+    kind = account_prompts.pick_results(gid) if gid and providers_on() else None
+    if not kind:
+        return jsonify({"ok": True, "html": None})
+    return jsonify({"ok": True, "moment": account_prompts.RESULTS,
+                    "html": render_template("partials/account_results.html", kind=kind)})
+
+
 @bp.route("/api/account/prompt", methods=["POST"])
 def api_prompt():
     """{action: "dismiss", moment}: "Not now" on the save card."""

@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 EVENTS = ("prompt_shown", "prompt_dismissed", "linked")
 # Where a save can start (the card's moments, the friend gate, the profile);
 # anything else the browser sends is counted as "" (Other).
-TRACKED = ("games3", "level2", "first_win", "first_chkobba", "friend", "profile", "signin")
+TRACKED = ("games3", "level2", "first_win", "first_chkobba", "results", "friend", "profile", "signin")
 
 
 def record(event: str, moment: str = "") -> None:
@@ -48,7 +48,8 @@ def counts(days: int = 30) -> dict:
 
 
 MOMENT_LABELS = {"games3": "After 3 games", "level2": "Level 2", "first_win": "First win",
-                 "first_chkobba": "First Chkobba", "friend": "Adding a friend", "profile": "Profile", "signin": "Sign-in sheet",
+                 "first_chkobba": "First Chkobba", "results": "Results screen (win or Chkobba)",
+                 "friend": "Adding a friend", "profile": "Profile", "signin": "Sign-in sheet",
                  "other": "Other"}
 
 
@@ -105,8 +106,10 @@ def reached(gid: str) -> list[str]:
     return [m for m in MOMENTS if ok[m]]
 
 
-def pick(gid: str, now: datetime | None = None) -> str | None:
-    """The moment to show the card for now (and count it as shown), or None."""
+def _may_ask(gid: str, now: datetime) -> dict | None:
+    """The rules every card shares (home and results screen): a guest, after a
+    finished game, at most once every 3 days, never after 3 "Not now".
+    Returns the player's prompt prefs when a card may show now."""
     from services import accounts
     from services.stats import finished_games
     if not gid or accounts.is_saved(gid) or finished_games(gid) < 1:
@@ -114,7 +117,6 @@ def pick(gid: str, now: datetime | None = None) -> str | None:
     p = _prefs(gid)
     if int(p.get(_K_DISMISSED) or 0) >= MAX_DISMISSALS:
         return None
-    now = now or datetime.now(timezone.utc)
     last = p.get(_K_LAST)
     if last:
         try:
@@ -122,6 +124,15 @@ def pick(gid: str, now: datetime | None = None) -> str | None:
                 return None
         except ValueError:
             pass
+    return p
+
+
+def pick(gid: str, now: datetime | None = None) -> str | None:
+    """The moment to show the home card for now (and count it as shown), or None."""
+    now = now or datetime.now(timezone.utc)
+    p = _may_ask(gid, now)
+    if p is None:
+        return None
     shown = [m for m in (p.get(_K_SHOWN) or "").split(",") if m]
     moment = next((m for m in reached(gid) if m not in shown), None)
     if not moment:
@@ -131,11 +142,58 @@ def pick(gid: str, now: datetime | None = None) -> str | None:
     return moment
 
 
+# ── The card on the results screen ───────────────────────────────────────────
+# After a win or a game with a Chkobba (never after a loss without one), on the
+# results screen of the game just finished. Same rules and counters as the
+# home card: one card every 3 days at most, wherever it shows.
+
+RESULTS = "results"
+RECENT = timedelta(minutes=15)       # "the game just finished"
+
+
+def last_game(gid: str) -> dict | None:
+    """The player's latest finished game that counts: {result, chkobbas, ended_at}."""
+    conn = get_connection()
+    try:
+        r = conn.execute("SELECT result, chkobbas, ended_at FROM player_matches WHERE guest_id = ? "
+                         "AND abandoned = 0 AND COALESCE(uncounted, 0) = 0 ORDER BY ended_at DESC, id DESC LIMIT 1",
+                         (gid,)).fetchone()
+    finally:
+        conn.close()
+    return {"result": r["result"], "chkobbas": int(r["chkobbas"] or 0), "ended_at": r["ended_at"]} if r else None
+
+
+def pick_results(gid: str, now: datetime | None = None) -> str | None:
+    """"win" | "chkobba" when the results screen shows the card now (counted
+    as shown), else None."""
+    now = now or datetime.now(timezone.utc)
+    p = _may_ask(gid, now)
+    if p is None:
+        return None
+    g = last_game(gid)
+    if not g:
+        return None
+    try:
+        if now - datetime.fromisoformat(g["ended_at"]) > RECENT:
+            return None
+    except (TypeError, ValueError):
+        return None
+    kind = "win" if g["result"] == "W" else "chkobba" if g["chkobbas"] > 0 else None
+    if not kind:
+        return None
+    _set(gid, {_K_LAST: now.isoformat()})
+    record("prompt_shown", RESULTS)
+    return kind
+
+
+CARD_MOMENTS = MOMENTS + (RESULTS,)
+
+
 def dismiss(gid: str, moment: str) -> int:
-    """"Not now": returns how many times the player said so."""
+    """"Not now" (any card): returns how many times the player said so."""
     n = int(_prefs(gid).get(_K_DISMISSED) or 0) + 1
     _set(gid, {_K_DISMISSED: n})
-    record("prompt_dismissed", moment if moment in MOMENTS else "")  # the card's moments only
+    record("prompt_dismissed", moment if moment in CARD_MOMENTS else "")  # the cards' moments only
     return n
 
 

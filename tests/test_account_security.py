@@ -47,6 +47,7 @@ class TokenTests(WebTestCase):
 
 class CsrfTests(WebTestCase):
     JSON_POSTS = [("/api/account/prompt", {"action": "dismiss"}),
+                  ("/api/account/results-prompt", {}),
                   ("/api/account/unlink", {"method": "google"}),
                   ("/api/account/photo", {"choice": "keep"}),
                   ("/api/account/choose", {"choice": "cancel"}),

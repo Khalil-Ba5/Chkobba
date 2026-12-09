@@ -17,6 +17,7 @@
     <script src="{{ static_url('js/side-panels.js') }}"></script>
     <script src="{{ static_url('js/turn-ui.js') }}"></script>
     <script src="{{ static_url('js/team-table.js') }}"></script>
+    <script src="{{ static_url('js/save-card.js') }}" defer></script>
     {% include 'partials/sound_urls.html' %}
 </head>
 <body class="session-game table-3d" data-music="{{ 'game' if team_view.active else 'menu' }}">
@@ -202,6 +203,7 @@
             </form>
             <a href="{{ url_for('index') }}" class="btn-stamp">{{ _('nav.home_short') }}</a>
         </div>
+        <div class="acct-results-slot" id="tmo-save" hidden></div>{# the save card (js/save-card.js) #}
     </div>
 </div>
 

@@ -344,12 +344,15 @@
       "level2": "You reached Level 2! Save your progress with Google or Facebook to keep it.",
       "first_win": "First win! Save your progress with Google or Facebook to keep it.",
       "first_chkobba": "First Chkobba! Save your progress with Google or Facebook to keep it.",
-      "not_now": "Not now"
+      "not_now": "Not now",
+      "results_win": "You won! Save your progress so this win stays yours.",
+      "results_chkobba": "Nice Chkobba! Save your progress to keep it on any phone or computer."
     },
     "save": {
       "title": "Save your progress",
       "friend": "To add friends, save your progress first. Your friends will find you on any phone or computer.",
-      "code_note": "A recovery code saves your progress too: keep it somewhere safe, and it brings your account back on any phone or computer."
+      "code_note": "A recovery code saves your progress too: keep it somewhere safe, and it brings your account back on any phone or computer.",
+      "other": "Keep your games, level and friends on any phone or computer."
     },
     "inapp": {
       "note": "Open this page in your browser to use Google.",

@@ -18,6 +18,7 @@
     <script src="{{ static_url('js/side-panels.js') }}"></script>
     <script src="{{ static_url('js/turn-ui.js') }}"></script>
     <script src="{{ static_url('js/team-table.js') }}"></script>
+    <script src="{{ static_url('js/save-card.js') }}" defer></script>
     <script src="{{ static_url('js/server-clock.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
 </head>
@@ -198,6 +199,7 @@
             <button class="btn-stamp" id="t2-again" type="button">{{ _('matchover.play_again') }}</button>
             <button class="btn-stamp" id="t2-no-again" type="button">{{ _('t2.rematch_no') }}</button>
         </div>
+        <div class="acct-results-slot" id="tmo-save" hidden></div>{# the save card (js/save-card.js) #}
         <p class="nb-ready" id="tmo-wait" aria-live="polite"></p>
     </div>
 </div>

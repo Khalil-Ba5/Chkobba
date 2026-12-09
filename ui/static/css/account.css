@@ -155,5 +155,14 @@
     pointer-events: none;
 }
 /* "Save your progress and get +100 XP and the Founder frame." */
-.acct-reward-line { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--color-gold, #e8c35a); font-weight: 600; }
+.acct-reward-line, .acct-prompt .acct-reward-line { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--color-gold); font-weight: 600; }
 small.acct-reward-line { display: block; }
+
+/* The save card on the results screen (partials/account_results.html): small,
+   below the results' own buttons, its own dark card on the notebook page. */
+.acct-results-slot { margin-top: var(--space-3); text-align: start; }
+.acct-results-slot[hidden] { display: none; }
+.acct-results { padding: var(--space-3); gap: var(--space-2); color: var(--color-text); background: linear-gradient(135deg, rgba(var(--gold-rgb), .14), var(--color-surface)); }
+.acct-results h2 { font-size: var(--text-base); }
+.acct-results .acct-prompt-actions { flex: 1 1 100%; }
+.acct-results .acct-provider, .acct-results .acct-recovery-btn { min-height: 44px; }

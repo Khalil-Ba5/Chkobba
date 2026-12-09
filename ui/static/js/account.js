@@ -218,9 +218,25 @@
   var saveDlg = $('save-dialog');
   function openSave(moment) {
     if (!saveDlg) return false;
+    moment = moment || 'friend';
+    // The reason shown and the moment counted follow where the save started.
+    var why = $('save-why');
+    if (why) why.textContent = why.getAttribute(moment === 'friend' ? 'data-friend' : 'data-other');
+    saveDlg.querySelectorAll('input[name="moment"]').forEach(function (i) { i.value = moment; });
+    var code = $('save-with-code');
+    if (code) code.setAttribute('data-moment', moment);
     openDialog(saveDlg);
     return true;
   }
+  // ?save=<moment>: from a card on another page (the results screen's "recovery code").
+  try {
+    var sq = new URLSearchParams(location.search), sm = sq.get('save');
+    if (sm) {
+      sq.delete('save');
+      history.replaceState(null, '', location.pathname + (sq.toString() ? '?' + sq : '') + location.hash);
+      if (/^[a-z0-9_]{1,24}$/.test(sm)) openSave(sm);
+    }
+  } catch (e) {}
 
   // ── In-app browsers: open this page in the real browser, or copy the link ──
   function pageUrl() { return location.origin + location.pathname + '?signin=1'; }

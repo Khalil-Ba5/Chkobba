@@ -348,12 +348,15 @@
       "level2": "Tu as atteint le niveau 2 ! Sauvegarde ta progression avec Google ou Facebook pour la garder.",
       "first_win": "Première victoire ! Sauvegarde ta progression avec Google ou Facebook pour la garder.",
       "first_chkobba": "Première Chkobba ! Sauvegarde ta progression avec Google ou Facebook pour la garder.",
-      "not_now": "Pas maintenant"
+      "not_now": "Pas maintenant",
+      "results_win": "Tu as gagné ! Sauvegarde ta progression pour garder cette victoire.",
+      "results_chkobba": "Belle Chkobba ! Sauvegarde ta progression pour la garder sur n’importe quel téléphone ou ordinateur."
     },
     "save": {
       "title": "Sauvegarde ta progression",
       "friend": "Pour ajouter des amis, sauvegarde d’abord ta progression. Tes amis te retrouveront sur n’importe quel téléphone ou ordinateur.",
-      "code_note": "Un code de récupération sauvegarde aussi ta progression : garde-le en lieu sûr, il te rend ton compte sur n’importe quel téléphone ou ordinateur."
+      "code_note": "Un code de récupération sauvegarde aussi ta progression : garde-le en lieu sûr, il te rend ton compte sur n’importe quel téléphone ou ordinateur.",
+      "other": "Garde tes parties, ton niveau et tes amis sur n’importe quel téléphone ou ordinateur."
     },
     "inapp": {
       "note": "Ouvre cette page dans ton navigateur pour utiliser Google.",
