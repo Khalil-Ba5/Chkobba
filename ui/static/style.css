@@ -3518,7 +3518,6 @@ img.team-avatar { object-fit: cover; }
     box-shadow: 0 0 0 3px #f0d060, 0 18px 30px rgba(0,0,0,.42);
     pointer-events: none;
 }
-/* Quieter watermark so it never competes with the cards lying on it. */
 /* Empty capture piles: a soft recess instead of a dashed placeholder. */
 .cap-pile::after {
     border: 1px solid rgba(255,255,255,.06);

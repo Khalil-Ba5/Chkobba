@@ -181,15 +181,19 @@ body.session-game:has(#side-panels.dock) .site-footer { display: none; }
 .team-side-left .qc-bubble { left: 0; transform: none; animation: none; }
 .team-side-left .qc-bubble::before { left: 14px; }
 
-/* ── Empty capture piles: a faint outline only, until the first capture ── */
+/* ── Capture piles: nothing at all until the first capture ──
+   An empty pile keeps its place (the hand does not move, and captured cards
+   still fly to the right spot) but draws nothing: no dashed or sunken slot.
+   With its first card it fades and grows in (opacity and scale only; scale,
+   not transform, keeps the 2v2 pile's own translate). */
+.cap-pile { transition: opacity .28s ease, scale .28s cubic-bezier(.2,.8,.2,1); }
 .cap-pile:not(:has(.pile-card)) {
+    opacity: 0; scale: .9; pointer-events: none;
     background: none !important; border-color: transparent !important; box-shadow: none !important;
 }
-.cap-pile:not(.team-cap):not(:has(.pile-card))::before { display: none !important; }
-.cap-pile:not(:has(.pile-card))::after {
-    display: block; border: 1.5px dashed rgba(255,255,255,.16); background: none;
-}
+.cap-pile::after { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
     .qc.dock .qc-talk > *, .qc.dock .qc-sheet, .qc-bubble { animation: none !important; }
+    .cap-pile { transition: none; }
 }

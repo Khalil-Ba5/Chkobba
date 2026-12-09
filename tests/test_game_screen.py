@@ -122,3 +122,15 @@ class ChkobbaCountTests(WebTestCase):
             src = _src("templates", page)
             self.assertNotIn("✦</span>", src)
             self.assertEqual(src.count("window.ChkPanels.chkCount(st."), 2)
+
+
+class CapturePileTests(WebTestCase):
+    def test_empty_piles_draw_nothing_and_fade_in(self):
+        css = _src("static", "css", "bar.css")
+        self.assertNotIn("dashed", re.sub(r"/\*.*?\*/", "", css, flags=re.S))   # rules, not comments
+        self.assertIn(".cap-pile::after { display: none !important; }", css)
+        rule = re.search(r"\.cap-pile:not\(:has\(\.pile-card\)\) \{(.*?)\}", css, re.S).group(1)
+        self.assertIn("opacity: 0", rule)
+        self.assertIn("scale: .9", rule)
+        self.assertNotIn("display: none", rule)                  # keeps its place: nothing moves
+        self.assertIn(".cap-pile { transition: opacity .28s ease, scale .28s", css)

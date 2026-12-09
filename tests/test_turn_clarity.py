@@ -142,7 +142,7 @@ class BottomBarTests(WebTestCase):
         self.assertIn("env(safe-area-inset-bottom)", css)
         self.assertIn("html.kb-up .qc.dock .qc-talk { bottom: var(--kb, 0px)", css)
         self.assertIn("@media (max-width: 460px)", css)                         # reactions fold
-        self.assertRegex(css, r"\.cap-pile:not\(:has\(\.pile-card\)\)::after \{\s*display: block; border: 1\.5px dashed")
+        self.assertIn(".cap-pile::after { display: none !important; }", css)   # empty piles: no slot (test_game_screen)
         js = src("ui", "static", "js", "side-panels.js")
         for needle in ("'open-match': 'qc-match-btn'", "'open-rules': 'qc-rules-btn'", "visualViewport",
                        "has-unread", "setTimeout(function () { b.remove(); }, 4000)"):
