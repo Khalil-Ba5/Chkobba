@@ -1,0 +1,7 @@
+{# A player's Chkobbas this match, under their name: a broom and the number,
+   named in full for screen readers and as a tooltip. The same markup is built
+   by js/side-panels.js (ChkPanels.chkCount) when the count changes. #}
+{% macro chk_count(n) -%}
+{%- set label = _('table.chkobbas_count', count=n|int) -%}
+<span class="chk-count" role="img" aria-label="{{ label }}" title="{{ label }}"><span aria-hidden="true">🧹</span> <b>{{ n|int }}</b></span>
+{%- endmacro %}

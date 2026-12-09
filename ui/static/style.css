@@ -692,6 +692,10 @@ body.session-game .felt.chkobba-flash {
 .zone-stats { color: var(--color-text-subtle); font-size: .73rem; flex: 1; }
 .zone-meta-bottom .zone-stats { flex: none; }
 .chk-star { color: var(--gold); font-weight: 700; }
+/* Chkobbas this match, under a player's name (partials/chk_count.html) */
+.chk-count { display: inline-flex; align-items: center; gap: 3px; color: var(--color-text-subtle); font-size: .75rem; white-space: nowrap; cursor: default; }
+.chk-count b { color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
+.chk-count > span { font-size: 1.15em; line-height: 1; }
 .zone-status { display: flex; align-items: center; }
 .zone-empty  { color: var(--color-text-subtle); font-style: italic; font-size: .82rem; }
 

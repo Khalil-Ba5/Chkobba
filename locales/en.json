@@ -217,7 +217,9 @@
     "captured_sr_one": "{{count}} card captured",
     "captured_sr_other": "{{count}} cards captured",
     "opp_connection": "Opponent connection",
-    "opp_mood": "Opponent mood"
+    "opp_mood": "Opponent mood",
+    "chkobbas_count_one": "{{count}} Chkobba this match",
+    "chkobbas_count_other": "{{count}} Chkobbas this match"
   },
   "fx": {
     "haya": "7aya!",

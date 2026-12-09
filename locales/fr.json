@@ -219,7 +219,10 @@
     "captured_sr_many": "{{count}} cartes prises",
     "captured_sr_other": "{{count}} cartes prises",
     "opp_connection": "Connexion de l’adversaire",
-    "opp_mood": "Humeur de l’adversaire"
+    "opp_mood": "Humeur de l’adversaire",
+    "chkobbas_count_one": "{{count}} Chkobba dans ce match",
+    "chkobbas_count_many": "{{count}} Chkobbas dans ce match",
+    "chkobbas_count_other": "{{count}} Chkobbas dans ce match"
   },
   "fx": {
     "haya": "7aya !",

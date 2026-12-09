@@ -32,6 +32,7 @@
 {% from 'partials/icons.html' import icon %}
 
 {% from 'partials/player_avatar.html' import player_avatar %}
+{% from 'partials/chk_count.html' import chk_count %}
 <div id="syncing-dot" aria-hidden="true"></div>
 
 {% include 'partials/hud_play.html' %}
@@ -353,7 +354,7 @@
                         <span class="zone-display-name">{{ bot_name or _('common.opponent') }}</span>
                         {% if game_mode != '1v1' %}<span class="bot-tag">{{ _('common.bot') }}</span>{% endif %}
                     </span>
-                    <span class="zone-stats"><span class="chk-star">{{ bot_chkobbas }}✦</span></span>
+                    <span class="zone-stats">{{ chk_count(bot_chkobbas) }}</span>
                     <span class="zone-status">
                         {% if opp_first_js_deal|default(false) %}
                         {% elif game_active and not human_is_current and not round_over and not has_pending_bot %}
@@ -457,7 +458,7 @@
                     <span class="zone-name player-name">
                         <span id="zone-display-name">{{ display_name }}</span>
                     </span>
-                    <span class="zone-stats"><span class="chk-star">{{ human_chkobbas }}✦</span></span>
+                    <span class="zone-stats">{{ chk_count(human_chkobbas) }}</span>
                     <span class="zone-status">
                         {% if game_active and human_is_current and not round_over and not has_pending_bot %}
                         {% endif %}
@@ -2207,7 +2208,7 @@ function applyState(st,snap,prevStateOverride){
     });
     syncOpponentAvatarUI(st);
     var bStats=document.querySelector('.opp-zone .zone-stats');
-    if(bStats) bStats.innerHTML='<span class="chk-star">'+st.bot_chkobbas+'✦</span>';
+    if(bStats) bStats.innerHTML=window.ChkPanels.chkCount(st.bot_chkobbas);
     var bStatus=document.querySelector('.opp-zone .zone-status');
     if(bStatus){
         if(oppOpensFirstDeal && !st.awaiting_cut_choice) bStatus.innerHTML='';
@@ -2239,7 +2240,7 @@ function applyState(st,snap,prevStateOverride){
     var pZone=document.querySelector('.player-zone');
     if(pZone) pZone.classList.toggle('your-turn',human);
     var pStats=document.querySelector('.player-zone .zone-stats');
-    if(pStats) pStats.innerHTML='<span class="chk-star">'+st.human_chkobbas+'✦</span>';
+    if(pStats) pStats.innerHTML=window.ChkPanels.chkCount(st.human_chkobbas);
     var pCap=document.getElementById('player-cap');
     if(pCap) pCap.innerHTML=buildCapPile(st.human_captured_count);
     var pStatus=document.querySelector('.player-zone .zone-status');

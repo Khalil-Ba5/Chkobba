@@ -225,7 +225,13 @@
     "captured_sr_many": "{{count}} كارطة مكولة",
     "captured_sr_other": "{{count}} كارطة مكولة",
     "opp_connection": "كونكسيون الخصم",
-    "opp_mood": "مزاج الخصم"
+    "opp_mood": "مزاج الخصم",
+    "chkobbas_count_zero": "حتى شكبّة في الماتش هذا",
+    "chkobbas_count_one": "شكبّة وحدة في الماتش هذا",
+    "chkobbas_count_two": "زوز شكبّات في الماتش هذا",
+    "chkobbas_count_few": "{{count}} شكبّات في الماتش هذا",
+    "chkobbas_count_many": "{{count}} شكبّة في الماتش هذا",
+    "chkobbas_count_other": "{{count}} شكبّة في الماتش هذا"
   },
   "fx": {
     "haya": "الحيّة!",

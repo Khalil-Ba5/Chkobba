@@ -100,3 +100,25 @@ class TimerBadgeTests(WebTestCase):
         self.assertIn("inset-inline-start: -10px", rule)
         self.assertNotIn("bottom:", rule)                 # never below the avatar, where the name is
         self.assertNotIn("inset-inline-end", rule)        # never after it (2v2 partner: the name)
+
+
+class ChkobbaCountTests(WebTestCase):
+    def test_a_labelled_count_instead_of_the_star(self):
+        for name, html in (("solo", solo_page()), ("online", online_page())):
+            with self.subTest(name):
+                self.assertNotIn("0✦", html)
+                self.assertEqual(html.count('<span class="chk-count" role="img" aria-label="0 Chkobbas this match" '
+                                            'title="0 Chkobbas this match"><span aria-hidden="true">🧹</span> <b>0</b></span>'), 2)
+        fr = solo_page(lang="fr")
+        self.assertIn('aria-label="0 Chkobba dans ce match"', fr)
+        ar = solo_page(lang="ar-TN")
+        self.assertIn('aria-label="حتى شكبّة في الماتش هذا"', ar)
+
+    def test_the_script_builds_the_same_markup(self):
+        js = _src("static", "js", "side-panels.js")
+        self.assertIn("function chkCount", js)
+        self.assertIn("table.chkobbas_count", js)
+        for page in ("index.html", "play.html"):
+            src = _src("templates", page)
+            self.assertNotIn("✦</span>", src)
+            self.assertEqual(src.count("window.ChkPanels.chkCount(st."), 2)

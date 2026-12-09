@@ -380,7 +380,19 @@
     return true;
   }
 
+  /* A player's Chkobbas under their name (partials/chk_count.html): a broom
+     and the number, named in full as a tooltip and for screen readers. */
+  function chkCount(n) {
+    n = Number(n) || 0;
+    var label = String(t('table.chkobbas_count', { count: n })).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+    return '<span class="chk-count" role="img" aria-label="' + label + '" title="' + label + '">' +
+           '<span aria-hidden="true">🧹</span> <b>' + n + '</b></span>';
+  }
+
   window.ChkPanels = {
+    chkCount: chkCount,
     init: init, place: place, stats: stats, add: add, move: move, solo: solo, seed: seed,
     close: function () { if (root) closeAll(); },
     bubble: bubble
