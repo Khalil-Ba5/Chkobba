@@ -177,10 +177,10 @@ small.acct-reward-line { display: block; }
 .human-avatar-slot.has-unsaved-dot { position: relative; display: inline-flex; }
 .has-unsaved-dot::after {
     content: ""; position: absolute; top: -1px; inset-inline-end: -1px; width: 10px; height: 10px; border-radius: 50%;
-    background: #e0533d; box-shadow: 0 0 0 2px var(--color-surface, #14231c); pointer-events: none;
+    background: var(--color-gold); box-shadow: 0 0 0 2px var(--color-bg); pointer-events: none;
 }
 .pf-unsaved { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
 .pf-unsaved-status { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; }
-.pf-unsaved-dot { width: 10px; height: 10px; border-radius: 50%; background: #e0533d; flex: none; }
+.pf-unsaved-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-gold); flex: none; }
 .pf-unsaved .lobby-btn { min-height: 40px; }
 .pf-unsaved .acct-reward-line { flex-basis: 100%; margin: 0; }
