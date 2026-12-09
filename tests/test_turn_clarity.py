@@ -79,15 +79,19 @@ class NoDuplicatesTests(WebTestCase):
 
 
 class ScoreChipTests(WebTestCase):
-    def test_you_them_and_the_target_no_names(self):
+    def test_you_the_target_and_the_opponents_name(self):
+        # 1v1: "You", the target, and the opponent's short name (not "Them":
+        # there is one opponent; tests/test_game_screen.py ScoreLabelTests).
         p = Player()
         p.post("/api/profile/name", name="Karim")
         p.http.post("/start", data={"target_score": 11, "_csrf_token": p.csrf})
         html = p.http.get("/").get_data(as_text=True)
         chips = re.search(r'id="table-match-scores".*?</div>\s*</div>\s*</div>', html, re.S).group(0)
         self.assertNotIn("table-opp-name", chips)
-        for label in (">You<", ">Target<", ">Them<"):
+        self.assertNotIn("Karim", chips)                         # my own name: "You"
+        for label in (">You<", ">Target<"):
             self.assertIn(label, chips)
+        self.assertNotIn(">Them<", chips)
 
     def test_team_tables_say_us_and_them(self):
         for name in ("team.html", "team_online.html"):

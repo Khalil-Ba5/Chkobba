@@ -1826,6 +1826,8 @@ img.team-avatar { object-fit: cover; }
 .table-score-you .table-score-val { color: var(--green); }
 .table-score-opp .table-score-val { color: var(--orange); }
 .table-score-val-gold { color: var(--gold); }
+/* The opponent's name on the 1v1 score bar: never wider than the bar allows. */
+.table-score-name { max-width: 7.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .table-opp-name {
     font-weight: 600;
     text-transform: none;

@@ -134,3 +134,36 @@ class CapturePileTests(WebTestCase):
         self.assertIn("scale: .9", rule)
         self.assertNotIn("display: none", rule)                  # keeps its place: nothing moves
         self.assertIn(".cap-pile { transition: opacity .28s ease, scale .28s", css)
+
+
+def _score_labels(html):
+    bar = re.search(r'id="table-match-scores".*?</div>\s*</div>\s*</div>', html, re.S).group(0)
+    return re.findall(r'<span class="table-score-lbl[^"]*"[^>]*>([^<]*)</span>', bar)
+
+
+class ScoreLabelTests(WebTestCase):
+    def test_1v1_against_a_bot_names_the_bot(self):
+        labels = _score_labels(solo_page())
+        self.assertEqual(labels[0], "You")
+        self.assertNotIn("Them", labels)
+        self.assertTrue(labels[2] and labels[2] != "Them")
+
+    def test_1v1_online_uses_the_opponents_short_name(self):
+        host, guest = Player(), Player()
+        guest.post("/api/profile/name", name="Abdelwaheb Ben Salah")
+        room = host.post("/api/rooms/invite", target_score=11).get_json()["room_id"]
+        guest.post(f"/api/rooms/{room}/join")
+        html = host.http.get(f"/play/{room}").get_data(as_text=True)
+        self.assertEqual(_score_labels(html)[2], "Abdelwaheb")
+        self.assertIn('id="table-score-opp-lbl" dir="auto" title="Abdelwaheb Ben Salah"', html)
+
+    def test_2v2_keeps_us_and_them(self):
+        html = team_page()
+        self.assertNotIn('id="table-match-scores"', html)
+        self.assertIn('<span class="hs-label">Us</span>', html)              # teams: "Us" and "Them"
+        self.assertIn('<span class="hs-label">Them</span>', html)
+
+    def test_script_updates_the_label(self):
+        js = _src("static", "js", "side-panels.js")
+        self.assertIn("function scoreName", js)
+        self.assertEqual(_src("templates", "play.html").count("ChkPanels.scoreName("), 3)

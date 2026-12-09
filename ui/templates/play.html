@@ -1987,6 +1987,7 @@ function showBotOpponent(name, avatarUrl){
     var dot=document.getElementById('opp-conn-dot');
     if(dot) dot.style.display='none';
     document.querySelectorAll('.opp-zone .zone-display-name').forEach(function(el){ el.textContent=label; });
+    if(window.ChkPanels) window.ChkPanels.scoreName(label);
     var tableOppName=document.getElementById('table-opp-name');
     if(tableOppName) tableOppName.textContent=label;
     var qcOpp=document.getElementById('qc-name-opp');
@@ -2206,6 +2207,7 @@ function applyState(st,snap,prevStateOverride){
     document.querySelectorAll('.opp-zone .zone-display-name').forEach(function(el){
         el.textContent=oppName;
     });
+    if(window.ChkPanels) window.ChkPanels.scoreName(oppName);
     syncOpponentAvatarUI(st);
     var bStats=document.querySelector('.opp-zone .zone-stats');
     if(bStats) bStats.innerHTML=window.ChkPanels.chkCount(st.bot_chkobbas);
@@ -3078,6 +3080,7 @@ document.addEventListener('DOMContentLoaded', function(){
         document.querySelectorAll('.opp-zone .zone-display-name').forEach(function(el){
             el.textContent = data.display_name || el.textContent;
         });
+        if(window.ChkPanels && data.display_name) window.ChkPanels.scoreName(data.display_name);
     });
 
     // ── Waiting state update (e.g. reconnect during countdown) ───────────

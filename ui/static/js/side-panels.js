@@ -391,8 +391,19 @@
            '<span aria-hidden="true">🧹</span> <b>' + n + '</b></span>';
   }
 
+  /* The opponent's label on the 1v1 score bar (partials/table_match_scores.html):
+     the full name if short, else its first word (at most 10 letters). */
+  function scoreName(full) {
+    var el = $('table-score-opp-lbl');
+    full = String(full || '').trim();
+    if (!el || !full) return;
+    var first = full.split(' ')[0];
+    el.textContent = full.length <= 12 ? full : (first.length > 10 ? first.slice(0, 10) + '…' : first);
+    el.title = full;
+  }
+
   window.ChkPanels = {
-    chkCount: chkCount,
+    chkCount: chkCount, scoreName: scoreName,
     init: init, place: place, stats: stats, add: add, move: move, solo: solo, seed: seed,
     close: function () { if (root) closeAll(); },
     bubble: bubble
