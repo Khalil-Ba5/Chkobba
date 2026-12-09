@@ -177,7 +177,7 @@ class ResultsCardTests(WebTestCase):
     def test_the_game_pages_have_the_slot(self):
         from pathlib import Path
         root = Path(__file__).resolve().parent.parent / "ui"
-        for page, slot in (("play.html", 'id="mo-save"'), ("team.html", 'id="tmo-save"'),
+        for page, slot in (("play.html", 'id="mo-save"'), ("index.html", 'id="mo-save"'), ("team.html", 'id="tmo-save"'),
                            ("team_online.html", 'id="tmo-save"')):
             text = (root / "templates" / page).read_text(encoding="utf-8")
             self.assertIn(slot, text, page)

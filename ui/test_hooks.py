@@ -110,6 +110,31 @@ def register(app, game_manager_cls, store_getter) -> None:
             manager.save()
         return jsonify({"ok": True})
 
+    @app.post("/__test/end_match")
+    def _test_end_match():
+        """Screenshots of the results screen: end this solo room's match now
+        ({room_id, my, opp, chk}), recorded as a real match end would be."""
+        data = request.get_json(silent=True) or {}
+        room_id = str(data.get("room_id") or "")
+        store = store_getter()
+        with store.room_lock(room_id):
+            manager = game_manager_cls.load(room_id, store)
+            if manager.state is None:
+                return jsonify({"ok": False, "error": "no state"}), 400
+            phase_cls = type(manager.phase)
+            me, bot = manager.human_id, 1 - manager.human_id
+            scores = [0, 0]
+            scores[me], scores[bot] = int(data.get("my", 11)), int(data.get("opp", 7))
+            manager.match_scores = scores
+            manager.match_winner = me if scores[me] > scores[bot] else bot
+            feats = [{"chk": 0, "haya": 0, "berm": 0}, {"chk": 0, "haya": 0, "berm": 0}]
+            feats[me]["chk"] = int(data.get("chk", 0))
+            manager.match_feats = feats
+            manager.phase = phase_cls.MATCH_OVER
+            manager._record_stats_match_over()
+            manager.save()
+        return jsonify({"ok": True})
+
     @app.post("/__test/account")
     def _test_account():
         """Screenshots of saved accounts without Google or Facebook: link a
@@ -125,6 +150,9 @@ def register(app, game_manager_cls, store_getter) -> None:
         b = request.get_json(silent=True) or {}
         if b.get("link") in ("google", "facebook"):
             accounts.link(gid, b["link"], "test-" + secrets.token_hex(6), b.get("email"))
+        if isinstance(b.get("prompts_shown"), list):          # home card moments already shown
+            from services import account_prompts as AP
+            AP._set(gid, {AP._K_SHOWN: ",".join(str(m) for m in b["prompts_shown"])})
         if b.get("offer_photo") in ("google", "facebook"):
             session["pending_photo"] = {"guest": gid, "provider": b["offer_photo"],
                                         "url": "https://lh3.googleusercontent.com/a/test", "exp": time.time() + 600}

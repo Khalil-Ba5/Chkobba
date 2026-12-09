@@ -2479,3 +2479,25 @@ All tests pass: 591 on SQLite, 592 on Postgres (new: `tests/test_legal.py`: page
 1. Set the three `LEGAL_*` vars on Render, deploy, and open `/impressum`: your details appear, and the dashboard warning is gone.
 2. Work through the [VERIFY] list. For each point, edit the sentence in `ui/templates/legal/*_{en,fr,ar}.html` and remove its `L.verify(...)`.
 3. On your phone, open the menu during a game → Privacy: it opens in a new tab, and the game keeps running.
+
+# Save prompts: when and how we ask guests to save (branch `save-prompts`)
+
+One commit per part: 1 reward, 2 results-screen card, 3 loss reminder, 4 status, 5 button order, 6 numbers. The existing rules stay: never before the first finished game, never during a game, at most one card every 3 days, none after 3 "Not now". The home card, the results card and the reminders share these counters.
+
+## Decisions
+
+- **The reward is one `player_goals` row, `founder`.** Its primary key makes it once per account, and a merge keeps one row (`ON CONFLICT DO NOTHING`), so there's no second +100 XP. It's granted server-side in the same transaction as the first Google, Facebook or recovery-code save. Accounts saved before this change get it through migration `0021_founder`, since they already saved.
+- **The Founder frame is a placeholder:** a gold ring with a star, on the player's own avatar in the top bar and the profile, plus a "Founder" badge on the profile. Other players don't see it yet; that needs the frame in the seat and lobby data.
+- **Results card:** the server decides from the player's latest recorded game (finished within the last 15 minutes, a win or at least one Chkobba), not from what the browser says. It works on all results screens: vs bots, 1v1 online, and 2v2 with bots or online. Unlike the home moments, it can come back after each new win, but only within the shared limit. Its "recovery code" button opens the profile's save dialog. Like the home card, it needs Google or Facebook to be configured.
+- **Loss reminder:** three moments, each shown once: Level 3, 10 finished games, and 3 days in a row with a finished game (UTC days; a streak that ended yesterday still counts). The text is plural-aware in all three languages.
+- **Button order:** inside Facebook, Messenger and Instagram, Facebook comes first. Everywhere else, WhatsApp included (where Google is greyed out), it's Google, Facebook, then the recovery code. The home card now has its own recovery-code button.
+
+Admin → Saving progress lists every card moment, even at 0 (the 4 home moments, the results screen and the 3 reminders), with a total row. Checks: all tests pass, 619 on SQLite and 620 on Postgres (new: `tests/test_save_prompts.py`), lint, and the translation check. Screenshots in `docs/media/save-prompts/` (390×844, fr and ar-TN): `results_*` (a won solo game with Chkobbas), `reminder_*` (10 games) and `profile_*` (the dot and "Not saved"). Tool: `tools/perf/saveshots.py`, which uses the new test hook `/__test/end_match`.
+
+## Check yourself (max 5)
+
+1. Win a game against the bots as a new guest. The results screen shows the card with Google, Facebook, then "Create my code". Tap "Not now", then win again the same day: no card (3-day limit).
+2. Save with a recovery code from that card. The toast says "+100 XP and the Founder frame". The top-bar avatar gets the gold ring, the red dot goes, and the level goes up by 100 XP.
+3. In a private window, play as a guest, then sign in to your saved account and choose "Merge". The XP grows only by the guest's games; there's no second +100.
+4. Open the site from Instagram or Messenger: Facebook is the first button. In Safari or Chrome, Google is first.
+5. Admin → Saving progress: "Results screen" and the three "Loss reminder" rows are there, and they count up as you go.
