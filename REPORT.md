@@ -2433,7 +2433,7 @@ One commit per part: 1 the fact sheet ([docs/LEGAL-FACTS.md](docs/LEGAL-FACTS.md
 | `LEGAL_ADDRESS` | `Straße 1\|12345 Stadt\|Deutschland` | a summonable address. Separate lines with `\|`, a literal `\n`, or real line breaks |
 | `LEGAL_EMAIL` | `kontakt@…` | an address you read |
 
-## [VERIFY]: still open
+## [VERIFY]: all settled
 
 Settled on 2026-12-09, marks removed:
 - Render runs in Frankfurt (`render.yaml` says `region: frankfurt`), on the Hobby workspace with logs kept 7 days. The page says: server logs may contain IP addresses and are deleted after 7 days.
@@ -2447,9 +2447,11 @@ Settled on 2026-12-09, marks removed:
 
 Our own logs were checked for IP addresses. No log call takes one, and with `log_output=False` eventlet's server logs nothing at all, not even error lines with the client address. Nothing needed to change. A test now keeps it that way (`NoIpInLogsTests`).
 
-**Provider photo:** turning it off deletes the stored copy at once. This applies to "Use a picture instead" in Profile → Account, and to picking another picture in the name popup. To use the photo again, Profile → Account shows "sign in with it again", which offers "Use my photo" once more. Photos that players turned off before this change are still stored, hidden from everyone but their owner. They go on unlink, admin reset or account deletion.
+**Provider photo:** turning it off deletes the stored copy at once. This applies to "Use a picture instead" in Profile → Account, and to picking another picture in the name popup. To use the photo again, Profile → Account shows "sign in with it again", which offers "Use my photo" once more. Photos that players turned off before this change, kept hidden until now, are deleted by migration `0020_hidden_photos`. This is your decision and the one exception to "never delete user data". A photo still shown is kept.
 
-1. **Supervisory authority:** your federal state's data protection authority, with its address (privacy page, "Your rights"). This is the only mark left.
+**Supervisory authority:** the Bayerisches Landesamt für Datenschutzaufsicht (BayLDA), Promenade 18, 91522 Ansbach, www.lda.bayern.de.
+
+**No [VERIFY] mark is left** on the pages or in the fact sheet.
 
 ## Decisions
 
@@ -2470,7 +2472,7 @@ Tool: `tools/perf/legalshots.py`. On all 6 pages: no horizontal scroll, the righ
 
 ## Checks run
 
-All tests pass: 590 on SQLite, 591 on Postgres (new: `tests/test_legal.py`: pages in 3 languages, no third-party hosts, no guest created, missing-config notice and dashboard warning, links in every place), lint, and the translation check (806 keys).
+All tests pass: 591 on SQLite, 592 on Postgres (new: `tests/test_legal.py`: pages in 3 languages, no third-party hosts, no guest created, missing-config notice and dashboard warning, links in every place), lint, and the translation check (806 keys).
 
 ## Check yourself
 

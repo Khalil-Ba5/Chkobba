@@ -191,6 +191,34 @@ class PhotoTests(WebTestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(accounts.photo(a.guest_id)["in_use"], True)
 
+    def test_migration_0020_deletes_only_hidden_photos(self):
+        # Before 2026-12-09 turning the photo off kept it, hidden: migration 0020 deletes those.
+        from models.migrations import _m0020_hidden_photos
+        shown, hidden, a_pic = Player(), Player(), Player()
+        accounts.save_photo(shown.guest_id, "google", accounts.make_webp(png()))
+        accounts.save_photo(hidden.guest_id, "facebook", accounts.make_webp(png()))
+        accounts.save_photo(a_pic.guest_id, "google", accounts.make_webp(png()))
+        conn = get_connection()
+        try:
+            # The old "off": the photo row stays, another picture is shown.
+            conn.execute("UPDATE guests SET avatar_key = 'diamond' WHERE guest_id = ?", (hidden.guest_id,))
+            conn.execute("UPDATE guests SET avatar_key = NULL WHERE guest_id = ?", (a_pic.guest_id,))
+            conn.commit()
+            cur = conn.cursor()
+            _m0020_hidden_photos(cur)
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertTrue(accounts.photo(shown.guest_id)["in_use"])          # still shown: kept
+        self.assertIsNone(accounts.photo(hidden.guest_id))
+        self.assertIsNone(accounts.photo(a_pic.guest_id))
+        conn = get_connection()
+        try:
+            self.assertEqual(conn.execute("SELECT avatar_key FROM guests WHERE guest_id = ?",
+                                          (hidden.guest_id,)).fetchone()["avatar_key"], "diamond")
+        finally:
+            conn.close()
+
     def test_another_picture_in_the_name_popup_deletes_the_photo(self):
         a = Player()
         key = accounts.save_photo(a.guest_id, "google", accounts.make_webp(png()))

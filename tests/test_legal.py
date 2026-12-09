@@ -142,7 +142,8 @@ class LegalPageTests(WebTestCase):
                      "Delete my account", "chk_id", "No ads, no selling of data", "Art. 15", "Art. 20", "Art. 21",
                      "Art. 7(3)", "supervisory authority"):
             self.assertIn(fact, html, fact)
-        self.assertIn("[VERIFY:", html)
+        self.assertIn("Bayerisches Landesamt für Datenschutzaufsicht (BayLDA)", html)
+        self.assertIn("91522 Ansbach", html)
         # Facebook's deletion callback: only Facebook's data when another method remains (accounts.unlink).
         self.assertIn("we delete only the Facebook data", html)
         self.assertIn("Otherwise, we delete the whole account", html)
@@ -152,7 +153,7 @@ class LegalPageTests(WebTestCase):
         self.assertIn("EU-U.S. Data Privacy Framework", html)
         self.assertIn("Better Stack", html)
         self.assertIn("we delete the stored photo at once", html)
-        self.assertEqual(html.count("legal-verify"), 1)                   # only the supervisory authority
+        self.assertNotIn("[VERIFY:", html)                                  # everything is checked now
 
     def test_terms_cover_the_rules(self):
         _r, html = self.get("/terms?lang=en")

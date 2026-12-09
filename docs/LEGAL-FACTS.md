@@ -31,7 +31,7 @@ someone removes it by hand.
 | Feedback / bug reports: type, message, optional e-mail, page, browser, screen size, language, app version, game id | `feedback` (`services/feedback.py`) | fixing bugs, answering | **kept**; account deletion removes the message, the e-mail and the link to the player |
 | Google / Facebook user id and e-mail (Google: only if verified), link and last sign-in times | `account_links` (`services/accounts.py`) | signing in on another device; account messages | until unlinked or account deletion |
 | Recovery code: keyed hash + encrypted copy | `recovery_codes` (`services/recovery.py`) | sign-in without Google / Facebook; "show again" | until replaced, or account deletion |
-| Provider photo, only if chosen: 128×128 WebP | `player_photos` (`services/accounts.py`) | the player's picture | until the player turns it off (Profile → Account, or another picture in the name popup): **deleted at once** (`use_photo(..., False)`, `ui/app.py` `_forget_provider_photo`); to use it again, they sign in with the provider again. Also deleted on unlink of that provider, admin reset, account deletion. Photos turned off before 2026-12-09 were kept hidden (owner only) and are still stored until one of these |
+| Provider photo, only if chosen: 128×128 WebP | `player_photos` (`services/accounts.py`) | the player's picture | until the player turns it off (Profile → Account, or another picture in the name popup): **deleted at once** (`use_photo(..., False)`, `ui/app.py` `_forget_provider_photo`); to use it again, they sign in with the provider again. Also deleted on unlink of that provider, admin reset, account deletion. Photos turned off before 2026-12-09 had been kept hidden; migration `0020_hidden_photos` deletes them (operator's decision, 2026-12-09) |
 | Provider first name | the signed session cookie only (`ui/accounts.py` `provider_first_name`) | one nickname suggestion | the session |
 | Save-card numbers: event, moment, time, **no player id** | `account_events` | our own statistics | **kept** |
 | Facebook deletion requests: random code, status, time, **no player id** | `data_deletions` | Facebook's status page | **kept** |
@@ -143,3 +143,9 @@ page.
   who are waiting; moderation actions are taken by admins.
 - **Export of a player's data (portability):** no button. On request, by
   e-mail.
+
+## 7. Supervisory authority
+
+The operator lives in Passau, Bavaria. Authority for private controllers there:
+Bayerisches Landesamt für Datenschutzaufsicht (BayLDA), Promenade 18, 91522
+Ansbach, Germany, www.lda.bayern.de (privacy policy, "Your rights").
