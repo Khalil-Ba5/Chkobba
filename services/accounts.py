@@ -285,8 +285,9 @@ def photo(guest_id: str) -> dict | None:
 
 
 def photo_bytes(photo_id: str, viewer: str | None = None) -> tuple[bytes, bool] | None:
-    """(the WebP, shown to everyone?). A photo the player turned off is served
-    to that player only (the Edit profile preview), to no one else."""
+    """(the WebP, shown to everyone?). A stored photo that isn't shown (only
+    photos turned off before turning off deleted them) is served to that
+    player only, to no one else."""
     if not photo_id or len(photo_id) != 16:
         return None
     conn = get_connection()
@@ -304,9 +305,10 @@ def photo_bytes(photo_id: str, viewer: str | None = None) -> tuple[bytes, bool] 
 
 
 def use_photo(guest_id: str, on: bool) -> str | None:
-    """Show the stored photo, or go back to the picture chosen before. Returns
-    the avatar key now shown (None when there is no stored photo)."""
-    from services.avatars import DEFAULT_PLAYER_AVATAR_KEY
+    """Show the stored photo, or turn it off: then the stored copy is deleted
+    at once and the picture chosen before comes back (to use the photo again,
+    the player signs in with the provider again). Returns the avatar key now
+    shown (None when there is no stored photo)."""
     p = photo(guest_id)
     if not p:
         return None
@@ -314,11 +316,17 @@ def use_photo(guest_id: str, on: bool) -> str | None:
     try:
         if on:
             key = p["key"]
+            conn.execute("UPDATE guests SET avatar_key = ? WHERE guest_id = ?", (key, guest_id))
         else:
-            row = conn.execute("SELECT prev_avatar_key FROM player_photos WHERE guest_id = ?", (guest_id,)).fetchone()
-            key = (row and row["prev_avatar_key"]) or DEFAULT_PLAYER_AVATAR_KEY
-        conn.execute("UPDATE guests SET avatar_key = ? WHERE guest_id = ?", (key, guest_id))
+            conn.execute("BEGIN IMMEDIATE")
+            _delete_photo(conn, guest_id)
+            _audit("account_photo_off", guest_id, detail={"provider": p["provider"]}, conn=conn)
+            row = conn.execute("SELECT avatar_key FROM guests WHERE guest_id = ?", (guest_id,)).fetchone()
+            key = row["avatar_key"] if row else None
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
     return key
@@ -335,7 +343,8 @@ def _delete_photo(conn, guest_id: str) -> None:
 
 
 def delete_photo(guest_id: str, *, conn=None) -> None:
-    """The photo goes (unlink, admin "reset name and picture", account deletion)."""
+    """The photo goes (unlink, admin "reset name and picture", account deletion,
+    another picture chosen in the name popup)."""
     own = conn is None
     c = conn or get_connection()
     try:

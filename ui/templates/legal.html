@@ -1,9 +1,29 @@
 {% extends 'page_base.html' %}
-{# Impressum, privacy, terms: placeholders until the texts are written. #}
-{% block title %}{{ _('legal.page_title', title=_('legal.' ~ kind)) }}{% endblock %}
+{# Impressum, privacy policy, terms (ui/app.py legal_page). The texts are in
+   legal/<kind>_<en|fr|ar>.html; every statement about data matches
+   docs/LEGAL-FACTS.md. Works without JavaScript and without a guest. #}
+{% import 'legal/_strings.html' as L %}
+{% set tl = text_lang %}
+{% set T = L.S[tl] %}
+{% block title %}{{ T.title[kind] }} · Chkobba{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ static_url('css/legal.css') }}">{% endblock %}
 {% block content %}
-<section class="panel simple-panel">
-    <h1 class="simple-title">{{ _('legal.' ~ kind) }}</h1>
-    <p class="empty-note">{{ _('legal.coming_soon') }}</p>
-</section>
+<article class="panel simple-panel legal-page" id="legal-{{ kind }}" lang="{{ tl }}" dir="{{ 'rtl' if tl == 'ar' else 'ltr' }}">
+    <h1 class="simple-title">{{ T.title[kind] }}</h1>
+    <p class="legal-meta">
+        <span>{{ T.updated }}: <time datetime="{{ updated.isoformat() }}">{{ L.date_of(updated, tl) }}</time></span>
+        <span class="legal-langs">{{ T.languages }}:
+        {% for code, name in L.LANG_LINKS %}{% if code == tl %}<b lang="{{ code }}">{{ name }}</b>{% else %}<a href="?lang={{ code }}" lang="{{ code }}" hreflang="{{ code }}">{{ name }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</span>
+    </p>
+    {% if not op.configured %}
+    <p class="legal-missing" role="alert" id="legal-missing">{{ T.missing }} <code dir="ltr">{{ op.missing|join(', ') }}</code></p>
+    {% endif %}
+    <p class="legal-prevails">{{ T.prevails }}</p>
+    {% include 'legal/' ~ kind ~ '_' ~ tl ~ '.html' %}
+</article>
+<script>
+/* ?lang= picks this page's language; drop it from the address so the footer's
+   language buttons (which save a choice and reload) are not overridden. */
+try { var u = new URL(location.href); if (u.searchParams.has('lang')) { u.searchParams.delete('lang'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch (e) {}
+</script>
 {% endblock %}

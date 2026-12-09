@@ -371,7 +371,8 @@ def _guest_id_from_restore_token(token: str | None) -> str | None:
 
 # Pages anyone (a crawler too) may open without a guest account being made.
 _ANONYMOUS_GET_ENDPOINTS = frozenset({"static", "index", "i18n_bundle", "api_online", "api_bot_status", "player_photo",
-                                      "accounts.facebook_deletion_status"})
+                                      "accounts.facebook_deletion_status",
+                                      "legal_page"})   # readable by anyone, never makes a guest
 # Link previews, crawlers and scripts: never given a guest account on a GET.
 _BOT_UA = re.compile(
     r"bot|crawl|spider|slurp|facebookexternalhit|embedly|preview|curl|wget|python-requests|"
@@ -870,9 +871,17 @@ def rules_page():
 
 @app.route("/<any(impressum, privacy, terms):kind>")
 def legal_page(kind: str):
-    """Impressum, privacy and terms: placeholders until the texts are written."""
+    """Impressum, privacy policy and terms (texts: templates/legal/, facts:
+    docs/LEGAL-FACTS.md). Anyone can read them: no guest is made, no script
+    is needed. ?lang=en|fr|ar shows another language (links on the page)."""
+    from services import legal
+    asked = i18n.normalize(request.args.get("lang"))
+    if asked:
+        g.locale = asked
     _ensure_guest_session()
-    return render_template("legal.html", kind=kind, **_guest_profile_kwargs())
+    lang = get_locale()
+    return render_template("legal.html", kind=kind, op=legal.operator(), updated=legal.LAST_UPDATED,
+                           text_lang=legal.TEXT_LANG.get(lang, "en"), **_guest_profile_kwargs())
 
 
 @app.route("/i18n/<lang>.js")
@@ -3343,6 +3352,12 @@ def api_update_name():
     if not guest_id:
         return jsonify({"error": "no_session"}), 401
 
+    def _forget_provider_photo(gid: str) -> None:
+        # Another picture chosen: the provider photo is off, so its stored copy goes.
+        from services import accounts
+        if accounts.photo(gid):
+            accounts.delete_photo(gid)
+
     avatar_key_raw = data.get("avatar_key")
     avatar_key: str | None
     if avatar_key_raw is None:
@@ -3351,12 +3366,14 @@ def api_update_name():
         avatar_key = None
         session.pop("avatar_key", None)
         _update_avatar_key(guest_id, None)
+        _forget_provider_photo(guest_id)
     elif is_valid_player_avatar_key(str(avatar_key_raw)):
         avatar_key = str(avatar_key_raw)
         session["avatar_key"] = avatar_key
         _update_avatar_key(guest_id, avatar_key)
         from models.guests import update_gender
         update_gender(guest_id, avatar_gender(avatar_key))
+        _forget_provider_photo(guest_id)
     elif is_shown_avatar_key(str(avatar_key_raw)):
         # Their own provider photo, chosen again (never someone else's).
         from services import accounts

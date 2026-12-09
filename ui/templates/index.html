@@ -6,9 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>{{ _('brand.name') }}</title>
     {% include 'partials/app_icons.html' %}
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Caveat:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ static_url('css/fonts.css') }}">{# self-hosted: no request to Google #}
     <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
     <link rel="stylesheet" href="{{ static_url('style.css') }}">
     <link rel="stylesheet" href="{{ static_url('css/turn.css') }}">
@@ -140,6 +138,7 @@
             <button type="button" class="fv-btn fv-rules" id="fv-rules">{{ _('first_visit.rules') }}</button>
         </div>
         <button type="button" class="fv-account js-open-signin" id="fv-account">{{ _('account.have_account') }}</button>
+        {% from 'partials/legal_links.html' import legal_links %}{{ legal_links('fv-legal') }}
         <button type="button" class="fv-close" id="fv-close" aria-label="{{ _('common.close') }}" title="{{ _('common.close') }}">&times;</button>
     </aside>
     <div class="rules-modal-backdrop" id="rules-modal" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title" hidden>

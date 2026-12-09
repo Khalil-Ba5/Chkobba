@@ -549,6 +549,24 @@ def _m0019_accounts(cur) -> None:
     _add_column(cur, "guests", "merged_into", "TEXT")
 
 
+
+def _m0020_hidden_photos(cur) -> None:
+    """Turning the provider photo off now deletes it (services/accounts.py
+    use_photo). Photos turned off before that were kept, hidden: they go now,
+    as the player asked. A photo still shown (guests.avatar_key is
+    'photo:<photo_id>') stays. The operator decided this on 2026-12-09."""
+    if "avatar_key" not in _columns(cur, "guests"):
+        return                      # a new database: no guests, no photos yet
+    cur.execute("""
+        DELETE FROM player_photos
+        WHERE NOT EXISTS (
+            SELECT 1 FROM guests g
+            WHERE g.guest_id = player_photos.guest_id
+              AND g.avatar_key = 'photo:' || player_photos.photo_id
+        )
+    """)
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -569,6 +587,7 @@ MIGRATIONS = [
     ("0017_feedback", _m0017_feedback),
     ("0018_opponent_bots", _m0018_opponent_bots),
     ("0019_accounts", _m0019_accounts),
+    ("0020_hidden_photos", _m0020_hidden_photos),
 ]
 
 

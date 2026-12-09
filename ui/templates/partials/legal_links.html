@@ -1,0 +1,10 @@
+{# Impressum · Privacy · Terms, where the footer isn't (the user menu on game
+   pages, the sign-in sheet, the first-visit banner). Plain links: no script.
+   new_tab: from a game table, so the game stays open. #}
+{% macro legal_links(cls='', new_tab=False) -%}
+<nav class="legal-links {{ cls }}" aria-label="{{ _('footer.label') }}">
+    {%- for kind in ('impressum', 'privacy', 'terms') %}
+    <a href="{{ url_for('legal_page', kind=kind) }}"{% if new_tab %} target="_blank" rel="noopener"{% endif %}>{{ _('footer.' ~ kind) }}</a>
+    {%- endfor %}
+</nav>
+{%- endmacro %}

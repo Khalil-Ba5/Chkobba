@@ -1,0 +1,46 @@
+{# Keep the three languages in step. #}
+<h2>1. Le jeu</h2>
+<p>Chkobba est une version en ligne gratuite du jeu de cartes tunisien, exploitée pour le plaisir par un particulier ({{ op.name or '—' }}, voir l’<a href="{{ url_for('legal_page', kind='impressum') }}">Impressum</a>). En jouant, tu acceptes ces conditions.</p>
+
+<h2>2. Pas d’argent, pas de jeu d’argent</h2>
+<p>Le jeu est gratuit. Il n’y a ni argent réel, ni paris, ni jeux d’argent, ni prix. Les points, niveaux et statistiques n’ont aucune valeur en argent et ne peuvent être ni échangés ni vendus.</p>
+
+<h2>3. Qui peut jouer</h2>
+<ul>
+  <li>Tu dois avoir au moins 16 ans. Si tu es plus jeune, il te faut l’autorisation d’un parent ou d’un tuteur.</li>
+  <li>Un compte par personne. Ne partage pas ton compte, ton code de récupération ni ta connexion.</li>
+</ul>
+
+<h2>4. Jeu loyal</h2>
+<p>Interdit :</p>
+<ul>
+  <li>tricher, ou profiter de bugs ;</li>
+  <li>les scripts, bots ou autres programmes qui jouent à ta place ou lisent des informations cachées ;</li>
+  <li>plusieurs comptes pour une personne, ou jouer contre tes propres comptes ;</li>
+  <li>arranger des parties pour gonfler tes résultats ou ceux d’un autre, par exemple dans un classement ;</li>
+  <li>attaquer, surcharger ou perturber le service.</li>
+</ul>
+
+<h2>5. Noms et chat</h2>
+<p>Ton nom, ton image et tes messages ne doivent insulter, menacer ou harceler personne, et ne doivent pas être haineux, sexuels, violents ou illégaux. Pas de spam, pas de publicité, pas de données personnelles d’autres personnes. Ne te fais pas passer pour quelqu’un d’autre, pour un bot du jeu ou pour l’équipe.</p>
+
+<h2>6. Signalements, mises en sourdine et bannissements</h2>
+<p>Tu peux signaler un joueur depuis le jeu. Nous examinons les signalements et pouvons couper le chat d’un compte ou le bannir, temporairement ou définitivement, selon la gravité de l’infraction. Nous pouvons aussi réinitialiser un nom ou une image contraire aux règles, ou supprimer un compte. Les parties contre les bots restent ouvertes pendant un bannissement. Si tu penses qu’une décision est injuste, écris à {{ L.email(op) }}.</p>
+
+<h2>7. Disponibilité</h2>
+<p>Nous faisons tourner le jeu sur notre temps libre. Nous ne promettons pas qu’il soit toujours disponible ni sans erreurs, et nous pouvons changer des fonctions, réinitialiser des parties du jeu ou le fermer. Une partie en cours peut être perdue, par exemple après une longue perte de connexion.</p>
+
+<h2>8. Responsabilité</h2>
+<p>Nous sommes responsables sans limite en cas de faute intentionnelle ou de négligence grave, et en cas d’atteinte à la vie, au corps ou à la santé. En cas de négligence légère, nous ne sommes responsables que si une obligation essentielle est violée, et alors seulement du dommage typique et prévisible. Pour le reste, notre responsabilité est exclue, dans la mesure permise par le droit allemand. La responsabilité selon la loi sur la responsabilité du fait des produits n’est pas affectée.</p>
+
+<h2>9. Tes données</h2>
+<p>La façon dont nous traitons tes données est expliquée dans la <a href="{{ url_for('legal_page', kind='privacy') }}">politique de confidentialité</a>. Tu peux supprimer ton compte à tout moment dans Profil et statistiques → Compte.</p>
+
+<h2>10. Modifications de ces conditions</h2>
+<p>Nous pouvons modifier ces conditions, par exemple quand le jeu change. La date en haut indique la version en vigueur. Les changements importants sont annoncés dans le jeu. Si tu continues à jouer ensuite, les nouvelles conditions s’appliquent. Si tu n’es pas d’accord, tu peux arrêter de jouer et supprimer ton compte.</p>
+
+<h2>11. Droit applicable</h2>
+<p>Le droit allemand s’applique. Si tu es un consommateur, cela ne te prive pas de la protection que t’accordent les règles impératives du pays où tu vis.</p>
+
+<h2>12. Contact</h2>
+<p>{{ L.email(op) }}, ou « Avis / Signaler un bug » en bas de chaque page.</p>

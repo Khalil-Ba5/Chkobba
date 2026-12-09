@@ -138,13 +138,20 @@ class PhotoTests(WebTestCase):
         self.assertEqual((img.status_code, img.mimetype), (200, "image/webp"))
         self.assertNotIn('id="photo-choice"', p.http.get("/profile").get_data(as_text=True))   # answered
         self.assertEqual(Player().http.get(d["avatar_url"]).status_code, 200)   # shown: everyone sees it
+        photo_url = d["avatar_url"]
         d = p.post("/api/account/photo", choice="off").get_json()
-        self.assertEqual(d["avatar_key"], "diamond")
-        hidden = Player().http.get(f"/avatar/p/{accounts.photo(p.guest_id)['key'][6:]}.webp")
-        self.assertEqual(hidden.status_code, 404)                            # turned off: no one else
-        own = p.http.get(f"/avatar/p/{accounts.photo(p.guest_id)['key'][6:]}.webp")
-        self.assertEqual((own.status_code, own.headers["Cache-Control"]), (200, "private, no-store"))
-        self.assertEqual(p.post("/api/account/photo", choice="on").get_json()["avatar_key"], accounts.photo(p.guest_id)["key"])
+        self.assertEqual(d["avatar_key"], "diamond")                         # the picture chosen before
+        # Turned off: the stored copy is deleted at once, for everyone, its owner too.
+        self.assertIsNone(accounts.photo(p.guest_id))
+        self.assertEqual(Player().http.get(photo_url).status_code, 404)
+        self.assertEqual(p.http.get(photo_url).status_code, 404)
+        conn = get_connection()
+        try:
+            self.assertIsNone(conn.execute("SELECT 1 FROM player_photos WHERE guest_id = ?", (p.guest_id,)).fetchone())
+        finally:
+            conn.close()
+        r = p.post("/api/account/photo", choice="on")                       # nothing left to turn on
+        self.assertEqual((r.status_code, r.get_json()["error"]), (404, "no_photo"))
 
     def test_keep_downloads_nothing(self):
         p = Player()
@@ -180,10 +187,46 @@ class PhotoTests(WebTestCase):
         key = accounts.save_photo(a.guest_id, "google", accounts.make_webp(png()))
         r = b.post("/api/profile/name", name="Bob", avatar_key=key)
         self.assertEqual((r.status_code, r.get_json()["error"]), (400, "invalid_avatar"))
-        accounts.use_photo(a.guest_id, False)
-        r = a.post("/api/profile/name", name="Alice", avatar_key=key)
+        r = a.post("/api/profile/name", name="Alice", avatar_key=key)      # saving the name keeps it
         self.assertEqual(r.status_code, 200)
         self.assertEqual(accounts.photo(a.guest_id)["in_use"], True)
+
+    def test_migration_0020_deletes_only_hidden_photos(self):
+        # Before 2026-12-09 turning the photo off kept it, hidden: migration 0020 deletes those.
+        from models.migrations import _m0020_hidden_photos
+        shown, hidden, a_pic = Player(), Player(), Player()
+        accounts.save_photo(shown.guest_id, "google", accounts.make_webp(png()))
+        accounts.save_photo(hidden.guest_id, "facebook", accounts.make_webp(png()))
+        accounts.save_photo(a_pic.guest_id, "google", accounts.make_webp(png()))
+        conn = get_connection()
+        try:
+            # The old "off": the photo row stays, another picture is shown.
+            conn.execute("UPDATE guests SET avatar_key = 'diamond' WHERE guest_id = ?", (hidden.guest_id,))
+            conn.execute("UPDATE guests SET avatar_key = NULL WHERE guest_id = ?", (a_pic.guest_id,))
+            conn.commit()
+            cur = conn.cursor()
+            _m0020_hidden_photos(cur)
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertTrue(accounts.photo(shown.guest_id)["in_use"])          # still shown: kept
+        self.assertIsNone(accounts.photo(hidden.guest_id))
+        self.assertIsNone(accounts.photo(a_pic.guest_id))
+        conn = get_connection()
+        try:
+            self.assertEqual(conn.execute("SELECT avatar_key FROM guests WHERE guest_id = ?",
+                                          (hidden.guest_id,)).fetchone()["avatar_key"], "diamond")
+        finally:
+            conn.close()
+
+    def test_another_picture_in_the_name_popup_deletes_the_photo(self):
+        a = Player()
+        key = accounts.save_photo(a.guest_id, "google", accounts.make_webp(png()))
+        r = a.post("/api/profile/name", name="Alice", avatar_key="diamond")
+        self.assertEqual((r.status_code, r.get_json()["avatar_key"]), (200, "diamond"))
+        self.assertIsNone(accounts.photo(a.guest_id))
+        r = a.post("/api/profile/name", name="Alice", avatar_key=key)      # gone: can't be chosen back
+        self.assertEqual((r.status_code, r.get_json()["error"]), (400, "invalid_avatar"))
 
 
 class NicknameTests(WebTestCase):

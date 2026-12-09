@@ -267,7 +267,7 @@
     "unlink": "Dissocier",
     "unlink_last": "Garde au moins un moyen de te connecter.",
     "picture": "Image de profil",
-    "picture_note": "Ta photo {{provider}} est enregistrée pour ton profil.",
+    "picture_note": "Ta photo {{provider}} est ton image de profil. Si tu arrêtes de l’utiliser, nous la supprimons.",
     "use_photo": "Utiliser ma photo",
     "use_picture": "Utiliser une image à la place",
     "photo_title": "Utiliser ta photo {{provider}} ?",
@@ -291,7 +291,8 @@
       "merged": "C’est fait : ta progression a été réunie dans ton compte sauvegardé.",
       "kept": "Tu es connecté à ton compte sauvegardé.",
       "switched": "Tu es connecté à ton compte sauvegardé.",
-      "deleted": "Tes données ont été supprimées."
+      "deleted": "Tes données ont été supprimées.",
+      "no_photo": "Ce compte n’a pas de photo."
     },
     "deletion": {
       "title": "Demande de suppression des données",
@@ -359,7 +360,8 @@
       "copy": "Copier le lien",
       "copied": "Lien copié"
     },
-    "continue_apple": "Continuer avec Apple"
+    "continue_apple": "Continuer avec Apple",
+    "photo_again_note": "Pour utiliser ta photo Google ou Facebook, reconnecte-toi avec."
   },
   "chat": {
     "title": "À table",
@@ -959,7 +961,6 @@
     "impressum": "Mentions légales",
     "privacy": "Politique de confidentialité",
     "terms": "Conditions d’utilisation",
-    "coming_soon": "Contenu bientôt disponible.",
     "page_title": "{{title}} · Chkobba"
   },
   "rules_page": {

@@ -1,0 +1,117 @@
+{# Facts: docs/LEGAL-FACTS.md. Keep the three languages in step. #}
+<nav class="legal-toc" aria-label="{{ T.contents }}"><ol>
+  <li><a href="#p-who">Who is responsible</a></li>
+  <li><a href="#p-short">In short</a></li>
+  <li><a href="#p-data">What we store, why and for how long</a></li>
+  <li><a href="#p-signin">Signing in with Google or Facebook</a></li>
+  <li><a href="#p-services">Service providers</a></li>
+  <li><a href="#p-cookies">Cookies and storage on your device</a></li>
+  <li><a href="#p-delete">Deleting your account</a></li>
+  <li><a href="#p-rights">Your rights</a></li>
+  <li><a href="#p-age">Minimum age</a></li>
+  <li><a href="#p-changes">Changes</a></li>
+</ol></nav>
+
+<h2 id="p-who">1. Who is responsible</h2>
+<p>The controller under the GDPR is:</p>
+{{ L.operator_block(op) }}
+<p>Questions about your data: {{ L.email(op) }}.</p>
+
+<h2 id="p-short">2. In short</h2>
+<ul>
+  <li>You can play without giving us your name, e-mail or anything else. A random id in a cookie recognises your browser.</li>
+  <li>No ads, no selling of data, no tracking, no analytics tools, no profiling, no automated decisions about you.</li>
+  <li>We don’t store your IP address. Our hosting provider sees it, as for any website (section 5).</li>
+  <li>All fonts and scripts come from our own site: your browser doesn’t contact Google Fonts or any other service when you open a page.</li>
+</ul>
+
+<h2 id="p-data">3. What we store, why and for how long</h2>
+<p>Legal bases (GDPR Art. 6(1)): <b>(b)</b> to provide the game you asked for; <b>(f)</b> our legitimate interest in keeping the game safe and fair, preventing abuse and fixing errors; <b>(a)</b> your consent.</p>
+
+<h3>Playing (also without an account)</h3>
+<ul>
+  <li><b>Your player id and sign-in token.</b> A random id, and a random token in the <code>chk_id</code> cookie. We store only a hash of the token. Basis (b). The token stops working 1 year after your last visit. Your player record stays until you delete your account (it is not deleted automatically when you stop playing).</li>
+  <li><b>Name and picture you choose, your language.</b> Other players see your name and picture. Basis (b). Until you change them or delete your account. Earlier names are kept in a name history for moderation (basis (f)), until you delete your account.</li>
+  <li><b>Game results and statistics</b> (mode, opponents’ names, scores, result, duration, Chkobbas, 7aya, levels and first goals). Basis (b). Kept, also after you delete your account, without your name, so that other players’ history stays correct.</li>
+  <li><b>Settings</b> (sound, volume, vibration, countdown ticks, the “How to score” panel). Basis (b). Until you delete your account.</li>
+</ul>
+
+<h3>Online games and chat</h3>
+<ul>
+  <li>The players at a table see each other’s names, pictures and moves. Online results (names and scores) are kept as game records; your name is replaced by “Deleted player” if you delete your account.</li>
+  <li><b>Chat:</b> quick phrases and emoji; free text only at tables with friends. Chat is stored with the running table and deleted when the table expires, 2 to 24 hours after its last activity. Basis (b).</li>
+</ul>
+
+<h3>Friends</h3>
+<p>Your friends and friend requests. Basis (b). Until you remove them or delete your account. Adding friends needs a saved account (section 4).</p>
+
+<h3>Reports and moderation</h3>
+<ul>
+  <li><b>When you report someone:</b> the reason, your text, the game, and as evidence the last 20 chat lines and the reported name. The evidence is deleted after 90 days; the report itself is kept.</li>
+  <li><b>Mutes and bans</b> are kept, also after the account is deleted.</li>
+  <li>Basis (f): a safe and fair game.</li>
+</ul>
+
+<h3>Feedback and bug reports</h3>
+<p>Your message, your e-mail if you give one, and what the form adds by itself: the page, browser, screen size, language, app version and current game. Basis (f): answering you and fixing errors. Kept; when you delete your account, the message and e-mail are deleted.</p>
+
+<h3>Statistics for us</h3>
+<p>Which days you played and how long per day (no time of day, no IP), kept 35 days; counts of how often the “save your progress” card was shown, closed or used, without any player id. Basis (f): understanding how the game is used.</p>
+
+<h3>Security</h3>
+<ul>
+  <li>To stop someone guessing recovery codes, the number of attempts per IP address is counted in the server’s memory, for about an hour at most. The IP address is never written to the database or our logs.</li>
+  <li>An audit log records admin actions and account events (saving with a method, unlinking, signing in on another browser, merging, recovery codes), without your IP. It is kept and can’t be changed. When an account is deleted, the log entry of the deletion keeps the former name.</li>
+  <li>Basis (f).</li>
+</ul>
+
+<h3>Error tracking</h3>
+<p>When the game crashes, we send an error report to Sentry: the error, where in the code it happened, the app version, the page address (without parameters) and your browser’s name. Names, ids, e-mail addresses, IP addresses, cookies and chat are removed before sending. Errors in your browser are sent by your browser directly to Sentry, which therefore receives your IP address. Sentry is set not to store IP addresses, and keeps its data in the EU. Basis (f): fixing errors.</p>
+
+<h2 id="p-signin">4. Saving your progress: Google, Facebook, recovery code</h2>
+<ul>
+  <li>Saving is optional. It lets you get your progress back on another device. Basis (b).</li>
+  <li><b>With Google or Facebook</b> we store the user id they give us and your e-mail address (from Google only if Google has verified it). We never store their passwords, access tokens or your full name. Your first name is used once, during your visit, as a nickname suggestion. Kept until you unlink that method or delete your account.</li>
+  <li><b>Google and Facebook are separate controllers</b> for what happens on their sites when you sign in. Their privacy policies apply: <a href="https://policies.google.com/privacy" rel="noopener">Google</a>, <a href="https://www.facebook.com/privacy/policy/" rel="noopener">Facebook</a>. We send them nothing except the sign-in request you start.</li>
+  <li><b>Your photo from Google or Facebook</b> is used only if you choose “Use my photo”. We then download it once, resize it to 128×128 pixels and store it ourselves; other players see it. Basis (a): your consent. If you switch to another picture (Profile &amp; stats → Account, or when you change your name and picture), we delete the stored photo at once. To use it again, sign in with Google or Facebook again and choose “Use my photo”. It is also deleted when you unlink that method or delete your account.</li>
+  <li><b>Recovery code:</b> we store it only as a keyed hash plus an encrypted copy (to show it to you again). Until you make a new one or delete your account.</li>
+</ul>
+
+<h2 id="p-services">5. Service providers</h2>
+<p>These companies process data for us under data processing agreements (GDPR Art. 28):</p>
+<ul>
+  <li><b>Render</b> (Render Services, Inc., USA): hosts the game on servers in Frankfurt (Germany). Every request passes through Render, with your IP address. We write no access logs. Render’s server logs may contain IP addresses and are deleted after 7 days.</li>
+  <li><b>Neon</b> (Neon, Inc., USA): our database, stored in Frankfurt (Germany).</li>
+  <li><b>Sentry</b> (Functional Software, Inc., USA): error tracking, with data stored in the EU.</li>
+</ul>
+<p>Where data may be accessed from the USA, the transfer is based on the EU-U.S. Data Privacy Framework where the provider is certified, and otherwise on the EU Standard Contractual Clauses in the provider’s data processing agreement.</p>
+<p>We use no other service that receives your data. Our uptime monitor (Better Stack) only checks that the game answers, and receives no personal data. We don’t sell or rent data, and we don’t share it with anyone else unless the law requires it.</p>
+
+<h2 id="p-cookies">6. Cookies and storage on your device</h2>
+<p>We use only what is strictly necessary to provide the game or to remember choices you made. Nothing is used for advertising or tracking, and nothing comes from third parties. So no consent banner is needed (§ 25(2) no. 2 TDDDG).</p>
+<table class="legal-table">
+  <thead><tr><th>Name</th><th>What for</th><th>How long</th></tr></thead>
+  <tbody>
+    <tr><td><code>chk_id</code> (cookie)</td><td>recognises your browser as the same player</td><td>1 year, renewed when you visit</td></tr>
+    <tr><td><code>session</code> (cookie)</td><td>security token against forged requests; sign-in steps in progress</td><td>1 year</td></tr>
+    <tr><td><code>chk_lang</code> (cookie and local storage)</td><td>your language</td><td>1 year / until you clear it</td></tr>
+    <tr><td><code>chk_audio</code>, <code>chk_sound</code>, <code>chk_toasts</code>, <code>chk_qc_muted</code>, <code>chk_home:…</code>, <code>chk_dismissed_announcements</code> (local storage)</td><td>sound, notifications, quick chat sounds, your last choices on the home page, announcements you closed</td><td>until you clear it</td></tr>
+    <tr><td><code>chk_lang_restored</code>, <code>chk_music_pos:…</code> (session storage)</td><td>language restored once; where the music was</td><td>until you close the tab</td></tr>
+    <tr><td><code>chk_admin</code>, <code>chk_admin_pending</code>, <code>chk_admin_pre</code> (cookies)</td><td>admin sign-in (admins only)</td><td>up to 8 hours</td></tr>
+  </tbody>
+</table>
+
+<h2 id="p-delete">7. Deleting your account</h2>
+<p>Profile &amp; stats → Account → <b>Delete my account</b> (type DELETE to confirm). This deletes your name, picture, language, sign-in tokens, Google / Facebook links and e-mails, recovery code, stored photo, friends and friend requests, name history, days played, settings, your feedback messages, your chat lines and the texts of your reports. Your name is replaced by “Deleted player” in other players’ history.</p>
+<p>Kept, without your name: your game results and statistics, mutes and bans, reports (without their texts), and the audit log entry of the deletion.</p>
+<p>If you remove our app in your Facebook settings, Facebook tells us. If your account has another sign-in method (Google or a recovery code), we delete only the Facebook data: the Facebook id, the e-mail that came with it and a Facebook photo. Your account stays. Otherwise, we delete the whole account in the same way.</p>
+
+<h2 id="p-rights">8. Your rights</h2>
+<p>You have the right to access your data (Art. 15 GDPR), to correct it (Art. 16), to have it deleted (Art. 17), to restrict its processing (Art. 18), to receive it in a portable format (Art. 20), and to object to processing based on our legitimate interest (Art. 21). You can withdraw your consent at any time, for the future (Art. 7(3)). Write to {{ L.email(op) }}. Because we don’t know your name, tell us your player name and, if possible, send the request from the browser you play with.</p>
+<p>You can also complain to a data protection supervisory authority, for example in the country where you live or the one responsible for us: <b>Bayerisches Landesamt für Datenschutzaufsicht (BayLDA)</b>, Promenade 18, 91522 Ansbach, Germany, <a href="https://www.lda.bayern.de/" rel="noopener" dir="ltr">www.lda.bayern.de</a>.</p>
+
+<h2 id="p-age">9. Minimum age</h2>
+<p>You must be at least 16 to use Chkobba. If you are younger, you need a parent’s or guardian’s permission.</p>
+
+<h2 id="p-changes">10. Changes</h2>
+<p>When the game changes how it uses data, we update this page and its date above.</p>

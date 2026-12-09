@@ -1,4 +1,5 @@
 {% from 'partials/player_avatar.html' import player_avatar %}
+{% from 'partials/legal_links.html' import legal_links %}
 {% include 'partials/lang_switcher.html' %}
 <div class="hud-user-wrap">
     <button type="button" class="hud-user-trigger" id="hud-user-trigger"
@@ -19,6 +20,7 @@
         <a href="{{ url_for('friends_page') }}" class="hud-user-menu-item" id="hud-menu-friends" role="menuitem">{{ _('account.friends') }}</a>
         {% if not account_info().saved %}<a href="{{ url_for('profile') }}?signin=1#account" class="hud-user-menu-item" id="hud-menu-signin" role="menuitem">{{ _('account.have_account') }}</a>{% endif %}
         <button type="button" class="hud-user-menu-item" id="hud-menu-feedback" role="menuitem" data-feedback-open>{{ _('feedback.open') }}</button>
+        {{ legal_links('hud-menu-legal', new_tab=True) }}
     </div>
 </div>
 <script>

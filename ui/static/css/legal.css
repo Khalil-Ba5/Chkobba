@@ -1,0 +1,40 @@
+/* Impressum, privacy policy, terms (legal.html): long text, easy to read on
+   a phone; no script needed. */
+.legal-page { line-height: 1.65; font-size: var(--text-base); color: var(--color-text); overflow-wrap: anywhere; }
+.legal-page[lang="ar"] { line-height: 1.85; }
+.legal-page[lang="ar"] .simple-title { font-family: inherit; }
+.legal-page h2 { font-size: var(--text-lg); margin: var(--space-8) 0 var(--space-2); color: var(--color-gold-light); scroll-margin-top: 72px; }
+.legal-page h3 { font-size: var(--text-base); margin: var(--space-5) 0 var(--space-1); }
+.legal-page p, .legal-page ul, .legal-page ol { margin: 0 0 var(--space-3); }
+.legal-page ul, .legal-page ol { padding-inline-start: var(--space-6); }
+.legal-page li { margin-bottom: var(--space-2); }
+.legal-page a { color: var(--color-gold-light); text-underline-offset: 3px; }
+.legal-page code { font-size: .9em; background: var(--color-surface); padding: 0 4px; border-radius: var(--radius-xs); overflow-wrap: anywhere; }
+
+.legal-meta { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); font-size: var(--text-sm); color: var(--color-text-muted); }
+.legal-langs a, .legal-langs b { display: inline-block; padding: var(--space-2) var(--space-1); }   /* tap targets */
+.legal-prevails { font-size: var(--text-sm); color: var(--color-text-muted); font-style: italic; }
+.legal-missing {
+    border: 1px solid var(--color-danger); background: rgba(179, 38, 30, .16); color: var(--color-text);
+    padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); font-weight: 600;
+}
+.legal-verify { background: #f0d47a; color: #1a1204; padding: 0 4px; border-radius: var(--radius-xs); font-size: var(--text-sm); }
+.legal-operator {
+    display: flex; flex-direction: column; font-style: normal; margin: 0 0 var(--space-3);
+    padding: var(--space-3) var(--space-4); border-inline-start: 3px solid var(--color-border-gold); background: var(--color-surface);
+}
+.legal-page[dir="rtl"] .legal-operator { text-align: left; }
+.legal-toc { background: var(--color-surface); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; font-size: var(--text-md); }
+.legal-toc ol { margin: 0; }
+.legal-toc li { margin-bottom: var(--space-1); }
+
+/* The cookie table: a table on wide screens, stacked rows on phones. */
+.legal-table { width: 100%; border-collapse: collapse; font-size: var(--text-md); margin: var(--space-3) 0; }
+.legal-table th, .legal-table td { text-align: start; vertical-align: top; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); }
+.legal-table th { color: var(--color-text-muted); font-weight: 600; }
+@media (max-width: 640px) {
+    .legal-table thead { display: none; }
+    .legal-table tr { display: block; padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); }
+    .legal-table td { display: block; border: 0; padding: var(--space-1) 0; }
+    .legal-table td:first-child { font-weight: 600; }
+}

@@ -3,6 +3,11 @@
 What Chkobba keeps about people, how long, and why. Facts from the code, to
 copy into the privacy policy in your own words.
 
+The full fact sheet behind the published pages (`/privacy`, `/terms`,
+`/impressum`) is [LEGAL-FACTS.md](LEGAL-FACTS.md), with cookies, external
+services and the open **[VERIFY]** points. Fonts are self-hosted
+(`ui/static/fonts/`): the browser contacts no font or script CDN.
+
 ## Players
 
 | Data | Where | How long | Why |
@@ -25,7 +30,7 @@ Saving is optional: nothing below exists for a player who never saves.
 | Google or Facebook **user id** (a number the provider gives our app) and **email address** (Google: only if Google says it is verified) | `account_links` | until the method is unlinked, or the account is deleted | to sign the same player in on another device; the email for account messages and to help someone who lost access |
 | Last sign-in time per method | `account_links` | same | support |
 | Recovery code: a keyed hash (to find the account) and an encrypted copy (to show it again on request) | `recovery_codes` | until a new code replaces it, or the account is deleted | signing in without Google or Facebook |
-| Provider photo, **only if the player chooses "Use my photo"**: downloaded once, resized to 128×128 WebP, stored by us | `player_photos` | until the method is unlinked, an admin resets the picture, or the account is deleted. Turning it off keeps it (so it can be turned back on) but shows it to no one else | the player's picture |
+| Provider photo, **only if the player chooses "Use my photo"**: downloaded once, resized to 128×128 WebP, stored by us | `player_photos` | until the method is unlinked, an admin resets the picture, or the account is deleted. Turning it off (or choosing another picture) deletes it at once; to use it again, the player signs in with the provider again | the player's picture |
 | Provider first name | the signed session cookie only (not in the database) | the session | suggested once as a nickname; never shown on its own |
 | Counts of the "save your progress" card (shown, "Not now", saved), by moment | `account_events` (no player id) | kept | our own numbers |
 | When the card was last shown to this player, and how many "Not now" | `player_prefs` | while the account exists | at most once every 3 days, never after 3 "Not now" |

@@ -82,6 +82,22 @@ class CallbackTests(WebTestCase):
         self.assertIn('id="photo-choice"', html)
         self.assertNotIn("Barbouche", html)                     # never the full name
 
+    def test_signing_in_again_offers_the_photo_again(self):
+        # Turning the photo off deletes it; Profile → Account offers to sign in again for it.
+        p = Player()
+        with fake_google() as fg:
+            sign_in(p, fg)
+            p.post("/api/account/photo", choice="keep")
+            html = p.http.get("/profile").get_data(as_text=True)
+            self.assertIn('id="acct-photo-again"', html)
+            self.assertIn('name="intent" value="photo"', html)
+            r = sign_in(p, fg, intent="photo")
+            self.assertEqual(r.headers["Location"], "/profile?account=photo#account")     # no "already linked"
+            self.assertIn('id="photo-choice"', p.http.get("/profile").get_data(as_text=True))
+        with fake_google(picture=None, sub=fg.sub) as fg:                   # same Google account, no photo
+            r = sign_in(p, fg, intent="photo")
+            self.assertEqual(r.headers["Location"], "/profile?account=no_photo#account")
+
     def test_unverified_email_is_not_kept(self):
         p = Player()
         with fake_google(email_verified=False) as fg:

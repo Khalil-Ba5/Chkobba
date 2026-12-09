@@ -246,7 +246,11 @@ def complete(ident, flow: dict) -> str:
         if ident.first_name:
             session["provider_first_name"] = str(ident.first_name)[:40]
         if res == "linked" or flow.get("intent") == "photo":
+            session.pop("pending_photo", None)              # an older, unanswered offer goes
             offer_photo(gid, ident.provider, ident.picture)
+        if res == "already" and flow.get("intent") == "photo":
+            # Signed in again for the photo: the choice dialog opens, or "no photo".
+            return "photo" if pending_photo() else "no_photo"
     return res
 
 

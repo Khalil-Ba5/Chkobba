@@ -1,0 +1,42 @@
+{# The legal pages' own words, by text language (services/legal.py TEXT_LANG).
+   Not in locales/*.json: the Arabic legal texts are Modern Standard Arabic,
+   the site's ar-TN texts are Derja. #}
+{% set S = {
+  'en': {
+    'title': {'impressum': 'Impressum / Legal notice', 'privacy': 'Privacy policy', 'terms': 'Terms of use'},
+    'updated': 'Last updated',
+    'months': ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    'prevails': 'This page is also available in French and Arabic. If the versions differ, the English version prevails.',
+    'languages': 'Read in',
+    'missing': 'Not configured: the operator’s details are missing. The site owner must set them before going live:',
+    'contents': 'Contents',
+  },
+  'fr': {
+    'title': {'impressum': 'Impressum / Mentions légales', 'privacy': 'Politique de confidentialité', 'terms': 'Conditions d’utilisation'},
+    'updated': 'Dernière mise à jour',
+    'months': ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+    'prevails': 'Cette page est une traduction. En cas de différence, la version anglaise fait foi.',
+    'languages': 'Lire en',
+    'missing': 'Non configuré : les coordonnées de l’exploitant manquent. Le responsable du site doit les renseigner avant la mise en ligne :',
+    'contents': 'Sommaire',
+  },
+  'ar': {
+    'title': {'impressum': 'Impressum / بيانات الناشر', 'privacy': 'سياسة الخصوصية', 'terms': 'شروط الاستخدام'},
+    'updated': 'آخر تحديث',
+    'months': ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
+    'prevails': 'هذه الصفحة ترجمة. في حال وجود اختلاف بين النسخ، تكون النسخة الإنجليزية هي المعتمدة.',
+    'languages': 'اقرأ باللغة',
+    'missing': 'غير مُعدّ: بيانات المشغّل غير موجودة. يجب على صاحب الموقع إدخالها قبل التشغيل:',
+    'contents': 'المحتويات',
+  },
+} %}
+{% set LANG_LINKS = [('en', 'English'), ('fr', 'Français'), ('ar', 'العربية')] %}
+{% macro verify(text) %}<mark class="legal-verify">[VERIFY: {{ text }}]</mark>{% endmacro %}
+{% macro date_of(d, tl) %}{{ d.day }} {{ S[tl]['months'][d.month - 1] }} {{ d.year }}{% endmacro %}
+{# The operator (env LEGAL_NAME, LEGAL_ADDRESS, LEGAL_EMAIL); a gap shows as "—". #}
+{% macro operator_block(op) %}<address class="legal-operator" dir="ltr">
+  <span>{{ op.name or '—' }}</span>
+  {% for line in op.address %}<span>{{ line }}</span>{% else %}<span>—</span>{% endfor %}
+  <span>{% if op.email %}<a href="mailto:{{ op.email }}">{{ op.email }}</a>{% else %}—{% endif %}</span>
+</address>{% endmacro %}
+{% macro email(op) %}{% if op.email %}<a href="mailto:{{ op.email }}" dir="ltr">{{ op.email }}</a>{% else %}<span dir="ltr">—</span>{% endif %}{% endmacro %}

@@ -16,4 +16,5 @@
     <div class="acct-or" aria-hidden="true"><span>{{ _('account.or') }}</span></div>
     {% endif %}
     <button type="button" class="lobby-btn lobby-btn-ghost acct-recovery-btn js-open-recovery-use">{{ _('account.recovery.use') }}</button>
+    {% from 'partials/legal_links.html' import legal_links %}{{ legal_links('acct-sheet-legal') }}
 </dialog>

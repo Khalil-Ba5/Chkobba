@@ -1,0 +1,117 @@
+{# Facts: docs/LEGAL-FACTS.md. Keep the three languages in step. #}
+<nav class="legal-toc" aria-label="{{ T.contents }}"><ol>
+  <li><a href="#p-who">Qui est responsable</a></li>
+  <li><a href="#p-short">En bref</a></li>
+  <li><a href="#p-data">Ce que nous enregistrons, pourquoi et combien de temps</a></li>
+  <li><a href="#p-signin">Connexion avec Google ou Facebook</a></li>
+  <li><a href="#p-services">Prestataires</a></li>
+  <li><a href="#p-cookies">Cookies et stockage sur ton appareil</a></li>
+  <li><a href="#p-delete">Supprimer ton compte</a></li>
+  <li><a href="#p-rights">Tes droits</a></li>
+  <li><a href="#p-age">Âge minimum</a></li>
+  <li><a href="#p-changes">Modifications</a></li>
+</ol></nav>
+
+<h2 id="p-who">1. Qui est responsable</h2>
+<p>Le responsable du traitement au sens du RGPD est :</p>
+{{ L.operator_block(op) }}
+<p>Questions sur tes données : {{ L.email(op) }}.</p>
+
+<h2 id="p-short">2. En bref</h2>
+<ul>
+  <li>Tu peux jouer sans nous donner ton nom, ton e-mail ni rien d’autre. Un identifiant aléatoire dans un cookie reconnaît ton navigateur.</li>
+  <li>Pas de publicité, pas de vente de données, pas de pistage, pas d’outil d’analyse, pas de profilage, aucune décision automatisée te concernant.</li>
+  <li>Nous n’enregistrons pas ton adresse IP. Notre hébergeur la voit, comme pour tout site web (section 5).</li>
+  <li>Les polices et les scripts viennent de notre propre site : ton navigateur ne contacte ni Google Fonts ni aucun autre service quand tu ouvres une page.</li>
+</ul>
+
+<h2 id="p-data">3. Ce que nous enregistrons, pourquoi et combien de temps</h2>
+<p>Bases légales (art. 6, par. 1 du RGPD) : <b>b)</b> pour te fournir le jeu que tu demandes ; <b>f)</b> notre intérêt légitime à garder le jeu sûr et loyal, à empêcher les abus et à corriger les erreurs ; <b>a)</b> ton consentement.</p>
+
+<h3>Jouer (aussi sans compte)</h3>
+<ul>
+  <li><b>Ton identifiant de joueur et ton jeton de connexion.</b> Un identifiant aléatoire, et un jeton aléatoire dans le cookie <code>chk_id</code>. Nous ne gardons qu’une empreinte (hash) du jeton. Base b). Le jeton cesse de fonctionner 1 an après ta dernière visite. Ta fiche de joueur reste jusqu’à ce que tu supprimes ton compte (elle n’est pas supprimée automatiquement si tu arrêtes de jouer).</li>
+  <li><b>Le nom et l’image que tu choisis, ta langue.</b> Les autres joueurs voient ton nom et ton image. Base b). Jusqu’à ce que tu les changes ou supprimes ton compte. Les anciens noms sont gardés dans un historique pour la modération (base f)), jusqu’à la suppression de ton compte.</li>
+  <li><b>Résultats et statistiques</b> (mode, noms des adversaires, scores, résultat, durée, Chkobbas, 7aya, niveaux et premiers objectifs). Base b). Conservés, même après la suppression de ton compte, sans ton nom, pour que l’historique des autres joueurs reste juste.</li>
+  <li><b>Réglages</b> (son, volume, vibration, tic-tac du compte à rebours, panneau « Comment marquer »). Base b). Jusqu’à la suppression de ton compte.</li>
+</ul>
+
+<h3>Parties en ligne et chat</h3>
+<ul>
+  <li>Les joueurs d’une table voient les noms, images et coups des autres. Les résultats en ligne (noms et scores) sont gardés comme archives des parties ; ton nom devient « Deleted player » si tu supprimes ton compte.</li>
+  <li><b>Chat :</b> phrases rapides et emoji ; texte libre seulement aux tables entre amis. Le chat est gardé avec la table en cours et supprimé quand la table expire, 2 à 24 heures après sa dernière activité. Base b).</li>
+</ul>
+
+<h3>Amis</h3>
+<p>Tes amis et tes demandes d’ami. Base b). Jusqu’à ce que tu les retires ou supprimes ton compte. Ajouter des amis demande un compte sauvegardé (section 4).</p>
+
+<h3>Signalements et modération</h3>
+<ul>
+  <li><b>Quand tu signales quelqu’un :</b> le motif, ton texte, la partie et, comme preuve, les 20 dernières lignes du chat et le nom signalé. La preuve est supprimée après 90 jours ; le signalement lui-même est conservé.</li>
+  <li><b>Les mises en sourdine et les bannissements</b> sont conservés, même après la suppression du compte.</li>
+  <li>Base f) : un jeu sûr et loyal.</li>
+</ul>
+
+<h3>Avis et signalements de bugs</h3>
+<p>Ton message, ton e-mail si tu en donnes un, et ce que le formulaire ajoute de lui-même : la page, le navigateur, la taille d’écran, la langue, la version de l’appli et la partie en cours. Base f) : te répondre et corriger les erreurs. Conservés ; quand tu supprimes ton compte, le message et l’e-mail sont supprimés.</p>
+
+<h3>Statistiques pour nous</h3>
+<p>Les jours où tu as joué et combien de temps par jour (sans heure, sans IP), gardés 35 jours ; le nombre de fois où la carte « sauvegarde ta progression » a été montrée, fermée ou utilisée, sans aucun identifiant de joueur. Base f) : comprendre comment le jeu est utilisé.</p>
+
+<h3>Sécurité</h3>
+<ul>
+  <li>Pour empêcher de deviner les codes de récupération, le nombre d’essais par adresse IP est compté dans la mémoire du serveur, pendant une heure environ au plus. L’adresse IP n’est jamais écrite dans la base de données ni dans nos journaux.</li>
+  <li>Un journal d’audit enregistre les actions des admins et les événements de compte (sauvegarde avec un moyen, dissociation, connexion sur un autre navigateur, fusion, codes de récupération), sans ton IP. Il est conservé et ne peut pas être modifié. Quand un compte est supprimé, l’entrée de la suppression garde l’ancien nom.</li>
+  <li>Base f).</li>
+</ul>
+
+<h3>Suivi des erreurs</h3>
+<p>Quand le jeu plante, nous envoyons un rapport d’erreur à Sentry : l’erreur, l’endroit du code, la version de l’appli, l’adresse de la page (sans paramètres) et le nom de ton navigateur. Les noms, identifiants, e-mails, adresses IP, cookies et le chat sont retirés avant l’envoi. Les erreurs dans ton navigateur sont envoyées par ton navigateur directement à Sentry, qui reçoit donc ton adresse IP. Sentry est réglé pour ne pas enregistrer les adresses IP, et garde ses données dans l’UE. Base f) : corriger les erreurs.</p>
+
+<h2 id="p-signin">4. Sauvegarder ta progression : Google, Facebook, code de récupération</h2>
+<ul>
+  <li>La sauvegarde est facultative. Elle te permet de retrouver ta progression sur un autre appareil. Base b).</li>
+  <li><b>Avec Google ou Facebook,</b> nous gardons l’identifiant d’utilisateur qu’ils nous donnent et ton adresse e-mail (de Google seulement si Google l’a vérifiée). Nous ne gardons jamais leurs mots de passe, jetons d’accès ni ton nom complet. Ton prénom sert une fois, pendant ta visite, comme suggestion de pseudo. Conservés jusqu’à ce que tu dissocies ce moyen ou supprimes ton compte.</li>
+  <li><b>Google et Facebook sont des responsables distincts</b> pour ce qui se passe sur leurs sites quand tu te connectes. Leurs politiques de confidentialité s’appliquent : <a href="https://policies.google.com/privacy?hl=fr" rel="noopener">Google</a>, <a href="https://www.facebook.com/privacy/policy/" rel="noopener">Facebook</a>. Nous ne leur envoyons rien d’autre que la demande de connexion que tu lances.</li>
+  <li><b>Ta photo Google ou Facebook</b> n’est utilisée que si tu choisis « Utiliser ma photo ». Nous la téléchargeons alors une fois, la réduisons à 128×128 pixels et la gardons nous-mêmes ; les autres joueurs la voient. Base a) : ton consentement. Si tu passes à une autre image (Profil et statistiques → Compte, ou en changeant ton nom et ton image), nous supprimons aussitôt la photo enregistrée. Pour la réutiliser, reconnecte-toi avec Google ou Facebook et choisis « Utiliser ma photo ». Elle est aussi supprimée si tu dissocies ce moyen ou supprimes ton compte.</li>
+  <li><b>Code de récupération :</b> nous le gardons seulement sous forme d’empreinte avec clé et de copie chiffrée (pour pouvoir te le remontrer). Jusqu’à ce que tu en crées un nouveau ou supprimes ton compte.</li>
+</ul>
+
+<h2 id="p-services">5. Prestataires</h2>
+<p>Ces sociétés traitent des données pour nous, dans le cadre de contrats de sous-traitance (art. 28 du RGPD) :</p>
+<ul>
+  <li><b>Render</b> (Render Services, Inc., États-Unis) : héberge le jeu sur des serveurs à Francfort (Allemagne). Chaque requête passe par Render, avec ton adresse IP. Nous n’écrivons pas de journaux d’accès. Les journaux des serveurs de Render peuvent contenir des adresses IP et sont supprimés au bout de 7 jours.</li>
+  <li><b>Neon</b> (Neon, Inc., États-Unis) : notre base de données, stockée à Francfort (Allemagne).</li>
+  <li><b>Sentry</b> (Functional Software, Inc., États-Unis) : suivi des erreurs, données stockées dans l’UE.</li>
+</ul>
+<p>Lorsque des données peuvent être consultées depuis les États-Unis, le transfert repose sur le cadre de protection des données UE-États-Unis (EU-U.S. Data Privacy Framework) si le prestataire est certifié, et sinon sur les clauses contractuelles types de l’UE prévues dans son contrat de traitement des données.</p>
+<p>Nous n’utilisons aucun autre service qui reçoit tes données. Notre outil de surveillance (Better Stack) vérifie seulement que le jeu répond, et ne reçoit aucune donnée personnelle. Nous ne vendons ni ne louons de données, et ne les partageons avec personne d’autre, sauf obligation légale.</p>
+
+<h2 id="p-cookies">6. Cookies et stockage sur ton appareil</h2>
+<p>Nous n’utilisons que ce qui est strictement nécessaire pour fournir le jeu ou pour retenir des choix que tu as faits. Rien ne sert à la publicité ni au pistage, et rien ne vient de tiers. Aucune bannière de consentement n’est donc nécessaire (§ 25, al. 2, n° 2 TDDDG).</p>
+<table class="legal-table">
+  <thead><tr><th>Nom</th><th>À quoi ça sert</th><th>Durée</th></tr></thead>
+  <tbody>
+    <tr><td><code>chk_id</code> (cookie)</td><td>reconnaît ton navigateur comme le même joueur</td><td>1 an, renouvelé à chaque visite</td></tr>
+    <tr><td><code>session</code> (cookie)</td><td>jeton de sécurité contre les requêtes falsifiées ; étapes de connexion en cours</td><td>1 an</td></tr>
+    <tr><td><code>chk_lang</code> (cookie et stockage local)</td><td>ta langue</td><td>1 an / jusqu’à effacement</td></tr>
+    <tr><td><code>chk_audio</code>, <code>chk_sound</code>, <code>chk_toasts</code>, <code>chk_qc_muted</code>, <code>chk_home:…</code>, <code>chk_dismissed_announcements</code> (stockage local)</td><td>son, notifications, sons du chat rapide, tes derniers choix sur l’accueil, annonces fermées</td><td>jusqu’à effacement</td></tr>
+    <tr><td><code>chk_lang_restored</code>, <code>chk_music_pos:…</code> (stockage de session)</td><td>langue rétablie une fois ; où en était la musique</td><td>jusqu’à la fermeture de l’onglet</td></tr>
+    <tr><td><code>chk_admin</code>, <code>chk_admin_pending</code>, <code>chk_admin_pre</code> (cookies)</td><td>connexion des admins (admins seulement)</td><td>8 heures au plus</td></tr>
+  </tbody>
+</table>
+
+<h2 id="p-delete">7. Supprimer ton compte</h2>
+<p>Profil et statistiques → Compte → <b>Supprimer mon compte</b> (tape DELETE pour confirmer). Cela supprime ton nom, ton image, ta langue, tes jetons de connexion, tes liens Google / Facebook et leurs e-mails, ton code de récupération, ta photo enregistrée, tes amis et demandes d’ami, l’historique de tes noms, tes jours de jeu, tes réglages, tes messages d’avis, tes lignes de chat et les textes de tes signalements. Ton nom devient « Deleted player » dans l’historique des autres joueurs.</p>
+<p>Conservés, sans ton nom : tes résultats et statistiques, les mises en sourdine et bannissements, les signalements (sans leurs textes) et l’entrée du journal d’audit de la suppression.</p>
+<p>Si tu retires notre appli dans tes réglages Facebook, Facebook nous prévient. Si ton compte a un autre moyen de connexion (Google ou un code de récupération), nous supprimons seulement les données Facebook : l’identifiant Facebook, l’e-mail reçu avec et une photo Facebook. Ton compte reste. Sinon, nous supprimons tout le compte de la même façon.</p>
+
+<h2 id="p-rights">8. Tes droits</h2>
+<p>Tu as le droit d’accéder à tes données (art. 15 du RGPD), de les faire rectifier (art. 16), de les faire effacer (art. 17), d’en limiter le traitement (art. 18), de les recevoir dans un format portable (art. 20) et de t’opposer aux traitements fondés sur notre intérêt légitime (art. 21). Tu peux retirer ton consentement à tout moment, pour l’avenir (art. 7, par. 3). Écris à {{ L.email(op) }}. Comme nous ne connaissons pas ton nom, indique ton nom de joueur et, si possible, envoie la demande depuis le navigateur avec lequel tu joues.</p>
+<p>Tu peux aussi déposer une réclamation auprès d’une autorité de protection des données, par exemple celle du pays où tu vis ou celle dont nous dépendons : <b>Bayerisches Landesamt für Datenschutzaufsicht (BayLDA)</b>, Promenade 18, 91522 Ansbach, Allemagne, <a href="https://www.lda.bayern.de/" rel="noopener" dir="ltr">www.lda.bayern.de</a>.</p>
+
+<h2 id="p-age">9. Âge minimum</h2>
+<p>Tu dois avoir au moins 16 ans pour utiliser Chkobba. Si tu es plus jeune, il te faut l’autorisation d’un parent ou d’un tuteur.</p>
+
+<h2 id="p-changes">10. Modifications</h2>
+<p>Quand le jeu change sa façon d’utiliser les données, nous mettons à jour cette page et sa date en haut.</p>

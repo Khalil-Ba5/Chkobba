@@ -2,6 +2,13 @@
 {% block title %}Dashboard{% endblock %}
 {% block body %}
 <h1>Dashboard</h1>
+{% if legal_missing %}
+<section class="adm-panel adm-warning" id="legal-missing" role="alert">
+  <h2>Legal pages not configured</h2>
+  <p>The Impressum, privacy policy and terms show "Not configured" until these environment variables are set on Render:
+    {% for v in legal_missing %}<code>{{ v }}</code>{{ ", " if not loop.last }}{% endfor %}. See docs/LEGAL-FACTS.md and REPORT.md.</p>
+</section>
+{% endif %}
 <div class="adm-stats">
   <div class="adm-stat"><b>{{ s.online }}</b><span>players online now</span></div>
   <div class="adm-stat"><b>{{ s.live_total }}</b><span>games being played</span></div>
