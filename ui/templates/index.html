@@ -88,7 +88,9 @@
 
     {# Phones (≤ 820 px): everything needed to start, on the first screen.
        The friends and bots tiles open their card below as a bottom sheet
-       (the same card, options and button as on desktop). Desktop hides this.
+       (the same card, options and button as on desktop; there the card's
+       settings, with the target, show in the sheet, not behind the gear).
+       Desktop hides this.
        The continue card (above) is shown on both. #}
     {% set n_online = players_online() %}
     <section class="m-home" aria-label="{{ _('home.modes_label') }}">
@@ -105,7 +107,9 @@
         {# Reserved: the daily reward chip (hidden until the feature exists). #}
         <div class="m-slot m-daily" data-slot="daily-reward" hidden></div>
         <div class="m-play">
-            <button type="button" class="m-play-btn btn-gold" id="m-play-btn">{{ icon('zap', 22) }}<span>{{ _('home.m.play') }}</span></button>
+            <button type="button" class="m-play-btn btn-gold" id="m-play-btn" aria-describedby="m-play-target">{{ icon('zap', 22) }}<span>{{ _('home.m.play') }}</span></button>
+            {# Random online games all have one target (ONLINE_TARGET_POINTS). #}
+            <p class="online-target" id="m-play-target">{{ _('home.online.target', count=online_target()) }}</p>
             <div class="m-play-sub">
                 <div class="seg seg-toggle seg-sm" id="m-size" role="group" aria-label="{{ _('home.table_size') }}">
                     <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">{{ _('mode.1v1') }}</button>
@@ -177,7 +181,9 @@
 
     {# Three ways to play. The cards share one grid, so their rows (title,
        text, toggle, extra, button, footer) line up across the three. Choices
-       are remembered per player in this browser; see the script at the end. #}
+       are remembered per player in this browser, except the friends and bots
+       targets, which the server keeps (services/stats.py PREFS); see the
+       script at the end. #}
     <section class="play-modes" aria-label="{{ _('home.modes_label') }}" id="play-modes">
         <article class="play-card play-card-primary" data-card="online">
             <header class="play-card-head">
@@ -193,8 +199,11 @@
             </div>
             {# Players online: between the size toggle and "Find a game" (hidden below MIN_ONLINE_TO_SHOW). #}
             <div class="play-card-extra"><p class="online-pill js-online-pill" id="online-pill" aria-live="polite"{{ ' hidden' if not show_online(n_online) }}><span class="online-dot" aria-hidden="true"></span><span class="js-online-label" id="online-label">{{ _('home.online_html', count=n_online)|safe }}</span></p></div>
-            <button type="button" class="btn-play-card btn-gold" id="find-game-btn">{{ _('home.online.find') }}</button>
-            <a href="{{ url_for('lobby') }}" class="play-card-foot play-card-link">{{ _('home.online.browse') }}</a>
+            <button type="button" class="btn-play-card btn-gold" id="find-game-btn" aria-describedby="online-target">{{ _('home.online.find') }}</button>
+            <div class="play-card-foot">
+                <p class="online-target" id="online-target">{{ _('home.online.target', count=online_target()) }}</p>
+                <a href="{{ url_for('lobby') }}" class="play-card-link">{{ _('home.online.browse') }}</a>
+            </div>
         </article>
 
         <article class="play-card" data-card="friends" id="sheet-friends" aria-labelledby="friends-title">
@@ -223,7 +232,7 @@
                     <legend>{{ _('options.play_to') }}</legend>
                     <div class="seg" role="group" data-seg="target" aria-label="{{ _('options.target_score') }}">
                         {% for score in target_scores %}
-                        <button type="button" class="seg-btn" data-target="{{ score }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ _('options.points', count=score) }}</button>
+                        <button type="button" class="seg-btn" data-target="{{ score }}" aria-pressed="{{ 'true' if score == friends_target|default(11) else 'false' }}">{{ _('options.points', count=score) }}</button>
                         {% endfor %}
                     </div>
                 </fieldset>
@@ -265,7 +274,7 @@
                     <legend>{{ _('options.play_to') }}</legend>
                     <div class="seg" role="group" data-seg="target" aria-label="{{ _('options.target_score') }}">
                         {% for score in target_scores %}
-                        <button type="button" class="seg-btn" data-target="{{ score }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ _('options.points', count=score) }}</button>
+                        <button type="button" class="seg-btn" data-target="{{ score }}" aria-pressed="{{ 'true' if score == bots_target|default(11) else 'false' }}">{{ _('options.points', count=score) }}</button>
                         {% endfor %}
                     </div>
                 </fieldset>
@@ -3049,13 +3058,21 @@ document.addEventListener('DOMContentLoaded', function(){
     if(modes){
         var gid = {{ (session.get('guest_id') or '')|tojson }};
         var KEY = 'chk_home:' + gid;
-        var DEF = { online: '1v1', friends: '1v1', practice: '1v1', diff: 'medium',
-                    friendsTarget: '11', practiceTarget: '11', opener: 'alternate' };
+        // The friends and bots targets come from the server (the player's
+        // last choice, kept across devices); the rest is kept in this browser.
+        var SERVER = { friendsTarget: '{{ friends_target|default(11) }}', practiceTarget: '{{ bots_target|default(11) }}' };
+        var DEF = Object.assign({ online: '1v1', friends: '1v1', practice: '1v1', diff: 'medium',
+                                  opener: 'alternate' }, SERVER);
         var pref = Object.assign({}, DEF);
         try{ Object.assign(pref, JSON.parse(localStorage.getItem(KEY) || '{}')); }catch(_e){}
-        // Older saves had one target for every card.
-        if(pref.target){ pref.friendsTarget = pref.practiceTarget = String(pref.target); delete pref.target; }
-        function save(){ try{ localStorage.setItem(KEY, JSON.stringify(pref)); }catch(_e){} }
+        delete pref.target;                     // older saves kept targets here
+        Object.assign(pref, SERVER);
+        function save(){
+            var local = Object.assign({}, pref);
+            delete local.friendsTarget; delete local.practiceTarget;
+            try{ localStorage.setItem(KEY, JSON.stringify(local)); }catch(_e){}
+        }
+        function saveServer(key, value){ doPost('/api/prefs', {key: key, value: String(value)}).catch(function(){}); }
 
         function press(group, attr, value){
             group.querySelectorAll('.seg-btn').forEach(function(b){
@@ -3093,8 +3110,10 @@ document.addEventListener('DOMContentLoaded', function(){
             apply();
         });
         wireSeg(card('practice').querySelector('.seg-diff'), 'data-diff', 'diff');
-        wireSeg(card('friends').querySelector('[data-seg="target"]'), 'data-target', 'friendsTarget');
-        wireSeg(card('practice').querySelector('[data-seg="target"]'), 'data-target', 'practiceTarget');
+        wireSeg(card('friends').querySelector('[data-seg="target"]'), 'data-target', 'friendsTarget',
+                function(){ saveServer('friends_target', pref.friendsTarget); });
+        wireSeg(card('practice').querySelector('[data-seg="target"]'), 'data-target', 'practiceTarget',
+                function(){ saveServer('bots_target', pref.practiceTarget); });
         wireSeg(card('practice').querySelector('[data-seg="opener"]'), 'data-opener', 'opener');
         save();
 
@@ -3126,14 +3145,14 @@ document.addEventListener('DOMContentLoaded', function(){
         function idle(btn){ btn.disabled = false; if(btn.dataset.html) btn.innerHTML = btn.dataset.html; }
 
         // Play online: matchmaking (the waiting screen handles the queue).
-        // The waiting player's room sets the target, so there is no setting here.
+        // The server sets the target (ONLINE_TARGET_POINTS), so there is no setting here.
         // 2v2 joins the oldest online table with a free seat (ui/team_online.py).
         // Phones: the big Play button does the same, in the last size chosen.
         var mPlayBtn = document.getElementById('m-play-btn');
         function findGame(btn){
             busy(btn, t('home.online.searching'));
             var two = pref.online === '2v2';
-            doPost(two ? '/api/t/quickmatch' : '/api/rooms/quickmatch', {target_score: 11})
+            doPost(two ? '/api/t/quickmatch' : '/api/rooms/quickmatch', {})
             .then(function(d){
                 if(d.room_id) window.location.href = (two ? '/t/' : '/play/') + d.room_id;
                 else{ idle(btn); alert(ChkI18n.err(d.error || 'find_game_failed')); }
@@ -3148,6 +3167,8 @@ document.addEventListener('DOMContentLoaded', function(){
             if(!sheetCard) return;
             sheetCard.style.transform = ''; sheetCard.style.transition = ''; modes.style.background = '';
             sheetCard.classList.remove('sheet-on');
+            var set = sheetCard.querySelector('.play-settings');
+            if(set){ set.hidden = true; set.classList.remove('in-sheet'); }
             sheetCard.removeAttribute('role'); sheetCard.removeAttribute('aria-modal');
             modes.classList.remove('sheet-open');
             document.body.classList.remove('m-sheet-lock');
@@ -3162,6 +3183,9 @@ document.addEventListener('DOMContentLoaded', function(){
                 sheetCard = card(tile.getAttribute('data-sheet') === 'bots' ? 'practice' : 'friends');
                 sheetCard.setAttribute('role', 'dialog'); sheetCard.setAttribute('aria-modal', 'true');
                 sheetCard.classList.add('sheet-on');
+                // The card's settings (the target first) show in the sheet itself.
+                var set = sheetCard.querySelector('.play-settings');
+                if(set){ set.hidden = false; set.classList.add('in-sheet'); }
                 modes.classList.add('sheet-open');
                 document.body.classList.add('m-sheet-lock');
                 tile.setAttribute('aria-expanded', 'true');

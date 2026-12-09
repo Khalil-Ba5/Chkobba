@@ -74,6 +74,8 @@
 <main class="play-room-full play-join-gate">
     <div class="room-full-box">
         <div class="room-full-icon">{{ icon('users', 42) }}</div>
+        {# The target before joining: the host chose it (friends tables). #}
+        <p class="wait-mode" id="join-target">{{ _('play.wait.mode_target', mode=_('mode.1v1'), n=blob.target_score_mp or 11) }}</p>
         <h2 class="room-full-title">{{ _('play.join.title') }}</h2>
         <p class="room-full-sub">
             {{ _('play.join.invited_html', name=invite_creator_name|e)|safe }}

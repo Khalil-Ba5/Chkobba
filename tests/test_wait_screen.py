@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 from tests.test_web import Player, WebTestCase, app, web  # noqa: F401  (sets up the test DB)
@@ -32,7 +33,8 @@ class WaitingKindsTests(WebTestCase):
 
     def test_find_a_game(self):
         a = Player()
-        room_id = a.post("/api/rooms/quickmatch", target_score=21).get_json()["room_id"]
+        with mock.patch.dict(os.environ, {"ONLINE_TARGET_POINTS": "21"}):
+            room_id = a.post("/api/rooms/quickmatch").get_json()["room_id"]
         s = _screen(_page(a, room_id))
         self.assertIn('data-kind="search"', s)
         self.assertIn("1v1 · to 21", s)

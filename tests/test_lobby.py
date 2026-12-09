@@ -4,7 +4,9 @@ left the waiting screen, or after 10 minutes)."""
 from __future__ import annotations
 
 import json
+import os
 import re
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 from tests.test_web import Player, WebTestCase, app, web  # noqa: F401  (sets up the test DB)
@@ -36,9 +38,12 @@ class LobbyListTests(WebTestCase):
 
     def test_one_list_with_1v1_and_2v2_tables(self):
         host, other = Player(), Player()
-        r1 = host.post("/api/rooms/public", target_score=21).get_json()["room_id"]
+        # Lobby tables are online games: the target is the config value.
+        with mock.patch.dict(os.environ, {"ONLINE_TARGET_POINTS": "21"}):
+            r1 = host.post("/api/rooms/public", target_score=31).get_json()["room_id"]
         _host_here(r1)
-        r2 = other.post("/api/t/public", target_score=31).get_json()["room_id"]
+        with mock.patch.dict(os.environ, {"ONLINE_TARGET_POINTS": "31"}):
+            r2 = other.post("/api/t/public", target_score=11).get_json()["room_id"]
         rows = {t["room_id"]: t for t in _tables(Player())}
         self.assertEqual((rows[r1]["mode"], rows[r1]["target"], rows[r1]["seats_taken"], rows[r1]["seats_total"]),
                          ("1v1", 21, 1, 2))
@@ -62,7 +67,8 @@ class LobbyListTests(WebTestCase):
         self.assertNotIn("lobby-friends", html)
         self.assertNotIn('name="lobby_target"', html)
         self.assertNotIn('name="friend_invite_target"', html)
-        self.assertEqual(html.count('name="target"'), 3)            # only in the create dialog
+        self.assertNotIn('name="target"', html)            # online target only: no choice
+        self.assertIn("11-point game", html)                  # the create dialog says it
         for s in ('id="lobby-create-btn"', 'data-tab="all"', 'data-tab="1v1"', 'data-tab="2v2"',
                   'id="lobby-live"', 'id="lobby-empty"', 'id="lobby-find-btn"', 'class="site-footer"'):
             self.assertIn(s, html)
@@ -144,7 +150,8 @@ class GhostTablesTests(WebTestCase):
 class TeamLobbyTests(WebTestCase):
     def test_public_2v2_table_closes_after_ten_minutes(self):
         p = Player()
-        room_id = p.post("/api/t/public", target_score=21).get_json()["room_id"]
+        with mock.patch.dict(os.environ, {"ONLINE_TARGET_POINTS": "21"}):
+            room_id = p.post("/api/t/public").get_json()["room_id"]
         blob = team_online.load_room(room_id)
         self.assertEqual((blob["kind"], blob["target"]), ("online", 21))
         blob["seats"][0]["connected"] = True

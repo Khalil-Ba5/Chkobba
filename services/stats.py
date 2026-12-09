@@ -430,6 +430,11 @@ PREFS = {
     "volume": ("",) + tuple(str(v) for v in range(101)),      # percent
     "turn_vibrate": ("on", "off"),        # a short vibration when my turn starts
     "turn_ticks": ("on", "off"),          # a tick in my last 3 seconds
+    # The last target chosen for a friends table and for a game against bots
+    # (home page sheets). Random online games have one fixed target instead
+    # (ONLINE_TARGET_POINTS, ui/app.py online_target).
+    "friends_target": ("11", "21", "31"),
+    "bots_target": ("11", "21", "31"),
 }
 
 

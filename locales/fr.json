@@ -676,7 +676,10 @@
       "find": "Trouver une partie",
       "browse": "Voir les tables ouvertes",
       "searching": "Recherche…",
-      "lead_2v2": "Quatre joueurs, deux équipes, en direct."
+      "lead_2v2": "Quatre joueurs, deux équipes, en direct.",
+      "target_one": "Partie en {{count}} point",
+      "target_many": "Partie en {{count}} points",
+      "target_other": "Partie en {{count}} points"
     },
     "table_size": "Nombre de joueurs",
     "friends": {
@@ -709,7 +712,7 @@
     "xp": "{{xp}} / {{next}} XP",
     "see_all": "Tout voir",
     "m": {
-      "play": "Jouer",
+      "play": "Jouer en ligne",
       "friends": "Entre amis",
       "friends_hint": "Table privée, un lien à partager",
       "bots": "Contre les bots",

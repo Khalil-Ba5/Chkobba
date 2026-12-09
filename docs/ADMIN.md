@@ -76,6 +76,9 @@ action (`PERMISSIONS` in `services/admin_auth.py`).
   to end).
 - **Settings:** extra words for the name filter; `MIN_ONLINE_TO_SHOW` (the
   home page's players-online pill appears from this many players).
+- **Online target:** every random online game (1v1 and 2v2 matchmaking, and
+  lobby tables) is played to `ONLINE_TARGET_POINTS` (environment, 11, 21 or
+  31; default 11). Players can't choose it, so the queue is never split.
 - **Audit log:** every admin action and sign-in attempt; read only.
 
 Every moderation action needs a short reason (3 to 300 characters), which

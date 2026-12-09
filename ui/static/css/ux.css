@@ -64,6 +64,9 @@ main.simple-page {
 
 /* ── Home: players online inside the Play online card ── */
 .play-card-extra .online-pill { margin-top: 0; }
+/* "11-point game" under the Play online buttons (ONLINE_TARGET_POINTS). */
+.online-target { margin: 0; font-size: var(--text-xs); color: var(--color-text-muted); text-align: center; font-variant-numeric: tabular-nums; }
+.play-card-foot .online-target { margin-bottom: var(--space-1); }
 
 /* ── Home: bottom row, both cards the same height, no empty area ── */
 .home-lower { align-items: stretch; }
@@ -334,6 +337,7 @@ main.simple-page {
 .lobby-field { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .lobby-field legend { font-size: var(--text-sm); color: var(--color-text-muted); margin-bottom: var(--space-2); }
 .lobby-field .seg-btn { cursor: pointer; }
+.lobby-target-note { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
 .lobby-field .seg-btn input { position: absolute; opacity: 0; pointer-events: none; }
 .lobby-field .seg-btn:has(input:checked) { background: var(--color-gold); color: var(--color-on-gold); }
 .lobby-field .seg-btn:has(input:focus-visible) { outline: 2px solid var(--color-gold-light); outline-offset: 2px; }
@@ -564,6 +568,7 @@ main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn w
 
     .m-play { display: flex; flex-direction: column; gap: var(--space-2); }
     .m-play-btn {
+        white-space: nowrap;
         display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
         width: 100%; min-height: 64px; border: 0; border-radius: var(--radius-md, 14px);
         font: inherit; font-size: var(--text-xl); font-weight: var(--weight-bold); letter-spacing: .02em;
@@ -621,6 +626,16 @@ main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn w
     main.home .play-card.sheet-on .play-card-head { touch-action: pan-x; }
     main.home .play-card.sheet-on .m-sheet-close { display: inline-flex; order: 9; font-size: 22px; line-height: 1; }
     main.home .play-card.sheet-on .play-card-foot:empty { display: none; }
+    /* The card's settings (target first) sit in the sheet, above its button:
+       no gear and no "Done" there. */
+    main.home .play-card.sheet-on .play-gear,
+    main.home .play-card.sheet-on .play-settings-done { display: none; }
+    main.home .play-card.sheet-on .play-settings.in-sheet {
+        position: static; inset: auto; z-index: auto; order: 1;
+        padding: 0; gap: var(--space-3); background: none; overflow: visible;
+    }
+    main.home .play-card.sheet-on .btn-play-card { order: 2; }
+    main.home .play-card.sheet-on .play-card-foot { order: 3; }
     main.home .play-card.sheet-on .btn-play-card {      /* the sheet's main button */
         min-height: 52px; border: 0; color: var(--color-on-gold);
         background: linear-gradient(180deg, var(--color-gold-light), var(--color-gold) 55%, var(--color-gold-strong));

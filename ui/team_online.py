@@ -57,12 +57,14 @@ from ui.app import (
     _merge_template_ctx,
     _move_to_indices,
     _player_presence_fields,
+    _remember_target,
     _safe_int,
     rate_limited,
     _tslot_populate,
     _tslot_view,
     app,
     avatar_color,
+    online_target,
     socketio,
     timeout_move,
 )
@@ -891,6 +893,7 @@ def api_t_create():
         return _bad_csrf()
     gid, name = _me()
     blob = new_room("friends", gid, name, _safe_int(data.get("target_score"), 11))
+    _remember_target(gid, "friends_target", blob["target"])
     return jsonify({"room_id": blob["room_id"], "url": url_for("team_room", room_id=blob["room_id"])})
 
 
@@ -912,7 +915,7 @@ def api_t_quickmatch():
             seat, err = join(blob, gid, name, now)
             if err is None:
                 return jsonify({"room_id": blob["room_id"], "url": url_for("team_room", room_id=blob["room_id"])})
-    blob = new_room("online", gid, name, 11)
+    blob = new_room("online", gid, name, online_target())
     ensure_driver(blob["room_id"])
     return jsonify({"room_id": blob["room_id"], "url": url_for("team_room", room_id=blob["room_id"])})
 
@@ -943,13 +946,14 @@ def lobby_rows(viewer_id: str) -> list[dict]:
 @app.route("/api/t/public", methods=["POST"])
 @rate_limited("room_create")
 def api_t_public():
-    """Create a table (lobby), 2v2: open to anyone, at the chosen target."""
+    """Create a table (lobby), 2v2: open to anyone, at the online target
+    (2v2 matchmaking fills these tables too)."""
     _ensure_guest_session()
     data = request.get_json(force=True, silent=True) or {}
     if not _json_csrf_ok(data):
         return _bad_csrf()
     gid, name = _me()
-    blob = new_room("online", gid, name, _safe_int(data.get("target_score"), 11))
+    blob = new_room("online", gid, name, online_target())
     ensure_driver(blob["room_id"])
     socketio.emit("lobby_update", {"action": "refresh"}, to="lobby")
     return jsonify({"room_id": blob["room_id"], "url": url_for("team_room", room_id=blob["room_id"])})

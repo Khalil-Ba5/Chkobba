@@ -664,7 +664,9 @@
       "find": "Find a game",
       "browse": "Browse open tables",
       "searching": "Searching…",
-      "lead_2v2": "Four players, two teams, live."
+      "lead_2v2": "Four players, two teams, live.",
+      "target_one": "{{count}}-point game",
+      "target_other": "{{count}}-point game"
     },
     "table_size": "Table size",
     "friends": {
@@ -697,7 +699,7 @@
     "xp": "{{xp}} / {{next}} XP",
     "see_all": "See all",
     "m": {
-      "play": "Play",
+      "play": "Play online",
       "friends": "With friends",
       "friends_hint": "Private table, share a link",
       "bots": "Vs bots",
