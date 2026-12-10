@@ -19,6 +19,7 @@
     <script src="{{ static_url('js/team-table.js') }}"></script>
     <script src="{{ static_url('js/save-card.js') }}" defer></script>
     {% include 'partials/sound_urls.html' %}
+    {% include 'partials/game_ui_head.html' %}
 </head>
 <body class="session-game table-3d" data-music="{{ 'game' if team_view.active else 'menu' }}">
 {% from 'partials/icons.html' import icon %}

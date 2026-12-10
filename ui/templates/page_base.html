@@ -13,6 +13,7 @@
     <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
     {% block head_extra %}{% endblock %}
+    {% include 'partials/game_ui_head.html' %}
 </head>
 <body class="{% block body_class %}{% endblock %}" data-music="menu">
 {% from 'partials/icons.html' import icon %}

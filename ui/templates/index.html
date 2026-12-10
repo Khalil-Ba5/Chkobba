@@ -27,6 +27,7 @@
     <script src="{{ static_url('js/turn-ui.js') }}"></script>
     <script src="{{ static_url('js/cut-popup.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
+    {% include 'partials/game_ui_head.html' %}
 </head>
 <body class="{% if not show_start_screen %}session-game table-3d{% endif %}" data-music="{{ 'menu' if show_start_screen else 'game' }}">
 {% from 'partials/icons.html' import icon %}
@@ -117,13 +118,14 @@
             </div>
         </div>
         <div class="m-tiles">
-            <button type="button" class="m-tile" data-sheet="friends" aria-haspopup="dialog" aria-controls="sheet-friends">
+            {# One word and an icon; the hint is the tooltip, the sheet explains. #}
+            <button type="button" class="m-tile" data-sheet="friends" aria-haspopup="dialog" aria-controls="sheet-friends" title="{{ _('home.m.friends_hint') }}">
                 <span class="mode-icon" aria-hidden="true">{{ icon('link', 20) }}</span>
-                <b>{{ _('home.m.friends') }}</b><small>{{ _('home.m.friends_hint') }}</small>
+                <b>{{ _('home.m.friends') }}</b>
             </button>
-            <button type="button" class="m-tile" data-sheet="bots" aria-haspopup="dialog" aria-controls="sheet-practice">
+            <button type="button" class="m-tile" data-sheet="bots" aria-haspopup="dialog" aria-controls="sheet-practice" title="{{ _('home.m.bots_hint') }}">
                 <span class="mode-icon" aria-hidden="true">{{ icon('robot', 20) }}</span>
-                <b>{{ _('home.m.bots') }}</b><small>{{ _('home.m.bots_hint') }}</small>
+                <b>{{ _('home.m.bots') }}</b>
             </button>
         </div>
         {# Reserved: the weekly top 3 (hidden until the feature exists). #}
@@ -210,6 +212,10 @@
                 <span class="mode-icon" aria-hidden="true">{{ icon('link', 22) }}</span>
                 <h2 id="friends-title">{{ _('home.friends.title') }}</h2>
                 <button type="button" class="play-card-icon-btn m-sheet-close" aria-label="{{ _('common.close') }}">&times;</button>
+                <span class="play-info">
+                    <button type="button" class="play-card-icon-btn" aria-label="{{ _('home.friends.info_label') }}" aria-describedby="friends-info">{{ icon('info', 18) }}</button>
+                    <span class="play-tip" role="tooltip" id="friends-info">{{ _('home.friends.info') }}</span>
+                </span>
                 <button type="button" class="play-card-icon-btn play-gear" aria-label="{{ _('home.friends.settings') }}" title="{{ _('home.settings') }}"
                         aria-expanded="false" aria-controls="friends-settings">{{ icon('settings', 18) }}</button>
             </header>

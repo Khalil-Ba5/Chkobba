@@ -685,7 +685,7 @@
       "title": "Play online",
       "lead": "A real opponent, live.",
       "find": "Find a game",
-      "browse": "Browse open tables",
+      "browse": "Open tables",
       "searching": "Searching…",
       "lead_2v2": "Four players, two teams, live.",
       "target_one": "{{count}}-point game",
@@ -693,19 +693,21 @@
     },
     "table_size": "Table size",
     "friends": {
-      "title": "Play with friends",
+      "title": "With friends",
       "settings": "Table settings",
-      "lead": "A private table and a link to share. Friends join as guests, no signup.",
+      "lead": "A private table, one link to share.",
       "steps_label": "Create, share, play",
       "step_create": "Create",
       "step_share": "Share",
       "step_play": "Play",
-      "create": "Create table & share",
-      "lead_2v2": "Four seats, two teams, one link. Fill empty seats with bots if you like."
+      "create": "Create & share",
+      "lead_2v2": "Four seats, two teams, one link.",
+      "info": "Friends join as guests, no signup. In 2v2 you can fill empty seats with bots.",
+      "info_label": "About friends tables"
     },
     "settings": "Settings",
     "practice": {
-      "title": "Practice vs bots",
+      "title": "Vs bots",
       "info_label": "About bot games",
       "info": "Bot games count in your “Vs bots” stats. A 2v2 game counts as online only when both opponents are real people.",
       "settings": "Practice settings",
@@ -723,9 +725,9 @@
     "see_all": "See all",
     "m": {
       "play": "Play online",
-      "friends": "With friends",
+      "friends": "Friends",
       "friends_hint": "Private link to share",
-      "bots": "Vs bots",
+      "bots": "Bots",
       "bots_hint": "1v1 or 2v2 · 3 levels"
     },
     "continue": {
@@ -851,7 +853,7 @@
   "first_visit": {
     "question": "Do you know how to play Chkobba?",
     "yes": "Yes, let’s play",
-    "rules": "Show me the rules",
+    "rules": "The rules",
     "got_it": "Got it"
   },
   "t2": {

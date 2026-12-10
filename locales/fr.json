@@ -698,7 +698,7 @@
       "title": "Jouer en ligne",
       "lead": "Un vrai adversaire, en direct.",
       "find": "Trouver une partie",
-      "browse": "Voir les tables ouvertes",
+      "browse": "Tables ouvertes",
       "searching": "Recherche…",
       "lead_2v2": "Quatre joueurs, deux équipes, en direct.",
       "target_one": "Partie en {{count}} point",
@@ -707,19 +707,21 @@
     },
     "table_size": "Nombre de joueurs",
     "friends": {
-      "title": "Jouer entre amis",
+      "title": "Entre amis",
       "settings": "Réglages de la table",
-      "lead": "Une table privée et un lien à partager. Tes amis entrent en invités, sans inscription.",
+      "lead": "Une table privée, un lien à partager.",
       "steps_label": "Créer, partager, jouer",
       "step_create": "Créer",
       "step_share": "Partager",
       "step_play": "Jouer",
       "create": "Créer et partager",
-      "lead_2v2": "Quatre places, deux équipes, un lien. Complète avec des bots si tu veux."
+      "lead_2v2": "Quatre places, deux équipes, un lien.",
+      "info": "Tes amis entrent en invités, sans inscription. En 2v2, tu peux compléter avec des bots.",
+      "info_label": "À propos des tables entre amis"
     },
     "settings": "Réglages",
     "practice": {
-      "title": "S’entraîner contre des bots",
+      "title": "Contre les bots",
       "info_label": "À propos des parties contre les bots",
       "info": "Les parties contre les bots comptent dans tes statistiques « Contre les bots ». Une partie 2v2 ne compte en ligne que si les deux adversaires sont de vraies personnes.",
       "settings": "Réglages de l’entraînement",
@@ -737,9 +739,9 @@
     "see_all": "Tout voir",
     "m": {
       "play": "Jouer en ligne",
-      "friends": "Entre amis",
+      "friends": "Amis",
       "friends_hint": "Lien privé à partager",
-      "bots": "Contre les bots",
+      "bots": "Bots",
       "bots_hint": "1v1 ou 2v2 · 3 niveaux"
     },
     "continue": {
@@ -865,7 +867,7 @@
   "first_visit": {
     "question": "Tu sais jouer à la Chkobba ?",
     "yes": "Oui, on joue",
-    "rules": "Montre-moi les règles",
+    "rules": "Les règles",
     "got_it": "C’est compris"
   },
   "t2": {

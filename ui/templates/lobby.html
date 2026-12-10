@@ -12,6 +12,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
+    {% include 'partials/game_ui_head.html' %}
 </head>
 <body class="lobby-page" data-music="menu">
 {% from 'partials/icons.html' import icon %}

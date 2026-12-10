@@ -138,11 +138,12 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Reward for saving progress (badge and avatar frame) | Founder · the Founder frame | Fondateur · le cadre Fondateur | المؤسّس · الإطار متاع «المؤسّس» |
 | Save prompts: the four benefits | Play on your phone and your computer · Find your friends · Join the weekly leaderboard · Never lose your progress | Joue sur ton téléphone et ton ordinateur · Retrouve tes amis · Participe au classement de la semaine · Ne perds jamais ta progression | العب في التليفون وفي الكمبيوتر · لقى صحابك · ادخل في ترتيب الجمعة · عمرك ما تضيّع التقدّم متاعك |
 | Phones: the big button (online matchmaking) | Play online | Jouer en ligne | العب أونلاين |
-| Phones: the two mode tiles' hints (one line at 375 px) | Private link to share · 1v1 or 2v2 · 3 levels | Lien privé à partager · 1v1 ou 2v2 · 3 niveaux | رابط خاصّ تبعثو · 3 مستويات · 1v1 ولا 2v2 |
+| Phones: the two mode tiles' hints (tooltips) | Private link to share · 1v1 or 2v2 · 3 levels | Lien privé à partager · 1v1 ou 2v2 · 3 niveaux | رابط خاصّ تبعثو · 3 مستويات · 1v1 ولا 2v2 |
 | First goals: a goal reached (not reached: the empty circle, no text) | Done | Fait | تعمل |
 | Under it: the online target (ONLINE_TARGET_POINTS) | 11-point game | Partie en 11 points | طرح على 11 نقطة |
 | Under a player at the table: 🧹 and their Chkobbas (tooltip) | 2 Chkobbas this match | 2 Chkobbas dans ce match | زوز شكبّات في الماتش هذا |
-| Phones: tiles | With friends / Vs bots | Entre amis / Contre les bots | مع صحابك / ضدّ البوتات |
+| Phones: tiles (one word; the hint is the tooltip) | Friends / Bots | Amis / Bots | صحاب / بوتات |
+| Home cards: titles | Play online · With friends · Vs bots | Jouer en ligne · Entre amis · Contre les bots | العب أونلاين · مع صحابك · ضدّ البوتات |
 | A game still running (home card) | Continue your game | Reprends ta partie | كمّل الطرح متاعك |
 | Legal notice (footer) | Impressum | Mentions légales | معلومات قانونية |
 | Privacy (footer) | Privacy | Confidentialité | الخصوصية |

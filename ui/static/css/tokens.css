@@ -60,7 +60,10 @@
     --color-team-opp:  #236fa0;
 
     /* ── Type */
-    --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
+    /* Titles, buttons, numbers: Baloo Bhaijaan 2 (Latin + Arabic, 600–800).
+       Longer texts (rules, legal, chat): --font-ui. Card faces keep --font-card. */
+    --font-display: 'Baloo Bhaijaan 2', 'Inter', system-ui, 'Segoe UI', sans-serif;
+    --font-card: 'Cinzel', Georgia, 'Times New Roman', serif;
     --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     --font-hand: 'Caveat', cursive;
     --text-2xs: .68rem;

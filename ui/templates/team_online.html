@@ -21,6 +21,7 @@
     <script src="{{ static_url('js/save-card.js') }}" defer></script>
     <script src="{{ static_url('js/server-clock.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
+    {% include 'partials/game_ui_head.html' %}
 </head>
 {% set active = tview and tview.active %}
 <body class="session-game table-3d t2-page" data-music="{{ 'game' if active else 'menu' }}">

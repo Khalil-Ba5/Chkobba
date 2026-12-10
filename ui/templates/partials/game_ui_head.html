@@ -1,0 +1,4 @@
+{# The game look (branch game-ui): loaded last in every page's head, so it
+   wins over style.css at the same specificity. css/game-ui.css holds the
+   type, buttons, surfaces, HUD and avatars; the tokens are in tokens.css. #}
+<link rel="stylesheet" href="{{ static_url('css/game-ui.css') }}">

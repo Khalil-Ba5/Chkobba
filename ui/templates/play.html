@@ -27,6 +27,7 @@
     <script src="{{ static_url('js/turn-ui.js') }}"></script>
     <script src="{{ static_url('js/cut-popup.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
+    {% include 'partials/game_ui_head.html' %}
 </head>
 <body class="{% if not room_not_found and not room_full %}session-game table-3d{% endif %}" data-music="{{ 'game' if game_active|default(false) else 'menu' }}">
 {% from 'partials/icons.html' import icon %}
