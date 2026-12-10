@@ -87,7 +87,14 @@
     "recovery_wrong": "This code doesn't match any account. Check it and try again.",
     "signin_expired": "This sign-in has expired. Start again.",
     "finish_game_first": "Finish your game first.",
-    "account_required": "Save your progress first (Profile → Account) to add friends."
+    "account_required": "Save your progress first (Profile → Account) to add friends.",
+    "number_invalid": "A player number has 8 digits.",
+    "number_not_found": "No player has this number.",
+    "number_is_you": "That’s your own number.",
+    "number_lookup_first": "Search for the player first.",
+    "you_blocked": "You blocked this player. Unblock them first (Profile → Settings).",
+    "cannot_block_self": "You can’t block yourself.",
+    "too_many_blocks": "You’ve blocked too many players. Unblock some first."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -482,7 +489,7 @@
     "no_requests": "No pending requests.",
     "sent": "Sent requests",
     "no_sent": "No requests sent.",
-    "none_html": "No friends yet. Play someone online and use <b>Add friend</b> on their profile.",
+    "none_html": "No friends yet. Add someone with their <b>player number</b>, or play someone online and use <b>Add friend</b> on their profile.",
     "pending": "Pending",
     "someone": "A player",
     "wants_to_be_friends": "{{name}} wants to be friends",
@@ -493,7 +500,13 @@
     "invited_you_one": "{{name}} invited you to play (to {{count}} point)",
     "invited_you_other": "{{name}} invited you to play (to {{count}} points)",
     "joined_starting": "Your friend joined. Starting the game…",
-    "declined_invite": "{{name}} declined your invitation"
+    "declined_invite": "{{name}} declined your invitation",
+    "add_by_number": "Add by player number",
+    "number_input": "Player number (8 digits)",
+    "search": "Search",
+    "add_short": "Add",
+    "they_asked": "Sent you a request",
+    "your_number": "Your number:"
   },
   "result": {
     "won": "Won",
@@ -993,7 +1006,8 @@
     "turn_vibrate": "Vibrate on my turn",
     "turn_vibrate_note": "Phones that support it",
     "turn_ticks": "Countdown ticks",
-    "turn_ticks_note": "A soft tick in my last 3 seconds"
+    "turn_ticks_note": "A soft tick in my last 3 seconds",
+    "version": "App version"
   },
   "feedback": {
     "open": "Feedback / Report a bug",
@@ -1022,5 +1036,21 @@
     "cafe_regular_desc": "You reached your three first goals.",
     "founder": "Founder",
     "founder_desc": "You saved your progress: the Founder frame is yours."
+  },
+  "player_number": {
+    "label": "Player number:",
+    "copy": "Copy my player number",
+    "copied": "Copied"
+  },
+  "block": {
+    "button": "Block",
+    "unblock": "Unblock",
+    "unblock_name": "Unblock {{name}}",
+    "confirm_title": "Block {{name}}?",
+    "explain": "You won’t see their messages or reactions, they can’t send you friend requests, you’re no longer friends, and you won’t be matched together in random games. They aren’t told.",
+    "is_blocked": "You blocked this player.",
+    "settings_title": "Blocked players",
+    "settings_note": "They can’t message you or add you, and aren’t matched with you in random games.",
+    "none": "Nobody."
   }
 }

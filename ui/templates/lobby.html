@@ -106,9 +106,14 @@
     function waited(tb){ return ChkWait.fmt(ChkWait.elapsed(tb.waited_s, loadedAt, performance.now())); }
 
     function avatar(tb){
-        return tb.host_avatar_url
+        var pic = tb.host_avatar_url
             ? '<img class="avatar-img lobby-avatar" src="' + esc(tb.host_avatar_url) + '" alt="">'
             : '<span class="avatar-dot lobby-avatar" style="background:' + esc(tb.host_color) + '">' + esc((tb.host_name || '?').charAt(0).toUpperCase()) + '</span>';
+        // Someone else's table: the picture opens their card (Add friend, Block, Report).
+        // host_ref is a signed stand-in: guest ids never reach the lobby page.
+        return tb.host_ref
+            ? '<button type="button" class="opp-profile-trigger lobby-host-card" data-guest-id="' + esc(tb.host_ref) + '" title="' + esc(t('play.view_profile')) + '">' + pic + '</button>'
+            : pic;
     }
     function row(tb){
         var actions = tb.mine
@@ -217,6 +222,8 @@
 })();
 </script>
 {% include 'partials/name_modal.html' %}
+{% include 'partials/player_profile_modal.html' %}
+{% include 'partials/report_dialog.html' %}
 {% include 'partials/friends_hub_modal.html' %}
 {% if guest_id %}{% include 'partials/friend_social.html' %}{% endif %}
 {% include 'partials/guest_persist.html' %}

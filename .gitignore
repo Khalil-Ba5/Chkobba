@@ -16,3 +16,6 @@ chkobba_games.db
 
 # Browser test output (tools/perf)
 tools/perf/out/
+
+# Written by the build (tools/write_version.py)
+/VERSION

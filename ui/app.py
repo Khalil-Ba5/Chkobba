@@ -372,6 +372,24 @@ def _hydrate_guest_profile_from_db(guest_id: str) -> None:
     _resolve_guest_avatar_key(guest_id)
 
 
+def _player_ref(guest_id: str) -> str:
+    """A signed stand-in for a guest id, for pages that must not show guest ids
+    (the lobby): the player card, Block, Report and Add friend accept it."""
+    return "r." + URLSafeSerializer(app.config["SECRET_KEY"], salt="chk-player-ref").dumps(guest_id)
+
+
+def _resolve_player(value: object) -> str:
+    """A guest id, or the guest id behind a _player_ref; "" when the ref is forged."""
+    v = str(value or "").strip()
+    if not v.startswith("r."):
+        return v
+    try:
+        gid = URLSafeSerializer(app.config["SECRET_KEY"], salt="chk-player-ref").loads(v[2:])
+    except BadSignature:
+        return ""
+    return gid if isinstance(gid, str) else ""
+
+
 def _restore_serializer() -> URLSafeSerializer:
     return URLSafeSerializer(app.config["SECRET_KEY"], salt="chk-guest-restore")
 
@@ -736,6 +754,21 @@ def _inject_player_summary():
         from services.settings import min_online_to_show
         return n >= min_online_to_show()
 
+    def app_version() -> str:
+        """"a1b2c3d · 2026-12-10" (services/version.py)."""
+        from services.version import label
+        return label()
+
+    def my_blocked_ids() -> set:
+        """Players this one blocked: their chat lines are left out of the page."""
+        from services import blocks
+        return blocks.blocked_ids(session.get("guest_id"))
+
+    def my_player_number() -> str:
+        """This player's public number, "48 213 907" (services/player_numbers.py)."""
+        from services import player_numbers
+        return player_numbers.fmt(player_numbers.for_guest(session.get("guest_id")))
+
     def score_help_open() -> bool:
         """The "How to score" panel: open during the first 3 finished games,
         then folded behind its Rules button; the player's own choice wins."""
@@ -784,7 +817,9 @@ def _inject_player_summary():
     return {"me_stats": me_stats, "players_online": players_online, "show_online": show_online,
             "running_game": running_game,
             "player_notices": player_notices, "footer_info": footer_info,
-            "score_help_open": score_help_open, "sound_pref": sound_pref}
+            "score_help_open": score_help_open, "sound_pref": sound_pref,
+            "my_player_number": my_player_number, "my_blocked_ids": my_blocked_ids,
+            "app_version": app_version}
 
 
 # ---------------------------------------------------------------------------
@@ -3520,6 +3555,8 @@ def api_identity_migrate():
 def api_player_summary(opponent_guest_id: str):
     """Head-to-head stats vs the current user (for opponent profile popup)."""
     _ensure_guest_session()
+    ref = opponent_guest_id
+    opponent_guest_id = _resolve_player(opponent_guest_id)
     viewer_id = session.get("guest_id", "")
     if not viewer_id:
         return jsonify({"error": "no_session"}), 401
@@ -3530,6 +3567,7 @@ def api_player_summary(opponent_guest_id: str):
 
     from models.social import get_head_to_head_stats, get_friend_relation
     from models.guests import get_guest as _get_guest_row
+    from services import blocks
 
     opp = _get_guest_row(opponent_guest_id)
     display_name = "Player"
@@ -3553,7 +3591,7 @@ def api_player_summary(opponent_guest_id: str):
     h2h = get_head_to_head_stats(viewer_id, opponent_guest_id)
     rel = get_friend_relation(viewer_id, opponent_guest_id)
     return jsonify({
-        "guest_id": opponent_guest_id,
+        "guest_id": ref,                    # what the page sent: the id, or the lobby's ref
         "display_name": display_name,
         "avatar_url": _player_avatar_url(avatar_key),
         "avatar_initial": display_name[0].upper() if display_name else "?",
@@ -3562,6 +3600,7 @@ def api_player_summary(opponent_guest_id: str):
         "is_friend": rel["status"] == "friends",
         "friend_status": rel["status"],
         "friend_request_id": rel["request_id"],
+        "blocked": blocks.is_blocked(viewer_id, opponent_guest_id),
         "is_self": False,
     })
 
@@ -3605,17 +3644,100 @@ def api_report_player():
         return jsonify({"error": "invalid_csrf"}), 403
     from services import reports
     try:
-        reports.create(session.get("guest_id", ""), str(data.get("guest_id") or ""), str(data.get("reason") or ""),
+        reports.create(session.get("guest_id", ""), _resolve_player(data.get("guest_id")), str(data.get("reason") or ""),
                        str(data.get("text") or ""), str(data.get("room_id") or "") or None)
     except reports.ReportError as e:
         return jsonify({"error": e.code}), 429 if e.code == "report_rate_limited" else 400
     return jsonify({"ok": True})
 
 
+@app.route("/api/blocks", methods=["GET"])
+def api_blocks_list():
+    """Profile → Settings → Blocked players."""
+    _ensure_guest_session()
+    from services import blocks
+    out = []
+    for b in blocks.listing(session.get("guest_id", "")):
+        name = b["display_name"] or "Player"
+        out.append({"guest_id": b["guest_id"], "display_name": name, "avatar_url": _player_avatar_url(b["avatar_key"]),
+                    "avatar_initial": name[0].upper(), "avatar_color": avatar_color(b["guest_id"])})
+    return jsonify({"blocked": out})
+
+
+@app.route("/api/blocks", methods=["POST"])
+@rate_limited("friend")
+def api_blocks_add():
+    """Block a player (from their card). Guests too. Separate from Report."""
+    _ensure_guest_session()
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    from services import blocks
+    viewer_id = session.get("guest_id", "")
+    other = _resolve_player(data.get("guest_id"))
+    err = blocks.block(viewer_id, other)
+    if err:
+        return jsonify({"error": err}), 400
+    logger.info("[blocks] %.8s blocked %.8s", viewer_id, other)
+    return jsonify({"ok": True, "blocked": True})
+
+
+@app.route("/api/blocks/remove", methods=["POST"])
+def api_blocks_remove():
+    """Unblock (Profile → Settings → Blocked players, or the player card)."""
+    _ensure_guest_session()
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    from services import blocks
+    blocks.unblock(session.get("guest_id", ""), _resolve_player(data.get("guest_id")))
+    return jsonify({"ok": True, "blocked": False})
+
+
+@app.route("/api/friends/lookup", methods=["POST"])
+def api_friends_lookup():
+    """"Add by player number": the player with exactly this number (avatar,
+    name, level), or 404. Exact match only, no listing; at most
+    number_lookup per player and number_lookup_ip per IP (services/rate_limit.py),
+    so numbers can't be tried one after another. Never returns the guest id:
+    "Add" sends the number again (/api/friends/add {number})."""
+    _ensure_guest_session()
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    from services import player_numbers, rate_limit
+    from ui.accounts import client_ip
+    viewer_id = session.get("guest_id", "")
+    ip = client_ip()
+    for bucket, key in (("number_lookup", viewer_id), ("number_lookup_ip", ip)):
+        if not rate_limit.hit(bucket, key):
+            logger.info("[rate] %s limit hit  guest=%.8s", bucket, viewer_id)
+            return jsonify({"error": "rate_limited", "retry_after": rate_limit.retry_after(bucket, key)}), 429
+    number = player_numbers.normalize(data.get("number"))
+    if number is None:
+        return jsonify({"error": "number_invalid"}), 400
+    gid = player_numbers.lookup(number)
+    if not gid:
+        return jsonify({"error": "number_not_found"}), 404
+    if gid == viewer_id:
+        return jsonify({"error": "number_is_you"}), 400
+    # "Add" may use only numbers found here (no second way to test numbers).
+    session["found_numbers"] = ([n for n in session.get("found_numbers", []) if n != number] + [number])[-5:]
+    from models.social import get_friend_relation
+    from services.stats import levels_for
+    return jsonify({"ok": True, "player": {
+        **{k: v for k, v in _guest_notify_payload(gid).items() if k != "guest_id"},
+        "number": player_numbers.fmt(number),
+        "level": levels_for([gid]).get(gid, 1),
+        "friend_status": get_friend_relation(viewer_id, gid)["status"],
+    }})
+
+
 @app.route("/api/friends/add", methods=["POST"])
 @rate_limited("friend")
 def api_friends_add():
-    """Send a friend request (other player must accept)."""
+    """Send a friend request (other player must accept): to {guest_id} (a
+    player card) or to {number} (add by player number)."""
     _ensure_guest_session()
     data = request.get_json(force=True, silent=True) or {}
     token = session.get("_csrf_token")
@@ -3623,7 +3745,16 @@ def api_friends_add():
         return jsonify({"error": "invalid_csrf"}), 403
 
     viewer_id = session.get("guest_id", "")
-    friend_id = (data.get("guest_id") or "").strip()
+    friend_id = _resolve_player(data.get("guest_id"))
+    if not friend_id and data.get("number") is not None:
+        # Only a number this session found with /api/friends/lookup (rate limited).
+        from services import player_numbers
+        number = player_numbers.normalize(data.get("number"))
+        if number is None or number not in session.get("found_numbers", []):
+            return jsonify({"error": "number_lookup_first"}), 400
+        friend_id = player_numbers.lookup(number) or ""
+        if not friend_id:
+            return jsonify({"error": "number_not_found"}), 404
     if not viewer_id or not friend_id:
         return jsonify({"error": "missing_guest"}), 400
     if friend_id == viewer_id:
@@ -3632,6 +3763,13 @@ def api_friends_add():
     need = account_required(viewer_id, "friend")         # friends need a saved account
     if need:
         return need
+
+    from services import blocks
+    if blocks.is_blocked(viewer_id, friend_id):
+        return jsonify({"error": "you_blocked"}), 400
+    if blocks.is_blocked(friend_id, viewer_id):
+        # They blocked you: nothing is sent, and you are not told (services/blocks.py).
+        return jsonify({"ok": True, "friend_status": "pending_sent"})
 
     from models.social import send_friend_request, get_friend_relation
 
@@ -4079,7 +4217,9 @@ def lobby_tables(viewer_id: str) -> list[dict]:
         rows.append(tb)
     levels = levels_for([r["host_id"] for r in rows])
     for r in rows:
-        r["host_level"] = levels.get(r.pop("host_id"), 1)   # guest ids never leave the server
+        gid = r.pop("host_id")
+        r["host_level"] = levels.get(gid, 1)                 # guest ids never leave the server:
+        r["host_ref"] = "" if r.get("mine") or not gid else _player_ref(gid)   # a signed ref, for the card
     rows.sort(key=lambda r: -r["waited_s"])
     return rows
 
@@ -4482,8 +4622,14 @@ def api_quickmatch():
 
     queue: MatchmakingQueue = app.matchmaking_queue
 
-    # Try to find an opponent already waiting (never a table whose host left).
-    opponent = queue.pop_opponent(exclude_guest_id=guest_id)
+    # Try to find an opponent already waiting (never a table whose host left,
+    # never someone either player blocked: services/blocks.py).
+    from services import blocks
+
+    def _avoid(other: str) -> bool:
+        return blocks.either(guest_id, other)
+
+    opponent = queue.pop_opponent(exclude_guest_id=guest_id, avoid=_avoid)
     while opponent:
         waiting = app.game_store.get(opponent["room_id"])
         reason = waiting_close_reason(waiting)
@@ -4491,7 +4637,7 @@ def api_quickmatch():
             break
         if reason:
             close_waiting_room(opponent["room_id"], reason)
-        opponent = queue.pop_opponent(exclude_guest_id=guest_id)
+        opponent = queue.pop_opponent(exclude_guest_id=guest_id, avoid=_avoid)
     if opponent:
         room_id = opponent["room_id"]
         blob = app.game_store.get(room_id)
@@ -4688,8 +4834,13 @@ def profile():
     if filt not in ("all", "online", "bot"):
         filt = "all"
     games = stats_history(guest_id, limit=100, category=None if filt == "all" else filt)
+    from services import blocks, player_numbers
+    blocked = [{**b, "display_name": b["display_name"] or "Player", "avatar_url": _player_avatar_url(b["avatar_key"]),
+                "avatar_color": avatar_color(b["guest_id"])} for b in blocks.listing(guest_id)]
     return render_template(
         "profile.html",
+        public_number=player_numbers.fmt(player_numbers.for_guest(guest_id)),
+        blocked=blocked,
         st=summary(guest_id),
         feats=feats_summary(guest_id),
         games=games,
@@ -4736,15 +4887,14 @@ def api_feedback():
         return jsonify({"error": "invalid_csrf"}), 403
     guest_id = _ensure_guest_session(create=True)
     from services import feedback, rate_limit
-    from services.admin_stats import version
     if not rate_limit.hit("feedback", guest_id):
         return jsonify({"error": "rate_limited", "retry_after": rate_limit.retry_after("feedback", guest_id)}), 429
     entry, err = feedback.validate(data)
     if err:
         return jsonify({"error": err}), 400
     game_id = feedback.game_id_from(entry["page"], [session.get("solo_room_id"), session.get("team_room_id")])
-    fid = feedback.add(guest_id, entry, browser=request.headers.get("User-Agent", ""), version=version(),
-                       game_id=game_id)
+    fid = feedback.add(guest_id, entry, browser=request.headers.get("User-Agent", ""),
+                       version=feedback.version_line(data.get("app_version")), game_id=game_id)
     logger.info("[feedback] #%d %s", fid, entry["kind"])
     return jsonify({"ok": True})
 

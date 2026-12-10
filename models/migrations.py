@@ -581,6 +581,52 @@ def _m0021_founder(cur) -> None:
                     f"ON CONFLICT DO NOTHING", (now,))
 
 
+def _m0022_player_numbers(cur) -> None:
+    """Public player numbers (services/player_numbers.py): 8 random digits per
+    guest, unique, never reused (rows are never deleted; retired_at is set when
+    the account is deleted). Every existing guest gets one here."""
+    import secrets
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS player_numbers (
+            number     INTEGER PRIMARY KEY,          -- 10000000 to 99999999, random
+            guest_id   TEXT UNIQUE,
+            created_at TEXT NOT NULL,
+            retired_at TEXT                          -- the account was deleted
+        )
+    """)
+    from models.dbapi import table_exists
+    if not table_exists(cur.connection, "guests"):
+        return
+    now = datetime.now(timezone.utc).isoformat()
+    taken = {r[0] for r in cur.execute("SELECT number FROM player_numbers").fetchall()}
+    have = {r[0] for r in cur.execute("SELECT guest_id FROM player_numbers").fetchall()}
+    for gid in [r[0] for r in cur.execute("SELECT guest_id FROM guests ORDER BY guest_id").fetchall()]:
+        if gid in have:
+            continue
+        n = 10_000_000 + secrets.randbelow(90_000_000)
+        while n in taken:
+            n = 10_000_000 + secrets.randbelow(90_000_000)
+        taken.add(n)
+        cur.execute("INSERT INTO player_numbers (number, guest_id, created_at) VALUES (?, ?, ?)", (n, gid, now))
+    if "deleted_at" in _columns(cur, "guests"):
+        cur.execute("UPDATE player_numbers SET retired_at = ? WHERE guest_id IN "
+                    "(SELECT guest_id FROM guests WHERE deleted_at IS NOT NULL)", (now,))
+
+
+def _m0023_player_blocks(cur) -> None:
+    """Blocked players (services/blocks.py): one row per blocker and blocked
+    player; guests too. The second index finds who blocked a chat sender."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS player_blocks (
+            blocker_id TEXT NOT NULL,
+            blocked_id TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (blocker_id, blocked_id)
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_player_blocks_blocked ON player_blocks(blocked_id)")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -603,6 +649,8 @@ MIGRATIONS = [
     ("0019_accounts", _m0019_accounts),
     ("0020_hidden_photos", _m0020_hidden_photos),
     ("0021_founder", _m0021_founder),
+    ("0022_player_numbers", _m0022_player_numbers),
+    ("0023_player_blocks", _m0023_player_blocks),
 ]
 
 

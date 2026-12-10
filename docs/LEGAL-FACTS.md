@@ -17,12 +17,14 @@ someone removes it by hand.
 |---|---|---|---|
 | Random player id (`guest_id`, a UUID; other players can see it) | `guests` (`models/guests.py`) | identify the player's records | **kept**. Never deleted, not even when inactive. On account deletion the row stays, emptied, as "Deleted player" |
 | Sign-in token: only its SHA-256 hash, the times created / renewed / expires | `guest_tokens` (`models/identity.py`) | recognise the browser (`chk_id` cookie) | 365 days after the last renewal (renewed at most daily). Expired rows are **not deleted** (they no longer work). Deleted on account deletion, on sign-in elsewhere (old token), on the first save (old token) |
-| Display name, picture choice, language, gender (from the picture), first-visit answers, last visit time, player number | `guests` | shown to other players; settings | while the account exists; account deletion replaces the name, clears picture, language and last visit (`services/moderation.py` `delete_account`) |
+| Display name, picture choice, language, gender (from the picture), first-visit answers, last visit time, internal player number ("#0042", sequential; default names, admin) | `guests` | shown to other players; settings | while the account exists; account deletion replaces the name, clears picture, language and last visit (`services/moderation.py` `delete_account`) |
 | Name changes (old → new, who changed it, when) | `name_history` | moderation | while the account exists; deleted with it |
 | Game results: mode, opponents' names, scores, result, duration, Chkobbas / 7aya / bermila counts, time | `player_matches`, `player_stats`, `player_goals` (`services/stats.py`) | the player's history, stats, levels, first goals | **kept**, also after account deletion (anonymous: the name becomes "Deleted player" in other players' history) |
 | Online games: players' names and ids, scores, winner | `mp_matches` | game records | **kept**; on account deletion the name becomes "Deleted player" |
 | Running games, including **chat lines** (quick phrases and emoji; free text only at friends tables, `free_chat_allowed`) | in memory, and `game_rooms` (`services/game_store.py`) | the game and its chat | until the table expires: 2 to 24 hours after the last save (`ttl_seconds` 7200 or 86400 in `ui/app.py`; expired rows are deleted, `game_store.py`); on account deletion the player's chat lines are removed from live tables (`_scrub_live_rooms`) |
 | Friends and friend requests | `guest_friends`, `guest_friend_requests` (`models/social.py`) | friends list, invitations | until removed by the player; deleted on account deletion |
+| Public player number: 8 random digits (not derived from the id), when given, when retired | `player_numbers` (`services/player_numbers.py`) | finding friends: exact lookup only (`/api/friends/lookup`, limited to 10 per 10 min per player and 30 per IP); shown on the profile and to admins | while the account exists. On account deletion it is **retired** (`retire`): no longer found or shown, never given again. The row (number → emptied guest id, `retired_at`) is **kept** for that reason |
+| Blocks: who blocked whom, when | `player_blocks` (`services/blocks.py`) | safety: the blocked player's friend requests, chat and emotes are dropped; no random match together | until unblocked; deleted on account deletion (both directions); moved to the kept account on a merge |
 | Settings: "How to score" panel, sound on/off, volume, turn vibration, countdown ticks; when the save card was shown and how often "Not now" | `player_prefs` (`services/stats.py` `PREFS`, `services/account_prompts.py`) | settings on every device; the save card's frequency | while the account exists; deleted on account deletion |
 | Days played (one row per player per day) | `player_activity` (`services/activity.py`) | admin dashboard (daily active players) | 35 days (`KEEP_DAYS`), deleted as new rows are written |
 | Play time per day (number of sessions, seconds; no time of day, no IP) | `player_sessions` (`services/sessions.py`) | admin dashboard (average session) | 35 days |
@@ -64,7 +66,7 @@ All are first-party. None is used for advertising, analytics or tracking.
 | Name | Type | Purpose | Lifetime | Set in |
 |---|---|---|---|---|
 | `chk_id` | cookie, HttpOnly, SameSite=Lax, Secure in production | who the player is (random token) | 365 days, renewed daily | `ui/app.py` `_persist_guest_cookie` |
-| `session` | cookie (Flask, signed, not encrypted), SameSite=Lax, Secure in production | CSRF token, a copy of the player id / name / picture, the sign-in flow (state, nonce, PKCE verifier, 10 min), pending photo offer (10 min), pending sign-in choice (10 min), provider first name, current room ids | 365 days (`PERMANENT_SESSION_LIFETIME`) | Flask |
+| `session` | cookie (Flask, signed, not encrypted), SameSite=Lax, Secure in production | CSRF token, a copy of the player id / name / picture, the sign-in flow (state, nonce, PKCE verifier, 10 min), pending photo offer (10 min), pending sign-in choice (10 min), provider first name, current room ids, the last 5 player numbers looked up (so "Add" works only after a search) | 365 days (`PERMANENT_SESSION_LIFETIME`) | Flask |
 | `chk_lang` | cookie, SameSite=Lax | the chosen language | 365 days | `ui/app.py` `api_update_locale` |
 | `chk_admin`, `chk_admin_pending`, `chk_admin_pre` | cookies, path `/admin`, HttpOnly, SameSite=Strict, Secure in production | admin sign-in (admins only) | 8 h max (30 min idle) / 5 min / 30 min | `ui/admin.py` |
 | `chk_guest_token`, `chk_guest_id` | old cookies | **deleted** when seen (moved to `chk_id`) | – | `ui/app.py` |
@@ -113,16 +115,20 @@ on request both call `services/moderation.py` `delete_account`.
 - **Removed:** name (→ "Deleted player"), picture, language, last visit,
   sign-in tokens (the cookie stops working), Google / Facebook links and
   e-mails, recovery code, stored photo, friends and friend requests (both
-  directions), name history, days played, play time, settings, feedback
+  directions), blocks (both directions: the player's and those set on
+  them), name history, days played, play time, settings, feedback
   messages and e-mails, the player's chat lines in live tables and in report
   evidence, the texts of reports they wrote. The player's name is also
-  replaced in other players' history.
+  replaced in other players' history. The public player number is
+  retired: lookups no longer find it and it is never given again.
 - **Kept:**
   - the guest row (empty, `deleted_at`);
   - the player's own results and totals (anonymous);
   - first goals;
   - mutes and bans;
   - reports (without their texts);
+  - the retired player number's row (number → emptied guest id), so it is
+    never reused;
   - the audit log entry of the deletion, **with the former name**.
 
 **Facebook data deletion callback** (`ui/accounts.py`

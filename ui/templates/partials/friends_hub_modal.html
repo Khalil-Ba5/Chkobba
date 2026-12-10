@@ -3,6 +3,21 @@
         <button type="button" class="friends-hub-close" id="friends-hub-close" aria-label="{{ _('common.close') }}">&times;</button>
         <h2 class="friends-hub-title">{{ _('account.friends') }}</h2>
 
+        {# Add by player number: exact number only (rate limited on the server). #}
+        <section class="friends-hub-section fh-add" aria-labelledby="fh-add-title">
+            <h3 class="friends-hub-section-title" id="fh-add-title">{{ _('friends.add_by_number') }}</h3>
+            <form class="fh-add-form" id="fh-add-form" novalidate>
+                <label class="sr-only" for="fh-add-input">{{ _('friends.number_input') }}</label>
+                <input type="text" id="fh-add-input" class="fh-add-input" inputmode="numeric" autocomplete="off"
+                       spellcheck="false" dir="ltr" maxlength="16" placeholder="00 000 000">
+                <button type="submit" class="btn-deal fh-add-search" id="fh-add-search">{{ _('friends.search') }}</button>
+            </form>
+            <p class="fh-add-msg" id="fh-add-msg" role="status" hidden></p>
+            <div class="fh-add-result" id="fh-add-result" aria-live="polite" hidden></div>
+            {% set my_no = my_player_number() %}
+            {% if my_no %}<p class="fh-my-number">{{ _('friends.your_number') }} <b dir="ltr">{{ my_no }}</b></p>{% endif %}
+        </section>
+
         <section class="friends-hub-section" aria-labelledby="friends-hub-incoming-title">
             <h3 class="friends-hub-section-title" id="friends-hub-incoming-title">{{ _('friends.requests') }}</h3>
             <div id="friends-hub-incoming" class="friends-hub-list"></div>
@@ -67,14 +82,24 @@
         return '<span class="avatar-dot avatar-lg" style="background:'+esc(color)+'">'+esc(initial)+'</span>';
     }
 
+    // A friend's (or a request's) picture and name open their card when the
+    // page has it (partials/player_profile_modal.html): Block and Report there.
+    function playerCell(p, name){
+        var inner = renderPlayerAvatar(p)+'<span class="friends-hub-name" dir="auto">'+esc(name)+'</span>';
+        if (p.guest_id && document.getElementById('player-profile-modal')) {
+            return '<button type="button" class="friends-hub-player fh-card opp-profile-trigger" data-guest-id="'+esc(p.guest_id)+
+                   '" title="'+esc(t('play.view_profile'))+'">'+inner+'</button>';
+        }
+        return '<div class="friends-hub-player">'+inner+'</div>';
+    }
+
     function renderIncomingRow(req){
         var from = req.from || {};
         var name = from.display_name || t('common.player');
         var row = document.createElement('div');
         row.className = 'friends-hub-row';
         row.innerHTML =
-            '<div class="friends-hub-player">'+renderPlayerAvatar(from)+
-            '<span class="friends-hub-name">'+esc(name)+'</span></div>'+
+            playerCell(from, name)+
             '<div class="friends-hub-actions">'+
             '<button type="button" class="btn-deal friends-hub-accept" data-request-id="'+req.request_id+'">'+esc(t('common.accept'))+'</button>'+
             '<button type="button" class="btn-deal btn-secondary friends-hub-decline" data-request-id="'+req.request_id+'">'+esc(t('common.decline'))+'</button>'+
@@ -114,9 +139,7 @@
     function renderFriendRow(f){
         var row = document.createElement('div');
         row.className = 'friends-hub-row';
-        row.innerHTML =
-            '<div class="friends-hub-player">'+renderPlayerAvatar(f)+
-            '<span class="friends-hub-name">'+esc(f.display_name || t('friends.friend'))+'</span></div>';
+        row.innerHTML = playerCell(f, f.display_name || t('friends.friend'));
         return row;
     }
 
@@ -152,6 +175,54 @@
             if (errEl) { errEl.textContent = ChkI18n.err('friends_load_failed'); errEl.hidden = false; }
         });
     }
+
+    // ── Add by player number ──
+    var addForm = document.getElementById('fh-add-form');
+    var addInput = document.getElementById('fh-add-input');
+    var addMsg = document.getElementById('fh-add-msg');
+    var addResult = document.getElementById('fh-add-result');
+    function addSay(text){ addMsg.textContent = text || ''; addMsg.hidden = !text; }
+    function addStatus(st){
+        return {friends: 'friends.are_friends', pending_sent: 'friends.request_sent', pending_received: 'friends.they_asked'}[st] || '';
+    }
+    function renderFound(p, number){
+        var st = addStatus(p.friend_status);
+        addResult.innerHTML =
+            '<div class="friends-hub-row fh-found">'+
+              '<div class="friends-hub-player">'+renderPlayerAvatar(p)+
+                '<span class="fh-found-text"><span class="friends-hub-name" dir="auto">'+esc(p.display_name || t('common.player'))+'</span>'+
+                '<small>'+esc(t('account.level_short', {level: p.level}))+' · <span dir="ltr">'+esc(p.number)+'</span></small></span></div>'+
+              (st ? '<span class="friends-hub-pending">'+esc(t(st))+'</span>'
+                  : '<button type="button" class="btn-deal fh-add-go">'+esc(t('friends.add_short'))+'</button>')+
+            '</div>';
+        addResult.hidden = false;
+        var go = addResult.querySelector('.fh-add-go');
+        if (go) go.addEventListener('click', function(){
+            go.disabled = true;
+            postJson('/api/friends/add', {number: number}).then(function(res){
+                if (!res.ok) {
+                    go.disabled = false;
+                    if (res.data.error === 'account_required' && window.ChkAccount && ChkAccount.openSave('friend')) return;
+                    addSay(ChkI18n.err(res.data.error || 'request_failed'));
+                    return;
+                }
+                go.outerHTML = '<span class="friends-hub-pending">'+esc(t('friends.pending'))+'</span>';
+                addSay(t('friends.request_sent_toast'));
+                loadHub();
+            }).catch(function(){ go.disabled = false; addSay(ChkI18n.err('network')); });
+        });
+    }
+    if (addForm) addForm.addEventListener('submit', function(e){
+        e.preventDefault();
+        var raw = addInput.value.trim();
+        addResult.hidden = true; addResult.innerHTML = '';
+        if (!/^[\d\s\-.\u0660-\u0669]{8,16}$/.test(raw)) { addSay(ChkI18n.err('number_invalid')); return; }
+        addSay('');
+        postJson('/api/friends/lookup', {number: raw}).then(function(res){
+            if (!res.ok) { addSay(ChkI18n.err(res.data.error || 'request_failed')); return; }
+            renderFound(res.data.player, raw);
+        }).catch(function(){ addSay(ChkI18n.err('network')); });
+    });
 
     function open(){
         modal.hidden = false;

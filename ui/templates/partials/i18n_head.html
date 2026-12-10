@@ -14,9 +14,13 @@
 <link rel="stylesheet" href="{{ static_url('css/ux.css') }}">
 {# Saved accounts: sign-in sheet, account section, prompts (css/account.css). #}
 <link rel="stylesheet" href="{{ static_url('css/account.css') }}">
+{# Player number, add by number, blocked players (css/social.css). #}
+<link rel="stylesheet" href="{{ static_url('css/social.css') }}">
 <script src="{{ static_url('js/share.js') }}"></script>
 <script src="{{ static_url('js/dates.js') }}" defer></script>
 <script src="{{ static_url('js/feedback.js') }}" defer></script>
+{# The app version ("a1b2c3d"): sent with feedback (js/feedback.js). #}
+<script>window.CHK_VERSION={{ app_version().split(' ')[0]|tojson }};</script>
 {# Versioned URLs that scripts build from parts (picture cards). #}
 <script>window.CHK_ASSET_URLS={{ asset_urls()|tojson }};</script>
 {% if lang == 'ar-TN' %}

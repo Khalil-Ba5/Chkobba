@@ -29,7 +29,20 @@
         <p id="player-profile-invite-hint" class="player-profile-invite-hint" hidden>
             {{ _('friends.invite_hint') }}
         </p>
-        <button type="button" id="player-profile-report-btn" class="player-profile-report-btn">{{ _('report.button') }}</button>
+        <p class="pp-blocked-note" id="pp-blocked-note" hidden>{{ _('block.is_blocked') }}</p>
+        {# Block and Report are separate (services/blocks.py, services/reports.py). #}
+        <div class="pp-safety">
+            <button type="button" id="pp-block-btn" class="player-profile-report-btn pp-block-btn">{{ _('block.button') }}</button>
+            <button type="button" id="player-profile-report-btn" class="player-profile-report-btn">{{ _('report.button') }}</button>
+        </div>
+        <div class="pp-block-confirm" id="pp-block-confirm" role="group" aria-labelledby="pp-block-q" hidden>
+            <p class="pp-block-q" id="pp-block-q"></p>
+            <p class="pp-block-explain">{{ _('block.explain') }}</p>
+            <div class="player-profile-actions">
+                <button type="button" class="btn-deal pp-block-yes" id="pp-block-yes">{{ _('block.button') }}</button>
+                <button type="button" class="btn-deal btn-secondary" id="pp-block-no">{{ _('common.cancel') }}</button>
+            </div>
+        </div>
         <div class="player-profile-request-row" id="player-profile-request-row" hidden>
             <button type="button" id="player-profile-accept-btn" class="btn-deal">{{ _('friends.accept_request') }}</button>
             <button type="button" id="player-profile-decline-btn" class="btn-deal btn-secondary">{{ _('common.decline') }}</button>
@@ -61,6 +74,10 @@
     var declineBtn = document.getElementById('player-profile-decline-btn');
     var inviteHint = document.getElementById('player-profile-invite-hint');
 
+    var blockBtn = document.getElementById('pp-block-btn');
+    var blockConfirm = document.getElementById('pp-block-confirm');
+    var blockedNote = document.getElementById('pp-blocked-note');
+    var currentBlocked = false;
     var currentGuestId = null;
     var currentFriendStatus = 'none';
     var currentRequestId = null;
@@ -129,6 +146,16 @@
         if (inviteHint) {
             inviteHint.hidden = currentFriendStatus !== 'friends';
         }
+        // Blocked: no friend actions; the button unblocks.
+        if (currentBlocked) {
+            if (friendBtn) friendBtn.hidden = true;
+            if (inviteBtn) inviteBtn.hidden = true;
+            if (inviteHint) inviteHint.hidden = true;
+            if (requestRow) requestRow.hidden = true;
+        }
+        if (blockedNote) blockedNote.hidden = !currentBlocked;
+        if (blockBtn) blockBtn.textContent = t(currentBlocked ? 'block.unblock' : 'block.button');
+        if (blockConfirm) blockConfirm.hidden = true;
     }
 
     function showError(msg){
@@ -149,6 +176,7 @@
         }
         currentGuestId = guestId;
         currentFriendStatus = 'none';
+        currentBlocked = false;
         currentRequestId = null;
         showError('');
         if (listEl) listEl.innerHTML = '';
@@ -170,6 +198,7 @@
                 }
                 var d = res.data;
                 currentFriendStatus = d.friend_status || (d.is_friend ? 'friends' : 'none');
+                currentBlocked = !!d.blocked;
                 currentRequestId = d.friend_request_id || null;
                 var oppName = d.display_name || t('common.player');
                 if (nameEl) nameEl.textContent = oppName;
@@ -264,6 +293,40 @@
         var who = { guest_id: currentGuestId, name: nameEl ? nameEl.textContent : '', room_id: getRoomId() };
         close();
         window.ChkReport.open(who);
+    });
+
+    // ── Block / unblock (asks first; the other player is not told) ──
+    if (blockBtn) blockBtn.addEventListener('click', function(){
+        if (!currentGuestId) return;
+        if (currentBlocked) {
+            postJson('/api/blocks/remove', {guest_id: currentGuestId}).then(function(res){
+                if (!res.ok) { showError(ChkI18n.err(res.data.error || 'request_failed')); return; }
+                currentBlocked = false; updateFriendUI();
+            });
+            return;
+        }
+        document.getElementById('pp-block-q').textContent =
+            t('block.confirm_title', {name: nameEl ? nameEl.textContent : t('common.player')});
+        blockConfirm.hidden = false;
+        document.getElementById('pp-block-yes').focus();
+    });
+    var blockNo = document.getElementById('pp-block-no');
+    if (blockNo) blockNo.addEventListener('click', function(){ blockConfirm.hidden = true; if (blockBtn) blockBtn.focus(); });
+    var blockYes = document.getElementById('pp-block-yes');
+    if (blockYes) blockYes.addEventListener('click', function(){
+        if (!currentGuestId) return;
+        blockYes.disabled = true;
+        postJson('/api/blocks', {guest_id: currentGuestId}).then(function(res){
+            blockYes.disabled = false;
+            if (!res.ok) { showError(ChkI18n.err(res.data.error || 'request_failed')); return; }
+            currentBlocked = true;
+            currentFriendStatus = 'none';
+            updateFriendUI();
+            if (window.showCommentaryToast) window.showCommentaryToast(t('block.is_blocked'));
+            if (window.reloadLobbyFriendsList) window.reloadLobbyFriendsList();
+            if (window.reloadFriendsHub) window.reloadFriendsHub();
+            document.dispatchEvent(new CustomEvent('chk:blocked', {detail: {guest_id: currentGuestId}}));
+        }).catch(function(){ blockYes.disabled = false; showError(ChkI18n.err('network')); });
     });
 
     document.addEventListener('keydown', function(e){

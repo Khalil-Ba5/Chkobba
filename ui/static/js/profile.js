@@ -22,6 +22,29 @@
     });
   });
 
+  // ── Player number: copy (digits only; the add field takes it with or without spaces) ──
+  var numCopy = $('pf-number-copy'), numDone = $('pf-number-done');
+  if (numCopy) numCopy.addEventListener('click', function () {
+    var n = numCopy.dataset.number;
+    function done() { numDone.hidden = false; setTimeout(function () { numDone.hidden = true; }, 2000); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(n).then(done, function () { window.prompt('', n); });
+    else window.prompt('', n);
+  });
+
+  // ── Blocked players: unblock ──
+  var blockedList = $('blocked-list');
+  if (blockedList) blockedList.addEventListener('click', function (e) {
+    var b = e.target.closest('.js-unblock');
+    if (!b) return;
+    b.disabled = true;
+    post('/api/blocks/remove', { guest_id: b.dataset.guestId }).then(function (d) {
+      if (!d.ok) { b.disabled = false; return; }
+      var li = b.closest('li');
+      if (li) li.remove();
+      if (!blockedList.children.length) $('blocked-empty').hidden = false;
+    }, function () { b.disabled = false; });
+  });
+
   // Dates (Today / Yesterday / the date): js/dates.js.
 
   // ── Settings ──

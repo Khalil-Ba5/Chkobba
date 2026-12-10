@@ -2575,3 +2575,52 @@ Screenshots in `docs/media/home-polish/`: `before_*` (main) and `after_*` (this 
 1. In a private window on a phone: the "Tu sais jouer ?" card has no legal links, but the footer still does. The avatar shows only in the top bar, and the line above "Jouer en ligne" reads "name · XP bar".
 2. Both mode tiles: titles on the same line, each hint on one line (fr and ar-TN, small iPhone).
 3. Set `MIN_ONLINE_TO_SHOW=20` (Render or /admin/ Settings) while fewer than 20 players are online: the "joueurs en ligne" pill disappears; at 0 it's back.
+
+# Social basics: player number, add by number, blocking, version (branch `social-basics`)
+
+One commit per part. Tests pass on SQLite and Postgres (new: `tests/test_player_numbers.py`, `test_add_by_number.py`, `test_blocks.py`, `test_blocks_team.py`, `test_version.py`).
+
+## What changed, and decisions
+
+1. **Player number.** Every player has a public number: 8 random digits shown as "48 213 907", with a copy button on the profile (it copies the digits).
+   - It's unique and never reused: the `player_numbers` table never deletes a row, and a deleted account's number is only retired.
+   - It isn't the old "#0042", which is sequential and stays internal (default names, admin).
+   - Migration 0022 gave existing players a number; new guests get one when they're created.
+   - The admin search takes it with or without spaces, exact matches only.
+2. **Add by number.** The friends window has "Ajouter par numéro de joueur": you see the player's picture, name and level, then "Ajouter". It also shows your own number, to share.
+   - **No enumeration:**
+     - exact numbers only, no listing;
+     - at most 10 searches per 10 minutes per player and 30 per IP, so new guests don't get around it;
+     - the answer never contains the guest id;
+     - "Ajouter" only accepts a number that this session found through that search, so it can't be used to test numbers either.
+   - A guest who taps "Ajouter" gets the save-progress prompt (the existing rule).
+3. **Blocking.** "Bloquer" sits next to "Signaler" on the player card, with a confirmation that says what blocking does.
+   - **Where the card opens:**
+     - the opponent's picture in a game, including the other people at a 2v2 table;
+     - a host's picture in the lobby;
+     - a friend or a request in the friends list;
+     - a sender's name in chat.
+   - **Lobby privacy:** the lobby never sends guest ids to the page, so its rows carry a signed reference instead.
+   - **What a block does:**
+     - The blocked player's friend requests, chat messages and emotes are dropped. They aren't told: their screen says "Demande envoyée" as usual.
+     - The friendship and any pending requests end.
+     - Random matchmaking never pairs you: the 1v1 queue skips them, and 2v2 matchmaking skips tables where they sit.
+     - It works both ways for matchmaking.
+   - **"When avoidable":** I read this as "always skip". Each of you keeps waiting for someone else, then gets the usual bot offer. Being matched with someone you blocked seemed worse than waiting longer.
+   - **The list:** Profile → Settings → "Joueurs bloqués", with "Débloquer". Unblocking doesn't make you friends again.
+   - **Accounts:** guests can block. Blocks follow an account merge and are deleted with the account.
+4. **Version.** Profile → Settings shows "Version de l'app a1b2c3d · 2026-12-10" in small text.
+   - **The hash:** the deployed commit on Render. Locally, git.
+   - **The date:** git, or a `VERSION` file that the build writes (`tools/write_version.py`, now in `render.yaml`'s build command).
+   - **Feedback:** every report stores the server's version. If the page was loaded before a deploy, it also stores the page's version ("(page 9f8e7d6)").
+
+5. **Privacy texts.** `docs/LEGAL-FACTS.md` and /privacy (en, fr, ar) now describe the player number (for finding friends) and the block list (for safety), and what account deletion does to them. "Delete my account" deletes blocks in both directions and retires the number. A new test covers that through the real route. The number's row is kept, marked retired, so the number is never given again; the privacy page says so instead of claiming it is deleted. Last updated: 2026-12-10.
+
+Screenshots (390×844, fr and ar-TN) are in `docs/media/social/`: `profile_number`, `add_by_number`, `card_block` (lobby card, the confirmation), `blocked_list`. The tool is `tools/perf/socialshots.py`.
+
+## Check yourself (max 4)
+
+1. Profile: your number shows under your level. Tap 📋, then paste it on another phone in Amis → "Ajouter par numéro de joueur": the right player appears with their level. Try a wrong last digit: "Aucun joueur n'a ce numéro."
+2. Online 1v1 with a friend: tap their picture → "Bloquer" → confirm. From their phone, send a chat message and a reaction: nothing reaches you, and they see nothing unusual. You're no longer friends.
+3. Both of you tap "Jouer en ligne": you aren't put at the same table. Unblock in Profile → Réglages → "Joueurs bloqués", then try again: you're matched.
+4. After the next deploy, send a report with "Avis / Signaler un bug": in /admin/ Feedback, the entry shows the same version as Profile → Réglages.

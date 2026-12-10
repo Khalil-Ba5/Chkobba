@@ -87,7 +87,14 @@
     "recovery_wrong": "Ce code ne correspond à aucun compte. Vérifie-le et réessaie.",
     "signin_expired": "Cette connexion a expiré. Recommence.",
     "finish_game_first": "Termine d’abord ta partie.",
-    "account_required": "Sauvegarde d’abord ta progression (Profil → Compte) pour ajouter des amis."
+    "account_required": "Sauvegarde d’abord ta progression (Profil → Compte) pour ajouter des amis.",
+    "number_invalid": "Un numéro de joueur a 8 chiffres.",
+    "number_not_found": "Aucun joueur n’a ce numéro.",
+    "number_is_you": "C’est ton propre numéro.",
+    "number_lookup_first": "Cherche d’abord le joueur.",
+    "you_blocked": "Tu as bloqué ce joueur. Débloque-le d’abord (Profil → Réglages).",
+    "cannot_block_self": "Tu ne peux pas te bloquer toi-même.",
+    "too_many_blocks": "Tu as bloqué trop de joueurs. Débloques-en d’abord."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -491,7 +498,7 @@
     "no_requests": "Aucune demande en attente.",
     "sent": "Demandes envoyées",
     "no_sent": "Aucune demande envoyée.",
-    "none_html": "Pas encore d’amis. Joue en ligne contre quelqu’un et utilise <b>Ajouter en ami</b> sur son profil.",
+    "none_html": "Pas encore d’amis. Ajoute quelqu’un avec son <b>numéro de joueur</b>, ou joue en ligne contre quelqu’un et utilise <b>Ajouter en ami</b> sur son profil.",
     "pending": "En attente",
     "someone": "Un joueur",
     "wants_to_be_friends": "{{name}} veut devenir ton ami",
@@ -503,7 +510,13 @@
     "invited_you_many": "{{name}} t’invite à jouer (en {{count}} points)",
     "invited_you_other": "{{name}} t’invite à jouer (en {{count}} points)",
     "joined_starting": "Ton ami a rejoint. La partie commence…",
-    "declined_invite": "{{name}} a refusé ton invitation"
+    "declined_invite": "{{name}} a refusé ton invitation",
+    "add_by_number": "Ajouter par numéro de joueur",
+    "number_input": "Numéro de joueur (8 chiffres)",
+    "search": "Chercher",
+    "add_short": "Ajouter",
+    "they_asked": "T’a envoyé une demande",
+    "your_number": "Ton numéro :"
   },
   "result": {
     "won": "Gagné",
@@ -1008,7 +1021,8 @@
     "turn_vibrate": "Vibrer à mon tour",
     "turn_vibrate_note": "Sur les téléphones qui le permettent",
     "turn_ticks": "Tic-tac du compte à rebours",
-    "turn_ticks_note": "Un petit tic pendant mes 3 dernières secondes"
+    "turn_ticks_note": "Un petit tic pendant mes 3 dernières secondes",
+    "version": "Version de l’app"
   },
   "feedback": {
     "open": "Avis / Signaler un bug",
@@ -1037,5 +1051,21 @@
     "cafe_regular_desc": "Tu as atteint tes trois premiers objectifs.",
     "founder": "Fondateur",
     "founder_desc": "Tu as sauvegardé ta progression : le cadre Fondateur est à toi."
+  },
+  "player_number": {
+    "label": "Numéro de joueur :",
+    "copy": "Copier mon numéro de joueur",
+    "copied": "Copié"
+  },
+  "block": {
+    "button": "Bloquer",
+    "unblock": "Débloquer",
+    "unblock_name": "Débloquer {{name}}",
+    "confirm_title": "Bloquer {{name}} ?",
+    "explain": "Tu ne verras plus ses messages ni ses réactions, il ne pourra plus t’envoyer de demande d’ami, vous ne serez plus amis et vous ne tomberez plus ensemble en partie aléatoire. Il n’est pas prévenu.",
+    "is_blocked": "Tu as bloqué ce joueur.",
+    "settings_title": "Joueurs bloqués",
+    "settings_note": "Ils ne peuvent ni t’écrire ni t’ajouter, et ne tombent pas contre toi en partie aléatoire.",
+    "none": "Personne."
   }
 }

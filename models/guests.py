@@ -233,6 +233,8 @@ def ensure_guest(
                 player_number,
             ),
         )
+        from services.player_numbers import assign as _assign_public_number
+        _assign_public_number(conn, gid)              # the public 8-digit number, random
         conn.commit()
         conn.close()
         return dn
