@@ -6,9 +6,10 @@
     display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2);
     margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--color-text-muted);
 }
+.pf-number-pair { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
 .pf-number-value { color: var(--color-text); font-variant-numeric: tabular-nums; letter-spacing: .04em; unicode-bidi: isolate; }
 .pf-number-copy {
-    display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+    display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px;
     border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-surface);
     color: var(--color-gold); cursor: pointer;
 }
@@ -54,7 +55,9 @@
 }
 .pp-block-q { margin: 0 0 var(--space-1); font-weight: 700; color: var(--color-text); }
 .pp-block-explain { margin: 0 0 var(--space-3); font-size: .85rem; line-height: 1.45; color: var(--color-text-muted); }
-.pp-block-yes { background: var(--color-danger); border-color: var(--color-danger); color: #fff; }
+.pp-block-confirm .btn-deal.pp-block-yes {
+    background: var(--color-danger, #c0453f); background-image: none; border-color: transparent; color: #fff;
+}
 
 /* ── Profile → Settings → Blocked players ── */
 .set-blocked { flex-direction: column; align-items: stretch; gap: var(--space-2); }

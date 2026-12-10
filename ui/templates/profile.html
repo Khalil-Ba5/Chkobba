@@ -41,9 +41,11 @@
             {# The public player number (services/player_numbers.py): friends add you with it. #}
             <p class="pf-number" id="pf-number">
                 <span class="pf-number-label">{{ _('player_number.label') }}</span>
+                <span class="pf-number-pair">
                 <b class="pf-number-value" id="pf-number-value" dir="ltr">{{ public_number }}</b>
                 <button type="button" class="pf-number-copy" id="pf-number-copy" data-number="{{ public_number|replace(' ', '') }}"
                         title="{{ _('player_number.copy') }}" aria-label="{{ _('player_number.copy') }}">{{ icon('copy', 15) }}</button>
+                </span>
                 <span class="pf-number-done" id="pf-number-done" role="status" hidden>{{ _('player_number.copied') }}</span>
             </p>
             {% endif %}
