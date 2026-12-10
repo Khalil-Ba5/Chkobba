@@ -319,3 +319,54 @@ html { background: var(--color-bg); }
 @media (prefers-reduced-motion: reduce) { :root :is(.lvl-bar, .phud-xp) > span { animation: none; } }
 /* A reward waiting (the Founder reward until saved): the red count on the HUD avatar. */
 .phud-ring .phud-reward-badge { top: -6px; inset-inline-end: -8px; }
+
+/* ── 7. Results screen (partials/results_hero.html) ───────────────────────
+   The end of a match as a game moment: a dark card (not the notebook page)
+   with the big title, the score counting up, the XP bar filling (+XP of
+   this game), the Chkobbas / 7aya, then Play again (primary) and Home
+   (secondary), the save card, and the last round folded away. */
+:root .res-overlay { background: radial-gradient(circle at 50% 30%, rgba(23, 60, 43, .92), rgba(6, 18, 12, .96) 70%); }
+:root .res-card { font-family: var(--font-ui); background: var(--color-surface-solid); color: var(--color-text);
+                  max-width: 420px; border-radius: 24px; clip-path: none; padding: 22px 20px 18px;
+                  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 24px 60px rgba(0, 0, 0, .55);
+                  animation: chk-res-in 380ms cubic-bezier(.2, 1.3, .4, 1) both; }
+:root .res-card::before { display: none; }
+@keyframes chk-res-in { from { opacity: 0; transform: translateY(24px) scale(.96); } to { opacity: 1; transform: none; } }
+.res-hero { display: grid; justify-items: center; gap: 6px; text-align: center; }
+/* One outcome shown: win / lose / draw (data-outcome). */
+.res-hero :is(.res-when-win, .res-when-lose, .res-when-draw) { display: none; }
+.res-hero[data-outcome="win"] .res-when-win, .res-hero[data-outcome="lose"] .res-when-lose,
+.res-hero[data-outcome="draw"] .res-when-draw { display: inline; }
+.res-emoji .emoji3d { width: 96px; height: 96px; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .4)); }
+.res-hero[data-outcome="win"] .res-emoji .emoji3d { animation: chk-res-pop 520ms 120ms cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes chk-res-pop { from { transform: scale(.4) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.res-title { margin: 0; font: 800 clamp(2.4rem, 11vw, 3.2rem)/1 var(--font-display); letter-spacing: -.01em; color: var(--color-text);
+             text-shadow: 0 4px 0 rgba(0, 0, 0, .25); }
+.res-hero[data-outcome="win"] .res-title { color: var(--color-gold); }
+.res-score { display: flex; align-items: flex-start; justify-content: center; gap: 14px; margin: 4px 0 2px; }
+.res-side { display: grid; justify-items: center; min-width: 84px; }
+.res-side small { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); color: var(--color-text-muted); }
+.res-n { font: 800 3rem/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--color-text); }
+.res-hero[data-outcome="win"] .res-me .res-n { color: var(--color-gold); }
+.res-dash { font: 800 2rem/1.4 var(--font-display); color: var(--color-text-subtle); }
+.res-xp { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 300px; margin-top: 4px; }
+.res-level { flex: none; font: 800 var(--text-sm) var(--font-display); color: var(--color-gold); }
+:root .res-bar { flex: 1; height: 10px; margin: 0; border-radius: 6px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+:root .res-bar > span { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--color-gold-strong), var(--color-gold)); }
+.res-gain { flex: none; padding: 2px 8px; border-radius: var(--radius-pill); background: rgba(var(--gold-rgb), .16);
+            color: var(--color-gold-light); font: 800 var(--text-sm) var(--font-display); }
+.res-highlights { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0 0; padding: 0; }
+.res-highlights:empty { display: none; }
+.res-hl { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 6px; border-radius: var(--radius-pill);
+          background: var(--color-tile); font: 700 var(--text-sm) var(--font-display); color: var(--color-text); }
+.res-hl b { font-size: var(--text-lg); }
+.res-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.res-actions form { display: contents; }
+:root .res-btn { width: 100%; min-height: 54px; font-size: var(--text-lg); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.res-card .rematch-status, .res-card .nb-ready { color: var(--color-text-muted); text-align: center; font-family: var(--font-ui); }
+/* The last round, folded: the notebook lines it had before, in the card's colours. */
+.res-last-round { margin-top: 12px; border-radius: 14px; background: rgba(0, 0, 0, .18); padding: 2px 12px; }
+.res-last-round summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font: 700 var(--text-sm) var(--font-display); color: var(--color-text-muted); }
+.res-last-round :is(.nb-columns, .nb-row, .nb-total-row, .nb-label, .nb-score, .nb-total-label, .nb-total-score) { color: var(--color-text); font-family: var(--font-ui); }
+.res-last-round .nb-divider { border-color: rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .15); }
+@media (prefers-reduced-motion: reduce) { :root .res-card, .res-hero .res-emoji .emoji3d { animation: none; } }

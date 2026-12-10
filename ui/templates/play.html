@@ -511,35 +511,33 @@
 </div>
 {% endif %}
 
-<!-- ── Match Over: the same notebook page as a round ── -->
+<!-- ── Match Over: the results screen (partials/results_hero.html) ── -->
 {% if match_over %}
-<div class="notebook-overlay" id="match-over-modal">
-    <div class="notebook-card">
+{% from 'partials/results_hero.html' import results_hero with context %}
+<div class="notebook-overlay res-overlay" id="match-over-modal">
+    <div class="notebook-card res-card" role="dialog" aria-modal="true" aria-labelledby="res-title">
         {% if match_winner == 0 %}
-            <div class="nb-badge win">{{ icon('trophy', 40) }}</div>
-            <div class="nb-title">{{ _('matchover.you_win') }}</div>
-            <script>window.addEventListener('load', function(){ if(window.ChkAnim) window.ChkAnim.matchWinCelebration(); });</script>
-        {% elif match_winner == 1 %}
-            <div class="nb-badge">{{ icon('frown', 40) }}</div>
-            <div class="nb-title">{{ _('matchover.name_wins', name=(bot_name or _('common.opponent')) ~ (' 🤖' if game_mode == 'solo' else '')) }}</div>
-        {% else %}
-            <div class="nb-badge">{{ icon('tie', 40) }}</div>
-            <div class="nb-title">{{ _('matchover.tie') }}</div>
+        <script>window.addEventListener('load', function(){ if(window.ChkAnim) window.ChkAnim.matchWinCelebration(); });</script>
         {% endif %}
-        <div class="nb-subtitle">{{ _('matchover.subtitle') }}</div>
-        {% if round_breakdown %}
-        {% include 'partials/scorecard_body.html' %}
-        {% endif %}
-        <p class="nb-final">{{ _('matchover.final_score') }} <b>{{ match_scores[0] }} – {{ match_scores[1] }}</b></p>
-        <div class="nb-continue">
-            <a href="{{ url_for('lobby') }}" class="btn-stamp">{{ _('play.back_lobby') }}</a>
+        {{ results_hero('win' if match_winner == 0 else ('lose' if match_winner == 1 else 'draw'),
+                        match_scores[0], match_scores[1], opp_label=bot_name or _('common.opponent'), feats=my_match_feats|default(none)) }}
+        <div class="res-actions">
+            {# Play again: a rematch with the same player (1v1), else a new table in the lobby. #}
             {% if game_mode == "1v1" %}
-            <button id="rematch-btn" class="btn-stamp btn-rematch">{{ _('rematch.button') }}</button>
+            <button id="rematch-btn" class="btn-gold res-btn res-again btn-rematch">{{ _('results.again') }}</button>
+            {% else %}
+            <a href="{{ url_for('lobby') }}" class="btn-gold res-btn res-again">{{ _('results.again') }}</a>
             {% endif %}
+            <a href="{{ url_for('index') }}" class="btn-secondary res-btn res-home">{{ _('results.home') }}</a>
         </div>
         <!-- Rematch status messages (hidden by default) -->
         <p id="rematch-status" class="rematch-status" style="display:none"></p>
         <div class="acct-results-slot" id="mo-save" hidden></div>{# the save card (js/save-card.js) #}
+        {% if round_breakdown %}
+        <details class="res-last-round"><summary>{{ _('results.last_round') }}</summary>
+        {% include 'partials/scorecard_body.html' %}
+        </details>
+        {% endif %}
     </div>
 </div>
 <script src="{{ static_url('js/save-card.js') }}" defer></script>
@@ -3462,7 +3460,7 @@ document.addEventListener('DOMContentLoaded', function(){
         // Opponent declined.
         window.Game.on('rematch_declined', function(){
             var offerBtn2 = document.getElementById('rematch-btn');
-            if(offerBtn2){ offerBtn2.disabled = false; offerBtn2.textContent = t('rematch.button'); }
+            if(offerBtn2){ offerBtn2.disabled = false; offerBtn2.textContent = t('results.again'); }
             if(statusEl){ statusEl.textContent = t('rematch.declined'); }
             var ov = document.getElementById('rematch-offer-overlay');
             if(ov) ov.style.display = 'none';

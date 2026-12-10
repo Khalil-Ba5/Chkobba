@@ -312,6 +312,8 @@ def view_for(blob: dict, viewer: int, now: float | None = None) -> dict:
         "round_breakdown": breakdown,
         "match_over": g.match_over,
         "match_winner": None if g.match_winner is None else (0 if g.match_winner == mine else 1),
+        # The results screen's highlights: this player's Chkobbas and 7aya in the match.
+        "my_match_feats": (g.match_feats[viewer] if viewer < len(g.match_feats) else None) if g.match_over else None,
         "seats": v["room"]["seats"],
         "turn": _turn_view(blob, viewer, now),
         "round_ready": sorted(_rel(s, viewer) for s in (blob.get("round_ready") or [])),

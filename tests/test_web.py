@@ -155,8 +155,8 @@ class MultiplayerTests(WebTestCase):
         self.assertEqual((v0["match_winner"], v1["match_winner"]), (0, 1))
         self.assertEqual([r["you"] for r in v0["round_breakdown"]], [r["bot"] for r in v1["round_breakdown"]])
         self.assertEqual(v0["last_human_action"], v1["last_bot_action"])
-        self.assertIn("You win!", a.http.get(f"/play/{room_id}").get_data(as_text=True))
-        self.assertNotIn("You win!", b.http.get(f"/play/{room_id}").get_data(as_text=True))
+        self.assertIn('id="res-hero" data-outcome="win"', a.http.get(f"/play/{room_id}").get_data(as_text=True))
+        self.assertIn('id="res-hero" data-outcome="lose"', b.http.get(f"/play/{room_id}").get_data(as_text=True))
 
     def test_both_seats_get_the_final_sweep(self):
         for _ in range(10):

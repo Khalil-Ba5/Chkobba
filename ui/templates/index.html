@@ -613,33 +613,35 @@
 </div>
 {% endif %}
 
-<!-- ════ Match Over: the same notebook page as a round ════ -->
+<!-- ════ Match Over: the results screen (partials/results_hero.html) ════ -->
 {% if match_over %}
-<div class="notebook-overlay" id="match-over-modal">
-    <div class="notebook-card">
+{% from 'partials/results_hero.html' import results_hero with context %}
+<div class="notebook-overlay res-overlay" id="match-over-modal">
+    <div class="notebook-card res-card" role="dialog" aria-modal="true" aria-labelledby="res-title">
         {% if match_winner == 0 %}
-            <div class="nb-badge win">{{ icon('trophy', 40) }}</div>
-            <div class="nb-title">{{ _('matchover.you_win') }}</div>
-            <script>window.addEventListener('load', function(){ if(window.ChkAnim) window.ChkAnim.matchWinCelebration(); });</script>
-        {% elif match_winner == 1 %}
-            <div class="nb-badge">{{ icon('robot', 40) }}</div>
-            <div class="nb-title">{{ _('matchover.name_wins', name=(bot_name or _('common.bot')) ~ ' 🤖') }}</div>
-        {% else %}
-            <div class="nb-badge">{{ icon('tie', 40) }}</div>
-            <div class="nb-title">{{ _('matchover.tie') }}</div>
+        <script>window.addEventListener('load', function(){ if(window.ChkAnim) window.ChkAnim.matchWinCelebration(); });</script>
         {% endif %}
-        <div class="nb-subtitle">{{ _('matchover.subtitle') }}</div>
-        {% if round_breakdown %}
-        {% include 'partials/scorecard_body.html' %}
-        {% endif %}
-        <p class="nb-final">{{ _('matchover.final_score') }} <b>{{ match_scores[0] }} – {{ match_scores[1] }}</b></p>
-        <div class="nb-continue">
+        {{ results_hero('win' if match_winner == 0 else ('lose' if match_winner == 1 else 'draw'),
+                        match_scores[0], match_scores[1], opp_label=(bot_name or _('common.bot')) ~ ' 🤖', feats=my_match_feats|default(none)) }}
+        <div class="res-actions">
+            {# Play again: the same target and difficulty, at once. Home: this finished game is closed. #}
+            <form action="{{ url_for('start') }}" method="post" class="inl">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="target_score" value="{{ target_score }}">
+                <input type="hidden" name="bot_difficulty" value="{{ match_difficulty|default('medium') }}">
+                <button class="btn-gold res-btn res-again">{{ _('results.again') }}</button>
+            </form>
             <form action="{{ url_for('restart') }}" method="post" class="inl">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <button class="btn-stamp">{{ _('matchover.play_again') }}</button>
+                <button class="btn-secondary res-btn res-home">{{ _('results.home') }}</button>
             </form>
         </div>
         <div class="acct-results-slot" id="mo-save" hidden></div>{# the save card (js/save-card.js) #}
+        {% if round_breakdown %}
+        <details class="res-last-round"><summary>{{ _('results.last_round') }}</summary>
+        {% include 'partials/scorecard_body.html' %}
+        </details>
+        {% endif %}
     </div>
 </div>
 <script src="{{ static_url('js/save-card.js') }}" defer></script>

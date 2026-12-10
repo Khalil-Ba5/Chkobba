@@ -225,7 +225,59 @@
     setTimeout(soundChip, 50);
   }
 
+  /* ── The results screen (partials/results_hero.html) ──────────────────
+     fill({outcome, my, opp, oppLabel, feats}): the 2v2 pages, which end
+     without a reload. The XP of this game: 10, 20 more for a win, 50 per
+     first goal reached (services/stats.py level); where the page's record
+     does not count the game yet (data-xp-in="0"), the level shown moves. */
+  function levelOf(xp) {
+    var lvl = Math.floor(Math.sqrt(xp / 25)) + 1;
+    var lo = 25 * (lvl - 1) * (lvl - 1), hi = 25 * lvl * lvl;
+    return { level: lvl, progress: Math.round(100 * (xp - lo) / (hi - lo)) };
+  }
+  function fillResults(o) {
+    var hero = document.getElementById('res-hero');
+    if (!hero) return;
+    o = o || {};
+    if (o.outcome) hero.setAttribute('data-outcome', o.outcome);
+    var outcome = hero.getAttribute('data-outcome');
+    var my = document.getElementById('res-my'), opp = document.getElementById('res-opp');
+    if (o.oppLabel) document.getElementById('res-opp-label').textContent = o.oppLabel;
+    var f = o.feats || {};
+    if (o.feats) {
+      var ul = document.getElementById('res-highlights'), html = '';
+      var em = function (k) { var u = root.CHK_EMOJI && root.CHK_EMOJI[k]; return u ? '<img class="emoji3d" src="' + esc(u) + '" alt="" width="28" height="28">' : ''; };
+      if (f.chk) html += '<li class="res-hl">' + em('chkobba') + '<b>' + f.chk + '</b> ' + esc(T('results.chkobbas', { count: f.chk })) + '</li>';
+      if (f.haya) html += '<li class="res-hl">' + em('haya') + esc(T('results.haya')) + '</li>';
+      ul.innerHTML = html;
+    }
+    var win = outcome === 'win';
+    var gain = 10 + (win ? 20 : 0);
+    var me = root.CHK_ME || {}, goals = me.goals || [];
+    var inPage = hero.getAttribute('data-xp-in') === '1';
+    if (!inPage) {
+      [['win', win], ['chkobba', f.chk > 0], ['haya', f.haya > 0]].forEach(function (g) {
+        if (g[1] && goals.indexOf(g[0]) === -1) gain += me.goal_xp || 50;
+      });
+      var now = levelOf((parseInt(hero.getAttribute('data-xp'), 10) || 0) + gain);
+      document.getElementById('res-level').textContent = T('account.level_short', { level: now.level });
+      var bar = document.getElementById('res-bar');
+      bar.style.width = now.progress + '%';
+      bar.parentNode.setAttribute('aria-valuenow', String(now.progress));
+      bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';   // fill again
+    }
+    var g = document.getElementById('res-gain');
+    g.hidden = false;
+    g.textContent = '+' + gain + ' XP';
+    countUp(my, typeof o.my === 'number' ? o.my : parseFloat(my.getAttribute('data-countup')));
+    countUp(opp, typeof o.opp === 'number' ? o.opp : parseFloat(opp.getAttribute('data-countup')));
+    my._counted = opp._counted = true;
+    haptic(win ? 30 : 10);
+  }
+
   function init() {
+    var hero = document.getElementById('res-hero');
+    if (hero && hero.getAttribute('data-outcome')) fillResults({});   // a page shown after the match
     wireCountUps();
     setTimeout(checkRewards, 350);
     document.addEventListener('pointerdown', onFirstTap, true);
@@ -233,4 +285,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   root.ChkJuice = { countUp: countUp, haptic: haptic, confetti: confetti };
   root.ChkReward = { show: show, check: checkRewards };
+  root.ChkResults = { fill: fillResults, levelOf: levelOf };
 })();

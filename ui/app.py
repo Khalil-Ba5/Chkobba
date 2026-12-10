@@ -3082,6 +3082,9 @@ class GameManager:
             "match_scores": self.match_scores,
             "match_over": self.phase == GamePhase.MATCH_OVER,
             "match_winner": self.match_winner,
+            # The results screen's highlights: this player's Chkobbas and 7aya in the match.
+            "my_match_feats": self._feats(my_id) if self.phase == GamePhase.MATCH_OVER else None,
+            "match_difficulty": getattr(self, "bot_difficulty", "hard"),     # "Play again": the same game
             "show_next_round": self.phase == GamePhase.ROUND_OVER,
             "has_pending_bot": has_pending_bot,
             "bot_computing": bot_computing,
@@ -5436,6 +5439,8 @@ class TeamGame:
             "round_breakdown": self._team_breakdown() if self.round_over else [],
             "match_over": self.match_over,
             "match_winner": self.match_winner,
+            # The results screen's highlights: your Chkobbas and 7aya in the match.
+            "my_match_feats": (self.match_feats[0] if self.match_feats else None) if self.match_over else None,
             "names": TEAM_SEAT_NAMES,
         }
 

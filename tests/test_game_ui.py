@@ -154,3 +154,27 @@ class JuiceTests(WebTestCase):
         self.assertIn('class="count-badge phud-reward-badge"', p.http.get("/").get_data(as_text=True))
         save(p)
         self.assertNotIn('class="count-badge phud-reward-badge"', p.http.get("/").get_data(as_text=True))
+
+
+class ResultsTests(WebTestCase):
+    def test_a_game_moment_with_play_again_first_and_the_save_card_below(self):
+        a, b, room_id, manager = self.room_1v1()
+        manager.match_scores = [30, 0]
+        self.play_out_round(manager)
+        html = a.http.get(f"/play/{room_id}").get_data(as_text=True)
+        self.assertIn('id="res-hero" data-outcome="win"', html)
+        self.assertRegex(html, r'id="res-my" data-countup="\d+"')
+        i_again, i_home = html.index('id="rematch-btn" class="btn-gold res-btn res-again'), html.index('res-btn res-home')
+        i_save = html.index('id="mo-save"')
+        self.assertLess(i_again, i_home)
+        self.assertLess(i_home, i_save)                                  # the save card below the buttons
+        self.assertIn("Play again", html)
+        lost = b.http.get(f"/play/{room_id}").get_data(as_text=True)
+        self.assertIn('data-outcome="lose"', lost)
+
+    def test_the_2v2_pages_have_the_same_screen(self):
+        p = Player()
+        p.http.post("/team/start", data={"target_score": 11, "_csrf_token": p.csrf})
+        html = p.http.get("/team").get_data(as_text=True)
+        self.assertIn('id="res-hero" data-outcome="" data-xp="', html)
+        self.assertIn('data-xp-in="0"', html)

@@ -1,0 +1,35 @@
+{# Game UI, part 7: the top of every results screen (solo, 1v1, 2v2 bots,
+   2v2 online). A big "Victory" / "Defeat" title with its 3D picture, the
+   final score counting up, the XP bar filling (+XP of this game), and the
+   Chkobbas / 7aya of the match. css/game-ui.css "7"; js/game-juice.js
+   ChkResults fills it (the 2v2 pages end without a reload: it fills it
+   from their state, and adds this game's XP to the level shown).
+   outcome: win / lose / draw, or '' (filled later). xp_in: the page's
+   record already counts this game (a reload after the match). #}
+{% from 'partials/emoji.html' import emoji %}
+{% macro results_hero(outcome='', my=0, opp=0, me_label='', opp_label='', feats=none, xp_in=true) %}
+{% set _s = me_stats() %}
+<div class="res-hero" id="res-hero" data-outcome="{{ outcome }}" data-xp="{{ _s.xp }}" data-xp-in="{{ '1' if xp_in else '0' }}">
+    <span class="res-emoji" aria-hidden="true">
+        <span class="res-when-win">{{ emoji('trophy', 96) }}</span><span class="res-when-lose">{{ emoji('pensive', 96) }}</span><span class="res-when-draw">{{ emoji('friends', 96) }}</span>
+    </span>
+    <h2 class="res-title" id="res-title">
+        <span class="res-when-win">{{ _('results.victory') }}</span><span class="res-when-lose">{{ _('results.defeat') }}</span><span class="res-when-draw">{{ _('results.draw') }}</span>
+    </h2>
+    <div class="res-score" role="group" aria-label="{{ _('matchover.final_score') }}">
+        <span class="res-side res-me"><b class="res-n" id="res-my" data-countup="{{ my }}">{{ my }}</b><small dir="auto">{{ me_label or _('common.you') }}</small></span>
+        <span class="res-dash" aria-hidden="true">–</span>
+        <span class="res-side"><b class="res-n" id="res-opp" data-countup="{{ opp }}">{{ opp }}</b><small dir="auto" id="res-opp-label">{{ opp_label or _('common.opponent') }}</small></span>
+    </div>
+    <div class="res-xp">
+        <span class="res-level" id="res-level">{{ _('account.level_short', level=_s.level) }}</span>
+        <span class="lvl-bar res-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ _s.progress }}"
+              aria-label="{{ _('profile.progress_to', level=_s.level + 1) }}"><span id="res-bar" style="width: {{ _s.progress }}%"></span></span>
+        <span class="res-gain" id="res-gain" dir="ltr" hidden></span>
+    </div>
+    <ul class="res-highlights" id="res-highlights" data-chk-label="{{ _('results.chkobbas') }}" data-haya-label="{{ _('results.haya') }}">
+        {% if feats and feats.chk %}<li class="res-hl">{{ emoji('chkobba', 28) }}<b>{{ feats.chk }}</b> {{ _('results.chkobbas', count=feats.chk) }}</li>{% endif %}
+        {% if feats and feats.haya %}<li class="res-hl">{{ emoji('haya', 28) }}{{ _('results.haya') }}</li>{% endif %}
+    </ul>
+</div>
+{% endmacro %}

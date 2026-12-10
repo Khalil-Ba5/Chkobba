@@ -1106,5 +1106,17 @@
     "founder_kicker": "Progression sauvegardée",
     "founder_title": "Fondateur",
     "founder_prize": "+{{xp}} XP · cadre Fondateur"
+  },
+  "results": {
+    "victory": "Victoire",
+    "defeat": "Défaite",
+    "draw": "Égalité",
+    "again": "Rejouer",
+    "home": "Accueil",
+    "last_round": "Dernière manche",
+    "chkobbas_one": "Chkobba",
+    "chkobbas_many": "Chkobbas",
+    "chkobbas_other": "Chkobbas",
+    "haya": "Tu as pris la 7aya"
   }
 }

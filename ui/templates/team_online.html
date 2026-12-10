@@ -180,11 +180,19 @@
     </div>
 </div>
 
-<div class="notebook-overlay" id="team-match-over" style="display:none">
-    <div class="notebook-card">
-        <div class="nb-badge" id="tmo-icon"><span class="tmo-win">{{ icon('trophy', 40) }}</span><span class="tmo-lose">{{ icon('frown', 40) }}</span></div>
-        <div class="nb-title" id="tmo-title">{{ _('matchover.title') }}</div>
-        <div class="nb-subtitle">{{ _('team.match_results') }}</div>
+{% from 'partials/results_hero.html' import results_hero with context %}
+<div class="notebook-overlay res-overlay" id="team-match-over" style="display:none">
+    <div class="notebook-card res-card" role="dialog" aria-modal="true" aria-labelledby="res-title">
+        {# Filled when the match ends (js/team-table.js → ChkResults.fill). #}
+        {{ results_hero('', 0, 0, me_label=_('common.us'), opp_label=_('common.them'), xp_in=false) }}
+        {# Play again: the same four, if all agree (t2.rematch_q); Home: no rematch. #}
+        <div class="res-actions">
+            <button class="btn-gold res-btn res-again" id="t2-again" type="button" title="{{ _('t2.rematch_q') }}">{{ _('results.again') }}</button>
+            <button class="btn-secondary res-btn res-home" id="t2-no-again" type="button">{{ _('results.home') }}</button>
+        </div>
+        <p class="nb-ready" id="tmo-wait" aria-live="polite"></p>
+        <div class="acct-results-slot" id="tmo-save" hidden></div>{# the save card (js/save-card.js) #}
+        <details class="res-last-round"><summary>{{ _('results.last_round') }}</summary>
         <div class="nb-columns"><span>{{ _('common.us') }}</span><span class="nb-opp-col">{{ _('common.them') }}</span></div>
         <div id="tmo-breakdown"></div>
         <div class="nb-divider"></div>
@@ -193,14 +201,7 @@
             <span class="nb-total-score" id="tmo-us">0</span>
             <span class="nb-total-score nb-total-right" id="tmo-them">0</span>
         </div>
-        <p class="nb-final">{{ _('matchover.final_score') }} <b id="tmo-score">—</b></p>
-        <p class="nb-match">{{ _('t2.rematch_q') }}</p>
-        <div class="nb-continue">
-            <button class="btn-stamp" id="t2-again" type="button">{{ _('matchover.play_again') }}</button>
-            <button class="btn-stamp" id="t2-no-again" type="button">{{ _('t2.rematch_no') }}</button>
-        </div>
-        <div class="acct-results-slot" id="tmo-save" hidden></div>{# the save card (js/save-card.js) #}
-        <p class="nb-ready" id="tmo-wait" aria-live="polite"></p>
+        </details>
     </div>
 </div>
 

@@ -4,7 +4,7 @@ saved as small WebP files, with a few layout checks.
 usage: python uishots.py <port> <outdir> [sizes] [langs] [scenes]
   sizes:  390x844,375x667,1920x1080         langs: fr,ar-TN
   scenes: home_new, home_ret (phones: + its two sheets), game_1v1, game_2v2,
-          results, reward, profile, friends, sound_chip
+          results, results_2v2, reward, profile, friends, sound_chip
 Prints one JSON line per screenshot: {file, checks, log}.
 """
 import io, json, os, sys, time
@@ -162,6 +162,16 @@ def scenes(name, lang, w, h, size):
         r = json.loads(H.post(c, "/__test/end_match", json.dumps({"room_id": room, "my": 21, "opp": 14, "chk": 2})))
         assert r.get("ok"), r
         H.go(c, BASE, c.js("location.pathname+location.search"), 3.5)
+        save(c, tag)
+    elif name == "results_2v2":
+        # The 2v2 results are filled in the page when the match ends (js/team-table.js):
+        # the same call, on a 2v2 table.
+        c = player(w, h, lang)
+        H.go(c, BASE, "/", 1.0)
+        c.js("document.getElementById('team-form').submit()"); time.sleep(3)
+        c.js("document.getElementById('team-match-over').style.display='flex';"
+             "ChkResults.fill({outcome:'lose',my:17,opp:21,oppLabel:'Salah · Karim',feats:{chk:1,haya:1}})")
+        time.sleep(1.2)
         save(c, tag)
     elif name == "reward":
         c = player(w, h, lang)

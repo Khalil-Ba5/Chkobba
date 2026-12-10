@@ -1090,5 +1090,16 @@
     "founder_kicker": "Progress saved",
     "founder_title": "Founder",
     "founder_prize": "+{{xp}} XP · Founder frame"
+  },
+  "results": {
+    "victory": "Victory",
+    "defeat": "Defeat",
+    "draw": "Draw",
+    "again": "Play again",
+    "home": "Home",
+    "last_round": "Last round",
+    "chkobbas_one": "Chkobba",
+    "chkobbas_other": "Chkobbas",
+    "haya": "You took the 7aya"
   }
 }

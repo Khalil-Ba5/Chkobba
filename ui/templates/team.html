@@ -179,15 +179,21 @@
 </div>
 
 <!-- ── Match over: the same notebook page as a round ── -->
-<div class="notebook-overlay" id="team-match-over" style="display:none">
-    <div class="notebook-card">
-        <div class="nb-badge" id="tmo-icon"><span class="tmo-win">{{ icon('trophy', 40) }}</span><span class="tmo-lose">{{ icon('frown', 40) }}</span></div>
-        <div class="nb-title" id="tmo-title">{{ _('matchover.title') }}</div>
-        <div class="nb-subtitle">{{ _('team.match_results') }}</div>
-        <div class="nb-columns">
-            <span>{{ _('common.us') }}</span>
-            <span class="nb-opp-col">{{ _('common.them') }}</span>
+{% from 'partials/results_hero.html' import results_hero with context %}
+<div class="notebook-overlay res-overlay" id="team-match-over" style="display:none">
+    <div class="notebook-card res-card" role="dialog" aria-modal="true" aria-labelledby="res-title">
+        {# Filled when the match ends (js/team-table.js → ChkResults.fill). #}
+        {{ results_hero('', 0, 0, me_label=_('common.us'), opp_label=_('common.them'), xp_in=false) }}
+        <div class="res-actions">
+            <form action="{{ url_for('team_restart') }}" method="post" class="inl">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <button class="btn-gold res-btn res-again">{{ _('results.again') }}</button>
+            </form>
+            <a href="{{ url_for('index') }}" class="btn-secondary res-btn res-home">{{ _('results.home') }}</a>
         </div>
+        <div class="acct-results-slot" id="tmo-save" hidden></div>{# the save card (js/save-card.js) #}
+        <details class="res-last-round"><summary>{{ _('results.last_round') }}</summary>
+        <div class="nb-columns"><span>{{ _('common.us') }}</span><span class="nb-opp-col">{{ _('common.them') }}</span></div>
         <div id="tmo-breakdown"></div>
         <div class="nb-divider"></div>
         <div class="nb-total-row">
@@ -195,15 +201,7 @@
             <span class="nb-total-score" id="tmo-us">0</span>
             <span class="nb-total-score nb-total-right" id="tmo-them">0</span>
         </div>
-        <p class="nb-final">{{ _('matchover.final_score') }} <b id="tmo-score">—</b></p>
-        <div class="nb-continue">
-            <form action="{{ url_for('team_restart') }}" method="post" class="inl">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <button class="btn-stamp">{{ _('matchover.play_again') }}</button>
-            </form>
-            <a href="{{ url_for('index') }}" class="btn-stamp">{{ _('nav.home_short') }}</a>
-        </div>
-        <div class="acct-results-slot" id="tmo-save" hidden></div>{# the save card (js/save-card.js) #}
+        </details>
     </div>
 </div>
 

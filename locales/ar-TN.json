@@ -1154,5 +1154,20 @@
     "founder_kicker": "التقدّم متاعك تسجّل",
     "founder_title": "المؤسّس",
     "founder_prize": "+{{xp}} XP · الإطار متاع «المؤسّس»"
+  },
+  "results": {
+    "victory": "ربحت",
+    "defeat": "خسرت",
+    "draw": "تعادل",
+    "again": "عاود العب",
+    "home": "الدار",
+    "last_round": "آخر طرح",
+    "chkobbas_zero": "شكبّة",
+    "chkobbas_one": "شكبّة",
+    "chkobbas_two": "شكبّات",
+    "chkobbas_few": "شكبّات",
+    "chkobbas_many": "شكبّة",
+    "chkobbas_other": "شكبّة",
+    "haya": "كليت الحيّة"
   }
 }
