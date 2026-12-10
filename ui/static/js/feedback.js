@@ -1,7 +1,8 @@
 /* "Feedback / Report a bug": any element with [data-feedback-open] (footer,
    account menu, which is also the game menu) opens a short form. The page
-   path, screen size and language are attached here; the server adds the
-   browser, the app version and the current game (POST /api/feedback). */
+   path, screen size, language and the page's app version are attached
+   here; the server adds the browser, its own version and the current game
+   (POST /api/feedback). */
 (function () {
   'use strict';
   var doc = document, dlg = null, MAX = 1000, KINDS = ['bug', 'idea', 'other'];
@@ -62,7 +63,8 @@
         _csrf_token: m ? m.content : '', kind: (form.querySelector('input[name="kind"]:checked') || {}).value || 'other',
         message: text, email: email.value.trim(), page: location.pathname,
         screen: screen.width + 'x' + screen.height + ' @' + (window.devicePixelRatio || 1) + ' · ' + innerWidth + 'x' + innerHeight,
-        lang: doc.documentElement.lang || ''
+        lang: doc.documentElement.lang || '',
+        app_version: window.CHK_VERSION || ''       // the version this page was loaded with
       };
       send.disabled = true; send.textContent = tr('feedback.sending');
       fetch('/api/feedback', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },

@@ -1006,7 +1006,8 @@
     "turn_vibrate": "Vibrate on my turn",
     "turn_vibrate_note": "Phones that support it",
     "turn_ticks": "Countdown ticks",
-    "turn_ticks_note": "A soft tick in my last 3 seconds"
+    "turn_ticks_note": "A soft tick in my last 3 seconds",
+    "version": "App version"
   },
   "feedback": {
     "open": "Feedback / Report a bug",

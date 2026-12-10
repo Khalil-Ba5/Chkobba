@@ -46,6 +46,17 @@ def validate(data: dict) -> tuple[dict | None, str | None]:
             "screen": _short(data.get("screen"), 40) or None, "lang": _short(data.get("lang"), 12) or None}, None
 
 
+def version_line(page_version: object) -> str:
+    """The server's version ("a1b2c3d · 2026-12-10"), and the page's when it
+    differs (a tab opened before a deploy): "a1b2c3d · 2026-12-10 (page 9f8e7d6)"."""
+    from services.version import info, label
+    page = str(page_version or "").strip()[:12]
+    line = label()
+    if re.fullmatch(r"[0-9a-f]{4,12}", page) and page[:7] != info()["hash"]:
+        line += f" (page {page[:7]})"
+    return line
+
+
 def game_id_from(page: str | None, session_ids: list[str]) -> str | None:
     """The game the player is in: from the page (/play/<id>, /t/<id>) or the session."""
     m = _GAME_PATH.match(page or "")

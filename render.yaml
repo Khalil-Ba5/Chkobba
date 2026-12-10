@@ -4,7 +4,8 @@ services:
     env: python
     # Frankfurt (EU), as set in the dashboard; the privacy policy says so.
     region: frankfurt
-    buildCommand: pip install -r requirements.txt
+    # write_version.py: the version shown on the profile and sent with bug reports.
+    buildCommand: pip install -r requirements.txt && python tools/write_version.py
     # serve.py patches with eventlet before anything else is imported (no
     # "RLock(s) were not greened" warning), then serves the app in one process.
     # One process only, until Redis (REDIS_URL) is added.

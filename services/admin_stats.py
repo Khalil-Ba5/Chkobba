@@ -2,11 +2,8 @@
 from __future__ import annotations
 
 import os
-import subprocess
 import time
 from datetime import datetime, timedelta, timezone
-from functools import lru_cache
-from pathlib import Path
 
 from models.db import get_connection
 
@@ -82,17 +79,14 @@ def daily_active(days: int = 7) -> list[tuple[str, int]]:
     return [(k, int(rows.get(k, 0))) for k in keys]
 
 
-@lru_cache(maxsize=1)
 def version() -> str:
+    """The deployed commit (RENDER_GIT_COMMIT / APP_VERSION, 12 characters), else
+    the git short hash (services/version.py). /health and the Sentry release."""
     v = os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("APP_VERSION")
     if v:
         return v[:12]
-    try:
-        root = Path(__file__).resolve().parent.parent
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, capture_output=True,
-                              text=True, timeout=3).stdout.strip() or "unknown"
-    except Exception:
-        return "unknown"
+    from services.version import info
+    return info()["hash"]
 
 
 def uptime(started_at: float) -> str:

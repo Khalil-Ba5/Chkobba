@@ -79,3 +79,7 @@
     display: inline-flex; align-items: center; justify-content: center;
     font-size: .85rem; font-weight: 700; color: #fff;
 }
+
+/* Profile → Settings: the app version, small (for bug reports). */
+.set-version { margin: var(--space-3) 0 0; font-size: var(--text-xs); color: var(--color-text-muted); }
+.set-version span { font-variant-numeric: tabular-nums; unicode-bidi: isolate; }

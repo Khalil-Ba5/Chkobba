@@ -754,6 +754,11 @@ def _inject_player_summary():
         from services.settings import min_online_to_show
         return n >= min_online_to_show()
 
+    def app_version() -> str:
+        """"a1b2c3d · 2026-12-10" (services/version.py)."""
+        from services.version import label
+        return label()
+
     def my_blocked_ids() -> set:
         """Players this one blocked: their chat lines are left out of the page."""
         from services import blocks
@@ -813,7 +818,8 @@ def _inject_player_summary():
             "running_game": running_game,
             "player_notices": player_notices, "footer_info": footer_info,
             "score_help_open": score_help_open, "sound_pref": sound_pref,
-            "my_player_number": my_player_number, "my_blocked_ids": my_blocked_ids}
+            "my_player_number": my_player_number, "my_blocked_ids": my_blocked_ids,
+            "app_version": app_version}
 
 
 # ---------------------------------------------------------------------------
@@ -4881,15 +4887,14 @@ def api_feedback():
         return jsonify({"error": "invalid_csrf"}), 403
     guest_id = _ensure_guest_session(create=True)
     from services import feedback, rate_limit
-    from services.admin_stats import version
     if not rate_limit.hit("feedback", guest_id):
         return jsonify({"error": "rate_limited", "retry_after": rate_limit.retry_after("feedback", guest_id)}), 429
     entry, err = feedback.validate(data)
     if err:
         return jsonify({"error": err}), 400
     game_id = feedback.game_id_from(entry["page"], [session.get("solo_room_id"), session.get("team_room_id")])
-    fid = feedback.add(guest_id, entry, browser=request.headers.get("User-Agent", ""), version=version(),
-                       game_id=game_id)
+    fid = feedback.add(guest_id, entry, browser=request.headers.get("User-Agent", ""),
+                       version=feedback.version_line(data.get("app_version")), game_id=game_id)
     logger.info("[feedback] #%d %s", fid, entry["kind"])
     return jsonify({"ok": True})
 

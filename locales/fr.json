@@ -1021,7 +1021,8 @@
     "turn_vibrate": "Vibrer à mon tour",
     "turn_vibrate_note": "Sur les téléphones qui le permettent",
     "turn_ticks": "Tic-tac du compte à rebours",
-    "turn_ticks_note": "Un petit tic pendant mes 3 dernières secondes"
+    "turn_ticks_note": "Un petit tic pendant mes 3 dernières secondes",
+    "version": "Version de l’app"
   },
   "feedback": {
     "open": "Avis / Signaler un bug",
