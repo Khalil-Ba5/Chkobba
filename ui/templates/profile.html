@@ -92,7 +92,7 @@
         {% set by = {'all': st, 'online': st.online, 'bot': st.bot} %}
         <dl class="stat-grid profile-overall">
             {% for key, label, ic in [('games', 'stats.games', 'games'), ('win_rate', 'stats.win_rate', 'winrate'), ('current_streak', 'stats.streak', 'streak'), ('best_streak', 'stats.best_streak_long', 'medal')] %}
-            <div>{{ emoji(ic, 32, 'stat-emoji') }}<dt>{{ _(label) }}</dt><dd data-key="{{ key }}"{% for f in ['all', 'online', 'bot'] %} data-{{ f }}="{{ by[f][key] }}{% if key == 'win_rate' %}%{% endif %}"{% endfor %}>{{ st[key] }}{% if key == 'win_rate' %}%{% endif %}</dd></div>
+            <div>{{ emoji(ic, 32, 'stat-emoji') }}<dt>{{ _(label) }}</dt><dd data-key="{{ key }}" data-countup="{{ st[key] }}"{% if key == 'win_rate' %} data-countup-suffix="%"{% endif %}{% for f in ['all', 'online', 'bot'] %} data-{{ f }}="{{ by[f][key] }}{% if key == 'win_rate' %}%{% endif %}"{% endfor %}>{{ st[key] }}{% if key == 'win_rate' %}%{% endif %}</dd></div>
             {% endfor %}
         </dl>
     </section>
@@ -100,10 +100,10 @@
     <section class="panel profile-feats" aria-labelledby="feats-title">
         <h2 class="panel-title" id="feats-title">{{ _('profile.feats_title') }}</h2>
         <dl class="feats-grid">
-            <div>{{ emoji('chkobba', 32, 'stat-emoji') }}<dt>{{ _('stats.total_chkobbas') }}</dt><dd>{{ feats.chkobbas }}</dd></div>
-            <div>{{ emoji('haya', 32, 'stat-emoji') }}<dt>{{ _('stats.haya') }}</dt><dd>{{ feats.haya }}</dd></div>
-            <div>{{ emoji('bermila', 32, 'stat-emoji') }}<dt>{{ _('stats.bermilas') }}</dt><dd>{{ feats.bermilas }}</dd></div>
-            <div>{{ emoji('trophy', 32, 'stat-emoji') }}<dt>{{ _('stats.most_chkobbas') }}</dt><dd>{{ feats.most_chkobbas }}</dd></div>
+            <div>{{ emoji('chkobba', 32, 'stat-emoji') }}<dt>{{ _('stats.total_chkobbas') }}</dt><dd data-countup="{{ feats.chkobbas }}">{{ feats.chkobbas }}</dd></div>
+            <div>{{ emoji('haya', 32, 'stat-emoji') }}<dt>{{ _('stats.haya') }}</dt><dd data-countup="{{ feats.haya }}">{{ feats.haya }}</dd></div>
+            <div>{{ emoji('bermila', 32, 'stat-emoji') }}<dt>{{ _('stats.bermilas') }}</dt><dd data-countup="{{ feats.bermilas }}">{{ feats.bermilas }}</dd></div>
+            <div>{{ emoji('trophy', 32, 'stat-emoji') }}<dt>{{ _('stats.most_chkobbas') }}</dt><dd data-countup="{{ feats.most_chkobbas }}">{{ feats.most_chkobbas }}</dd></div>
             <div>{{ emoji('calendar', 32, 'stat-emoji') }}<dt>{{ _('stats.member_since') }}</dt><dd><time class="js-date" datetime="{{ feats.member_since }}">{{ feats.member_since or '–' }}</time></dd></div>
         </dl>
     </section>

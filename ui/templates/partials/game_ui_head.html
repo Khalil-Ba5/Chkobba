@@ -11,4 +11,11 @@ pick:function(n){n=String(n||'').trim().toLowerCase();var h=0;for(var i=0;i<n.le
 img:function(url,name,cls){return '<img class="avatar-img'+(cls?' '+cls:'')+'" src="'+String(url||ChkAvatar.pick(name)).replace(/"/g,'&quot;')+'" alt="" decoding="async">';},
 frame:function(inner,o){o=o||{};var l=parseInt(o.level,10);return '<span class="av-frame'+(o.founder?' av-founder':'')+(o.size?' av-'+o.size:'')+'"'+(l>0?' data-level="'+l+'"':'')+'>'+inner+'</span>';}
 };</script>
+{# CHK_ME: what the reward moment compares with this browser's last copy
+   (js/game-juice.js): level, first goals, Founder. Keyed by the public
+   player number, never the guest id. #}
+{% if session.get('guest_id') and my_player_number() %}{% set _st = me_stats() %}
+<script>window.CHK_ME={{ {'id': my_player_number().replace(' ', ''), 'level': _st.level, 'goals': _st.goals_done,
+  'founder': _st.founder, 'goal_xp': _st.goal_xp, 'founder_xp': _st.reward_xp}|tojson }};</script>{% endif %}
 <script src="{{ static_url('js/game-ui.js') }}" defer></script>
+<script src="{{ static_url('js/game-juice.js') }}" defer></script>

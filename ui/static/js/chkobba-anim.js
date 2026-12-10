@@ -642,7 +642,9 @@
   function _sfx(kind) {
     try { if (window.ChkAudio) window.ChkAudio.play(window.ChkAudio.legacy(kind)); } catch (e) {}
   }
+  // Profile → Settings → Vibrations (window.CHK_SOUND_PREF.vibrate) turns these off too.
   function haptic(pattern) {
+    if ((window.CHK_SOUND_PREF || {}).vibrate === false) return;
     try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
   }
 

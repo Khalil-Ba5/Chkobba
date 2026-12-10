@@ -136,6 +136,9 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | A goal's reward | +50 XP | +50 XP | +50 XP |
 | Badge for the three first goals | Café regular | Habitué du café | قعّاد القهوة |
 | Reward for saving progress (badge and avatar frame) | Founder · the Founder frame | Fondateur · le cadre Fondateur | المؤسّس · الإطار متاع «المؤسّس» |
+| Reward moment (full screen, after a level up, a goal, the first save) | Level up · Goal completed · Great! | Niveau supérieur · Objectif atteint · Super ! | طلعت مستوى · هدف تحقّق · باهي! |
+| Vibrations (setting: buttons, cards, Chkobba, my turn) | Vibrations | Vibrations | الرعشة |
+| Sound chip (first tap, once) | Turn the sound on? | Activer le son ? | تحب تشعل الصوت؟ |
 | Save prompts: the four benefits | Play on your phone and your computer · Find your friends · Join the weekly leaderboard · Never lose your progress | Joue sur ton téléphone et ton ordinateur · Retrouve tes amis · Participe au classement de la semaine · Ne perds jamais ta progression | العب في التليفون وفي الكمبيوتر · لقى صحابك · ادخل في ترتيب الجمعة · عمرك ما تضيّع التقدّم متاعك |
 | Phones: the big button (online matchmaking) | Play online | Jouer en ligne | العب أونلاين |
 | Phones: the two mode tiles' hints (tooltips) | Private link to share · 1v1 or 2v2 · 3 levels | Lien privé à partager · 1v1 ou 2v2 · 3 niveaux | رابط خاصّ تبعثو · 3 مستويات · 1v1 ولا 2v2 |

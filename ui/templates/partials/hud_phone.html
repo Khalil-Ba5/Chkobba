@@ -8,11 +8,14 @@
 {% from 'partials/player_avatar.html' import player_avatar %}
 {% macro phone_left(home=false) %}
 {% set _s = me_stats() %}
+{# A reward waiting: the Founder reward (+XP, the frame) until progress is saved. #}
+{% set _unclaimed = 1 if (_s.finished > 0 and not account_info().saved) else 0 %}
 {% if not home %}<a href="{{ url_for('index') }}" class="phud-back hud-icon-btn" aria-label="{{ _('nav.home') }}" title="{{ _('nav.home') }}">{{ icon('back', 20, 'flip-rtl') }}</a>{% endif %}
-<a href="{{ url_for('profile') }}" class="phud-me" aria-label="{{ _('hud.me_label', name=display_name, level=_s.level, xp=_s.xp, next=_s.next_xp) }}">
+<a href="{{ url_for('profile') }}" class="phud-me" aria-label="{{ _('hud.me_label', name=display_name, level=_s.level, xp=_s.xp, next=_s.next_xp) }}{% if _unclaimed %} · {{ _('hud.reward_waiting') }}{% endif %}">
     <span class="phud-ring" style="--p: {{ _s.progress }}">
         <span class="human-avatar-slot{% if _s.founder %} has-frame-founder{% endif %}">{{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}</span>
         <span class="phud-level" aria-hidden="true">{{ _s.level }}</span>
+        {% if _unclaimed %}<span class="count-badge phud-reward-badge" aria-hidden="true">1</span>{% endif %}
     </span>
     <span class="phud-xp" aria-hidden="true"><span style="width: {{ _s.progress }}%"></span></span>
 </a>

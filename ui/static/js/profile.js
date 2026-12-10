@@ -81,6 +81,13 @@
       var body = { value: sw.checked ? 'on' : 'off' };
       body.key = sw.getAttribute('data-pref');
       post('/api/prefs', body);
+      // This page follows at once (Vibrations: js/game-juice.js, js/turn-ui.js).
+      var cues = { turn_vibrate: 'vibrate', turn_ticks: 'ticks' };
+      if (cues[body.key]) {
+        window.CHK_SOUND_PREF = window.CHK_SOUND_PREF || {};
+        window.CHK_SOUND_PREF[cues[body.key]] = sw.checked;
+        if (sw.checked && body.key === 'turn_vibrate' && window.ChkJuice) window.ChkJuice.haptic(10);
+      }
     });
   });
 

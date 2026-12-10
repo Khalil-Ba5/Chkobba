@@ -193,7 +193,8 @@
     "ambient_mute": "Mute music and sounds",
     "ambient_enable": "Turn on music and sounds",
     "commentary_on": "Commentary on: click to mute",
-    "commentary_off": "Commentary off: click to turn on"
+    "commentary_off": "Commentary off: click to turn on",
+    "chip": "Turn the sound on?"
   },
   "cards": {
     "name": "{{rank}} of {{suit}}",
@@ -1023,8 +1024,8 @@
     "language": "Language",
     "score_help": "“How to score” panel",
     "score_help_note": "Beside the table in games against bots",
-    "turn_vibrate": "Vibrate on my turn",
-    "turn_vibrate_note": "Phones that support it",
+    "turn_vibrate": "Vibrations",
+    "turn_vibrate_note": "Buttons, cards, Chkobba and your turn, on phones that allow it",
     "turn_ticks": "Countdown ticks",
     "turn_ticks_note": "A soft tick in my last 3 seconds",
     "version": "App version"
@@ -1076,6 +1077,18 @@
   "hud": {
     "me_label": "{{name}}, level {{level}}, {{xp}} / {{next}} XP: your profile",
     "friends_label_one": "Friends: {{count}} new request",
-    "friends_label_other": "Friends: {{count}} new requests"
+    "friends_label_other": "Friends: {{count}} new requests",
+    "reward_waiting": "a reward is waiting: save your progress"
+  },
+  "reward": {
+    "ok": "Great!",
+    "tap_to_skip": "Tap anywhere to continue",
+    "level_kicker": "Level up",
+    "level_title": "Level {{level}}!",
+    "level_prize": "Keep it up",
+    "goal_kicker": "Goal completed",
+    "founder_kicker": "Progress saved",
+    "founder_title": "Founder",
+    "founder_prize": "+{{xp}} XP · Founder frame"
   }
 }

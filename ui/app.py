@@ -763,10 +763,11 @@ def _inject_player_summary():
 
     def me_stats():
         if "me_stats" not in g:
-            from services.stats import GOAL_XP, GOALS_UNTIL_GAMES, finished_games, goals, summary
+            from services.stats import GOAL_XP, GOALS_UNTIL_GAMES, REWARD_XP, finished_games, goals, summary
             gid = session.get("guest_id", "")
             st = summary(gid)
             st["goal_xp"] = GOAL_XP
+            st["reward_xp"] = REWARD_XP
             st["finished"] = finished_games(gid)
             # New players see their first goals instead of empty stats (home page).
             st["show_goals"] = st["finished"] < GOALS_UNTIL_GAMES

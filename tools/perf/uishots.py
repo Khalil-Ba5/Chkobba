@@ -4,7 +4,7 @@ saved as small WebP files, with a few layout checks.
 usage: python uishots.py <port> <outdir> [sizes] [langs] [scenes]
   sizes:  390x844,375x667,1920x1080         langs: fr,ar-TN
   scenes: home_new, home_ret (phones: + its two sheets), game_1v1, game_2v2,
-          results, reward, profile, friends
+          results, reward, profile, friends, sound_chip
 Prints one JSON line per screenshot: {file, checks, log}.
 """
 import io, json, os, sys, time
@@ -50,12 +50,19 @@ CHECKS = r"""(() => {
     if (!vis(e)) return false; const b = e.getBoundingClientRect(); return b.width > 0 && b.top < innerHeight && b.bottom > 0 && (b.height < 32 || b.width < 32);
   }).map(e => (e.id || e.className || e.tagName).toString().slice(0, 40));
   if (small.length) out.smallTargets = small.slice(0, 8);
-  const fx = document.querySelector('.rw-overlay'); if (fx) out.reward = vis(fx);
+  const fx = document.querySelector('.reward-moment'); if (fx) out.reward = vis(fx);
   return JSON.stringify(out);
 })()"""
 
 
 def save(c, name):
+    if not name.startswith("reward"):
+        # A reward moment the setup earned (games played on the way): closed,
+        # as a player would, so the screen itself shows.
+        for _ in range(8):
+            if not c.js("!!document.querySelector('.reward-moment')"):
+                break
+            c.js("document.querySelectorAll('.reward-moment').forEach(e=>e.click())"); time.sleep(0.4)
     raw = c.call("Page.captureScreenshot")["data"]
     import base64
     from PIL import Image
@@ -159,9 +166,17 @@ def scenes(name, lang, w, h, size):
     elif name == "reward":
         c = player(w, h, lang)
         H.go(c, BASE, "/", 1.5)
-        if not c.js("!!(window.ChkReward && ChkReward.show)"):
+        if not c.js("!!(window.ChkReward && window.CHK_ME)"):
             return
-        c.js("ChkReward.show({kind:'level', level:3, xp:50, still:true})"); time.sleep(1.2)
+        # The real path: this browser last saw the player one level lower.
+        c.js("(()=>{const m=window.CHK_ME;localStorage.setItem('chk_me_seen_'+m.id,"
+             "JSON.stringify({level:m.level-1,goals:m.goals,founder:m.founder}))})()")
+        H.go(c, BASE, "/", 1.0)            # the moment opens 350 ms after load; confetti mid-flight
+        save(c, tag)
+    elif name == "sound_chip":
+        c = player(w, h, lang, seed=False)          # never chose: the chip on the first tap
+        H.go(c, BASE, "/", 1.2)
+        c.js("document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))"); time.sleep(0.8)
         save(c, tag)
     elif name == "profile":
         c = player(w, h, lang)

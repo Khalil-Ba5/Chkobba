@@ -123,3 +123,34 @@ class AvatarSetTests(WebTestCase):
         keys = re.findall(r'class="avatar-pick-btn[^"]*" role="radio"\s+data-key="(\w+)"', html)
         from services.avatars import AVATAR_SET
         self.assertEqual(keys, [k for k, _ in AVATAR_SET])
+
+
+class JuiceTests(WebTestCase):
+    def test_the_record_for_the_reward_moment_has_no_guest_id(self):
+        import json
+        p = Player()
+        html = p.http.get("/profile").get_data(as_text=True)
+        self.assertIn("/static/js/game-juice.js?v=", html)
+        m = re.search(r"window\.CHK_ME=(\{.*?\});", html)
+        self.assertIsNotNone(m)
+        me = json.loads(m.group(1))
+        self.assertEqual(set(me), {"id", "level", "goals", "founder", "goal_xp", "founder_xp"})
+        self.assertRegex(me["id"], r"^\d{8}$")                         # the public number
+        self.assertNotIn(p.guest_id, m.group(1))
+        first = app.test_client().get("/").get_data(as_text=True)       # first visit: no account yet
+        self.assertNotIn("window.CHK_ME=", first)
+
+    def test_counts_up_and_vibrations_setting(self):
+        html = Player().http.get("/profile").get_data(as_text=True)
+        self.assertIn('data-key="games" data-countup="0"', html)
+        self.assertIn('data-pref="turn_vibrate"', html)
+
+    def test_a_reward_waiting_shows_on_the_hud(self):
+        from tests.test_blocks import save
+        from tests.test_profile import finish_a_game
+        p = Player()
+        self.assertNotIn('class="count-badge phud-reward-badge"', p.http.get("/").get_data(as_text=True))
+        finish_a_game(p.guest_id)                                       # played, not saved: the Founder reward waits
+        self.assertIn('class="count-badge phud-reward-badge"', p.http.get("/").get_data(as_text=True))
+        save(p)
+        self.assertNotIn('class="count-badge phud-reward-badge"', p.http.get("/").get_data(as_text=True))

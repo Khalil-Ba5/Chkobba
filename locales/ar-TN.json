@@ -197,7 +197,8 @@
     "ambient_mute": "سكّر صوت الجوّ",
     "ambient_enable": "حلّ صوت الجوّ",
     "commentary_on": "التعاليق محلولة: انقر باش تسكّرها",
-    "commentary_off": "التعاليق مسكّرة: انقر باش تحلّها"
+    "commentary_off": "التعاليق مسكّرة: انقر باش تحلّها",
+    "chip": "تحب تشعل الصوت؟"
   },
   "cards": {
     "name": "{{rank}} {{suit}}",
@@ -1083,8 +1084,8 @@
     "language": "اللغة",
     "score_help": "لوحة «كيفاش تجمع النقاط»",
     "score_help_note": "بحذا الطاولة في الطروحات ضدّ البوتات",
-    "turn_vibrate": "يرعش التليفون كي يجي دوري",
-    "turn_vibrate_note": "في التليفونات اللي تنجّم",
+    "turn_vibrate": "الرعشة",
+    "turn_vibrate_note": "الأزرار، الكارطة، الشكبة ودورك، في التلفونات اللي تسمح بيها",
     "turn_ticks": "تكتكة العدّ",
     "turn_ticks_note": "تكتكة خفيفة في آخر 3 ثواني متاعي",
     "version": "نسخة التطبيق"
@@ -1140,6 +1141,18 @@
     "friends_label_two": "صحاب: زوز طلبات جداد",
     "friends_label_few": "صحاب: {{count}} طلبات جداد",
     "friends_label_many": "صحاب: {{count}} طلب جديد",
-    "friends_label_other": "صحاب: {{count}} طلب جديد"
+    "friends_label_other": "صحاب: {{count}} طلب جديد",
+    "reward_waiting": "فمّا جائزة تستنّى فيك: سجّل التقدّم متاعك"
+  },
+  "reward": {
+    "ok": "باهي!",
+    "tap_to_skip": "انقر وين تحب باش تكمّل",
+    "level_kicker": "طلعت مستوى",
+    "level_title": "المستوى {{level}}!",
+    "level_prize": "كمّل هكّا",
+    "goal_kicker": "هدف تحقّق",
+    "founder_kicker": "التقدّم متاعك تسجّل",
+    "founder_title": "المؤسّس",
+    "founder_prize": "+{{xp}} XP · الإطار متاع «المؤسّس»"
   }
 }
