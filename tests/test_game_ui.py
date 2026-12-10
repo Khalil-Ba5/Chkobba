@@ -16,17 +16,18 @@ class FontTests(unittest.TestCase):
     def test_display_fonts_are_self_hosted_with_their_licences(self):
         css = open(os.path.join(STATIC, "css", "fonts.css"), encoding="utf-8").read()
         lic = open(os.path.join(STATIC, "fonts", "LICENSES.md"), encoding="utf-8").read()
-        for fam in ("cairo", "rubik"):                                # game-ui-tone: A and B
+        for fam in ("cairo",):                                        # game-ui-tone: Cairo chosen
             files = re.findall(rf"url\('\.\./fonts/({fam}-[a-z-]+-[0-9a-f]{{6}}\.woff2)'\)", css)
             self.assertEqual(len(files), 3, fam)                      # arabic, latin-ext, latin
             for f in files:
                 self.assertTrue(os.path.isfile(os.path.join(STATIC, "fonts", f)), f)
             self.assertIn(f"## {fam.title()}", lic)
         self.assertNotIn("googleapis", css)
-        self.assertNotIn("Baloo", css + lic)                          # gone, files too
-        self.assertFalse([f for f in os.listdir(os.path.join(STATIC, "fonts")) if f.startswith("baloo")])
+        for gone in ("Baloo", "Rubik"):                               # gone, files too
+            self.assertNotIn(gone, css + lic)
+        self.assertFalse([f for f in os.listdir(os.path.join(STATIC, "fonts")) if f.startswith(("baloo", "rubik"))])
 
-    def test_cairo_by_default_rubik_on_request(self):
+    def test_cairo_is_the_display_font(self):
         tokens = open(os.path.join(STATIC, "css", "tokens.css"), encoding="utf-8").read()
         self.assertIn("--font-display: 'Cairo'", tokens)
 

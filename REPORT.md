@@ -2719,7 +2719,7 @@ Where both full runs finished (1920×1080, and 390×844 at 1×), the results are
    - Tests: 0026 on a seeded database (whole set, photos and deleted kept, gender kept, a picked picture survives a re-run), the flag in the picker, and 0025 no longer gender-matched.
 2. **Save benefits:** "Join the weekly leaderboard" is gone from the save sheet, the home card and the results card (en, fr, ar-TN and the glossary). The three that stay are true today: play on phone and computer, find your friends (friends need a saved account), never lose your progress. Add it back once the leaderboard exists.
 
-# Game UI tone: "a Tunisian café at night" (branch `game-ui-tone`, waiting for your font choice)
+# Game UI tone: "a Tunisian café at night" (branch `game-ui-tone`)
 
 Same structure as game-ui (top HUD, results screen, reward moment, avatars, tap targets, juice); a calmer, more grown-up style.
 
@@ -2738,7 +2738,7 @@ A = **Cairo** (Latin + Arabic, 600–800). B = **Rubik** (it covers Arabic itsel
 
 My read: Cairo is the better fit for "mature and premium". Its Latin and Arabic are drawn as one family, so a French screen and a Derja screen feel the same, and its numbers are calm. Rubik is rounder and slightly wider (the profile's long "Sauvegarder ma progression" now wraps on two lines at 375 px), which pulls back towards friendly/casual. Cairo is also smaller (81 KB for its three files, against 87 KB for Rubik and 104 KB for Baloo).
 
-To see B in a running app: `CHK_DISPLAY_FONT=rubik`. Once you choose, the switch and the other font's files go.
+**Chosen: A, Cairo.** Rubik's files, its licence entry, its credit and the `CHK_DISPLAY_FONT` switch are removed; the screenshots above are kept as the record of the comparison.
 
 ## Decisions
 

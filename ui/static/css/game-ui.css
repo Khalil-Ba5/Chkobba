@@ -8,7 +8,7 @@
    ═══════════════════════════════════════════════════════════════════════ */
 
 /* ── 1. Type ─────────────────────────────────────────────────────────────
-   --font-display (Cairo or Rubik) for titles, buttons and numbers;
+   --font-display (Cairo) for titles, buttons and numbers;
    --font-ui for longer texts (rules, legal, chat, explanations). */
 h1, h2, h3, .panel-title, .home-title, .eyebrow, legend,
 button, .lobby-btn, a.btn-gold, .btn-stamp, .seg-btn, .m-tile b, .m-continue b,
