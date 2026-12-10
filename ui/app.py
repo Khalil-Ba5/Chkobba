@@ -727,6 +727,21 @@ app.jinja_env.globals["asset_urls"] = _asset_urls
 app.jinja_env.globals["static_url"] = _static_url
 
 
+def _emoji_urls() -> dict[str, str]:
+    """window.CHK_EMOJI: the 3D icons' versioned URLs, for scripts (reward moment)."""
+    from services.emoji import EMOJI, path
+    return {k: assets.url(path(k)) for k in EMOJI}
+
+
+def _emoji_path(key: str) -> str:
+    from services.emoji import path
+    return path(key)
+
+
+app.jinja_env.globals["emoji_urls"] = _emoji_urls
+app.jinja_env.globals["emoji_path"] = _emoji_path
+
+
 @app.context_processor
 def _inject_player_summary():
     """me_stats(): the signed-in player's record for the top bar and home page.

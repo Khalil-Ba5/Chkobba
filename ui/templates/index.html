@@ -31,6 +31,7 @@
 </head>
 <body class="{% if not show_start_screen %}session-game table-3d{% endif %}" data-music="{{ 'menu' if show_start_screen else 'game' }}">
 {% from 'partials/icons.html' import icon %}
+{% from 'partials/emoji.html' import emoji %}
 
 {% from 'partials/player_avatar.html' import player_avatar %}
 {% from 'partials/chk_count.html' import chk_count %}
@@ -106,7 +107,7 @@
         {# Reserved: the daily reward chip (hidden until the feature exists). #}
         <div class="m-slot m-daily" data-slot="daily-reward" hidden></div>
         <div class="m-play">
-            <button type="button" class="m-play-btn btn-gold" id="m-play-btn" aria-describedby="m-play-target">{{ icon('zap', 22) }}<span>{{ _('home.m.play') }}</span></button>
+            <button type="button" class="m-play-btn btn-gold" id="m-play-btn" aria-describedby="m-play-target">{{ emoji('zap', 32) }}<span>{{ _('home.m.play') }}</span></button>
             {# Random online games all have one target (ONLINE_TARGET_POINTS). #}
             <p class="online-target" id="m-play-target">{{ _('home.online.target', count=online_target()) }}</p>
             <div class="m-play-sub">
@@ -120,11 +121,11 @@
         <div class="m-tiles">
             {# One word and an icon; the hint is the tooltip, the sheet explains. #}
             <button type="button" class="m-tile" data-sheet="friends" aria-haspopup="dialog" aria-controls="sheet-friends" title="{{ _('home.m.friends_hint') }}">
-                <span class="mode-icon" aria-hidden="true">{{ icon('link', 20) }}</span>
+                {{ emoji('friends', 48, 'm-tile-emoji') }}
                 <b>{{ _('home.m.friends') }}</b>
             </button>
             <button type="button" class="m-tile" data-sheet="bots" aria-haspopup="dialog" aria-controls="sheet-practice" title="{{ _('home.m.bots_hint') }}">
-                <span class="mode-icon" aria-hidden="true">{{ icon('robot', 20) }}</span>
+                {{ emoji('bots', 48, 'm-tile-emoji') }}
                 <b>{{ _('home.m.bots') }}</b>
             </button>
         </div>
@@ -187,7 +188,7 @@
     <section class="play-modes" aria-label="{{ _('home.modes_label') }}" id="play-modes">
         <article class="play-card play-card-primary" data-card="online">
             <header class="play-card-head">
-                <span class="mode-icon" aria-hidden="true">{{ icon('zap', 22) }}</span>
+                <span class="mode-icon mode-emoji" aria-hidden="true">{{ emoji('zap', 40) }}</span>
                 <h2>{{ _('home.online.title') }}</h2>
             </header>
             <p class="play-card-lead" data-lead-1v1="{{ _('home.online.lead') }}" data-lead-2v2="{{ _('home.online.lead_2v2') }}">{{ _('home.online.lead') }}</p>
@@ -209,7 +210,7 @@
         <article class="play-card" data-card="friends" id="sheet-friends" aria-labelledby="friends-title">
             <div class="m-sheet-handle" aria-hidden="true"></div>
             <header class="play-card-head">
-                <span class="mode-icon" aria-hidden="true">{{ icon('link', 22) }}</span>
+                <span class="mode-icon mode-emoji" aria-hidden="true">{{ emoji('friends', 40) }}</span>
                 <h2 id="friends-title">{{ _('home.friends.title') }}</h2>
                 <button type="button" class="play-card-icon-btn m-sheet-close" aria-label="{{ _('common.close') }}">&times;</button>
                 <span class="play-info">
@@ -247,7 +248,7 @@
         <article class="play-card" data-card="practice" id="sheet-practice" aria-labelledby="practice-title">
             <div class="m-sheet-handle" aria-hidden="true"></div>
             <header class="play-card-head">
-                <span class="mode-icon" aria-hidden="true">{{ icon('robot', 22) }}</span>
+                <span class="mode-icon mode-emoji" aria-hidden="true">{{ emoji('bots', 40) }}</span>
                 <h2 id="practice-title">{{ _('home.practice.title') }}</h2>
                 <button type="button" class="play-card-icon-btn m-sheet-close" aria-label="{{ _('common.close') }}">&times;</button>
                 <span class="play-info">
@@ -350,8 +351,9 @@
                 {% set done = st.goals.get(key) %}
                 <li class="goal{{ ' goal-done' if done }}" data-goal="{{ key }}">
                     <span class="goal-check" aria-hidden="true">{{ icon('check', 16) if done }}</span>
+                    {{ emoji({'win': 'trophy', 'chkobba': 'chkobba', 'haya': 'haya'}[key], 32, 'goal-emoji') }}
                     <span class="goal-name">{{ _('goals.' ~ key) }}</span>
-                    <span class="goal-reward" dir="ltr">{{ _('goals.reward', xp=st.goal_xp) }}</span>
+                    <span class="goal-reward" dir="ltr">{{ emoji('xp', 16) }}{{ _('goals.reward', xp=st.goal_xp) }}</span>
                     {# Not reached yet: the empty circle says it; no "Not yet" text. #}
                     {% if done %}<span class="goal-state">{{ _('goals.done') }}</span>{% endif %}
                 </li>
