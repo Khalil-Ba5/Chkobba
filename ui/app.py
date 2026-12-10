@@ -753,6 +753,9 @@ def _avatar_set_urls() -> list[str]:
 app.jinja_env.globals["avatar_set_urls"] = _avatar_set_urls
 app.jinja_env.globals["emoji_urls"] = _emoji_urls
 app.jinja_env.globals["emoji_path"] = _emoji_path
+# The display font while the choice is open (game-ui-tone): Cairo (A, the
+# default) or Rubik (B). CHK_DISPLAY_FONT=rubik shows B; remove once chosen.
+app.jinja_env.globals["display_font"] = "rubik" if os.environ.get("CHK_DISPLAY_FONT", "").lower() == "rubik" else "cairo"
 
 
 @app.context_processor

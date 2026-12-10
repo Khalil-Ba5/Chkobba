@@ -13,14 +13,22 @@ STATIC = os.path.join(ROOT, "ui", "static")
 
 
 class FontTests(unittest.TestCase):
-    def test_baloo_is_self_hosted_with_its_licence(self):
+    def test_display_fonts_are_self_hosted_with_their_licences(self):
         css = open(os.path.join(STATIC, "css", "fonts.css"), encoding="utf-8").read()
-        files = re.findall(r"url\('\.\./fonts/(baloo-bhaijaan-2-[a-z-]+-[0-9a-f]{6}\.woff2)'\)", css)
-        self.assertEqual(len(files), 3)                               # arabic, latin-ext, latin
-        for f in files:
-            self.assertTrue(os.path.isfile(os.path.join(STATIC, "fonts", f)), f)
+        lic = open(os.path.join(STATIC, "fonts", "LICENSES.md"), encoding="utf-8").read()
+        for fam in ("cairo", "rubik"):                                # game-ui-tone: A and B
+            files = re.findall(rf"url\('\.\./fonts/({fam}-[a-z-]+-[0-9a-f]{{6}}\.woff2)'\)", css)
+            self.assertEqual(len(files), 3, fam)                      # arabic, latin-ext, latin
+            for f in files:
+                self.assertTrue(os.path.isfile(os.path.join(STATIC, "fonts", f)), f)
+            self.assertIn(f"## {fam.title()}", lic)
         self.assertNotIn("googleapis", css)
-        self.assertIn("## Baloo Bhaijaan 2", open(os.path.join(STATIC, "fonts", "LICENSES.md"), encoding="utf-8").read())
+        self.assertNotIn("Baloo", css + lic)                          # gone, files too
+        self.assertFalse([f for f in os.listdir(os.path.join(STATIC, "fonts")) if f.startswith("baloo")])
+
+    def test_cairo_by_default_rubik_on_request(self):
+        tokens = open(os.path.join(STATIC, "css", "tokens.css"), encoding="utf-8").read()
+        self.assertIn("--font-display: 'Cairo'", tokens)
 
 
 class EmojiTests(unittest.TestCase):
@@ -35,21 +43,33 @@ class EmojiTests(unittest.TestCase):
 
     def test_credit_on_the_legal_notice(self):
         c = app.test_client()
-        for q, word in (("en", "Fluent Emoji by Microsoft (MIT licence)"), ("fr", "Fluent Emoji de Microsoft"),
-                        ("ar", "Fluent Emoji من Microsoft")):
+        for q, word in (("en", "Phosphor Icons and Fluent Emoji by Microsoft (MIT licence)"),
+                        ("fr", "Phosphor Icons et Fluent Emoji de Microsoft"), ("ar", "Phosphor Icons وFluent Emoji من Microsoft")):
             self.assertIn(word, c.get(f"/impressum?lang={q}").get_data(as_text=True), q)
 
 
 class HomeIconTests(WebTestCase):
-    def test_home_and_profile_use_the_3d_icons_with_versioned_urls(self):
+    def test_navigation_tiles_and_profile_use_the_flat_icons(self):
         p = Player()
         html = p.http.get("/").get_data(as_text=True)
-        for key in ("zap", "friends", "bots"):
-            self.assertRegex(html, rf'src="/static/img/emoji/{key}\.webp\?v=[0-9a-f]+"')
-        self.assertIn("window.CHK_EMOJI=", html)
+        for key in ("zap", "friends", "bots", "sound-on"):
+            self.assertRegex(html, rf'<use href="/static/img/icons\.svg\?v=[0-9a-f]+#i-{key}"/>')
+        self.assertNotIn('src="/static/img/emoji/zap.webp', html)        # no 3D emoji outside rewards
+        self.assertNotIn('class="emoji3d', html)
+        self.assertIn("window.CHK_EMOJI=", html)                           # still there for the reward moment
+        self.assertIn("window.CHK_ICONS=", html)
         html = p.http.get("/profile").get_data(as_text=True)
         for key in ("games", "winrate", "streak", "medal", "chkobba", "haya"):
-            self.assertIn(f"/static/img/emoji/{key}.webp?v=", html)
+            self.assertIn(f"#i-{key}", html)
+        self.assertNotIn('class="emoji3d', html)
+
+    def test_the_sprite_has_every_icon_and_is_small(self):
+        from services.emoji import EMOJI
+        svg = open(os.path.join(STATIC, "img", "icons.svg"), encoding="utf-8").read()
+        for key in set(EMOJI) - {"party", "pensive"}:                  # those two: rewards and results only
+            self.assertIn(f'<symbol id="i-{key}" viewBox="0 0 256 256" fill="currentColor">', svg)
+        self.assertLess(len(svg.encode()), 16_000)
+        self.assertTrue(os.path.isfile(os.path.join(STATIC, "img", "icons-LICENSE.md")))
 
 
 class PhoneHudTests(WebTestCase):

@@ -82,8 +82,8 @@
     els.forEach(function (el) { io.observe(el); });
   }
 
-  /* ── Confetti: a canvas, drawn with transforms; about 1.6 s ───────────── */
-  var COLORS = ['#f2c14e', '#ff8a3d', '#f6f0e2', '#3fae7a', '#f8d888'];
+  /* ── Confetti: a canvas, drawn with transforms; gold and cream only, under 1 s */
+  var COLORS = ['#d4af37', '#e3c766', '#f3ead7', '#b8962e'];
   function confetti(canvas) {
     var ctx = canvas.getContext && canvas.getContext('2d');
     if (!ctx || reduced()) return function () {};
@@ -91,20 +91,20 @@
     var W = canvas.clientWidth, H = canvas.clientHeight;
     canvas.width = W * dpr; canvas.height = H * dpr;
     var bits = [];
-    for (var i = 0; i < 90; i++) {
+    for (var i = 0; i < 70; i++) {
       var a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6;
       var v = (0.55 + Math.random() * 0.6) * Math.min(W, 700) / 600;
       bits.push({ x: W / 2, y: H * 0.42, vx: Math.cos(a) * v * 11, vy: Math.sin(a) * v * 14,
                   r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.35,
                   w: 6 + Math.random() * 6, h: 3 + Math.random() * 4, c: COLORS[i % COLORS.length] });
     }
-    var start = null, raf = 0, LIFE = 1600;
+    var start = null, raf = 0, LIFE = 950;
     function frame(ts) {
       if (start === null) start = ts;
       var age = ts - start;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - LIFE * 0.6) / (LIFE * 0.4));
+      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - LIFE * 0.5) / (LIFE * 0.5));
       bits.forEach(function (b) {
         b.vy += 0.35; b.vx *= 0.985; b.x += b.vx; b.y += b.vy; b.r += b.vr;
         ctx.setTransform(dpr, 0, 0, dpr, b.x * dpr, b.y * dpr);
@@ -203,9 +203,9 @@
     var chip = document.createElement('div');
     chip.className = 'sound-chip';
     chip.setAttribute('role', 'status');
-    var icon = root.CHK_EMOJI && root.CHK_EMOJI['sound-on'];
+    var icons = root.CHK_ICONS;   /* the flat icon sprite (partials/emoji.html icon) */
     chip.innerHTML = '<button type="button" class="sound-chip-yes">'
-      + (icon ? '<img src="' + esc(icon) + '" alt="" width="22" height="22">' : '')
+      + (icons ? '<svg class="uic" width="22" height="22" aria-hidden="true"><use href="' + esc(icons) + '#i-sound-on"/></svg>' : '')
       + '<span>' + esc(T('sound.chip')) + '</span></button>'
       + '<button type="button" class="sound-chip-no" aria-label="' + esc(T('common.close')) + '">×</button>';
     document.body.appendChild(chip);

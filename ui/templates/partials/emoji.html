@@ -1,3 +1,8 @@
 {# A 3D icon of the game areas (services/emoji.py; Fluent Emoji, MIT). Decorative:
    the text next to it says what it is. *size* in CSS pixels (the file is 128 px). #}
 {% macro emoji(key, size=24, cls='') %}<img class="emoji3d{% if cls %} {{ cls }}{% endif %}" src="{{ static_url(emoji_path(key)) }}" width="{{ size }}" height="{{ size }}" alt="" aria-hidden="true" decoding="async" draggable="false">{% endmacro %}
+{# ficon: a flat UI icon (game-ui-tone; not partials/icons.html icon, the line icons): filled, one colour (currentColor: gold or
+   cream from the CSS), from the sprite img/icons.svg (tools/make_icons.py,
+   same keys as the 3D emoji). Navigation, tiles, HUD, profile, goals. The
+   3D emoji stay only in reward moments and the results highlights. #}
+{% macro ficon(key, size=24, cls='') %}<svg class="uic uic-{{ key }}{% if cls %} {{ cls }}{% endif %}" width="{{ size }}" height="{{ size }}" aria-hidden="true" focusable="false"><use href="{{ static_url('img/icons.svg') }}#i-{{ key }}"/></svg>{% endmacro %}

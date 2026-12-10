@@ -2718,3 +2718,36 @@ Where both full runs finished (1920×1080, and 390×844 at 1×), the results are
    - Limit: nothing recorded picks before this column existed. If 0025 was already live in production, a player who picked a new set picture between that deploy and this one gets a random one again (one tap to pick it back).
    - Tests: 0026 on a seeded database (whole set, photos and deleted kept, gender kept, a picked picture survives a re-run), the flag in the picker, and 0025 no longer gender-matched.
 2. **Save benefits:** "Join the weekly leaderboard" is gone from the save sheet, the home card and the results card (en, fr, ar-TN and the glossary). The three that stay are true today: play on phone and computer, find your friends (friends need a saved account), never lose your progress. Add it back once the leaderboard exists.
+
+# Game UI tone: "a Tunisian café at night" (branch `game-ui-tone`, waiting for your font choice)
+
+Same structure as game-ui (top HUD, results screen, reward moment, avatars, tap targets, juice); a calmer, more grown-up style.
+
+## The two fonts, side by side (390×844)
+
+A = **Cairo** (Latin + Arabic, 600–800). B = **Rubik** (it covers Arabic itself, so no second font is needed). Body text stays Inter / IBM Plex Sans Arabic. Both are self-hosted (SIL OFL), Baloo is removed.
+
+| Screen | fr | ar-TN |
+|---|---|---|
+| Home (first visit) | ![](docs/media/game-ui-tone/home_new_fr.webp) | ![](docs/media/game-ui-tone/home_new_ar-TN.webp) |
+| Home (returning) | ![](docs/media/game-ui-tone/home_ret_fr.webp) | ![](docs/media/game-ui-tone/home_ret_ar-TN.webp) |
+| Game table, my turn | ![](docs/media/game-ui-tone/game_1v1_fr.webp) | ![](docs/media/game-ui-tone/game_1v1_ar-TN.webp) |
+| Results after a win | ![](docs/media/game-ui-tone/results_fr.webp) | ![](docs/media/game-ui-tone/results_ar-TN.webp) |
+| Reward moment | ![](docs/media/game-ui-tone/reward_fr.webp) | ![](docs/media/game-ui-tone/reward_ar-TN.webp) |
+| Profile | ![](docs/media/game-ui-tone/profile_fr.webp) | ![](docs/media/game-ui-tone/profile_ar-TN.webp) |
+
+My read: Cairo is the better fit for "mature and premium". Its Latin and Arabic are drawn as one family, so a French screen and a Derja screen feel the same, and its numbers are calm. Rubik is rounder and slightly wider (the profile's long "Sauvegarder ma progression" now wraps on two lines at 375 px), which pulls back towards friendly/casual. Cairo is also smaller (81 KB for its three files, against 87 KB for Rubik and 104 KB for Baloo).
+
+To see B in a running app: `CHK_DISPLAY_FONT=rubik`. Once you choose, the switch and the other font's files go.
+
+## Decisions
+
+1. **Colours** (tokens.css): background #0b1712, surfaces #13241c, raised tiles #1a2f25 (desaturated, no bright green on large areas; the felt keeps its green). Text cream #f3ead7, secondary #b9b19c. Gold #d4af37 only for the main action, levels, XP and selected states (the selected 1v1/2v2 and filter segments are now a gold tint, no longer cream). Copper #e0913a for rewards and streaks, small elements only (the reward moment's prize pill is smaller). Red #d64545 for count badges only, with dark digits. Every pair used passes WCAG AA; the ratios are listed at the top of tokens.css. One limit: on the felt only full cream text passes (6.7), the secondary colour does not (3.7), so nothing on the felt uses it.
+2. **Icons**: one set of flat filled icons in a single colour (a 9 KB SVG sprite, `img/icons.svg`: Phosphor Icons fill set, MIT, plus three drawn for this site, built by `tools/make_icons.py`). Gold on the mode tiles, cream in the HUD, profile and goals. The 3D emoji stay only in the reward moment and the results highlights (there is no daily reward yet).
+3. **Mode tiles** (Play online, With friends, Vs bots): crossed playing cards, two people, a card with a cog. Same size and weight, gold, ready to be swapped for the Sidi Daoued illustrations. The faint zellige shapes in the tile corners are gone, and the green glow behind the desktop hero is much fainter.
+4. **Buttons and tiles**: 12 px corners (was 16–20), a 3 px bottom edge (was 4–5), shadows halved. Primary: gold with a very light vertical gradient (metallic). Secondary: the dark tile colour with a thin gold-tinted border. The press animation is unchanged. Long labels now wrap inside their card.
+5. **Avatars**: the 12 backgrounds are less saturated and darker (about half the saturation), with a softer shine; faces and clothes unchanged.
+6. **Confetti**: gold and cream only, 70 pieces, gone in 0.95 s (was 1.6 s, five colours). The reward card and results card pop less (less overshoot).
+7. A name clash found on the way: the new flat-icon macro is `ficon`, because `icon` is already the line-icon macro used for close, settings, share and so on.
+
+Tests: font files and licences, the sprite (every key, under 16 KB, licence), flat icons on home and profile with no 3D emoji there, the credits (Phosphor, Cairo, Rubik on the legal notice in en, fr, ar).
