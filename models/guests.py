@@ -285,13 +285,14 @@ def update_display_name(guest_id: str, display_name: str) -> None:
         logger.exception("Failed to update display name for guest %s", guest_id)
 
 
-def update_avatar_key(guest_id: str, avatar_key: str | None) -> None:
-    """Persist the guest's chosen portrait key (``male`` / ``female``), or clear it."""
+def update_avatar_key(guest_id: str, avatar_key: str | None, chosen: bool = False) -> None:
+    """Persist the guest's picture key, or clear it. ``chosen``: the player
+    picked it themselves (a random picture given by the app is not)."""
     try:
         conn = get_connection()
         conn.execute(
-            "UPDATE guests SET avatar_key = ? WHERE guest_id = ?",
-            (avatar_key, guest_id),
+            "UPDATE guests SET avatar_key = ?, avatar_chosen = ? WHERE guest_id = ?",
+            (avatar_key, 1 if chosen else 0, guest_id),
         )
         conn.commit()
         conn.close()

@@ -3485,7 +3485,7 @@ def api_update_name():
     elif str(avatar_key_raw) in list_player_avatar_keys():
         avatar_key = str(avatar_key_raw)
         session["avatar_key"] = avatar_key
-        _update_avatar_key(guest_id, avatar_key)
+        _update_avatar_key(guest_id, avatar_key, chosen=True)
         from models.guests import update_gender
         update_gender(guest_id, avatar_gender(avatar_key))
         _forget_provider_photo(guest_id)

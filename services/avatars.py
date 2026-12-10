@@ -32,7 +32,7 @@ AVATAR_SET: list[tuple[str, str]] = [
 AVATAR_SET_DIR = "set"
 
 # Pictures of the first versions: still drawn if a row holds one (migration
-# 0025 moved every player to the set), never offered in the picker.
+# 0025/0026 moved every player to the set), never offered in the picker.
 _LEGACY_AVATAR_FILES: dict[str, str] = {
     "diamond": "neutral/diamond.svg",
     "jasmine": "neutral/jasmine.svg",
@@ -59,11 +59,11 @@ GENDERS = ("male", "female", "neutral")
 DEFAULT_PLAYER_AVATAR_KEY = AVATAR_SET[0][0]
 
 
-def random_avatar_key(gender: str | None = None) -> str:
-    """A random picture of the set (of that gender, for male / female)."""
+def random_avatar_key() -> str:
+    """A random picture of the whole set. Never matched to a gender: no
+    player chooses one (it only follows a picture they picked)."""
     import secrets
-    keys = [k for k, g in AVATAR_SET if gender not in ("male", "female") or g == gender]
-    return secrets.choice(keys)
+    return secrets.choice([k for k, _ in AVATAR_SET])
 
 
 def avatar_for_name(name: str) -> str:

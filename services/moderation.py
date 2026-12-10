@@ -203,7 +203,8 @@ def reset_name(guest_id: str, *, reason: str, admin: str, ip: str) -> str | None
         if not g:
             conn.rollback()
             return None
-        conn.execute("UPDATE guests SET display_name = ?, avatar_key = ?, gender = 'neutral' WHERE guest_id = ?",
+        conn.execute("UPDATE guests SET display_name = ?, avatar_key = ?, avatar_chosen = 0, gender = 'neutral' "
+                     "WHERE guest_id = ?",
                      (new, DEFAULT_PLAYER_AVATAR_KEY, guest_id))
         conn.execute("DELETE FROM player_photos WHERE guest_id = ?", (guest_id,))   # a provider photo goes too
         record_name_change(guest_id, g["display_name"], new, by_admin=admin, conn=conn)
