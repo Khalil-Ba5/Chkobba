@@ -2751,3 +2751,16 @@ My read: Cairo is the better fit for "mature and premium". Its Latin and Arabic 
 7. A name clash found on the way: the new flat-icon macro is `ficon`, because `icon` is already the line-icon macro used for close, settings, share and so on.
 
 Tests: font files and licences, the sprite (every key, under 16 KB, licence), flat icons on home and profile with no 3D emoji there, the credits (Phosphor, Cairo, Rubik on the legal notice in en, fr, ar).
+
+# Game UI atmosphere (branch `game-ui-atmosphere`)
+
+1. **Background** (home, lobby, profile, friends, the results backdrop; never the table felt): a lamp over a café table, a radial light from #1c4a35 at the top centre to #0f2a1e and #0b1712 at the edges, with a light vignette and a faint 8-point-star zellige lattice (cream at 4 %, one inline SVG in game-ui.css, no image file). Static, symmetric for RTL; the light sits mostly behind the top bar, and the screenshot tool now measures every text that sits on the background: all AA.
+2. **No letter avatars:** every player without a usable picture (old rows, test accounts, bots, empty data) gets one of the 12, fixed per player, in every page, list and table; empty seats are a plain ring, no "?". Tests cover the fallback, the pages, the friends list, the player card and the table.
+3. **Bots tile:** the card with a cog (it read as "settings") is now a flat robot head, same gold and weight as the other two tile icons.
+
+| Screen | fr | ar-TN |
+|---|---|---|
+| Home, first visit | ![](docs/media/game-ui-atmosphere/home_new_fr_390x844.webp) | ![](docs/media/game-ui-atmosphere/home_new_ar-TN_390x844.webp) |
+| Home, returning | ![](docs/media/game-ui-atmosphere/home_ret_fr_390x844.webp) | ![](docs/media/game-ui-atmosphere/home_ret_ar-TN_390x844.webp) |
+| Profile | ![](docs/media/game-ui-atmosphere/profile_fr_390x844.webp) | ![](docs/media/game-ui-atmosphere/profile_ar-TN_390x844.webp) |
+| Results after a win | ![](docs/media/game-ui-atmosphere/results_fr_390x844.webp) | ![](docs/media/game-ui-atmosphere/results_ar-TN_390x844.webp) |

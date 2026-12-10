@@ -146,6 +146,55 @@ class AvatarSetTests(WebTestCase):
         self.assertEqual(keys, [k for k, _ in AVATAR_SET])
 
 
+class NoLetterAvatarTests(WebTestCase):
+    """game-ui-atmosphere: a player without a picture (an old row, a test
+    account) gets one of the 12, everywhere; never a letter."""
+    SET_URL = r"/static/avatar/set/\w+\.svg\?v=[0-9a-f]+"
+
+    def _no_picture(self, p):
+        from models.db import get_connection
+        conn = get_connection()
+        conn.execute("UPDATE guests SET avatar_key = NULL WHERE guest_id = ?", (p.guest_id,))
+        conn.commit(); conn.close()
+        with p.http.session_transaction() as s:
+            s.pop("avatar_key", None)
+
+    def test_the_fallback_is_a_set_picture_fixed_per_player(self):
+        with app.test_request_context():
+            u1 = web._player_avatar_url(None, "guest-a")
+            self.assertRegex(u1, self.SET_URL)
+            self.assertEqual(u1, web._player_avatar_url(None, "guest-a"))      # the same each time
+            self.assertRegex(web._player_avatar_url("not-a-key", "x"), self.SET_URL)
+            self.assertRegex(web._player_avatar_url(None), self.SET_URL)        # even with nothing known
+            seen = {web._player_avatar_url(None, f"g{i}") for i in range(60)}
+            self.assertGreater(len(seen), 6)                                    # spread over the set
+
+    def test_pages_and_lists_show_no_letter(self):
+        from tests.test_blocks import save
+        a, b = save(Player()), save(Player())
+        self._no_picture(a); self._no_picture(b)
+        self.assertEqual(b.post("/api/friends/add", guest_id=a.guest_id).status_code, 200)
+        req = a.http.get("/api/friends/requests").get_json()["requests"][0]
+        self.assertEqual(a.post("/api/friends/respond", request_id=req["request_id"], accept=True).status_code, 200)
+        for path in ("/", "/profile", "/friends", "/lobby"):
+            html = a.http.get(path).get_data(as_text=True)
+            self.assertIsNone(re.search(r'class="avatar-dot(?! avatar-lg (?:waiting-avatar-empty|t2-empty-dot))[^"]*"', html), path)
+        self.assertRegex(b.http.get("/api/friends/list").get_json()["friends"][0]["avatar_url"], self.SET_URL)
+        summary = b.http.get(f"/api/players/{a.guest_id}/summary").get_json()
+        self.assertRegex(summary["avatar_url"], self.SET_URL)
+        # The table: the opponent's picture.
+        room_id = a.post("/api/rooms/invite").get_json()["room_id"]
+        self.assertEqual(b.post(f"/api/rooms/{room_id}/join").status_code, 200)
+        html = b.http.get(f"/play/{room_id}").get_data(as_text=True)
+        self.assertNotIn('class="avatar-dot avatar-lg" style', html)
+        self.assertIsNone(re.search(r'class="avatar-dot[^"]*" style="background', html))
+
+    def test_empty_seats_have_no_question_mark(self):
+        a, b, room_id, _m = self.room_1v1()
+        html = a.http.get("/lobby").get_data(as_text=True) + a.http.get(f"/play/{room_id}").get_data(as_text=True)
+        self.assertNotIn('waiting-avatar-empty">?<', html)
+
+
 class JuiceTests(WebTestCase):
     def test_the_record_for_the_reward_moment_has_no_guest_id(self):
         import json
