@@ -627,6 +627,23 @@ def _m0023_player_blocks(cur) -> None:
     cur.execute("CREATE INDEX IF NOT EXISTS idx_player_blocks_blocked ON player_blocks(blocked_id)")
 
 
+def _m0024_retired_numbers(cur) -> None:
+    """Retired player numbers keep no link to the deleted account: the bare
+    number moves to retired_numbers (so it is never given again) and its
+    player_numbers row, with the player id and dates, is deleted. Also covers
+    accounts deleted without their number being retired."""
+    cur.execute("CREATE TABLE IF NOT EXISTS retired_numbers (number INTEGER PRIMARY KEY)")
+    from models.dbapi import table_exists
+    if not table_exists(cur.connection, "player_numbers"):
+        return
+    gone = "retired_at IS NOT NULL"
+    if table_exists(cur.connection, "guests") and "deleted_at" in _columns(cur, "guests"):
+        gone += " OR guest_id IN (SELECT guest_id FROM guests WHERE deleted_at IS NOT NULL)"
+    cur.execute(f"INSERT INTO retired_numbers (number) SELECT number FROM player_numbers WHERE {gone} "
+                "ON CONFLICT DO NOTHING")
+    cur.execute(f"DELETE FROM player_numbers WHERE {gone}")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -651,6 +668,7 @@ MIGRATIONS = [
     ("0021_founder", _m0021_founder),
     ("0022_player_numbers", _m0022_player_numbers),
     ("0023_player_blocks", _m0023_player_blocks),
+    ("0024_retired_numbers", _m0024_retired_numbers),
 ]
 
 

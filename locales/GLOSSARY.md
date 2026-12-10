@@ -136,6 +136,7 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | A goal's reward | +50 XP | +50 XP | +50 XP |
 | Badge for the three first goals | Café regular | Habitué du café | قعّاد القهوة |
 | Reward for saving progress (badge and avatar frame) | Founder · the Founder frame | Fondateur · le cadre Fondateur | المؤسّس · الإطار متاع «المؤسّس» |
+| Save prompts: the four benefits | Play on your phone and your computer · Find your friends · Join the weekly leaderboard · Never lose your progress | Joue sur ton téléphone et ton ordinateur · Retrouve tes amis · Participe au classement de la semaine · Ne perds jamais ta progression | العب في التليفون وفي الكمبيوتر · لقى صحابك · ادخل في ترتيب الجمعة · عمرك ما تضيّع التقدّم متاعك |
 | Phones: the big button (online matchmaking) | Play online | Jouer en ligne | العب أونلاين |
 | Phones: the two mode tiles' hints (one line at 375 px) | Private link to share · 1v1 or 2v2 · 3 levels | Lien privé à partager · 1v1 ou 2v2 · 3 niveaux | رابط خاصّ تبعثو · 3 مستويات · 1v1 ولا 2v2 |
 | First goals: a goal reached (not reached: the empty circle, no text) | Done | Fait | تعمل |

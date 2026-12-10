@@ -104,7 +104,7 @@ def profile(guest_id: str) -> dict | None:
             return None
         g = dict(g)
         friends = conn.execute("SELECT COUNT(*) FROM guest_friends WHERE guest_id = ?", (guest_id,)).fetchone()[0]
-        pn = conn.execute("SELECT number, retired_at FROM player_numbers WHERE guest_id = ?", (guest_id,)).fetchone()
+        pn = conn.execute("SELECT number FROM player_numbers WHERE guest_id = ?", (guest_id,)).fetchone()
         reports_against = [dict(r) for r in conn.execute(
             "SELECT id, reporter_id, reason, status, created_at FROM reports WHERE reported_id = ? "
             "ORDER BY id DESC LIMIT 50", (guest_id,))]
@@ -125,7 +125,6 @@ def profile(guest_id: str) -> dict | None:
         "games": last_games(guest_id),
         "friends": friends,
         "public_number": fmt(pn["number"]) if pn else "",
-        "public_number_retired": bool(pn and pn["retired_at"]),
         "sanctions": moderation.history(guest_id),
         "active": moderation.active(guest_id),
         "names": moderation.name_history(guest_id),

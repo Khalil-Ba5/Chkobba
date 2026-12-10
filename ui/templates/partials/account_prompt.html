@@ -13,7 +13,7 @@
         {% else %}
         <p>{{ _('account.prompt.' ~ _moment) }}</p>
         {% endif %}
-        <p class="acct-reward-line">{{ _('account.reward.line') }}</p>
+        {% include 'partials/account_benefits.html' %}
     </div>
     <div class="acct-prompt-actions">
         {{ provider_buttons('link', '/', _moment) }}

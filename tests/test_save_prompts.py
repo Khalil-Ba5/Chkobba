@@ -393,3 +393,41 @@ class MetricsTests(AdminTestCase):
         with fake_google() as fg:
             sign_in(p, fg, moment="results")
         self.assertEqual(AP.counts()["linked"].get("results", 0), before + 1)
+
+
+class BenefitsTests(WebTestCase):
+    """small-fixes-2: every save prompt lists the four benefits above its buttons, then the +100 XP line."""
+    BENEFITS = ("Play on your phone and your computer", "Find your friends", "Join the weekly leaderboard",
+                "Never lose your progress")
+
+    def check(self, part, first_button):
+        self.assertEqual(part.count("<li><svg"), 4)
+        last = -1
+        for text in self.BENEFITS + ("+100 XP and the Founder frame",):
+            at = part.find(text)
+            self.assertGreater(at, last, text)
+            last = at
+        self.assertLess(last, part.find(first_button))                  # above the buttons
+
+    def test_the_sheet_the_home_card_and_the_results_card(self):
+        from unittest import mock
+        from tests.oauth_helpers import GOOGLE_ENV
+        p = Player()
+        for n in range(3):
+            game(p.guest_id, n)
+        with mock.patch.dict("os.environ", GOOGLE_ENV):
+            html = p.http.get("/profile").get_data(as_text=True)
+            self.check(html.split('id="save-dialog"')[1].split("</dialog>")[0], 'data-provider="google"')
+            html = p.http.get("/").get_data(as_text=True)
+            self.check(html.split('id="acct-prompt"')[1].split("</section>")[0], 'data-provider="google"')
+        q = Player()                                                    # p's home card counts as shown today
+        game(q.guest_id, 1, "W")
+        self.check(ResultsCardTests.ask(self, q)["html"], 'data-provider="google"')
+
+    def test_french_and_derja(self):
+        p = Player()
+        p.post("/api/profile/locale", locale="fr")
+        html = p.http.get("/profile").get_data(as_text=True)
+        self.assertIn("Participe au classement de la semaine", html)
+        p.post("/api/profile/locale", locale="ar-TN")
+        self.assertIn("عمرك ما تضيّع التقدّم متاعك", p.http.get("/profile").get_data(as_text=True))
