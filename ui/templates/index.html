@@ -144,6 +144,13 @@
         </div>
         {# The legal links are in the footer and the sign-in sheet, not here. #}
         <button type="button" class="fv-account js-open-signin" id="fv-account">{{ _('account.have_account') }}</button>
+        {# Phones: the top bar has no globe; the language is here on the first visit (then Profile → Settings). #}
+        <div class="fv-langs" role="group" aria-label="{{ _('language.choose') }}">
+            {% for code in LOCALES %}
+            <button type="button" class="fv-lang" lang="{{ code }}" dir="{{ 'rtl' if code == 'ar-TN' else 'ltr' }}" data-lang="{{ code }}"
+                    aria-pressed="{{ 'true' if code == lang else 'false' }}">{{ LOCALE_NAMES[code] }}</button>
+            {% endfor %}
+        </div>
         <button type="button" class="fv-close" id="fv-close" aria-label="{{ _('common.close') }}" title="{{ _('common.close') }}">&times;</button>
     </aside>
     <div class="rules-modal-backdrop" id="rules-modal" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title" hidden>
@@ -174,6 +181,13 @@
             document.getElementById('rules-modal-ok').focus();
         });
         document.getElementById('rules-modal-ok').addEventListener('click', closeRules);
+        bar.querySelectorAll('.fv-lang').forEach(function(b){
+            b.addEventListener('click', function(){
+                if (b.getAttribute('aria-pressed') === 'true') return;
+                bar.querySelectorAll('.fv-lang').forEach(function(o){ o.disabled = true; });
+                window.ChkI18n.setLanguage(b.dataset.lang);
+            });
+        });
         modal.addEventListener('click', function(e){ if (e.target === modal) closeRules(); });
         document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeRules(); });
     })();

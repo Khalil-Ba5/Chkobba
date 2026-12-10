@@ -1075,5 +1075,11 @@
     "settings_title": "Joueurs bloqués",
     "settings_note": "Ils ne peuvent ni t’écrire ni t’ajouter, et ne tombent pas contre toi en partie aléatoire.",
     "none": "Personne."
+  },
+  "hud": {
+    "me_label": "{{name}}, niveau {{level}}, {{xp}} / {{next}} XP : ton profil",
+    "friends_label_one": "Amis : {{count}} nouvelle demande",
+    "friends_label_many": "Amis : {{count}} nouvelles demandes",
+    "friends_label_other": "Amis : {{count}} nouvelles demandes"
   }
 }

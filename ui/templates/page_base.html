@@ -18,11 +18,16 @@
 <body class="{% block body_class %}{% endblock %}" data-music="menu">
 {% from 'partials/icons.html' import icon %}
 {% from 'partials/player_avatar.html' import player_avatar %}
-<header class="hud hud-contained">
+{% from 'partials/hud_phone.html' import phone_left, phone_right with context %}
+<header class="hud hud-contained has-phud">
+    {{ phone_left() }}
     {% include 'partials/hud_brand.html' %}
     <div class="hud-spacer"></div>
     <nav class="hud-nav">
-        <button class="hud-icon-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
+        {# Phones only: the connection (js/game-ui.js: the browser's online state on pages without a game socket). #}
+        <span class="conn-dot phud-dot" role="img" aria-label="{{ _('connection.status') }}" title="{{ _('connection.status') }}"></span>
+        <button class="hud-icon-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{% include 'partials/sound_icons.html' %}</button>
+        {{ phone_right() }}
         <a href="{{ url_for('lobby') }}" class="hud-btn">{{ _('nav.lobby') }}</a>
         {% include 'partials/hud_user_menu.html' %}
     </nav>

@@ -429,6 +429,20 @@ def list_incoming_friend_requests(guest_id: str, *, limit: int = 20) -> list[dic
     ]
 
 
+def count_incoming_friend_requests(guest_id: str) -> int:
+    """How many friend requests wait for this guest (the top bar's red badge)."""
+    gid = (guest_id or "").strip()
+    if not _is_human_guest_id(gid):
+        return 0
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT COUNT(*) FROM guest_friend_requests WHERE to_guest_id = ? AND status = 'pending'",
+                           (gid,)).fetchone()
+        return int(row[0] or 0)
+    finally:
+        conn.close()
+
+
 def list_outgoing_friend_requests(guest_id: str, *, limit: int = 20) -> list[dict[str, Any]]:
     """Pending friend requests sent by this guest."""
     gid = (guest_id or "").strip()

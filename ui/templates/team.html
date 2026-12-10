@@ -37,7 +37,7 @@
         <span class="hud-score bot"><span class="hs-label">{{ _('common.them') }}</span><span class="hs-val" id="score-them">{{ team_view.match_scores[1] }}</span></span>
         <span class="hud-score target"><span class="hs-label">{{ _('score.to') }}</span><span class="hs-val gold">{{ team_view.target }}</span></span>
     </div>
-    <button class="hud-icon-btn" id="team-sound-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
+    <button class="hud-icon-btn" id="team-sound-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{% include 'partials/sound_icons.html' %}</button>
     <form action="{{ url_for('team_restart') }}" method="post" class="inl">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <button class="hud-btn" title="{{ _('team.quit_hint') }}">{{ _('team.quit') }}</button>

@@ -1120,5 +1120,14 @@
     "settings_title": "اللاعبين اللي بلوكيتهم",
     "settings_note": "ما ينجموش يكتبولك ولا يزيدوك، وما يطيحوش معاك في الطرح العشوائية.",
     "none": "حتّى حدّ."
+  },
+  "hud": {
+    "me_label": "{{name}}، ليفال {{level}}، {{xp}} / {{next}} XP: البروفيل متاعك",
+    "friends_label_zero": "صحاب: حتّى طلب",
+    "friends_label_one": "صحاب: طلب جديد",
+    "friends_label_two": "صحاب: زوز طلبات جداد",
+    "friends_label_few": "صحاب: {{count}} طلبات جداد",
+    "friends_label_many": "صحاب: {{count}} طلب جديد",
+    "friends_label_other": "صحاب: {{count}} طلب جديد"
   }
 }

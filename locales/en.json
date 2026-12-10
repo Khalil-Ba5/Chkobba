@@ -1060,5 +1060,10 @@
     "settings_title": "Blocked players",
     "settings_note": "They can’t message you or add you, and aren’t matched with you in random games.",
     "none": "Nobody."
+  },
+  "hud": {
+    "me_label": "{{name}}, level {{level}}, {{xp}} / {{next}} XP: your profile",
+    "friends_label_one": "Friends: {{count}} new request",
+    "friends_label_other": "Friends: {{count}} new requests"
   }
 }

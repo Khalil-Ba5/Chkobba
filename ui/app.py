@@ -822,6 +822,12 @@ def _inject_player_summary():
         return {"sanction": moderation.public(moderation.active(gid)["ban"]) if gid else None,
                 **notices.public()}
 
+    def friend_requests_count() -> int:
+        """Pending friend requests for this player: the red badge on the Friends icon."""
+        if "friend_requests_count" not in g:
+            from models.social import count_incoming_friend_requests
+            g.friend_requests_count = count_incoming_friend_requests(session.get("guest_id", ""))
+        return g.friend_requests_count
     def running_game():
         """The game this player is still seated in, for "Continue your game"
         on the home page: {url, label_key, opps, score} or None."""
@@ -834,7 +840,7 @@ def _inject_player_summary():
             "player_notices": player_notices, "footer_info": footer_info,
             "score_help_open": score_help_open, "sound_pref": sound_pref,
             "my_player_number": my_player_number, "my_blocked_ids": my_blocked_ids,
-            "app_version": app_version}
+            "app_version": app_version, "friend_requests_count": friend_requests_count}
 
 
 # ---------------------------------------------------------------------------

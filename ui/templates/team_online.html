@@ -38,7 +38,7 @@
         <span class="hud-score bot"><span class="hs-label">{{ _('common.them') }}</span><span class="hs-val" id="score-them">{{ tview.match_scores[1] }}</span></span>
         <span class="hud-score target"><span class="hs-label">{{ _('score.to') }}</span><span class="hs-val gold">{{ tview.target }}</span></span>
     </div>
-    <button class="hud-icon-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
+    <button class="hud-icon-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{% include 'partials/sound_icons.html' %}</button>
     <button class="hud-btn" id="t-leave-btn" type="button">{{ _('leave.go') }}</button>
     {% endif %}
     {% include 'partials/hud_user_menu.html' %}

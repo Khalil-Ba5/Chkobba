@@ -1,0 +1,26 @@
+{# Phones (≤ 820 px), outside games: the slim top HUD (css/game-ui.css "4").
+   phone_left: back home (not on the home page), then the avatar with its
+   level ring and a small XP bar → the profile. phone_right: Friends with a
+   red count badge (pending requests). The sound toggle and the connection
+   dot are the header's own. Desktop hides all of this. #}
+{% from 'partials/emoji.html' import emoji %}
+{% from 'partials/icons.html' import icon %}
+{% from 'partials/player_avatar.html' import player_avatar %}
+{% macro phone_left(home=false) %}
+{% set _s = me_stats() %}
+{% if not home %}<a href="{{ url_for('index') }}" class="phud-back hud-icon-btn" aria-label="{{ _('nav.home') }}" title="{{ _('nav.home') }}">{{ icon('back', 20, 'flip-rtl') }}</a>{% endif %}
+<a href="{{ url_for('profile') }}" class="phud-me" aria-label="{{ _('hud.me_label', name=display_name, level=_s.level, xp=_s.xp, next=_s.next_xp) }}">
+    <span class="phud-ring" style="--p: {{ _s.progress }}">
+        <span class="human-avatar-slot{% if _s.founder %} has-frame-founder{% endif %}">{{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'avatar-hs') }}</span>
+        <span class="phud-level" aria-hidden="true">{{ _s.level }}</span>
+    </span>
+    <span class="phud-xp" aria-hidden="true"><span style="width: {{ _s.progress }}%"></span></span>
+</a>
+{% endmacro %}
+{% macro phone_right() %}
+{% set _n = friend_requests_count() %}
+<a href="{{ url_for('friends_page') }}" class="phud-friends hud-icon-btn" id="phud-friends"
+   aria-label="{{ _('hud.friends_label', count=_n) if _n else _('account.friends') }}" title="{{ _('account.friends') }}">
+    {{ emoji('friends', 26) }}<span class="count-badge" id="phud-friends-count" data-count="{{ _n }}"{% if not _n %} hidden{% endif %}>{{ _n if _n < 10 else '9+' }}</span>
+</a>
+{% endmacro %}

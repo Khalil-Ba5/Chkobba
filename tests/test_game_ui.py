@@ -50,3 +50,35 @@ class HomeIconTests(WebTestCase):
         html = p.http.get("/profile").get_data(as_text=True)
         for key in ("games", "winrate", "streak", "medal", "chkobba", "haya"):
             self.assertIn(f"/static/img/emoji/{key}.webp?v=", html)
+
+
+class PhoneHudTests(WebTestCase):
+    def test_home_profile_and_friends_have_the_phone_hud(self):
+        p = Player()
+        for path in ("/", "/profile", "/friends", "/lobby"):
+            html = p.http.get(path).get_data(as_text=True)
+            self.assertIn('class="phud-me"', html, path)
+            self.assertIn('id="phud-friends"', html, path)
+            self.assertIn('href="/profile" class="phud-me"', html, path)
+        self.assertNotIn('class="phud-back', p.http.get("/").get_data(as_text=True))       # home: no back
+        self.assertIn('class="phud-back', p.http.get("/profile").get_data(as_text=True))
+
+    def test_the_friends_badge_counts_pending_requests(self):
+        from tests.test_blocks import save
+        a, b = save(Player()), save(Player())
+        html = a.http.get("/").get_data(as_text=True)
+        self.assertIn('id="phud-friends-count" data-count="0" hidden', html)
+        self.assertEqual(b.post("/api/friends/add", guest_id=a.guest_id).status_code, 200)
+        html = a.http.get("/").get_data(as_text=True)
+        self.assertIn('id="phud-friends-count" data-count="1">1</span>', html)
+
+    def test_not_during_a_game(self):
+        a, b, room_id, _m = self.room_1v1()
+        html = a.http.get(f"/play/{room_id}").get_data(as_text=True)
+        self.assertNotIn('class="phud-me"', html)
+
+    def test_the_first_visit_card_offers_the_languages(self):
+        html = Player().http.get("/").get_data(as_text=True)
+        self.assertIn('class="fv-langs"', html)
+        for code in ("en", "fr", "ar-TN"):
+            self.assertIn(f'class="fv-lang" lang="{code}"', html)
