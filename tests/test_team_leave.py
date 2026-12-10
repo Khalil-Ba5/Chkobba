@@ -30,7 +30,7 @@ class DisconnectTests(Base):
         h = self.history(gone)
         self.assertEqual((h[0]["result"], h[0]["abandoned"]), ("L", True))
         # The page they come back to says a bot took the seat.
-        self.assertIn("a bot took your seat", gone.http.get(f"/t/{room_id}").get_data(as_text=True))
+        self.assertIn("the computer took your seat", gone.http.get(f"/t/{room_id}").get_data(as_text=True))
         # The rest of the match: the bot plays; the partner's result is marked.
         self.set_target(room_id, 1)
         del seats[1]

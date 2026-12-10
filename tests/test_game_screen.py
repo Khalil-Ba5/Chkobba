@@ -208,11 +208,11 @@ class TopBarTests(WebTestCase):
     def test_the_confirmation_explains_the_forfeit(self):
         # The dialog's online text comes from the page's i18n bundle (leave.msg_online).
         p = Player()
-        for lang, part in (("en", "If you are not back within 30 seconds, a bot takes your seat: "
+        for lang, part in (("en", "If you are not back within 30 seconds, the computer takes your seat: "
                                   "you lose by forfeit and your opponent wins."),
-                           ("fr", "Quitter ce match ? Si tu ne reviens pas dans les 30 secondes, un bot "
+                           ("fr", "Quitter ce match ? Si tu ne reviens pas dans les 30 secondes, l’ordi "
                                   "prend ta place : tu perds par forfait et ton adversaire gagne."),
-                           ("ar-TN", "كان ما ترجعش في 30 ثانية، بوت ياخو بلاصتك: تخسر بالفورفي والخصم يربح.")):
+                           ("ar-TN", "كان ما ترجعش في 30 ثانية، الكمبيوتر ياخو بلاصتك: تخسر بالفورفي والخصم يربح.")):
             with self.subTest(lang):
                 js = p.http.get(f"/i18n/{lang}.js").get_data(as_text=True)     # ensure_ascii=False
                 self.assertIn(part, js)

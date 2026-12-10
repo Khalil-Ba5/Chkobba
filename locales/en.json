@@ -42,7 +42,7 @@
     "start_new_game": "This game was lost. Start a new one.",
     "move_not_possible": "That move is no longer possible.",
     "not_in_room": "You are not playing at this table.",
-    "replaced_by_bot": "You were away too long: a bot took your seat and the match went on without you.",
+    "replaced_by_bot": "You were away too long: the computer took your seat and the match went on without you.",
     "cut_first": "Choose what to do with the cut card first.",
     "game_over": "The game is over.",
     "invalid_target": "That target score isn't available.",
@@ -56,10 +56,10 @@
     "create_room_failed": "Could not create a table.",
     "bad_request": "That did not work. Try again.",
     "host_only": "Only the player who created the table can do that.",
-    "not_a_bot": "That seat is not a bot.",
-    "not_offered": "Bots can only fill the table after the wait.",
+    "not_a_bot": "That seat is not played by the computer.",
+    "not_offered": "The computer can only fill the table after the wait.",
     "seat_taken": "That seat is already taken.",
-    "seats_empty": "Fill the four seats first: invite friends or add bots.",
+    "seats_empty": "Fill the four seats first: invite friends or add the computer.",
     "banned": "Your account is suspended: you can't play online, join tables or chat right now.",
     "muted": "Your chat is muted. Quick reactions still work.",
     "report_invalid": "Choose a reason (and keep the text under 300 characters).",
@@ -75,7 +75,7 @@
     "feedback_empty": "Write a message first.",
     "feedback_too_long": "The message is too long (1000 characters at most).",
     "feedback_email": "This e-mail address doesn’t look right.",
-    "name_reserved": "This is a bot's name in the game. Choose another one.",
+    "name_reserved": "This is the name of a computer player in the game. Choose another one.",
     "unlink_last_method": "Keep at least one way to sign in.",
     "unlink_not_linked": "This sign-in method isn't linked.",
     "photo_failed": "We couldn't get your photo. Try again later.",
@@ -156,7 +156,7 @@
   },
   "common": {
     "you": "You",
-    "bot": "Bot",
+    "bot": "Computer",
     "opponent": "Opponent",
     "them": "Them",
     "continue": "Continue",
@@ -222,7 +222,7 @@
     "empty": "No cards on the table",
     "label": "Chkobba table",
     "opp_zone": "Opponent zone",
-    "bot_mood": "Bot mood",
+    "bot_mood": "Computer’s mood",
     "your_zone": "Your zone",
     "captured_sr_one": "{{count}} card captured",
     "captured_sr_other": "{{count}} cards captured",
@@ -435,11 +435,11 @@
     "stay": "Keep playing",
     "go": "Leave",
     "leaving": "Leaving…",
-    "msg_bot": "Leave this game? Your progress against the bot will be lost.",
+    "msg_bot": "Leave this game? Your progress against the computer will be lost.",
     "msg_cancel_room": "Cancel this table and go home?",
     "msg_waiting": "Leave this table and go back home?",
     "msg_home": "Go back to the home screen?",
-    "msg_online": "Leave this match? If you are not back within 30 seconds, a bot takes your seat: you lose by forfeit and your opponent wins."
+    "msg_online": "Leave this match? If you are not back within 30 seconds, the computer takes your seat: you lose by forfeit and your opponent wins."
   },
   "profile_modal": {
     "title": "Your profile",
@@ -545,7 +545,7 @@
   "options": {
     "play_to": "Play to",
     "points_short": "pts",
-    "difficulty": "Bot difficulty",
+    "difficulty": "Computer level",
     "diff": {
       "easy": "Easy",
       "medium": "Medium",
@@ -585,9 +585,9 @@
     "2v2": "2v2",
     "label": {
       "1v1": "Online 1v1",
-      "solo": "Vs bots",
+      "solo": "Vs computer",
       "2v2": "Online 2v2",
-      "bot2v2": "Vs bots · 2v2"
+      "bot2v2": "Vs computer · 2v2"
     }
   },
   "profile": {
@@ -609,7 +609,7 @@
     "filter": {
       "all": "All",
       "online": "Online",
-      "bot": "Vs bots"
+      "bot": "Vs computer"
     },
     "best_streak_long": "Best streak",
     "total_chkobbas": "Chkobbas",
@@ -632,7 +632,7 @@
     "partner_left": "Partner left",
     "today": "Today",
     "yesterday": "Yesterday",
-    "abandoned_note": "Abandoned: a game against bots left before the end of the first round. It does not count in your stats.",
+    "abandoned_note": "Abandoned: a game against the computer left before the end of the first round. It does not count in your stats.",
     "won_forfeit": "Won by forfeit",
     "lost_forfeit": "Lost by forfeit"
   },
@@ -714,17 +714,17 @@
       "step_play": "Play",
       "create": "Create & share",
       "lead_2v2": "Four seats, two teams, one link.",
-      "info": "Friends join as guests, no signup. In 2v2 you can fill empty seats with bots.",
+      "info": "Friends join as guests, no signup. In 2v2 you can fill empty seats with the computer.",
       "info_label": "About friends tables"
     },
     "settings": "Settings",
     "practice": {
-      "title": "Vs bots",
-      "info_label": "About bot games",
-      "info": "Bot games count in your “Vs bots” stats. A 2v2 game counts as online only when both opponents are real people.",
+      "title": "Vs computer",
+      "info_label": "About games against the computer",
+      "info": "Games against the computer count in your “Vs computer” stats. A 2v2 game counts as online only when both opponents are real people.",
       "settings": "Practice settings",
-      "lead_1v1": "You against a bot.",
-      "lead_2v2": "You and a bot partner vs 2 bots.",
+      "lead_1v1": "You against the computer.",
+      "lead_2v2": "You and a computer partner vs 2 computer players.",
       "start": "Start",
       "dealing": "Dealing…"
     },
@@ -737,10 +737,12 @@
     "see_all": "See all",
     "m": {
       "play": "Play online",
-      "friends": "Friends",
+      "friends": "With friends",
       "friends_hint": "Private link to share",
-      "bots": "Bots",
-      "bots_hint": "1v1 or 2v2 · 3 levels"
+      "bots": "Vs computer",
+      "bots_hint": "1v1 or 2v2 · 3 levels",
+      "friends_sub": "Private table",
+      "bots_sub": "Practice · 3 levels"
     },
     "continue": {
       "title": "Continue your game",
@@ -802,7 +804,7 @@
       "default": "Opponent disconnected",
       "waiting": "{{name}} disconnected. Waiting for them to reconnect…",
       "reconnected": "{{name}} reconnected 👋",
-      "replaced_by_bot": "{{name}} was replaced by a bot"
+      "replaced_by_bot": "{{name}} was replaced by the computer"
     },
     "view_profile": "View player profile",
     "player_n": "Player {{n}}",
@@ -817,7 +819,7 @@
     "whatsapp": "WhatsApp",
     "whatsapp_text": "Play Chkobba with me: {{url}}",
     "waiting_for_html": "Waiting {{time}}",
-    "bot_instead": "Play a bot instead",
+    "bot_instead": "Play the computer instead",
     "cancel_room": "Cancel table",
     "both_joined": "Both players joined. Starting the game…",
     "waiting_friend": "Waiting for your friend to open the link and tap Join",
@@ -829,13 +831,13 @@
     "wait": {
       "mode_target": "{{mode}} · to {{n}}",
       "searching": "Looking for an opponent…",
-      "play_bot": "Play a bot",
+      "play_bot": "Play the computer",
       "invite_instead": "Invite a friend instead",
       "public_status": "Your table is open in the lobby ({{mode}}). Waiting for a player…",
       "share_link": "Share link",
       "link_copied": "Link copied ✓",
       "your_friends": "Invite a friend",
-      "nobody_yet": "No one yet. Play a bot while you wait?",
+      "nobody_yet": "No one yet. Play the computer while you wait?",
       "title": {
         "search": "Find a game",
         "friends": "Friends table",
@@ -871,10 +873,10 @@
   "t2": {
     "seats_label": "Seats at the table",
     "looking": "Looking for players… {{n}}/4 at the table",
-    "waiting_players": "{{n}}/4 seats filled. Share the link or add bots.",
+    "waiting_players": "{{n}}/4 seats filled. Share the link or add the computer.",
     "ready_to_start": "All four seats are filled. Start when you’re ready.",
     "waiting_host": "Waiting for the host to start the game.",
-    "host_hint": "You’re the host: move players between teams, or fill empty seats with bots.",
+    "host_hint": "You’re the host: move players between teams, or fill empty seats with the computer.",
     "move_hint": "Now tap “Move here” on the seat they should take.",
     "tag_you": "You",
     "tag_partner": "Your partner",
@@ -884,8 +886,8 @@
     "here": "Here",
     "away": "Away",
     "away_secs": "Away · {{s}} s",
-    "bot_level": "Bot · {{level}}",
-    "add_bot": "Add a bot",
+    "bot_level": "Computer · {{level}}",
+    "add_bot": "Add the computer",
     "remove_bot": "Remove",
     "move": "Move",
     "move_here": "Move here",
@@ -893,26 +895,26 @@
     "start": "Start the game",
     "leave_room": "Leave",
     "cancel_room": "Close the table",
-    "offer_q": "No full table yet. Fill the empty seats with bots?",
-    "offer_yes": "Fill with bots",
+    "offer_q": "No full table yet. Fill the empty seats with the computer?",
+    "offer_yes": "Fill with the computer",
     "offer_wait": "Keep waiting",
     "share_label": "Share the link: friends join as guests, no signup.",
     "disc": "{{name}} disconnected, waiting… ({{s}} s)",
     "back": "{{name}} is back.",
-    "replaced": "{{name}} didn’t come back: {{bot}} (bot) plays that seat to the end.",
-    "left_bot": "{{name}} left the match: {{bot}} (bot) plays that seat to the end.",
+    "replaced": "{{name}} didn’t come back: {{bot}} (computer) plays that seat to the end.",
+    "left_bot": "{{name}} left the match: {{bot}} (computer) plays that seat to the end.",
     "ready_line": "Ready: {{names}}",
     "rematch_q": "Play again at the same table?",
     "rematch_no": "Leave",
     "rematch_wait": "Waiting for the others… Ready: {{names}}",
     "leave_title": "Leave the match?",
-    "leave_body": "You lose by forfeit and a bot plays your seat to the end. Your partner’s result still counts.",
+    "leave_body": "You lose by forfeit and the computer plays your seat to the end. Your partner’s result still counts.",
     "closed": {
       "room_not_found": "This table no longer exists.",
       "host_left": "The host closed the table.",
       "rematch_declined": "Not everyone wanted to play again: the table is closed.",
       "you_declined": "You left the table.",
-      "replaced_by_bot": "You were away too long: a bot took your seat for the rest of the match.",
+      "replaced_by_bot": "You were away too long: the computer took your seat for the rest of the match.",
       "game_started": "This game has already started without you.",
       "moved": "This game is open in another tab.",
       "banned": "A moderator removed you from this match.",
@@ -925,13 +927,13 @@
     "say_hello": "Say hello to the table.",
     "mute": "Mute the others",
     "muted": "Others muted",
-    "banned_bot": "A moderator removed {{name}}: {{bot}} (bot) plays that seat to the end."
+    "banned_bot": "A moderator removed {{name}}: {{bot}} (computer) plays that seat to the end."
   },
   "moderation": {
     "ban_title": "Your account is suspended",
     "ban_until": "You can't play online, join or create tables, or chat until {{date}}.",
     "ban_permanent": "You can't play online, join or create tables, or chat.",
-    "ban_bots": "Games against the bots are still open.",
+    "ban_bots": "Games against the computer are still open.",
     "mute_title": "Your chat is muted",
     "mute_until": "You can't send chat messages until {{date}}. Quick reactions still work.",
     "mute_permanent": "You can't send chat messages. Quick reactions still work.",
@@ -1011,7 +1013,7 @@
     "haya": "Capture the 7aya",
     "done": "Done",
     "progress": "{{n}}/3 done",
-    "note": "Every mode counts, bots included. Your stats show up here after 3 finished games.",
+    "note": "Every mode counts, the computer included. Your stats show up here after 3 finished games.",
     "reward": "+{{xp}} XP"
   },
   "friends_page": {
@@ -1022,7 +1024,7 @@
     "title": "Settings",
     "language": "Language",
     "score_help": "“How to score” panel",
-    "score_help_note": "Beside the table in games against bots",
+    "score_help_note": "Beside the table in games against the computer",
     "turn_vibrate": "Vibrations",
     "turn_vibrate_note": "Buttons, cards, Chkobba and your turn, on phones that allow it",
     "turn_ticks": "Countdown ticks",

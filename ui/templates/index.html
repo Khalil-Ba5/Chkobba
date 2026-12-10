@@ -119,14 +119,16 @@
             </div>
         </div>
         <div class="m-tiles">
-            {# One word and an icon; the hint is the tooltip, the sheet explains. #}
+            {# The action as the title (2 lines at most), a short subtitle; the sheet explains. #}
             <button type="button" class="m-tile" data-sheet="friends" aria-haspopup="dialog" aria-controls="sheet-friends" title="{{ _('home.m.friends_hint') }}">
                 {{ ficon('friends', 40, 'm-tile-icon') }}
                 <b>{{ _('home.m.friends') }}</b>
+                <small class="m-tile-sub">{{ _('home.m.friends_sub') }}</small>
             </button>
             <button type="button" class="m-tile" data-sheet="bots" aria-haspopup="dialog" aria-controls="sheet-practice" title="{{ _('home.m.bots_hint') }}">
                 {{ ficon('bots', 40, 'm-tile-icon') }}
                 <b>{{ _('home.m.bots') }}</b>
+                <small class="m-tile-sub">{{ _('home.m.bots_sub') }}</small>
             </button>
         </div>
         {# Reserved: the weekly top 3 (hidden until the feature exists). #}

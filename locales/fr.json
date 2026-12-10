@@ -42,7 +42,7 @@
     "start_new_game": "Cette partie a été perdue. Lance-en une nouvelle.",
     "move_not_possible": "Ce coup n’est plus possible.",
     "not_in_room": "Tu ne joues pas à cette table.",
-    "replaced_by_bot": "Tu es parti trop longtemps : un bot a pris ta place et le match a continué sans toi.",
+    "replaced_by_bot": "Tu es parti trop longtemps : l’ordi a pris ta place et le match a continué sans toi.",
     "cut_first": "Décide d’abord quoi faire de la carte coupée.",
     "game_over": "La partie est terminée.",
     "invalid_target": "Ce score à atteindre n’est pas disponible.",
@@ -56,10 +56,10 @@
     "create_room_failed": "Impossible de créer une table.",
     "bad_request": "Ça n’a pas marché. Réessaie.",
     "host_only": "Seul le joueur qui a créé la table peut faire ça.",
-    "not_a_bot": "Cette place n’est pas un bot.",
-    "not_offered": "Les bots ne peuvent compléter la table qu’après l’attente.",
+    "not_a_bot": "Cette place n’est pas jouée par l’ordi.",
+    "not_offered": "L’ordi ne peut compléter la table qu’après l’attente.",
     "seat_taken": "Cette place est déjà prise.",
-    "seats_empty": "Remplis d’abord les quatre places : invite des amis ou ajoute des bots.",
+    "seats_empty": "Remplis d’abord les quatre places : invite des amis ou complète avec l’ordi.",
     "banned": "Ton compte est suspendu : tu ne peux pas jouer en ligne, rejoindre une table ni discuter pour le moment.",
     "muted": "Ton chat est coupé. Les réactions rapides marchent toujours.",
     "report_invalid": "Choisis une raison (et garde le texte sous 300 caractères).",
@@ -75,7 +75,7 @@
     "feedback_empty": "Écris d’abord un message.",
     "feedback_too_long": "Le message est trop long (1000 caractères au maximum).",
     "feedback_email": "Cette adresse e-mail ne semble pas correcte.",
-    "name_reserved": "C’est le nom d’un bot du jeu. Choisis-en un autre.",
+    "name_reserved": "C’est le nom d’un joueur ordi du jeu. Choisis-en un autre.",
     "unlink_last_method": "Garde au moins un moyen de te connecter.",
     "unlink_not_linked": "Ce moyen de connexion n’est pas associé.",
     "photo_failed": "Impossible de récupérer ta photo. Réessaie plus tard.",
@@ -157,7 +157,7 @@
   },
   "common": {
     "you": "Toi",
-    "bot": "Bot",
+    "bot": "Ordi",
     "opponent": "Adversaire",
     "them": "Eux",
     "continue": "Continuer",
@@ -223,7 +223,7 @@
     "empty": "Aucune carte sur la table",
     "label": "Table de Chkobba",
     "opp_zone": "Zone de l’adversaire",
-    "bot_mood": "Humeur du bot",
+    "bot_mood": "Humeur de l’ordi",
     "your_zone": "Ta zone",
     "captured_sr_one": "{{count}} carte prise",
     "captured_sr_many": "{{count}} cartes prises",
@@ -441,11 +441,11 @@
     "stay": "Continuer à jouer",
     "go": "Quitter",
     "leaving": "Départ…",
-    "msg_bot": "Quitter cette partie ? Ta progression contre le bot sera perdue.",
+    "msg_bot": "Quitter cette partie ? Ta progression contre l’ordi sera perdue.",
     "msg_cancel_room": "Annuler cette table et revenir à l’accueil ?",
     "msg_waiting": "Quitter cette table et revenir à l’accueil ?",
     "msg_home": "Revenir à l’écran d’accueil ?",
-    "msg_online": "Quitter ce match ? Si tu ne reviens pas dans les 30 secondes, un bot prend ta place : tu perds par forfait et ton adversaire gagne."
+    "msg_online": "Quitter ce match ? Si tu ne reviens pas dans les 30 secondes, l’ordi prend ta place : tu perds par forfait et ton adversaire gagne."
   },
   "profile_modal": {
     "title": "Ton profil",
@@ -555,7 +555,7 @@
   "options": {
     "play_to": "Partie en",
     "points_short": "pts",
-    "difficulty": "Niveau du bot",
+    "difficulty": "Niveau de l’ordi",
     "diff": {
       "easy": "Facile",
       "medium": "Moyen",
@@ -597,9 +597,9 @@
     "2v2": "2v2",
     "label": {
       "1v1": "En ligne 1v1",
-      "solo": "Contre les bots",
+      "solo": "Contre l’ordi",
       "2v2": "En ligne 2v2",
-      "bot2v2": "Contre les bots · 2v2"
+      "bot2v2": "Contre l’ordi · 2v2"
     }
   },
   "profile": {
@@ -621,7 +621,7 @@
     "filter": {
       "all": "Tout",
       "online": "En ligne",
-      "bot": "Contre les bots"
+      "bot": "Contre l’ordi"
     },
     "best_streak_long": "Meilleure série",
     "total_chkobbas": "Chkobbas",
@@ -644,7 +644,7 @@
     "partner_left": "Partenaire parti",
     "today": "Aujourd’hui",
     "yesterday": "Hier",
-    "abandoned_note": "Abandonnée : une partie contre les bots quittée avant la fin de la première manche. Elle ne compte pas dans tes stats.",
+    "abandoned_note": "Abandonnée : une partie contre l’ordi quittée avant la fin de la première manche. Elle ne compte pas dans tes stats.",
     "won_forfeit": "Gagnée par forfait",
     "lost_forfeit": "Perdue par forfait"
   },
@@ -719,7 +719,7 @@
     },
     "table_size": "Nombre de joueurs",
     "friends": {
-      "title": "Entre amis",
+      "title": "Avec tes amis",
       "settings": "Réglages de la table",
       "lead": "Une table privée, un lien à partager.",
       "steps_label": "Créer, partager, jouer",
@@ -728,17 +728,17 @@
       "step_play": "Jouer",
       "create": "Créer et partager",
       "lead_2v2": "Quatre places, deux équipes, un lien.",
-      "info": "Tes amis entrent en invités, sans inscription. En 2v2, tu peux compléter avec des bots.",
+      "info": "Tes amis entrent en invités, sans inscription. En 2v2, tu peux compléter avec l’ordi.",
       "info_label": "À propos des tables entre amis"
     },
     "settings": "Réglages",
     "practice": {
-      "title": "Contre les bots",
-      "info_label": "À propos des parties contre les bots",
-      "info": "Les parties contre les bots comptent dans tes statistiques « Contre les bots ». Une partie 2v2 ne compte en ligne que si les deux adversaires sont de vraies personnes.",
+      "title": "Contre l’ordi",
+      "info_label": "À propos des parties contre l’ordi",
+      "info": "Les parties contre l’ordi comptent dans tes statistiques « Contre l’ordi ». Une partie 2v2 ne compte en ligne que si les deux adversaires sont de vraies personnes.",
       "settings": "Réglages de l’entraînement",
-      "lead_1v1": "Toi contre un bot.",
-      "lead_2v2": "Toi et un bot partenaire contre 2 bots.",
+      "lead_1v1": "Toi contre l’ordi.",
+      "lead_2v2": "Toi et l’ordi en partenaire contre 2 joueurs ordi.",
       "start": "Commencer",
       "dealing": "Distribution…"
     },
@@ -751,10 +751,12 @@
     "see_all": "Tout voir",
     "m": {
       "play": "Jouer en ligne",
-      "friends": "Amis",
+      "friends": "Avec tes amis",
       "friends_hint": "Lien privé à partager",
-      "bots": "Bots",
-      "bots_hint": "1v1 ou 2v2 · 3 niveaux"
+      "bots": "Contre l’ordi",
+      "bots_hint": "1v1 ou 2v2 · 3 niveaux",
+      "friends_sub": "Table privée",
+      "bots_sub": "Entraînement · 3 niveaux"
     },
     "continue": {
       "title": "Reprends ta partie",
@@ -816,7 +818,7 @@
       "default": "Adversaire déconnecté",
       "waiting": "{{name}} s’est déconnecté. En attente de sa reconnexion…",
       "reconnected": "{{name}} est revenu 👋",
-      "replaced_by_bot": "{{name}} a été remplacé par un bot"
+      "replaced_by_bot": "{{name}} a été remplacé par l’ordi"
     },
     "view_profile": "Voir le profil du joueur",
     "player_n": "Joueur {{n}}",
@@ -831,7 +833,7 @@
     "whatsapp": "WhatsApp",
     "whatsapp_text": "Joue à la Chkobba avec moi : {{url}}",
     "waiting_for_html": "En attente depuis {{time}}",
-    "bot_instead": "Jouer contre un bot",
+    "bot_instead": "Jouer contre l’ordi",
     "cancel_room": "Annuler la table",
     "both_joined": "Les deux joueurs sont là. La partie commence…",
     "waiting_friend": "En attente que ton ami ouvre le lien et touche Rejoindre",
@@ -843,13 +845,13 @@
     "wait": {
       "mode_target": "{{mode}} · en {{n}}",
       "searching": "Recherche d’un adversaire…",
-      "play_bot": "Jouer contre un bot",
+      "play_bot": "Jouer contre l’ordi",
       "invite_instead": "Inviter plutôt un ami",
       "public_status": "Ta table est ouverte dans le salon ({{mode}}). En attente d’un joueur…",
       "share_link": "Partager le lien",
       "link_copied": "Lien copié ✓",
       "your_friends": "Inviter un ami",
-      "nobody_yet": "Personne pour l’instant. Jouer contre un bot en attendant ?",
+      "nobody_yet": "Personne pour l’instant. Jouer contre l’ordi en attendant ?",
       "title": {
         "search": "Trouver une partie",
         "friends": "Table entre amis",
@@ -885,10 +887,10 @@
   "t2": {
     "seats_label": "Places à la table",
     "looking": "Recherche de joueurs… {{n}}/4 à la table",
-    "waiting_players": "{{n}}/4 places prises. Partage le lien ou ajoute des bots.",
+    "waiting_players": "{{n}}/4 places prises. Partage le lien ou complète avec l’ordi.",
     "ready_to_start": "Les quatre places sont prises. Lance la partie quand tu veux.",
     "waiting_host": "On attend que l’hôte lance la partie.",
-    "host_hint": "Tu es l’hôte : déplace les joueurs d’une équipe à l’autre, ou complète avec des bots.",
+    "host_hint": "Tu es l’hôte : déplace les joueurs d’une équipe à l’autre, ou complète avec l’ordi.",
     "move_hint": "Touche maintenant « Déplacer ici » sur la place à prendre.",
     "tag_you": "Toi",
     "tag_partner": "Ton partenaire",
@@ -898,8 +900,8 @@
     "here": "Présent",
     "away": "Absent",
     "away_secs": "Absent · {{s}} s",
-    "bot_level": "Bot · {{level}}",
-    "add_bot": "Ajouter un bot",
+    "bot_level": "Ordi · {{level}}",
+    "add_bot": "Ajouter l’ordi",
     "remove_bot": "Retirer",
     "move": "Déplacer",
     "move_here": "Déplacer ici",
@@ -907,26 +909,26 @@
     "start": "Lancer la partie",
     "leave_room": "Quitter",
     "cancel_room": "Fermer la table",
-    "offer_q": "La table n’est pas encore complète. Compléter avec des bots ?",
-    "offer_yes": "Compléter avec des bots",
+    "offer_q": "La table n’est pas encore complète. Compléter avec l’ordi ?",
+    "offer_yes": "Compléter avec l’ordi",
     "offer_wait": "Attendre encore",
     "share_label": "Partage le lien : tes amis rejoignent en invités, sans inscription.",
     "disc": "Connexion perdue pour {{name}}, on attend… ({{s}} s)",
     "back": "{{name}} est de retour.",
-    "replaced": "Pas de retour de {{name}} : {{bot}} (bot) joue cette place jusqu’à la fin.",
-    "left_bot": "{{name}} a quitté la partie : {{bot}} (bot) joue cette place jusqu’à la fin.",
+    "replaced": "Pas de retour de {{name}} : {{bot}} (ordi) joue cette place jusqu’à la fin.",
+    "left_bot": "{{name}} a quitté la partie : {{bot}} (ordi) joue cette place jusqu’à la fin.",
     "ready_line": "Prêts : {{names}}",
     "rematch_q": "Rejouer à la même table ?",
     "rematch_no": "Quitter",
     "rematch_wait": "On attend les autres… Prêts : {{names}}",
     "leave_title": "Quitter la partie ?",
-    "leave_body": "Tu perds par forfait et un bot joue ta place jusqu’à la fin. Le résultat de ton partenaire compte quand même.",
+    "leave_body": "Tu perds par forfait et l’ordi joue ta place jusqu’à la fin. Le résultat de ton partenaire compte quand même.",
     "closed": {
       "room_not_found": "Cette table n’existe plus.",
       "host_left": "L’hôte a fermé la table.",
       "rematch_declined": "Tout le monde ne voulait pas rejouer : la table est fermée.",
       "you_declined": "Tu as quitté la table.",
-      "replaced_by_bot": "Absent trop longtemps : un bot a pris ta place pour le reste de la partie.",
+      "replaced_by_bot": "Absent trop longtemps : l’ordi a pris ta place pour le reste de la partie.",
       "game_started": "Cette partie a déjà commencé sans toi.",
       "moved": "Cette partie est ouverte dans un autre onglet.",
       "banned": "Un modérateur t’a retiré de cette partie.",
@@ -939,13 +941,13 @@
     "say_hello": "Dis bonjour à la table.",
     "mute": "Couper les autres",
     "muted": "Autres coupés",
-    "banned_bot": "Un modérateur a retiré {{name}} : {{bot}} (bot) joue cette place jusqu’à la fin."
+    "banned_bot": "Un modérateur a retiré {{name}} : {{bot}} (ordi) joue cette place jusqu’à la fin."
   },
   "moderation": {
     "ban_title": "Ton compte est suspendu",
     "ban_until": "Tu ne peux pas jouer en ligne, créer ou rejoindre une table, ni discuter jusqu’au {{date}}.",
     "ban_permanent": "Tu ne peux pas jouer en ligne, créer ou rejoindre une table, ni discuter.",
-    "ban_bots": "Les parties contre les bots restent ouvertes.",
+    "ban_bots": "Les parties contre l’ordi restent ouvertes.",
     "mute_title": "Ton chat est coupé",
     "mute_until": "Tu ne peux pas envoyer de messages jusqu’au {{date}}. Les réactions rapides marchent toujours.",
     "mute_permanent": "Tu ne peux pas envoyer de messages. Les réactions rapides marchent toujours.",
@@ -1026,7 +1028,7 @@
     "haya": "Prendre la 7aya",
     "done": "Fait",
     "progress": "{{n}}/3 faits",
-    "note": "Tous les modes comptent, bots compris. Tes statistiques s’affichent ici après 3 parties terminées.",
+    "note": "Tous les modes comptent, l’ordi compris. Tes statistiques s’affichent ici après 3 parties terminées.",
     "reward": "+{{xp}} XP"
   },
   "friends_page": {
@@ -1037,7 +1039,7 @@
     "title": "Réglages",
     "language": "Langue",
     "score_help": "Panneau « Comment marquer »",
-    "score_help_note": "À côté de la table, dans les parties contre les bots",
+    "score_help_note": "À côté de la table, dans les parties contre l’ordi",
     "turn_vibrate": "Vibrations",
     "turn_vibrate_note": "Boutons, cartes, Chkobba et ton tour, sur les téléphones qui le permettent",
     "turn_ticks": "Tic-tac du compte à rebours",
