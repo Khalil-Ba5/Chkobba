@@ -55,7 +55,6 @@ class AvatarTests(unittest.TestCase):
 class AvatarSetTests(unittest.TestCase):
     def test_random_and_by_name(self):
         self.assertEqual({random_avatar_key() for _ in range(400)}, set(SET_KEYS))
-        self.assertEqual({avatar_gender(random_avatar_key("female")) for _ in range(50)}, {"female"})
         self.assertEqual(avatar_for_name("Lotfi"), avatar_for_name(" lotfi "))   # fixed per name
         self.assertIn(avatar_for_name("Lotfi"), SET_KEYS)
 
@@ -76,14 +75,38 @@ class AvatarSetTests(unittest.TestCase):
         got = dict(conn.execute("SELECT guest_id, avatar_key FROM guests").fetchall())
         for gid in ("d", "n", "m", "f"):
             self.assertIn(got[gid], SET_KEYS, gid)
-        self.assertEqual(avatar_gender(got["m"]), "male")
-        self.assertEqual(avatar_gender(got["f"]), "female")
-        self.assertTrue(all(avatar_gender(got[f"m{i}"]) == "male" for i in range(30)))
+        # Whole set, not matched to the stored gender (no player chose one).
+        self.assertEqual({avatar_gender(got[f"m{i}"]) for i in range(30)}, {"male", "female"})
         self.assertGreater(len({got[f"m{i}"] for i in range(30)}), 1)   # random, not one for all
         self.assertEqual((got["p"], got["s"], got["x"]), ("photo:abc", "leila", "diamond"))
         prev = conn.execute("SELECT prev_avatar_key FROM player_photos").fetchone()[0]
-        self.assertEqual(avatar_gender(prev), "female")
+        self.assertIn(prev, SET_KEYS)
         self.assertEqual(dict(conn.execute("SELECT guest_id, gender FROM guests").fetchall())["s"], "male")
+
+    def test_0026_redraws_pictures_nobody_chose(self):
+        import sqlite3
+        from models.migrations import _m0026_avatar_chosen
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE guests (guest_id TEXT PRIMARY KEY, avatar_key TEXT, gender TEXT, deleted_at TEXT)")
+        conn.execute("CREATE TABLE player_photos (guest_id TEXT PRIMARY KEY, photo_id TEXT, prev_avatar_key TEXT)")
+        rows = [(f"f{i}", "leila", "female", None) for i in range(40)]      # 0025: matched to gender
+        rows += [("n", None, "neutral", None), ("p", "photo:abc", "female", None),
+                 ("x", "diamond", "female", "2026-01-01")]
+        conn.executemany("INSERT INTO guests VALUES (?, ?, ?, ?)", rows)
+        conn.execute("INSERT INTO player_photos VALUES ('p', 'abc', 'amira')")
+        _m0026_avatar_chosen(conn.cursor())
+        got = dict(conn.execute("SELECT guest_id, avatar_key FROM guests").fetchall())
+        self.assertEqual({avatar_gender(got[f"f{i}"]) for i in range(40)}, {"male", "female"})   # whole set
+        self.assertIn(got["n"], SET_KEYS)
+        self.assertEqual((got["p"], got["x"]), ("photo:abc", "diamond"))     # photo and deleted kept
+        self.assertIn(conn.execute("SELECT prev_avatar_key FROM player_photos").fetchone()[0], SET_KEYS)
+        genders = dict(conn.execute("SELECT guest_id, gender FROM guests").fetchall())
+        self.assertEqual(genders["f0"], "female")                            # gender itself kept
+        self.assertEqual(conn.execute("SELECT SUM(avatar_chosen) FROM guests").fetchone()[0], 0)
+        # A picture the player picks themselves is kept by a later run.
+        conn.execute("UPDATE guests SET avatar_key = 'karim', avatar_chosen = 1 WHERE guest_id = 'n'")
+        _m0026_avatar_chosen(conn.cursor())
+        self.assertEqual(conn.execute("SELECT avatar_key FROM guests WHERE guest_id = 'n'").fetchone()[0], "karim")
 
 
 class NewGuestTests(WebTestCase):
@@ -109,6 +132,14 @@ class NewGuestTests(WebTestCase):
         for key, gender in (("leila", "female"), ("sami", "male"), ("amira", "female")):
             self.assertEqual(p.post("/api/profile/name", name="Rim", avatar_key=key).status_code, 200)
             self.assertEqual(get_guest(p.guest_id)["gender"], gender, key)
+
+    def test_only_a_picked_picture_counts_as_chosen(self):
+        p = Player()
+        self.assertEqual(get_guest(p.guest_id)["avatar_chosen"], 0)        # given at random by the app
+        self.assertEqual(p.post("/api/profile/name", name="Rim", avatar_key="karim").status_code, 200)
+        self.assertEqual(get_guest(p.guest_id)["avatar_chosen"], 1)
+        self.assertEqual(p.post("/api/profile/name", name="Rim", avatar_key="").status_code, 200)
+        self.assertEqual(get_guest(p.guest_id)["avatar_chosen"], 0)        # cleared: back to the app's pick
 
 
 GENDERED = {"king", "queen", "lion", "lioness", "prince", "princess", "boy", "girl", "man", "woman",

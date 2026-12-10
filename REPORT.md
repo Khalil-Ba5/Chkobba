@@ -2708,3 +2708,13 @@ Where both full runs finished (1920×1080, and 390×844 at 1×), the results are
 3. **The sound chip:** in a private tab, your first tap should show "Activer le son ?". After "Yes", card sounds should play.
 4. **No white flash:** move between Home, the lobby and a game in Safari.
 5. **The results screen:** "Rejouer" starts the same game, and the save card sits below the buttons.
+
+# Game UI follow-up (branch `game-ui-followup`)
+
+1. **Where gender came from.** `guests.gender` is never asked for. The app read it from the picture a player picked (woman's portrait → female, man's → male, anything else neutral; migration 0004 did the same for older players). It is only used to pick grammatical forms in translations. Migration 0025 then used it to give a "same gender" picture, which inferred something the player never said. Now:
+   - New column `guests.avatar_chosen`, set to 1 only when the player picks a picture of the set in the profile picker (back to 0 when they clear it or an admin resets the name and picture).
+   - **Migration 0026** gives every non-deleted player without a provider photo and without a picked picture a random picture from the **whole** set (also the picture saved behind a provider photo). Photos are kept. Gender itself is left as it was, still only used for grammar.
+   - `random_avatar_key()` no longer takes a gender, and 0025 draws from the whole set too (for databases that have not run it yet).
+   - Limit: nothing recorded picks before this column existed. If 0025 was already live in production, a player who picked a new set picture between that deploy and this one gets a random one again (one tap to pick it back).
+   - Tests: 0026 on a seeded database (whole set, photos and deleted kept, gender kept, a picked picture survives a re-run), the flag in the picker, and 0025 no longer gender-matched.
+2. **Save benefits:** "Join the weekly leaderboard" is gone from the save sheet, the home card and the results card (en, fr, ar-TN and the glossary). The three that stay are true today: play on phone and computer, find your friends (friends need a saved account), never lose your progress. Add it back once the leaderboard exists.

@@ -647,8 +647,8 @@ def _m0024_retired_numbers(cur) -> None:
 def _m0025_avatar_set(cur) -> None:
     """The illustrated avatar set (services/avatars.py AVATAR_SET) replaces
     the first pictures. Every player without their own provider photo gets
-    a random picture of the set, of their stored gender when it is male or
-    female (gender itself is kept). Also the picture saved to come back to
+    a random picture of the whole set (the stored gender is not used: no
+    player chose it, migration 0026). Also the picture saved to come back to
     when a provider photo is turned off. Deleted accounts are left alone."""
     import secrets
     from models.dbapi import table_exists
@@ -656,11 +656,10 @@ def _m0025_avatar_set(cur) -> None:
     if not table_exists(cur.connection, "guests") or "avatar_key" not in _columns(cur, "guests"):
         return
     keys = {k for k, _ in AVATAR_SET}
-    by_gender = {g: [k for k, kg in AVATAR_SET if kg == g] for g in ("male", "female")}
     every = [k for k, _ in AVATAR_SET]
 
-    def pick(gender: str | None) -> str:
-        return secrets.choice(by_gender.get(gender or "", every))
+    def pick(_gender: str | None) -> str:
+        return secrets.choice(every)
 
     cols = _columns(cur, "guests")
     gender_col = "gender" if "gender" in cols else "NULL"
@@ -686,6 +685,46 @@ def _m0025_avatar_set(cur) -> None:
             "SELECT p.guest_id, p.prev_avatar_key, g.gender FROM player_photos p "
             "JOIN guests g ON g.guest_id = p.guest_id" if "gender" in cols else
             "SELECT guest_id, prev_avatar_key, NULL FROM player_photos").fetchall())
+
+
+def _m0026_avatar_chosen(cur) -> None:
+    """guests.avatar_chosen: 1 once the player picks a picture of the set
+    themselves. Migration 0025 matched pictures to the stored gender, which
+    no player ever chose (it was read from the picture they had picked):
+    every player who has not picked a picture of the set gets a random one
+    from the whole set instead. Provider photos are kept (and the picture
+    saved behind them is re-drawn too); gender itself is kept as it was.
+    Deleted accounts are left alone. Nobody has the flag yet, so this is
+    everyone without a photo."""
+    import secrets
+    from models.dbapi import table_exists
+    from services.avatars import AVATAR_SET
+    cols = _columns(cur, "guests")
+    if not cols or "avatar_key" not in cols:
+        return
+    if "avatar_chosen" not in cols:
+        cur.execute("ALTER TABLE guests ADD COLUMN avatar_chosen INTEGER NOT NULL DEFAULT 0")
+    every = [k for k, _ in AVATAR_SET]
+    alive = " AND deleted_at IS NULL" if "deleted_at" in cols else ""
+
+    def assign(table: str, column: str, gids) -> None:
+        # One UPDATE per picture (not per player), in chunks.
+        chosen: dict[str, list[str]] = {}
+        for gid in gids:
+            chosen.setdefault(secrets.choice(every), []).append(gid)
+        for key, ids in chosen.items():
+            for i in range(0, len(ids), 500):
+                part = ids[i:i + 500]
+                cur.execute(f"UPDATE {table} SET {column} = ? WHERE guest_id IN ({','.join('?' * len(part))})",
+                            (key, *part))
+
+    assign("guests", "avatar_key", [r[0] for r in cur.execute(
+        "SELECT guest_id FROM guests WHERE avatar_chosen = 0 "
+        f"AND (avatar_key IS NULL OR avatar_key NOT LIKE 'photo:%'){alive}").fetchall()])
+    if table_exists(cur.connection, "player_photos"):
+        assign("player_photos", "prev_avatar_key", [r[0] for r in cur.execute(
+            "SELECT p.guest_id FROM player_photos p JOIN guests g ON g.guest_id = p.guest_id "
+            f"WHERE g.avatar_chosen = 0{alive.replace('deleted_at', 'g.deleted_at')}").fetchall()])
 
 
 MIGRATIONS = [
@@ -714,6 +753,7 @@ MIGRATIONS = [
     ("0023_player_blocks", _m0023_player_blocks),
     ("0024_retired_numbers", _m0024_retired_numbers),
     ("0025_avatar_set", _m0025_avatar_set),
+    ("0026_avatar_chosen", _m0026_avatar_chosen),
 ]
 
 

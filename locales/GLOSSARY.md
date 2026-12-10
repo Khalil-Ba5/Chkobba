@@ -141,7 +141,7 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Sound chip (first tap, once) | Turn the sound on? | Activer le son ? | تحب تشعل الصوت؟ |
 | Results screen title | Victory · Defeat · Draw | Victoire · Défaite · Égalité | ربحت · خسرت · تعادل |
 | Results buttons | Play again · Home | Rejouer · Accueil | عاود العب · الدار |
-| Save prompts: the four benefits | Play on your phone and your computer · Find your friends · Join the weekly leaderboard · Never lose your progress | Joue sur ton téléphone et ton ordinateur · Retrouve tes amis · Participe au classement de la semaine · Ne perds jamais ta progression | العب في التليفون وفي الكمبيوتر · لقى صحابك · ادخل في ترتيب الجمعة · عمرك ما تضيّع التقدّم متاعك |
+| Save prompts: the three benefits (only true ones: no weekly leaderboard until it exists) | Play on your phone and your computer · Find your friends · Never lose your progress | Joue sur ton téléphone et ton ordinateur · Retrouve tes amis · Ne perds jamais ta progression | العب في التليفون وفي الكمبيوتر · لقى صحابك · عمرك ما تضيّع التقدّم متاعك |
 | Phones: the big button (online matchmaking) | Play online | Jouer en ligne | العب أونلاين |
 | Phones: the two mode tiles' hints (tooltips) | Private link to share · 1v1 or 2v2 · 3 levels | Lien privé à partager · 1v1 ou 2v2 · 3 niveaux | رابط خاصّ تبعثو · 3 مستويات · 1v1 ولا 2v2 |
 | First goals: a goal reached (not reached: the empty circle, no text) | Done | Fait | تعمل |

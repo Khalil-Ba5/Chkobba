@@ -396,12 +396,12 @@ class MetricsTests(AdminTestCase):
 
 
 class BenefitsTests(WebTestCase):
-    """small-fixes-2: every save prompt lists the four benefits above its buttons, then the +100 XP line."""
-    BENEFITS = ("Play on your phone and your computer", "Find your friends", "Join the weekly leaderboard",
-                "Never lose your progress")
+    """small-fixes-2: every save prompt lists the three true benefits (no weekly leaderboard: it does not exist yet) above its buttons, then the +100 XP line."""
+    BENEFITS = ("Play on your phone and your computer", "Find your friends", "Never lose your progress")
 
     def check(self, part, first_button):
-        self.assertEqual(part.count("<li><svg"), 4)
+        self.assertEqual(part.count("<li><svg"), 3)
+        self.assertNotIn("weekly", part.lower())
         last = -1
         for text in self.BENEFITS + ("+100 XP and the Founder frame",):
             at = part.find(text)
@@ -428,6 +428,7 @@ class BenefitsTests(WebTestCase):
         p = Player()
         p.post("/api/profile/locale", locale="fr")
         html = p.http.get("/profile").get_data(as_text=True)
-        self.assertIn("Participe au classement de la semaine", html)
+        self.assertIn("Ne perds jamais ta progression", html)
+        self.assertNotIn("classement de la semaine", html)
         p.post("/api/profile/locale", locale="ar-TN")
         self.assertIn("عمرك ما تضيّع التقدّم متاعك", p.http.get("/profile").get_data(as_text=True))
