@@ -503,8 +503,14 @@ def set_pref(guest_id: str, key: str, value: str) -> bool:
 
 def levels_for(guest_ids: list[str]) -> dict:
     """{guest_id: level} for several players at once (lobby rows)."""
+    return {g: v["level"] for g, v in badges_for(guest_ids).items()}
+
+
+def badges_for(guest_ids: list[str]) -> dict:
+    """{guest_id: {"level", "founder"}} for several players at once: what
+    every avatar shows (the level badge, the Founder frame)."""
     ids = sorted({g for g in guest_ids if g})
-    out = {g: 1 for g in ids}
+    out = {g: {"level": 1, "founder": False} for g in ids}
     if not ids:
         return out
     try:
@@ -524,9 +530,13 @@ def levels_for(guest_ids: list[str]) -> dict:
         finally:
             conn.close()
         for r in rows:
-            out[r[0]] = level(int(r[1] or 0), int(r[2] or 0), int(goal_n.get(r[0], 0)), r[0] in founders)["level"]
+            out[r[0]]["level"] = level(int(r[1] or 0), int(r[2] or 0), int(goal_n.get(r[0], 0)),
+                                       r[0] in founders)["level"]
         for gid in founders - {r[0] for r in rows}:        # saved before a first game
-            out[gid] = level(0, 0, 0, True)["level"]
+            out[gid]["level"] = level(0, 0, 0, True)["level"]
+        for gid in founders:
+            if gid in out:
+                out[gid]["founder"] = True
     except Exception:
-        logger.exception("[stats] levels_for failed")
+        logger.exception("[stats] badges_for failed")
     return out

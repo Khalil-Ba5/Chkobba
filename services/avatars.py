@@ -11,28 +11,66 @@ _BOT_AVATAR_FILES: dict[str, str] = {
     "sidi daoued": "sidi-daoued.webp",
 }
 
-# Human avatar key → filename (under ui/static/avatar/). Neutral pictures
-# first: a new guest gets the first one. The neutral ones are placeholders
-# (SVG) until the final images replace them; keep the keys when they do.
-PLAYER_AVATAR_FILES: dict[str, str] = {
-    "diamond": "neutral/diamond.svg",    # gold ♦
+# The avatar set: one entry per picture, in ui/static/avatar/set/<key>.svg.
+# Placeholders (flat SVG) until the final illustrated set replaces them:
+# swap the files and this list, nothing else. Gender is the grammatical
+# gender stored with the player's choice (for translations).
+AVATAR_SET: list[tuple[str, str]] = [
+    ("sami", "male"),       # young man
+    ("leila", "female"),    # woman
+    ("hedi", "male"),       # older man, moustache
+    ("zohra", "female"),    # older woman, glasses
+    ("mokhtar", "male"),    # red chechia
+    ("amira", "female"),    # headscarf
+    ("karim", "male"),      # beard
+    ("ines", "female"),     # curly hair
+    ("yassine", "male"),    # teen with a cap
+    ("salma", "female"),    # glasses
+    ("taoufik", "male"),    # bald, glasses
+    ("nour", "female"),     # girl, ponytail
+]
+AVATAR_SET_DIR = "set"
+
+# Pictures of the first versions: still drawn if a row holds one (migration
+# 0025 moved every player to the set), never offered in the picker.
+_LEGACY_AVATAR_FILES: dict[str, str] = {
+    "diamond": "neutral/diamond.svg",
     "jasmine": "neutral/jasmine.svg",
-    "tea": "neutral/tea.svg",            # tea glass with mint
-    "door": "neutral/door.svg",          # Sidi Bou Said door
+    "tea": "neutral/tea.svg",
+    "door": "neutral/door.svg",
     "olive": "neutral/olive.svg",
-    "boat": "neutral/boat.svg",          # fishing boat (flouka)
+    "boat": "neutral/boat.svg",
     "male": "male.webp",
     "female": "wom.jpg",
 }
 
+# Human avatar key → filename (under ui/static/avatar/).
+PLAYER_AVATAR_FILES: dict[str, str] = {
+    **{k: f"{AVATAR_SET_DIR}/{k}.svg" for k, _ in AVATAR_SET},
+    **_LEGACY_AVATAR_FILES,
+}
+
 PLAYER_AVATAR_LABELS: dict[str, str] = {k: k.title() for k in PLAYER_AVATAR_FILES}
 
-# Grammatical gender stored with the player's choice of picture (for
-# translations later): only the two portraits say anything about it.
-AVATAR_GENDER: dict[str, str] = {"male": "male", "female": "female"}
+AVATAR_GENDER: dict[str, str] = {**{k: g for k, g in AVATAR_SET}, "male": "male", "female": "female"}
 GENDERS = ("male", "female", "neutral")
 
-DEFAULT_PLAYER_AVATAR_KEY = "diamond"
+# The fallback when nothing else is known (a missing or broken key).
+DEFAULT_PLAYER_AVATAR_KEY = AVATAR_SET[0][0]
+
+
+def random_avatar_key(gender: str | None = None) -> str:
+    """A random picture of the set (of that gender, for male / female)."""
+    import secrets
+    keys = [k for k, g in AVATAR_SET if gender not in ("male", "female") or g == gender]
+    return secrets.choice(keys)
+
+
+def avatar_for_name(name: str) -> str:
+    """A fixed picture of the set for a name (bots without their own file)."""
+    import zlib
+    keys = [k for k, _ in AVATAR_SET]
+    return keys[zlib.crc32(_normalize_name(name or "").encode("utf-8")) % len(keys)]
 
 
 def avatar_gender(key: str | None) -> str:
@@ -96,4 +134,5 @@ def player_avatar_static_path(key: str | None) -> str | None:
 
 
 def list_player_avatar_keys() -> list[str]:
-    return [k for k in PLAYER_AVATAR_FILES if is_valid_player_avatar_key(k)]
+    """The pictures a player can choose: the set."""
+    return [k for k, _ in AVATAR_SET if is_valid_player_avatar_key(k)]

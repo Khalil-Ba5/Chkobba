@@ -188,6 +188,7 @@ def _seat_public(blob: dict, abs_seat: int, viewer: int | None, now: float) -> d
         "abs": abs_seat, "empty": False, "name": name,
         "initial": name[:1].upper(), "color": avatar_color(s.get("guest_id") or name),
         "avatar_url": s.get("avatar_url"), "is_bot": bool(s.get("is_bot")),
+        "level": None if s.get("is_bot") else s.get("level"), "founder": bool(s.get("founder")),
         "difficulty": s.get("difficulty") if s.get("is_bot") else None,
         "connected": connected,
         "is_me": viewer is not None and abs_seat == viewer,

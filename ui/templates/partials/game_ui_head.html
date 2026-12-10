@@ -1,6 +1,14 @@
 {# The game look (branch game-ui): loaded last in every page's head, so it
    wins over style.css at the same specificity. css/game-ui.css holds the
-   type, buttons, surfaces, HUD and avatars; the tokens are in tokens.css. #}
+   type, buttons, surfaces, HUD and avatars; the tokens are in tokens.css.
+   ChkAvatar (inline, so the pages' own scripts can use it at once): the
+   frame and level badge around any avatar, and a set picture for a player
+   or bot without one (partials/player_avatar.html does the same in Jinja). #}
 <link rel="stylesheet" href="{{ static_url('css/game-ui.css') }}">
-<script>window.CHK_EMOJI={{ emoji_urls()|tojson }};</script>
+<script>window.CHK_EMOJI={{ emoji_urls()|tojson }};window.CHK_AVATARS={{ avatar_set_urls()|tojson }};
+window.ChkAvatar={
+pick:function(n){n=String(n||'').trim().toLowerCase();var h=0;for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))|0;var a=window.CHK_AVATARS;return a[Math.abs(h)%a.length];},
+img:function(url,name,cls){return '<img class="avatar-img'+(cls?' '+cls:'')+'" src="'+String(url||ChkAvatar.pick(name)).replace(/"/g,'&quot;')+'" alt="" decoding="async">';},
+frame:function(inner,o){o=o||{};var l=parseInt(o.level,10);return '<span class="av-frame'+(o.founder?' av-founder':'')+(o.size?' av-'+o.size:'')+'"'+(l>0?' data-level="'+l+'"':'')+'>'+inner+'</span>';}
+};</script>
 <script src="{{ static_url('js/game-ui.js') }}" defer></script>

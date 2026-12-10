@@ -95,14 +95,9 @@
 
     function renderAvatar(data){
         if (!avatarSlot) return;
-        var url = data.avatar_url;
-        var initial = data.avatar_initial || '?';
-        var color = data.avatar_color || '#888';
-        if (url) {
-            avatarSlot.innerHTML = '<img class="avatar-img player-profile-avatar-img" src="'+url+'" alt="">';
-        } else {
-            avatarSlot.innerHTML = '<span class="avatar-dot player-profile-avatar-img" style="background:'+color+'">'+initial+'</span>';
-        }
+        if (!data.display_name) { avatarSlot.innerHTML = ''; return; }   // loading
+        avatarSlot.innerHTML = ChkAvatar.frame(ChkAvatar.img(data.avatar_url, data.display_name, 'player-profile-avatar-img'),
+                                               {level: data.level, founder: data.founder, size: 'lg'});
     }
 
     function resultLabel(r){

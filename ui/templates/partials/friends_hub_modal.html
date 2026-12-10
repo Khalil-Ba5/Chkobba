@@ -74,12 +74,9 @@
     }
 
     function renderPlayerAvatar(f){
-        if (f.avatar_url) {
-            return '<img class="avatar-img avatar-lg" src="'+esc(f.avatar_url)+'" alt="">';
-        }
-        var initial = f.avatar_initial || '?';
-        var color = f.avatar_color || '#888';
-        return '<span class="avatar-dot avatar-lg" style="background:'+esc(color)+'">'+esc(initial)+'</span>';
+        // The frame and level badge; no picture: one of the set, from the name.
+        return ChkAvatar.frame(ChkAvatar.img(f.avatar_url, f.display_name, 'avatar-lg'),
+                               {level: f.level, founder: f.founder, size: 'lg'});
     }
 
     // A friend's (or a request's) picture and name open their card when the

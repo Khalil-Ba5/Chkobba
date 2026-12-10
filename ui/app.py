@@ -114,12 +114,14 @@ from services.game_store import GameStore, get_game_store
 from services.names import ensure_default_display_name, avatar_color, is_clean, is_reserved
 from services.avatars import (
     DEFAULT_PLAYER_AVATAR_KEY,
+    avatar_for_name,
     avatar_gender,
     bot_avatar_file_exists,
     bot_avatar_static_path,
     is_shown_avatar_key,
     is_valid_player_avatar_key,
     list_player_avatar_keys,
+    random_avatar_key,
     photo_url_path,
     player_avatar_static_path,
     PLAYER_AVATAR_LABELS,
@@ -472,9 +474,12 @@ def _create_guest() -> str:
     # The "#1234" the home page already showed this visitor, if any.
     name = ensure_default_display_name(guest_id, profile_setup_done=0,
                                        display_name=session.pop("pending_name", None))
-    if is_valid_player_avatar_key(DEFAULT_PLAYER_AVATAR_KEY):
-        _update_avatar_key(guest_id, DEFAULT_PLAYER_AVATAR_KEY)
-        session["avatar_key"] = DEFAULT_PLAYER_AVATAR_KEY
+    # The random picture the home page already showed, or a new one.
+    key = session.pop("pending_avatar", None)
+    if not is_valid_player_avatar_key(key):
+        key = random_avatar_key()
+    _update_avatar_key(guest_id, key)
+    session["avatar_key"] = key
     session["display_name"] = name
     g.identity_cookie = identity.issue(guest_id)
     session["idv2"] = 1
@@ -738,6 +743,14 @@ def _emoji_path(key: str) -> str:
     return path(key)
 
 
+def _avatar_set_urls() -> list[str]:
+    """window.CHK_AVATARS: the avatar set's versioned URLs (scripts' fallback
+    picture for a player or bot with none, picked from the name)."""
+    from services.avatars import AVATAR_SET, player_avatar_static_path
+    return [assets.url(player_avatar_static_path(k)) for k, _ in AVATAR_SET]
+
+
+app.jinja_env.globals["avatar_set_urls"] = _avatar_set_urls
 app.jinja_env.globals["emoji_urls"] = _emoji_urls
 app.jinja_env.globals["emoji_path"] = _emoji_path
 
@@ -828,6 +841,7 @@ def _inject_player_summary():
             from models.social import count_incoming_friend_requests
             g.friend_requests_count = count_incoming_friend_requests(session.get("guest_id", ""))
         return g.friend_requests_count
+
     def running_game():
         """The game this player is still seated in, for "Continue your game"
         on the home page: {url, label_key, opps, score} or None."""
@@ -1009,7 +1023,8 @@ def _bot_avatar_url(display_name: str) -> str | None:
     """Versioned URL for a bot portrait, or ``None`` if none configured."""
     rel = bot_avatar_static_path(display_name)
     if not rel or not bot_avatar_file_exists(display_name):
-        return None
+        # No portrait of its own: a picture of the set, fixed for the name.
+        return _player_avatar_url(avatar_for_name(display_name or BOT_DEFAULT_NAME))
     return _static_url(rel)
 
 
@@ -1046,8 +1061,12 @@ def _avatar_key_for_guest(guest_id: str) -> str | None:
 
 def _player_presence_fields(guest_id: str) -> dict:
     """Avatar fields stored on room player blobs."""
+    from services.stats import badges_for
     key = _avatar_key_for_guest(guest_id)
-    return {"avatar_key": key, "avatar_url": _player_avatar_url(key)}
+    b = badges_for([guest_id]).get(guest_id, {"level": 1, "founder": False}) if guest_id else {}
+    # level / founder: the avatar's badge and frame at the table (as of joining).
+    return {"avatar_key": key, "avatar_url": _player_avatar_url(key),
+            "level": b.get("level", 1), "founder": bool(b.get("founder"))}
 
 
 def _resolve_guest_avatar_key(guest_id: str) -> str | None:
@@ -1062,13 +1081,11 @@ def _resolve_guest_avatar_key(guest_id: str) -> str | None:
         if db_key and is_shown_avatar_key(db_key):
             session["avatar_key"] = db_key
             return db_key
-    if is_valid_player_avatar_key(DEFAULT_PLAYER_AVATAR_KEY):
-        session["avatar_key"] = DEFAULT_PLAYER_AVATAR_KEY
-        if guest_id:
-            _update_avatar_key(guest_id, DEFAULT_PLAYER_AVATAR_KEY)
-        return DEFAULT_PLAYER_AVATAR_KEY
-    session.pop("avatar_key", None)
-    return None
+    key = random_avatar_key()
+    session["avatar_key"] = key
+    if guest_id:
+        _update_avatar_key(guest_id, key)
+    return key
 
 
 def _player_at_seat(blob: dict | None, seat: int) -> dict | None:
@@ -1174,9 +1191,13 @@ def _opponent_ui_fields(
 ) -> dict:
     """Profile id, human flag, and fallback avatar dot for view_data / sockets."""
     profile = _opponent_profile_fields(blob, opp_id, is_solo=is_solo)
+    p = _player_at_seat(blob, opp_id) if profile.get("opponent_is_human") else None
     return {
         **profile,
         **_opponent_avatar_extras(opp_name, profile.get("opponent_guest_id")),
+        # The avatar's level badge and Founder frame (as of joining; none for bots).
+        "opponent_level": (p or {}).get("level"),
+        "opponent_founder": bool((p or {}).get("founder")),
     }
 
 
@@ -1191,6 +1212,8 @@ def _opp_ui_context(blob: dict | None, my_seat: int) -> dict:
             "opponent_avatar_initial": None,
             "bot_name": "",          # the page says "Opponent" in its language
             "bot_avatar_url": None,
+            "opponent_level": None,
+            "opponent_founder": False,
         }
     gid = opp.get("guest_id") or ""
     name = opp.get("display_name") or ""
@@ -1203,6 +1226,8 @@ def _opp_ui_context(blob: dict | None, my_seat: int) -> dict:
             blob, opp_seat, is_solo=False, opp_name=name
         ),
         **_opponent_avatar_extras(name, gid),
+        "opponent_level": opp.get("level"),
+        "opponent_founder": bool(opp.get("founder")),
     }
 
 
@@ -1277,7 +1302,9 @@ def _apply_guest_profile(ctx: dict, in_game: bool | None = None) -> None:
         from services.names import random_guest_name
         dn = session.get("pending_name") or random_guest_name()
         session["pending_name"] = dn
-        avatar_key = DEFAULT_PLAYER_AVATAR_KEY if is_valid_player_avatar_key(DEFAULT_PLAYER_AVATAR_KEY) else None
+        avatar_key = session.get("pending_avatar")
+        if not is_valid_player_avatar_key(avatar_key):
+            avatar_key = session["pending_avatar"] = random_avatar_key()
     pn = int(guest["player_number"]) if guest and guest.get("player_number") is not None else None
     pid = player_id_label(pn) if pn is not None else ""
     ctx["display_name"] = dn
@@ -3451,7 +3478,7 @@ def api_update_name():
         session.pop("avatar_key", None)
         _update_avatar_key(guest_id, None)
         _forget_provider_photo(guest_id)
-    elif is_valid_player_avatar_key(str(avatar_key_raw)):
+    elif str(avatar_key_raw) in list_player_avatar_keys():
         avatar_key = str(avatar_key_raw)
         session["avatar_key"] = avatar_key
         _update_avatar_key(guest_id, avatar_key)
@@ -3617,6 +3644,8 @@ def api_player_summary(opponent_guest_id: str):
         "avatar_url": _player_avatar_url(avatar_key),
         "avatar_initial": display_name[0].upper() if display_name else "?",
         "avatar_color": avatar_color(opponent_guest_id),
+        **{k: v for k, v in _with_badges([{"guest_id": opponent_guest_id}])[0].items()
+           if k in ("level", "founder")},
         "head_to_head": h2h,
         "is_friend": rel["status"] == "friends",
         "friend_status": rel["status"],
@@ -3631,7 +3660,7 @@ def _friends_list_for_session() -> list[dict]:
     guest_id = session.get("guest_id", "")
     from models.social import list_friend_ids
 
-    return [_guest_notify_payload(fid) for fid in list_friend_ids(guest_id)]
+    return _with_badges([_guest_notify_payload(fid) for fid in list_friend_ids(guest_id)])
 
 
 def _guest_notify_payload(guest_id: str) -> dict:
@@ -3648,6 +3677,15 @@ def _guest_notify_payload(guest_id: str) -> dict:
         "avatar_initial": name[0].upper() if name else "?",
         "avatar_color": avatar_color(guest_id),
     }
+
+
+def _with_badges(items: list[dict], id_key: str = "guest_id") -> list[dict]:
+    """Add level / founder (the avatar's badge and frame) to each item, at once."""
+    from services.stats import badges_for
+    b = badges_for([i.get(id_key) or "" for i in items])
+    for i in items:
+        i.update(b.get(i.get(id_key) or "", {"level": 1, "founder": False}))
+    return items
 
 
 def _emit_friend_event(guest_id: str, event: str, payload: dict) -> None:
@@ -3880,6 +3918,7 @@ def api_friends_requests():
             **r,
             "from": _guest_notify_payload(r["from_guest_id"]),
         })
+    _with_badges([o["from"] for o in out])
     return jsonify({"requests": out})
 
 
@@ -3907,9 +3946,9 @@ def api_friends_list():
     viewer_id = session.get("guest_id", "")
     from models.social import list_friend_ids
 
-    friends = [
+    friends = _with_badges([
         _guest_notify_payload(fid) for fid in list_friend_ids(viewer_id)
-    ]
+    ])
     return jsonify({"friends": friends})
 
 
@@ -4214,7 +4253,7 @@ def lobby_tables(viewer_id: str) -> list[dict]:
     Only public tables: friends tables and Find a game searches never show.
     Each row: host (name, picture, level), mode, target, seats taken/total,
     seconds waited, and whether it is the viewer's own table."""
-    from services.stats import levels_for
+    from services.stats import badges_for
     import ui.team_online as team_online
     sweep_waiting_rooms()
     rows = []
@@ -4236,10 +4275,11 @@ def lobby_tables(viewer_id: str) -> list[dict]:
         })
     for tb in team_online.lobby_rows(viewer_id):
         rows.append(tb)
-    levels = levels_for([r["host_id"] for r in rows])
+    badges = badges_for([r["host_id"] for r in rows])
     for r in rows:
         gid = r.pop("host_id")
-        r["host_level"] = levels.get(gid, 1)                 # guest ids never leave the server:
+        r["host_level"] = badges.get(gid, {}).get("level", 1)
+        r["host_founder"] = badges.get(gid, {}).get("founder", False)   # guest ids never leave the server:
         r["host_ref"] = "" if r.get("mine") or not gid else _player_ref(gid)   # a signed ref, for the card
     rows.sort(key=lambda r: -r["waited_s"])
     return rows
@@ -4316,6 +4356,7 @@ def _join_mp_room_player(
             "avatar_color": avatar_color(guest_id),
             "avatar_key": presence["avatar_key"],
             "avatar_url": presence["avatar_url"],
+            "level": presence["level"], "founder": presence["founder"],
             "room_id": room_id,
         },
         to=room_id,
@@ -4704,6 +4745,7 @@ def api_quickmatch():
                     "avatar_color": avatar_color(guest_id),
                     "avatar_key": presence["avatar_key"],
                     "avatar_url": presence["avatar_url"],
+                    "level": presence["level"], "founder": presence["founder"],
                     "room_id": room_id,
                 },
                 to=room_id,

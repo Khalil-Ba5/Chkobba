@@ -241,7 +241,26 @@ ar-TN writes them in Arabic script.
 | Rules / How to play | Rules / How to play | Règles / Comment jouer | القواعد / كيفاش تلعب |
 | Nice game! (after a game) | Nice game! | Belle partie ! | طرح باهي! |
 
-Pictures (keys in `services/avatars.py`; the six neutral ones are placeholders):
+Pictures: the avatar set (`AVATAR_SET` in `services/avatars.py`, placeholders
+until the final illustrated set). The labels describe the picture (tooltip,
+screen readers); they are not names:
+
+| Key | en | fr | ar-TN |
+|---|---|---|---|
+| sami | Young man | Jeune homme | شاب |
+| leila | Woman | Femme | مرا |
+| hedi | Grandpa with a moustache | Grand-père moustachu | جدّ بشلاغم |
+| zohra | Grandma with glasses | Grand-mère à lunettes | جدّة بالنظّارات |
+| mokhtar | Man with a chechia | Homme à la chéchia | راجل بالشاشية |
+| amira | Woman with a headscarf | Femme voilée | مرا محجّبة |
+| karim | Bearded man | Homme barbu | راجل بلحيتو |
+| ines | Woman with curly hair | Femme aux cheveux bouclés | مرا بشعر مجعّد |
+| yassine | Teen with a cap | Ado à casquette | صغيّر بالكاسكيطة |
+| salma | Woman with glasses | Femme à lunettes | مرا بالنظّارات |
+| taoufik | Bald man with glasses | Homme chauve à lunettes | راجل أصلع بالنظّارات |
+| nour | Girl with a ponytail | Fille à queue-de-cheval | طفلة بشعرها مربوط |
+
+The first pictures (still drawn if a row holds one, no longer offered):
 
 | Key | en | fr | ar-TN |
 |---|---|---|---|

@@ -420,7 +420,7 @@
             <div class="zone-side zone-side-opp">
                 <div class="zone-identity">
                     {% if bot_avatar_url %}
-                    <div class="zone-avatar-inline">
+                    <div class="zone-avatar-inline av-frame">
                         {{ player_avatar('', '', bot_avatar_url, false, 'zone-avatar-sm') }}
                     </div>
                     {% endif %}
@@ -527,7 +527,7 @@
             </div>
             <div class="zone-side zone-side-player">
                 <div class="zone-identity zone-identity-player">
-                    <div class="zone-avatar-inline human-avatar-slot" id="zone-player-avatar">
+                    {% set _me = me_stats() %}<div class="zone-avatar-inline human-avatar-slot av-frame{% if _me.founder %} av-founder{% endif %}" data-level="{{ _me.level }}" id="zone-player-avatar">
                         {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'zone-avatar-sm') }}
                     </div>
                     <span class="zone-name player-name">

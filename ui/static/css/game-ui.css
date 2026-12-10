@@ -237,3 +237,24 @@ button, .lobby-btn, .seg-btn { font-weight: 700; }
     .fv-lang[aria-pressed="true"] { background: var(--color-text); color: var(--color-bg); }
     .fv-lang[lang="ar-TN"] { font-family: 'Baloo Bhaijaan 2', 'IBM Plex Sans Arabic', sans-serif; }
 }
+
+/* ── 5. Avatars: the illustrated set (services/avatars.py AVATAR_SET) ─────
+   Every avatar wears a frame: the default frame (rich green ring), the
+   Founder frame when earned (gold ring, orange glow: a reward). .av-frame
+   is on the avatar's own box (table seats) or a span around it
+   (partials/player_avatar.html avatar_frame, ChkAvatar.frame); data-level
+   adds the small level badge (gold: levels). Bots: frame, no badge. */
+:root :is(.avatar-img, .avatar-dot) { border-radius: 50%; box-shadow: 0 0 0 2px var(--color-green-top), 0 0 0 3px rgba(0, 0, 0, .35); }
+:root .avatar-img { background: var(--color-green); object-fit: cover; }
+.av-frame { position: relative; }
+span.av-frame { display: inline-flex; flex: none; border-radius: 50%; vertical-align: middle; }
+:root :is(.av-founder, .has-frame-founder) > :is(.avatar-img, .avatar-dot) {
+    box-shadow: 0 0 0 2px var(--color-gold), 0 0 0 4px rgba(0, 0, 0, .4), 0 0 10px 2px rgba(var(--reward-rgb, 255, 138, 61), .55); }
+.av-frame[data-level]::after {
+    content: attr(data-level); position: absolute; bottom: -4px; inset-inline-end: -6px; z-index: 1;
+    min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
+    background: var(--color-gold); color: var(--color-on-gold); font: 800 10px/17px var(--font-display);
+    text-align: center; box-shadow: 0 0 0 2px var(--color-bg); pointer-events: none; }
+.av-frame.av-lg[data-level]::after { min-width: 22px; height: 22px; font-size: 13px; line-height: 22px; border-radius: 11px; bottom: -2px; inset-inline-end: -4px; }
+/* The Founder star of the first version: the gold frame says it now. */
+:root .has-frame-founder::after { display: none; }

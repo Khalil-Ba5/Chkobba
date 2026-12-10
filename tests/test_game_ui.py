@@ -82,3 +82,44 @@ class PhoneHudTests(WebTestCase):
         self.assertIn('class="fv-langs"', html)
         for code in ("en", "fr", "ar-TN"):
             self.assertIn(f'class="fv-lang" lang="{code}"', html)
+
+
+class AvatarSetTests(WebTestCase):
+    def test_one_folder_one_list(self):
+        from services.avatars import AVATAR_SET
+        folder = os.path.join(STATIC, "avatar", "set")
+        self.assertEqual({f[:-4] for f in os.listdir(folder) if f.endswith(".svg")}, {k for k, _ in AVATAR_SET})
+        self.assertLess(sum(os.path.getsize(os.path.join(folder, f)) for f in os.listdir(folder)), 30_000)
+
+    def test_frames_and_level_badges(self):
+        from tests.test_blocks import save
+        a, b = save(Player()), save(Player())                         # saved: the Founder frame
+        home = a.http.get("/?view=table").get_data(as_text=True)
+        self.assertIn("window.ChkAvatar=", home)
+        # Friends: level and founder in the list, for the badge and the frame.
+        self.assertEqual(b.post("/api/friends/add", guest_id=a.guest_id).status_code, 200)
+        req = a.http.get("/api/friends/requests").get_json()["requests"][0]
+        self.assertEqual(a.post("/api/friends/respond", request_id=req["request_id"], accept=True).status_code, 200)
+        f = b.http.get("/api/friends/list").get_json()["friends"][0]
+        self.assertTrue(f["founder"])
+        self.assertGreaterEqual(f["level"], 1)
+        # The table: the opponent's frame and badge (as of joining).
+        room_id = a.post("/api/rooms/invite").get_json()["room_id"]
+        self.assertEqual(b.post(f"/api/rooms/{room_id}/join").status_code, 200)
+        web.GameManager.create_mp(room_id, 11, app.game_store, 0).commit_opening_cut_choice(True, 0)
+        html = b.http.get(f"/play/{room_id}").get_data(as_text=True)
+        self.assertRegex(html, r'class="opp-profile-trigger zone-avatar-inline av-frame av-founder" data-level="\d+"')
+        self.assertRegex(html, r'human-avatar-slot av-frame av-founder" data-level="\d+" id="zone-player-avatar"')
+
+    def test_bots_get_a_picture_of_the_set(self):
+        p = Player()
+        p.http.post("/team/start", data={"target_score": 11, "_csrf_token": p.csrf})
+        html = p.http.get("/team").get_data(as_text=True)
+        self.assertNotIn('team-avatar ally" aria-hidden="true">S<', html)
+        self.assertEqual(len(re.findall(r'<img class="avatar-img team-avatar (?:ally|opp)" src="/static/avatar/set/\w+\.svg\?v=', html)), 3)
+
+    def test_the_picker_offers_the_set(self):
+        html = Player().http.get("/profile").get_data(as_text=True)
+        keys = re.findall(r'class="avatar-pick-btn[^"]*" role="radio"\s+data-key="(\w+)"', html)
+        from services.avatars import AVATAR_SET
+        self.assertEqual(keys, [k for k, _ in AVATAR_SET])

@@ -32,7 +32,7 @@
 <body class="{% if not room_not_found and not room_full %}session-game table-3d{% endif %}" data-music="{{ 'game' if game_active|default(false) else 'menu' }}">
 {% from 'partials/icons.html' import icon %}
 
-{% from 'partials/player_avatar.html' import player_avatar %}
+{% from 'partials/player_avatar.html' import player_avatar, avatar_frame %}
 {% from 'partials/chk_count.html' import chk_count %}
 <div id="syncing-dot" aria-hidden="true"></div>
 
@@ -193,13 +193,13 @@
         <div class="waiting-players">
             <div class="waiting-player" id="wp-0">
                 {% if my_seat|default(0) == 0 and human_avatar_url %}
-                    {{ player_avatar('', '', human_avatar_url, true) }}
+                    {% set _me = me_stats() %}{% call avatar_frame(_me.level, _me.founder, 'lg') %}{% set _me = me_stats() %}{% call avatar_frame(_me.level, _me.founder, 'lg') %}{{ player_avatar('', '', human_avatar_url, true) }}{% endcall %}{% endcall %}
                 {% elif my_seat|default(0) != 0 and p0.guest_id|default(none) and not p0.is_bot|default(false) %}
                     <button type="button" class="opp-profile-trigger" data-guest-id="{{ p0.guest_id }}" title="{{ _('play.view_profile') }}">
-                        {{ player_avatar((p0.display_name or 'P')[0]|upper, p0.guest_id|avatar_color_filter, p0.avatar_url|default(none), true) }}
+                        {% call avatar_frame(p0.level|default(none), p0.founder|default(false), 'lg') %}{{ player_avatar((p0.display_name or 'P')[0]|upper, p0.guest_id|avatar_color_filter, p0.avatar_url|default(none), true) }}{% endcall %}
                     </button>
                 {% elif p0.avatar_url|default(none) %}
-                    {{ player_avatar('', '', p0.avatar_url, true) }}
+                    {% call avatar_frame(none, false, 'lg') %}{{ player_avatar('', '', p0.avatar_url, true) }}{% endcall %}
                 {% else %}
                 <span class="avatar-dot avatar-lg" style="background:{{ p0.guest_id | default('') | avatar_color_filter }}">{{ (p0.display_name or 'P1')[0] | upper }}</span>
                 {% endif %}
@@ -213,13 +213,13 @@
             <div class="waiting-player{% if not p1 %} waiting-player-empty{% endif %}" id="wp-1">
                 {% if p1 %}
                     {% if my_seat|default(0) == 1 and human_avatar_url %}
-                        {{ player_avatar('', '', human_avatar_url, true) }}
+                        {% set _me = me_stats() %}{% call avatar_frame(_me.level, _me.founder, 'lg') %}{% set _me = me_stats() %}{% call avatar_frame(_me.level, _me.founder, 'lg') %}{{ player_avatar('', '', human_avatar_url, true) }}{% endcall %}{% endcall %}
                     {% elif p1.guest_id|default(none) and not p1.is_bot|default(false) %}
                         <button type="button" class="opp-profile-trigger" data-guest-id="{{ p1.guest_id }}" title="{{ _('play.view_profile') }}">
-                            {{ player_avatar((p1.display_name or 'P')[0]|upper, p1.guest_id|avatar_color_filter, p1.avatar_url|default(none), true) }}
+                            {% call avatar_frame(p1.level|default(none), p1.founder|default(false), 'lg') %}{{ player_avatar((p1.display_name or 'P')[0]|upper, p1.guest_id|avatar_color_filter, p1.avatar_url|default(none), true) }}{% endcall %}
                         </button>
                     {% elif p1.avatar_url|default(none) %}
-                        {{ player_avatar('', '', p1.avatar_url, true) }}
+                        {% call avatar_frame(none, false, 'lg') %}{{ player_avatar('', '', p1.avatar_url, true) }}{% endcall %}
                     {% else %}
                     <span class="avatar-dot avatar-lg" style="background:{{ p1.guest_id | default('') | avatar_color_filter }}">{{ (p1.display_name or 'P2')[0] | upper }}</span>
                     {% endif %}
@@ -271,8 +271,8 @@
                 {% for f in friends %}
                 <div class="lobby-friend-row waiting-friend-row" data-guest-id="{{ f.guest_id }}">
                     <div class="lobby-friend-player">
-                        {% if f.avatar_url %}<img class="avatar-img avatar-lg" src="{{ f.avatar_url }}" alt="">
-                        {% else %}<span class="avatar-dot avatar-lg" style="background:{{ f.avatar_color }}">{{ f.avatar_initial }}</span>{% endif %}
+                        {% call avatar_frame(f.level|default(none), f.founder|default(false), 'lg') %}{% if f.avatar_url %}<img class="avatar-img avatar-lg" src="{{ f.avatar_url }}" alt="">
+                        {% else %}<span class="avatar-dot avatar-lg" style="background:{{ f.avatar_color }}">{{ f.avatar_initial }}</span>{% endif %}{% endcall %}
                         <span class="lobby-friend-name">{{ f.display_name }}</span>
                     </div>
                     <button type="button" class="btn-lobby-join lobby-friend-invite-btn waiting-friend-invite-btn" data-guest-id="{{ f.guest_id }}">{{ _('play.invite') }}</button>
@@ -336,7 +336,7 @@
             <div class="zone-side zone-side-opp">
                 <div class="zone-identity">
                     {% if opponent_is_human|default(false) and opponent_guest_id|default(none) %}
-                    <button type="button" class="opp-profile-trigger zone-avatar-inline" id="opp-profile-trigger"
+                    <button type="button" class="opp-profile-trigger zone-avatar-inline av-frame{% if opponent_founder|default(false) %} av-founder{% endif %}"{% if opponent_level|default(none) %} data-level="{{ opponent_level }}"{% endif %} id="opp-profile-trigger"
                             data-guest-id="{{ opponent_guest_id }}" title="{{ _('play.view_profile') }}"
                             aria-label="View {{ bot_name }} profile">
                         {{ player_avatar(
@@ -346,7 +346,7 @@
                             false, 'zone-avatar-sm') }}
                     </button>
                     {% elif bot_avatar_url %}
-                    <div class="zone-avatar-inline">
+                    <div class="zone-avatar-inline av-frame">
                         {{ player_avatar('', '', bot_avatar_url, false, 'zone-avatar-sm') }}
                     </div>
                     {% endif %}
@@ -454,7 +454,7 @@
             </div>
             <div class="zone-side zone-side-player">
                 <div class="zone-identity zone-identity-player">
-                    <div class="zone-avatar-inline human-avatar-slot" id="zone-player-avatar">
+                    {% set _me = me_stats() %}<div class="zone-avatar-inline human-avatar-slot av-frame{% if _me.founder %} av-founder{% endif %}" data-level="{{ _me.level }}" id="zone-player-avatar">
                         {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'zone-avatar-sm') }}
                     </div>
                     <span class="zone-name player-name">
@@ -1948,9 +1948,7 @@ function buildOppAvatarInner(st, sizeClass){
     if(st.bot_avatar_url){
         return '<img class="avatar-img '+cls+'" src="'+st.bot_avatar_url+'" alt="" loading="lazy" decoding="async">';
     }
-    var color=st.opponent_avatar_color||'#888';
-    var initial=(st.opponent_avatar_initial||(st.bot_name||'O').charAt(0)||'?').toUpperCase();
-    return '<span class="avatar-dot '+cls+'" style="background:'+color+'">'+initial+'</span>';
+    return ChkAvatar.img(null, st.bot_name||'O', cls);   // no picture: one of the set, from the name
 }
 
 // The opponent's name as shown now (a bot may have taken the seat).
@@ -1973,7 +1971,7 @@ function showBotOpponent(name, avatarUrl){
         if(avatarUrl){
             if(!plain){
                 plain=document.createElement('div');
-                plain.className='zone-avatar-inline';
+                plain.className='zone-avatar-inline av-frame';
                 identity.insertBefore(plain,identity.querySelector('.zone-name')||identity.firstChild);
             }
             plain.innerHTML=buildOppAvatarInner({ bot_avatar_url: avatarUrl },'zone-avatar-sm');
@@ -3015,11 +3013,8 @@ document.addEventListener('DOMContentLoaded', function(){
     }
 
     function waitingAvatarHtml(data){
-        if(data.avatar_url){
-            return '<img class="avatar-img avatar-lg" src="'+escHtml(data.avatar_url)+'" alt="">';
-        }
-        return '<span class="avatar-dot avatar-lg" style="background:'+escHtml(data.avatar_color||'#888')+'">'
-            + escHtml(data.avatar_initial || '?') + '</span>';
+        return ChkAvatar.frame(ChkAvatar.img(data.avatar_url, data.display_name, 'avatar-lg'),
+                               {level: data.level, founder: data.founder, size: 'lg'});
     }
 
     function refreshWaitingSlot(seat, data){

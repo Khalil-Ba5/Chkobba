@@ -90,7 +90,7 @@
     <div class="team-row-top">
         <div class="team-seat team-partner" id="seat-2" data-seat="2">
             <div class="seat-head">
-                <span class="avatar-dot team-avatar ally" aria-hidden="true">S</span>
+                <span class="av-frame"><img class="avatar-img team-avatar ally" src="{{ 'Sahbi'|bot_avatar_url_filter }}" alt="" decoding="async"></span>
                 <span class="seat-titles">
                     <span class="team-name team-ally">Sahbi</span>
                     <span class="team-tag">{{ _('team.your_partner') }} <span class="bot-tag">{{ _('common.bot') }}</span></span>
@@ -104,7 +104,7 @@
     <!-- ── Middle: left opponent | felt | right opponent ── -->
     <div class="team-row-mid">
         <div class="team-seat team-side team-side-left" id="seat-1" data-seat="1">
-            <span class="avatar-dot team-avatar opp" aria-hidden="true">S</span>
+            <span class="av-frame"><img class="avatar-img team-avatar opp" src="{{ 'Salah'|bot_avatar_url_filter }}" alt="" decoding="async"></span>
             <span class="team-name team-opp">Salah</span> <span class="bot-tag">{{ _('common.bot') }}</span>
             <span class="seat-status" id="seat-status-1"></span>
             <div class="seat-cards" id="seat-cards-1"></div>
@@ -119,7 +119,7 @@
         </div>
 
         <div class="team-seat team-side team-side-right" id="seat-3" data-seat="3">
-            <span class="avatar-dot team-avatar opp" aria-hidden="true">K</span>
+            <span class="av-frame"><img class="avatar-img team-avatar opp" src="{{ 'Karim'|bot_avatar_url_filter }}" alt="" decoding="async"></span>
             <span class="team-name team-opp">Karim</span> <span class="bot-tag">{{ _('common.bot') }}</span>
             <span class="seat-status" id="seat-status-3"></span>
             <div class="seat-cards" id="seat-cards-3"></div>
@@ -135,7 +135,7 @@
             <div class="zone-cards" id="hand-cards"></div>
             <div class="zone-side zone-side-player">
                 <div class="zone-identity zone-identity-player">
-                    <div class="zone-avatar-inline human-avatar-slot">
+                    {% set _me = me_stats() %}<div class="zone-avatar-inline human-avatar-slot av-frame{% if _me.founder %} av-founder{% endif %}" data-level="{{ _me.level }}">
                         {{ player_avatar(avatar_initial|default('Y'), avatar_color|default('#1e7d45'), human_avatar_url|default(none), false, 'zone-avatar-sm') }}
                     </div>
                     <span class="zone-name player-name"><span>{{ display_name or _('common.you') }}</span></span>

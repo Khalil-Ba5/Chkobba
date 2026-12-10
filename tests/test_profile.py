@@ -9,7 +9,10 @@ import unittest
 from tests.test_web import Player, WebTestCase, app, web  # noqa: F401  (sets up the test DB)
 from models.guests import ensure_guest, get_guest, sync_guest_identity
 from services import nicknames
-from services.avatars import (DEFAULT_PLAYER_AVATAR_KEY, avatar_gender, list_player_avatar_keys)
+from services.avatars import (AVATAR_SET, DEFAULT_PLAYER_AVATAR_KEY, avatar_gender, avatar_for_name,
+                              is_valid_player_avatar_key, list_player_avatar_keys, random_avatar_key)
+
+SET_KEYS = [k for k, _ in AVATAR_SET]
 from services.names import is_clean, random_guest_name
 
 GUEST_NAME = re.compile(r"^#\d{4}$")
@@ -33,17 +36,54 @@ class NameTests(unittest.TestCase):
 class AvatarTests(unittest.TestCase):
     def test_avatar_set(self):
         keys = list_player_avatar_keys()
-        self.assertEqual(DEFAULT_PLAYER_AVATAR_KEY, "diamond")
-        self.assertEqual(keys[0], DEFAULT_PLAYER_AVATAR_KEY)
-        self.assertEqual(len(keys) % 4, 0)                        # full rows of 4
-        self.assertIn("male", keys)
-        self.assertIn("female", keys)
-        for k in ("diamond", "jasmine", "tea", "door"):
-            self.assertIn(k, keys)
-            self.assertEqual(avatar_gender(k), "neutral")
+        self.assertEqual(keys, SET_KEYS)                          # the 12 pictures, all present
+        self.assertEqual(len(keys), 12)
+        self.assertEqual(DEFAULT_PLAYER_AVATAR_KEY, keys[0])
+        genders = [g for _, g in AVATAR_SET]
+        self.assertEqual((genders.count("male"), genders.count("female")), (6, 6))
+        for k in ("diamond", "tea", "male", "female"):            # first pictures: drawn, not offered
+            self.assertTrue(is_valid_player_avatar_key(k))
+            self.assertNotIn(k, keys)
+        self.assertEqual(avatar_gender("leila"), "female")
+        self.assertEqual(avatar_gender("mokhtar"), "male")
+        self.assertEqual(avatar_gender("tea"), "neutral")
         self.assertEqual(avatar_gender("male"), "male")
         self.assertEqual(avatar_gender("female"), "female")
         self.assertEqual(avatar_gender(None), "neutral")
+
+
+class AvatarSetTests(unittest.TestCase):
+    def test_random_and_by_name(self):
+        self.assertEqual({random_avatar_key() for _ in range(400)}, set(SET_KEYS))
+        self.assertEqual({avatar_gender(random_avatar_key("female")) for _ in range(50)}, {"female"})
+        self.assertEqual(avatar_for_name("Lotfi"), avatar_for_name(" lotfi "))   # fixed per name
+        self.assertIn(avatar_for_name("Lotfi"), SET_KEYS)
+
+    def test_0025_moves_everyone_to_the_set(self):
+        import sqlite3
+        from models.migrations import _m0025_avatar_set
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE guests (guest_id TEXT PRIMARY KEY, avatar_key TEXT, gender TEXT, deleted_at TEXT)")
+        conn.execute("CREATE TABLE player_photos (guest_id TEXT PRIMARY KEY, photo_id TEXT, prev_avatar_key TEXT)")
+        rows = [("d", "diamond", "neutral", None), ("m", "male", "male", None), ("f", "female", "female", None),
+                ("n", None, "neutral", None), ("p", "photo:abc", "female", None), ("s", "leila", "male", None),
+                ("x", "diamond", "neutral", "2026-01-01")]
+        rows += [(f"m{i}", "tea", "male", None) for i in range(30)]
+        conn.executemany("INSERT INTO guests VALUES (?, ?, ?, ?)", rows)
+        conn.execute("INSERT INTO player_photos VALUES ('p', 'abc', 'female')")
+        _m0025_avatar_set(conn.cursor())
+        _m0025_avatar_set(conn.cursor())                          # again: nothing changes
+        got = dict(conn.execute("SELECT guest_id, avatar_key FROM guests").fetchall())
+        for gid in ("d", "n", "m", "f"):
+            self.assertIn(got[gid], SET_KEYS, gid)
+        self.assertEqual(avatar_gender(got["m"]), "male")
+        self.assertEqual(avatar_gender(got["f"]), "female")
+        self.assertTrue(all(avatar_gender(got[f"m{i}"]) == "male" for i in range(30)))
+        self.assertGreater(len({got[f"m{i}"] for i in range(30)}), 1)   # random, not one for all
+        self.assertEqual((got["p"], got["s"], got["x"]), ("photo:abc", "leila", "diamond"))
+        prev = conn.execute("SELECT prev_avatar_key FROM player_photos").fetchone()[0]
+        self.assertEqual(avatar_gender(prev), "female")
+        self.assertEqual(dict(conn.execute("SELECT guest_id, gender FROM guests").fetchall())["s"], "male")
 
 
 class NewGuestTests(WebTestCase):
@@ -51,8 +91,8 @@ class NewGuestTests(WebTestCase):
         p = Player()
         row = get_guest(p.guest_id)
         self.assertRegex(row["display_name"], GUEST_NAME)
-        self.assertEqual(row["avatar_key"], "diamond")
-        self.assertEqual(row["gender"], "neutral")
+        self.assertIn(row["avatar_key"], SET_KEYS)                 # a random picture of the set
+        self.assertEqual(row["gender"], "neutral")                 # not guessed from it
 
     def test_home_page_name_is_the_account_name(self):
         c = app.test_client()
@@ -66,7 +106,7 @@ class NewGuestTests(WebTestCase):
 
     def test_picture_sets_gender(self):
         p = Player()
-        for key, gender in (("female", "female"), ("tea", "neutral"), ("male", "male"), ("door", "neutral")):
+        for key, gender in (("leila", "female"), ("sami", "male"), ("amira", "female")):
             self.assertEqual(p.post("/api/profile/name", name="Rim", avatar_key=key).status_code, 200)
             self.assertEqual(get_guest(p.guest_id)["gender"], gender, key)
 
@@ -189,7 +229,7 @@ class PostGamePopupTests(WebTestCase):
         self.assertEqual(p.post("/api/profile/later").status_code, 200)
         row = get_guest(p.guest_id)
         self.assertRegex(row["display_name"], GUEST_NAME)        # Later keeps the #number…
-        self.assertEqual(row["avatar_key"], "diamond")           # …and the neutral picture
+        self.assertIn(row["avatar_key"], SET_KEYS)               # …and its picture
         finish_a_game(p.guest_id)
         self.assertFalse(p.http.get("/api/profile/prompt").get_json()["show"])
         self.assertFalse(popup_auto(p.http.get("/profile").get_data(as_text=True)))
@@ -199,7 +239,7 @@ class PostGamePopupTests(WebTestCase):
     def test_save_also_ends_it(self):
         p = Player()
         finish_a_game(p.guest_id)
-        self.assertEqual(p.post("/api/profile/name", name="Djerba Dinari", avatar_key="jasmine").status_code, 200)
+        self.assertEqual(p.post("/api/profile/name", name="Djerba Dinari", avatar_key="nour").status_code, 200)
         self.assertFalse(p.http.get("/api/profile/prompt").get_json()["show"])
         self.assertFalse(popup_auto(p.http.get("/lobby").get_data(as_text=True)))
 

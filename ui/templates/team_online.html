@@ -138,7 +138,7 @@
             <div class="zone-cards" id="hand-cards"></div>
             <div class="zone-side zone-side-player">
                 <div class="zone-identity zone-identity-player" id="my-identity">
-                    <div class="zone-avatar-inline human-avatar-slot">
+                    {% set _me = me_stats() %}<div class="zone-avatar-inline human-avatar-slot av-frame{% if _me.founder %} av-founder{% endif %}" data-level="{{ _me.level }}">
                         {{ player_avatar(avatar_initial|default('Y'), avatar_color|default('#1e7d45'), human_avatar_url|default(none), false, 'zone-avatar-sm') }}
                     </div>
                     <span class="zone-name player-name"><span>{{ display_name or _('common.you') }}</span></span>
@@ -235,8 +235,9 @@ function post(url, body){
 }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; }); }
 function avatarHtml(s, cls){
-    if(s.avatar_url) return '<img class="avatar-img ' + cls + '" src="' + esc(s.avatar_url) + '" alt="">';
-    return '<span class="avatar-dot ' + cls + '" style="background:' + esc(s.color || '#888') + '">' + esc(s.initial || '?') + '</span>';
+    // The frame and level badge (bots: no badge); no picture: one of the set, from the name.
+    return ChkAvatar.frame(ChkAvatar.img(s.avatar_url, s.name || s.display_name, cls),
+                           {level: s.is_bot ? null : s.level, founder: !s.is_bot && s.founder});
 }
 function seatStatus(s){
     if(s.is_bot) return t('t2.bot_level', { level: t('options.diff.' + (s.difficulty || 'medium')) });
