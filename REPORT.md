@@ -2764,3 +2764,14 @@ Tests: font files and licences, the sprite (every key, under 16 KB, licence), fl
 | Home, returning | ![](docs/media/game-ui-atmosphere/home_ret_fr_390x844.webp) | ![](docs/media/game-ui-atmosphere/home_ret_ar-TN_390x844.webp) |
 | Profile | ![](docs/media/game-ui-atmosphere/profile_fr_390x844.webp) | ![](docs/media/game-ui-atmosphere/profile_ar-TN_390x844.webp) |
 | Results after a win | ![](docs/media/game-ui-atmosphere/results_fr_390x844.webp) | ![](docs/media/game-ui-atmosphere/results_ar-TN_390x844.webp) |
+
+# Tile labels (branch `tile-labels`)
+
+The home tiles name the action, with a one-line subtitle in the secondary colour: "Avec tes amis · Table privée" and "Contre l’ordi · Entraînement · 3 niveaux" (en "With friends · Private table", "Vs computer · Practice · 3 levels"; ar-TN "إلعب مع صحابك · طاولة خاصّة", "إلعب ضدّ الكمبيوتر · تدريب · 3 مستويات"). At 375 px the French titles take one line, the Arabic "computer" title two. The same names are used everywhere the modes appear (desktop cards, sheets, stats filter, history labels, info texts, goals note), and every player-facing "bot" now says "l’ordi" / "the computer" / "الكمبيوتر" (40 texts); computer players' names, code, admin and the terms of use ("bots" there means cheating programs) are unchanged. A test now fails if "bot" comes back in a player-facing text.
+
+| | fr | ar-TN |
+|---|---|---|
+| 390×844, first visit | ![](docs/media/tile-labels/home_new_fr_390x844.webp) | ![](docs/media/tile-labels/home_new_ar-TN_390x844.webp) |
+| 390×844, returning | ![](docs/media/tile-labels/home_ret_fr_390x844.webp) | ![](docs/media/tile-labels/home_ret_ar-TN_390x844.webp) |
+| 375×667, first visit | ![](docs/media/tile-labels/home_new_fr_375x667.webp) | ![](docs/media/tile-labels/home_new_ar-TN_375x667.webp) |
+| 375×667, returning | ![](docs/media/tile-labels/home_ret_fr_375x667.webp) | ![](docs/media/tile-labels/home_ret_ar-TN_375x667.webp) |

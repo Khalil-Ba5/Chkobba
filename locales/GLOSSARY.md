@@ -14,10 +14,15 @@ files.
   in every text shown to players: en "table", fr "table", ar-TN "طاولة"
   (its creator is the "host" / "hôte" / "صاحب الطاولة"). "Room", "salle" and
   "بيت" are not used. (`room` stays only in code and URLs.)
-- **"Vs bots" for every game against bots.** History, stats and labels say
-  en "Vs bots", fr "Contre les bots", ar-TN "ضدّ البوتات", for 1v1 and 2v2
-  alike ("Vs bots · 2v2"). Only the home card's title may say "Practice vs
-  bots" / "S’entraîner contre des bots" / "تدرّب ضدّ البوتات".
+- **"The computer", never "bot", for players.** Player-facing texts say en
+  "the computer", fr "l’ordi", ar-TN "الكمبيوتر" (a seat it plays: "(computer)"
+  / "(ordi)" / "(كمبيوتر)"). History, stats and labels say en "Vs computer",
+  fr "Contre l’ordi", ar-TN "ضدّ الكمبيوتر", for 1v1 and 2v2 alike ("Vs
+  computer · 2v2"). The modes are named as actions: "With friends" / "Avec tes
+  amis" / "إلعب مع صحابك" and "Vs computer" / "Contre l’ordi" / "إلعب ضدّ
+  الكمبيوتر". The computer players' own names (Sidi Daoued…) stay. `bot`
+  stays in code, keys and admin pages; "bots" in the terms of use means
+  cheating programs and stays.
 
 ## Scoring words
 
@@ -94,7 +99,7 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | You (label: scores, columns) | You | Toi | إنتي |
 | You (subject of a move: "You played …") | You | Tu | إنتي |
 | Opponent | Opponent | Adversaire | الخصم |
-| Bot | Bot | Bot | بوت |
+| Computer player (tag) | Computer | Ordi | كمبيوتر |
 | Partner (2v2) | partner | partenaire | الشريك |
 | Us / Them (2v2 teams) | Us / Them | Nous / Eux | إحنا / هوما |
 | Friend / friends | friend / friends | ami / amis | صاحب / صحاب |
@@ -110,11 +115,11 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Table host (made the table) | Host | Hôte | صاحب الطاولة |
 | Seat at the table | seat | place | بلاصة |
 | Empty seat | Empty seat | Place libre | بلاصة فارغة |
-| Fill a seat with a bot | Add a bot | Ajouter un bot | زيد بوت |
+| Fill a seat with the computer | Add the computer | Ajouter l’ordi | زيد الكمبيوتر |
 | Move a player to another seat | Move | Déplacer | بدّل البلاصة |
 | Connected (seat status) | Here | Présent | موجود |
 | Disconnected (seat status) | Away | Absent | غايب |
-| Fill the empty seats with bots (queue offer) | Fill with bots | Compléter avec des bots | عمّر ببوتات |
+| Fill the empty seats with the computer (queue offer) | Fill with the computer | Compléter avec l’ordi | عمّر بالكمبيوتر |
 | Your partner left, a bot finished (history tag) | partner left | partenaire parti | صاحبك خرج |
 | 2v2 tables in the lobby | 2v2 tables | Tables 2v2 | طاولات 2v2 |
 | Random matchmaking (waiting screen title) | Find a game | Trouver une partie | لوّج على طرح |
@@ -147,7 +152,7 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | First goals: a goal reached (not reached: the empty circle, no text) | Done | Fait | تعمل |
 | Under it: the online target (ONLINE_TARGET_POINTS) | 11-point game | Partie en 11 points | طرح على 11 نقطة |
 | Under a player at the table: 🧹 and their Chkobbas (tooltip) | 2 Chkobbas this match | 2 Chkobbas dans ce match | زوز شكبّات في الماتش هذا |
-| Phones: tiles (one word; the hint is the tooltip) | Friends / Bots | Amis / Bots | صحاب / بوتات |
+| Phones: tiles (the action, 2 lines at most; a one-line subtitle) | With friends · Private table / Vs computer · Practice · 3 levels | Avec tes amis · Table privée / Contre l’ordi · Entraînement · 3 niveaux | إلعب مع صحابك · طاولة خاصّة / إلعب ضدّ الكمبيوتر · تدريب · 3 مستويات |
 | Home cards: titles | Play online · With friends · Vs bots | Jouer en ligne · Entre amis · Contre les bots | العب أونلاين · مع صحابك · ضدّ البوتات |
 | A game still running (home card) | Continue your game | Reprends ta partie | كمّل الطرح متاعك |
 | Legal notice (footer) | Impressum | Mentions légales | معلومات قانونية |
