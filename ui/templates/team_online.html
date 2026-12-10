@@ -21,6 +21,7 @@
     <script src="{{ static_url('js/save-card.js') }}" defer></script>
     <script src="{{ static_url('js/server-clock.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
+    {% include 'partials/game_ui_head.html' %}
 </head>
 {% set active = tview and tview.active %}
 <body class="session-game table-3d t2-page" data-music="{{ 'game' if active else 'menu' }}">
@@ -37,7 +38,7 @@
         <span class="hud-score bot"><span class="hs-label">{{ _('common.them') }}</span><span class="hs-val" id="score-them">{{ tview.match_scores[1] }}</span></span>
         <span class="hud-score target"><span class="hs-label">{{ _('score.to') }}</span><span class="hs-val gold">{{ tview.target }}</span></span>
     </div>
-    <button class="hud-icon-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
+    <button class="hud-icon-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{% include 'partials/sound_icons.html' %}</button>
     <button class="hud-btn" id="t-leave-btn" type="button">{{ _('leave.go') }}</button>
     {% endif %}
     {% include 'partials/hud_user_menu.html' %}
@@ -137,7 +138,7 @@
             <div class="zone-cards" id="hand-cards"></div>
             <div class="zone-side zone-side-player">
                 <div class="zone-identity zone-identity-player" id="my-identity">
-                    <div class="zone-avatar-inline human-avatar-slot">
+                    {% set _me = me_stats() %}<div class="zone-avatar-inline human-avatar-slot av-frame{% if _me.founder %} av-founder{% endif %}" data-level="{{ _me.level }}">
                         {{ player_avatar(avatar_initial|default('Y'), avatar_color|default('#1e7d45'), human_avatar_url|default(none), false, 'zone-avatar-sm') }}
                     </div>
                     <span class="zone-name player-name"><span>{{ display_name or _('common.you') }}</span></span>
@@ -179,11 +180,19 @@
     </div>
 </div>
 
-<div class="notebook-overlay" id="team-match-over" style="display:none">
-    <div class="notebook-card">
-        <div class="nb-badge" id="tmo-icon"><span class="tmo-win">{{ icon('trophy', 40) }}</span><span class="tmo-lose">{{ icon('frown', 40) }}</span></div>
-        <div class="nb-title" id="tmo-title">{{ _('matchover.title') }}</div>
-        <div class="nb-subtitle">{{ _('team.match_results') }}</div>
+{% from 'partials/results_hero.html' import results_hero with context %}
+<div class="notebook-overlay res-overlay" id="team-match-over" style="display:none">
+    <div class="notebook-card res-card" role="dialog" aria-modal="true" aria-labelledby="res-title">
+        {# Filled when the match ends (js/team-table.js → ChkResults.fill). #}
+        {{ results_hero('', 0, 0, me_label=_('common.us'), opp_label=_('common.them'), xp_in=false) }}
+        {# Play again: the same four, if all agree (t2.rematch_q); Home: no rematch. #}
+        <div class="res-actions">
+            <button class="btn-gold res-btn res-again" id="t2-again" type="button" title="{{ _('t2.rematch_q') }}">{{ _('results.again') }}</button>
+            <button class="btn-secondary res-btn res-home" id="t2-no-again" type="button">{{ _('results.home') }}</button>
+        </div>
+        <p class="nb-ready" id="tmo-wait" aria-live="polite"></p>
+        <div class="acct-results-slot" id="tmo-save" hidden></div>{# the save card (js/save-card.js) #}
+        <details class="res-last-round"><summary>{{ _('results.last_round') }}</summary>
         <div class="nb-columns"><span>{{ _('common.us') }}</span><span class="nb-opp-col">{{ _('common.them') }}</span></div>
         <div id="tmo-breakdown"></div>
         <div class="nb-divider"></div>
@@ -192,14 +201,7 @@
             <span class="nb-total-score" id="tmo-us">0</span>
             <span class="nb-total-score nb-total-right" id="tmo-them">0</span>
         </div>
-        <p class="nb-final">{{ _('matchover.final_score') }} <b id="tmo-score">—</b></p>
-        <p class="nb-match">{{ _('t2.rematch_q') }}</p>
-        <div class="nb-continue">
-            <button class="btn-stamp" id="t2-again" type="button">{{ _('matchover.play_again') }}</button>
-            <button class="btn-stamp" id="t2-no-again" type="button">{{ _('t2.rematch_no') }}</button>
-        </div>
-        <div class="acct-results-slot" id="tmo-save" hidden></div>{# the save card (js/save-card.js) #}
-        <p class="nb-ready" id="tmo-wait" aria-live="polite"></p>
+        </details>
     </div>
 </div>
 
@@ -234,8 +236,9 @@ function post(url, body){
 }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; }); }
 function avatarHtml(s, cls){
-    if(s.avatar_url) return '<img class="avatar-img ' + cls + '" src="' + esc(s.avatar_url) + '" alt="">';
-    return '<span class="avatar-dot ' + cls + '" style="background:' + esc(s.color || '#888') + '">' + esc(s.initial || '?') + '</span>';
+    // The frame and level badge (bots: no badge); no picture: one of the set, from the name.
+    return ChkAvatar.frame(ChkAvatar.img(s.avatar_url, s.name || s.display_name, cls),
+                           {level: s.is_bot ? null : s.level, founder: !s.is_bot && s.founder});
 }
 function seatStatus(s){
     if(s.is_bot) return t('t2.bot_level', { level: t('options.diff.' + (s.difficulty || 'medium')) });

@@ -194,7 +194,8 @@
     "ambient_mute": "Couper la musique et les sons",
     "ambient_enable": "Activer la musique et les sons",
     "commentary_on": "Commentaires activés : clique pour les couper",
-    "commentary_off": "Commentaires coupés : clique pour les activer"
+    "commentary_off": "Commentaires coupés : clique pour les activer",
+    "chip": "Activer le son ?"
   },
   "cards": {
     "name": "{{rank}} de {{suit}}",
@@ -458,7 +459,19 @@
       "tea": "Verre de thé",
       "door": "Porte de Sidi Bou Saïd",
       "olive": "Rameau d’olivier",
-      "boat": "Barque de pêche"
+      "boat": "Barque de pêche",
+      "sami": "Jeune homme",
+      "leila": "Femme",
+      "hedi": "Grand-père moustachu",
+      "zohra": "Grand-mère à lunettes",
+      "mokhtar": "Homme à la chéchia",
+      "amira": "Femme voilée",
+      "karim": "Homme barbu",
+      "ines": "Femme aux cheveux bouclés",
+      "yassine": "Ado à casquette",
+      "salma": "Femme à lunettes",
+      "taoufik": "Homme chauve à lunettes",
+      "nour": "Fille à queue-de-cheval"
     },
     "display_name": "Nom affiché",
     "name_placeholder": "Entre un nom…",
@@ -698,7 +711,7 @@
       "title": "Jouer en ligne",
       "lead": "Un vrai adversaire, en direct.",
       "find": "Trouver une partie",
-      "browse": "Voir les tables ouvertes",
+      "browse": "Tables ouvertes",
       "searching": "Recherche…",
       "lead_2v2": "Quatre joueurs, deux équipes, en direct.",
       "target_one": "Partie en {{count}} point",
@@ -707,19 +720,21 @@
     },
     "table_size": "Nombre de joueurs",
     "friends": {
-      "title": "Jouer entre amis",
+      "title": "Entre amis",
       "settings": "Réglages de la table",
-      "lead": "Une table privée et un lien à partager. Tes amis entrent en invités, sans inscription.",
+      "lead": "Une table privée, un lien à partager.",
       "steps_label": "Créer, partager, jouer",
       "step_create": "Créer",
       "step_share": "Partager",
       "step_play": "Jouer",
       "create": "Créer et partager",
-      "lead_2v2": "Quatre places, deux équipes, un lien. Complète avec des bots si tu veux."
+      "lead_2v2": "Quatre places, deux équipes, un lien.",
+      "info": "Tes amis entrent en invités, sans inscription. En 2v2, tu peux compléter avec des bots.",
+      "info_label": "À propos des tables entre amis"
     },
     "settings": "Réglages",
     "practice": {
-      "title": "S’entraîner contre des bots",
+      "title": "Contre les bots",
       "info_label": "À propos des parties contre les bots",
       "info": "Les parties contre les bots comptent dans tes statistiques « Contre les bots ». Une partie 2v2 ne compte en ligne que si les deux adversaires sont de vraies personnes.",
       "settings": "Réglages de l’entraînement",
@@ -737,9 +752,9 @@
     "see_all": "Tout voir",
     "m": {
       "play": "Jouer en ligne",
-      "friends": "Entre amis",
+      "friends": "Amis",
       "friends_hint": "Lien privé à partager",
-      "bots": "Contre les bots",
+      "bots": "Bots",
       "bots_hint": "1v1 ou 2v2 · 3 niveaux"
     },
     "continue": {
@@ -865,7 +880,7 @@
   "first_visit": {
     "question": "Tu sais jouer à la Chkobba ?",
     "yes": "Oui, on joue",
-    "rules": "Montre-moi les règles",
+    "rules": "Les règles",
     "got_it": "C’est compris"
   },
   "t2": {
@@ -1024,8 +1039,8 @@
     "language": "Langue",
     "score_help": "Panneau « Comment marquer »",
     "score_help_note": "À côté de la table, dans les parties contre les bots",
-    "turn_vibrate": "Vibrer à mon tour",
-    "turn_vibrate_note": "Sur les téléphones qui le permettent",
+    "turn_vibrate": "Vibrations",
+    "turn_vibrate_note": "Boutons, cartes, Chkobba et ton tour, sur les téléphones qui le permettent",
     "turn_ticks": "Tic-tac du compte à rebours",
     "turn_ticks_note": "Un petit tic pendant mes 3 dernières secondes",
     "version": "Version de l’app"
@@ -1073,5 +1088,35 @@
     "settings_title": "Joueurs bloqués",
     "settings_note": "Ils ne peuvent ni t’écrire ni t’ajouter, et ne tombent pas contre toi en partie aléatoire.",
     "none": "Personne."
+  },
+  "hud": {
+    "me_label": "{{name}}, niveau {{level}}, {{xp}} / {{next}} XP : ton profil",
+    "friends_label_one": "Amis : {{count}} nouvelle demande",
+    "friends_label_many": "Amis : {{count}} nouvelles demandes",
+    "friends_label_other": "Amis : {{count}} nouvelles demandes",
+    "reward_waiting": "une récompense t’attend : sauvegarde ta progression"
+  },
+  "reward": {
+    "ok": "Super !",
+    "tap_to_skip": "Touche l’écran pour continuer",
+    "level_kicker": "Niveau supérieur",
+    "level_title": "Niveau {{level}} !",
+    "level_prize": "Continue comme ça",
+    "goal_kicker": "Objectif atteint",
+    "founder_kicker": "Progression sauvegardée",
+    "founder_title": "Fondateur",
+    "founder_prize": "+{{xp}} XP · cadre Fondateur"
+  },
+  "results": {
+    "victory": "Victoire",
+    "defeat": "Défaite",
+    "draw": "Égalité",
+    "again": "Rejouer",
+    "home": "Accueil",
+    "last_round": "Dernière manche",
+    "chkobbas_one": "Chkobba",
+    "chkobbas_many": "Chkobbas",
+    "chkobbas_other": "Chkobbas",
+    "haya": "Tu as pris la 7aya"
   }
 }

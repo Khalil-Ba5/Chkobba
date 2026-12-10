@@ -8,3 +8,7 @@
       style="background:{{ color }}">{{ initial }}</span>
 {% endif %}
 {% endmacro %}
+{# The frame and level badge every avatar wears (css/game-ui.css "5"): the
+   default frame, the Founder frame when earned. level none: no badge (bots).
+   The same markup as ChkAvatar.frame in partials/game_ui_head.html. #}
+{% macro avatar_frame(level=none, founder=false, size='') %}<span class="av-frame{% if founder %} av-founder{% endif %}{% if size %} av-{{ size }}{% endif %}"{% if level %} data-level="{{ level }}"{% endif %}>{{ caller() }}</span>{% endmacro %}

@@ -1,0 +1,3 @@
+{# A 3D icon of the game areas (services/emoji.py; Fluent Emoji, MIT). Decorative:
+   the text next to it says what it is. *size* in CSS pixels (the file is 128 px). #}
+{% macro emoji(key, size=24, cls='') %}<img class="emoji3d{% if cls %} {{ cls }}{% endif %}" src="{{ static_url(emoji_path(key)) }}" width="{{ size }}" height="{{ size }}" alt="" aria-hidden="true" decoding="async" draggable="false">{% endmacro %}

@@ -136,13 +136,19 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | A goal's reward | +50 XP | +50 XP | +50 XP |
 | Badge for the three first goals | Café regular | Habitué du café | قعّاد القهوة |
 | Reward for saving progress (badge and avatar frame) | Founder · the Founder frame | Fondateur · le cadre Fondateur | المؤسّس · الإطار متاع «المؤسّس» |
+| Reward moment (full screen, after a level up, a goal, the first save) | Level up · Goal completed · Great! | Niveau supérieur · Objectif atteint · Super ! | طلعت مستوى · هدف تحقّق · باهي! |
+| Vibrations (setting: buttons, cards, Chkobba, my turn) | Vibrations | Vibrations | الرعشة |
+| Sound chip (first tap, once) | Turn the sound on? | Activer le son ? | تحب تشعل الصوت؟ |
+| Results screen title | Victory · Defeat · Draw | Victoire · Défaite · Égalité | ربحت · خسرت · تعادل |
+| Results buttons | Play again · Home | Rejouer · Accueil | عاود العب · الدار |
 | Save prompts: the four benefits | Play on your phone and your computer · Find your friends · Join the weekly leaderboard · Never lose your progress | Joue sur ton téléphone et ton ordinateur · Retrouve tes amis · Participe au classement de la semaine · Ne perds jamais ta progression | العب في التليفون وفي الكمبيوتر · لقى صحابك · ادخل في ترتيب الجمعة · عمرك ما تضيّع التقدّم متاعك |
 | Phones: the big button (online matchmaking) | Play online | Jouer en ligne | العب أونلاين |
-| Phones: the two mode tiles' hints (one line at 375 px) | Private link to share · 1v1 or 2v2 · 3 levels | Lien privé à partager · 1v1 ou 2v2 · 3 niveaux | رابط خاصّ تبعثو · 3 مستويات · 1v1 ولا 2v2 |
+| Phones: the two mode tiles' hints (tooltips) | Private link to share · 1v1 or 2v2 · 3 levels | Lien privé à partager · 1v1 ou 2v2 · 3 niveaux | رابط خاصّ تبعثو · 3 مستويات · 1v1 ولا 2v2 |
 | First goals: a goal reached (not reached: the empty circle, no text) | Done | Fait | تعمل |
 | Under it: the online target (ONLINE_TARGET_POINTS) | 11-point game | Partie en 11 points | طرح على 11 نقطة |
 | Under a player at the table: 🧹 and their Chkobbas (tooltip) | 2 Chkobbas this match | 2 Chkobbas dans ce match | زوز شكبّات في الماتش هذا |
-| Phones: tiles | With friends / Vs bots | Entre amis / Contre les bots | مع صحابك / ضدّ البوتات |
+| Phones: tiles (one word; the hint is the tooltip) | Friends / Bots | Amis / Bots | صحاب / بوتات |
+| Home cards: titles | Play online · With friends · Vs bots | Jouer en ligne · Entre amis · Contre les bots | العب أونلاين · مع صحابك · ضدّ البوتات |
 | A game still running (home card) | Continue your game | Reprends ta partie | كمّل الطرح متاعك |
 | Legal notice (footer) | Impressum | Mentions légales | معلومات قانونية |
 | Privacy (footer) | Privacy | Confidentialité | الخصوصية |
@@ -240,7 +246,26 @@ ar-TN writes them in Arabic script.
 | Rules / How to play | Rules / How to play | Règles / Comment jouer | القواعد / كيفاش تلعب |
 | Nice game! (after a game) | Nice game! | Belle partie ! | طرح باهي! |
 
-Pictures (keys in `services/avatars.py`; the six neutral ones are placeholders):
+Pictures: the avatar set (`AVATAR_SET` in `services/avatars.py`, placeholders
+until the final illustrated set). The labels describe the picture (tooltip,
+screen readers); they are not names:
+
+| Key | en | fr | ar-TN |
+|---|---|---|---|
+| sami | Young man | Jeune homme | شاب |
+| leila | Woman | Femme | مرا |
+| hedi | Grandpa with a moustache | Grand-père moustachu | جدّ بشلاغم |
+| zohra | Grandma with glasses | Grand-mère à lunettes | جدّة بالنظّارات |
+| mokhtar | Man with a chechia | Homme à la chéchia | راجل بالشاشية |
+| amira | Woman with a headscarf | Femme voilée | مرا محجّبة |
+| karim | Bearded man | Homme barbu | راجل بلحيتو |
+| ines | Woman with curly hair | Femme aux cheveux bouclés | مرا بشعر مجعّد |
+| yassine | Teen with a cap | Ado à casquette | صغيّر بالكاسكيطة |
+| salma | Woman with glasses | Femme à lunettes | مرا بالنظّارات |
+| taoufik | Bald man with glasses | Homme chauve à lunettes | راجل أصلع بالنظّارات |
+| nour | Girl with a ponytail | Fille à queue-de-cheval | طفلة بشعرها مربوط |
+
+The first pictures (still drawn if a row holds one, no longer offered):
 
 | Key | en | fr | ar-TN |
 |---|---|---|---|

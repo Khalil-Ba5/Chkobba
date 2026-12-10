@@ -119,6 +119,8 @@ class PhotoTests(WebTestCase):
 
     def test_chosen_after_sign_in_then_reversible(self):
         p = Player()
+        from models.guests import get_guest
+        before = get_guest(p.guest_id)["avatar_key"]
         accounts.link(p.guest_id, "google", "g-photo", None)
         with p.http.session_transaction() as s:
             s["pending_photo"] = {"guest": p.guest_id, "provider": "google",
@@ -140,7 +142,7 @@ class PhotoTests(WebTestCase):
         self.assertEqual(Player().http.get(d["avatar_url"]).status_code, 200)   # shown: everyone sees it
         photo_url = d["avatar_url"]
         d = p.post("/api/account/photo", choice="off").get_json()
-        self.assertEqual(d["avatar_key"], "diamond")                         # the picture chosen before
+        self.assertEqual(d["avatar_key"], before)                            # the picture chosen before
         # Turned off: the stored copy is deleted at once, for everyone, its owner too.
         self.assertIsNone(accounts.photo(p.guest_id))
         self.assertEqual(Player().http.get(photo_url).status_code, 404)
@@ -222,8 +224,8 @@ class PhotoTests(WebTestCase):
     def test_another_picture_in_the_name_popup_deletes_the_photo(self):
         a = Player()
         key = accounts.save_photo(a.guest_id, "google", accounts.make_webp(png()))
-        r = a.post("/api/profile/name", name="Alice", avatar_key="diamond")
-        self.assertEqual((r.status_code, r.get_json()["avatar_key"]), (200, "diamond"))
+        r = a.post("/api/profile/name", name="Alice", avatar_key="salma")
+        self.assertEqual((r.status_code, r.get_json()["avatar_key"]), (200, "salma"))
         self.assertIsNone(accounts.photo(a.guest_id))
         r = a.post("/api/profile/name", name="Alice", avatar_key=key)      # gone: can't be chosen back
         self.assertEqual((r.status_code, r.get_json()["error"]), (400, "invalid_avatar"))

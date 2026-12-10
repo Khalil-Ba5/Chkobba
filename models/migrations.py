@@ -644,6 +644,50 @@ def _m0024_retired_numbers(cur) -> None:
     cur.execute(f"DELETE FROM player_numbers WHERE {gone}")
 
 
+def _m0025_avatar_set(cur) -> None:
+    """The illustrated avatar set (services/avatars.py AVATAR_SET) replaces
+    the first pictures. Every player without their own provider photo gets
+    a random picture of the set, of their stored gender when it is male or
+    female (gender itself is kept). Also the picture saved to come back to
+    when a provider photo is turned off. Deleted accounts are left alone."""
+    import secrets
+    from models.dbapi import table_exists
+    from services.avatars import AVATAR_SET
+    if not table_exists(cur.connection, "guests") or "avatar_key" not in _columns(cur, "guests"):
+        return
+    keys = {k for k, _ in AVATAR_SET}
+    by_gender = {g: [k for k, kg in AVATAR_SET if kg == g] for g in ("male", "female")}
+    every = [k for k, _ in AVATAR_SET]
+
+    def pick(gender: str | None) -> str:
+        return secrets.choice(by_gender.get(gender or "", every))
+
+    cols = _columns(cur, "guests")
+    gender_col = "gender" if "gender" in cols else "NULL"
+    where = "(avatar_key IS NULL OR avatar_key NOT LIKE 'photo:%')"
+    if "deleted_at" in cols:
+        where += " AND deleted_at IS NULL"
+    def assign(table: str, column: str, rows) -> None:
+        # One UPDATE per picture (not per player), in chunks.
+        chosen: dict[str, list[str]] = {}
+        for r in rows:
+            if r[1] not in keys:
+                chosen.setdefault(pick(r[2]), []).append(r[0])
+        for key, gids in chosen.items():
+            for i in range(0, len(gids), 500):
+                part = gids[i:i + 500]
+                cur.execute(f"UPDATE {table} SET {column} = ? WHERE guest_id IN ({','.join('?' * len(part))})",
+                            (key, *part))
+
+    assign("guests", "avatar_key",
+           cur.execute(f"SELECT guest_id, avatar_key, {gender_col} FROM guests WHERE {where}").fetchall())
+    if table_exists(cur.connection, "player_photos"):
+        assign("player_photos", "prev_avatar_key", cur.execute(
+            "SELECT p.guest_id, p.prev_avatar_key, g.gender FROM player_photos p "
+            "JOIN guests g ON g.guest_id = p.guest_id" if "gender" in cols else
+            "SELECT guest_id, prev_avatar_key, NULL FROM player_photos").fetchall())
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -669,6 +713,7 @@ MIGRATIONS = [
     ("0022_player_numbers", _m0022_player_numbers),
     ("0023_player_blocks", _m0023_player_blocks),
     ("0024_retired_numbers", _m0024_retired_numbers),
+    ("0025_avatar_set", _m0025_avatar_set),
 ]
 
 

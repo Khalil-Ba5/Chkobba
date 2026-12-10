@@ -437,10 +437,12 @@
       el('team-round-over').style.display = 'none';
       var win = V.match_winner === 0;
       el('team-match-over').classList.toggle('lose', !win);
-      el('tmo-title').textContent = win ? t('team.we_win') : t('team.they_win', { a: shownName(1), b: shownName(3) });
-      el('tmo-score').textContent = V.match_scores[0] + ' – ' + V.match_scores[1];
       fillRound('tmo-breakdown', 'tmo-us', 'tmo-them');
       el('team-match-over').style.display = 'flex';
+      // The results screen (partials/results_hero.html, js/game-juice.js).
+      if (window.ChkResults) window.ChkResults.fill({
+        outcome: win ? 'win' : 'lose', my: V.match_scores[0], opp: V.match_scores[1],
+        oppLabel: shownName(1) + ' · ' + shownName(3), feats: V.my_match_feats || null });
       if (win && !_celebrated) { _celebrated = true; A.matchWinCelebration(); }
       if (opts.onMatchOver) opts.onMatchOver(V);
       if (window.ChkSaveCard) window.ChkSaveCard.show(el('tmo-save'));   // a guest's save card, if it's time

@@ -1,0 +1,372 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   The game look (branch game-ui). Loaded last on every page
+   (partials/game_ui_head.html), after style.css and the page sheets.
+   Colours, fonts, radii and the three button types are tokens
+   (tokens.css); this file applies them.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Type ─────────────────────────────────────────────────────────────
+   Baloo Bhaijaan 2 (--font-display) for titles, buttons and numbers;
+   --font-ui for longer texts (rules, legal, chat, explanations). */
+h1, h2, h3, .panel-title, .home-title, .eyebrow, legend,
+button, .lobby-btn, a.btn-gold, .btn-stamp, .seg-btn, .m-tile b, .m-continue b,
+.hud-user-level, .brand-word {
+    font-family: var(--font-display);
+}
+h1, h2, h3, .panel-title { font-weight: 800; letter-spacing: 0; }
+button, .lobby-btn, .seg-btn { font-weight: 700; }
+/* Big bold numbers: levels, XP, scores, stats. */
+.stat-grid dd, .feats-grid dd, .player-profile-stat-val, .table-score-val, .hud-score b, .hud-score .num,
+.nb-total-score, .nb-score, .rg-score, .h-score, .m-continue-score, .pf-number-value, .lvl-xp,
+.hud-user-level, .score-num, .num {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+.stat-grid dd, .feats-grid dd { font-size: var(--text-2xl); line-height: 1.1; }
+/* Longer texts stay in the reading font. */
+.qc-guide p, .qc-guide li, .legal-page p, .legal-page li, .legal-page td, .chat-messages, .chat-msg, .chat-input,
+.play-tip, .play-card-lead, .hero-lead {
+    font-family: var(--font-ui);
+}
+
+/* Phone tiles: an icon and one word, centred (the hint is the tooltip). */
+@media (max-width: 820px) {
+    .m-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+              text-align: center; min-height: 84px; }
+    .m-tile b { font-size: var(--text-lg); font-weight: 800; line-height: 1.1; }
+}
+@media (max-width: 820px) and (max-height: 700px) {
+    .m-tile { min-height: 72px; }
+}
+
+/* ── 2. Buttons: three types only ─────────────────────────────────────────
+   Primary: big, rounded, gold, a darker bottom edge, a soft shadow (the
+   main action of a screen). Secondary: solid rich green, a lighter top edge
+   and a darker bottom edge. Ghost: text only. All three press down (scale
+   .96, the edge shrinks), show a disabled state and a cream focus ring.
+   Existing classes map onto them here (tokens: tokens.css "Buttons").
+   Provider buttons (Google, Facebook) keep their brands' colours. */
+:root :is(.lobby-btn-primary, .btn-gold, .m-play-btn, .btn-deal, .fv-yes, .btn-rematch),
+:root :is(.lobby-btn:not(.lobby-btn-primary):not([data-provider]), .lobby-btn-ghost:not([data-provider]), .btn-secondary,
+          .btn-play-card:not(.btn-gold), .fv-rules, .qc-match-btn, .qc-rules-btn, .wait-btn, .btn-lobby-join,
+          .lobby-create-btn, .play-settings-done, .btn-stamp) {
+    position: relative;
+    border-radius: var(--btn-radius);
+    border: 0;
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: .01em;
+    text-transform: none;
+    cursor: pointer;
+    transition: transform var(--btn-press) ease-out, box-shadow var(--btn-press) ease-out, filter var(--btn-press);
+    -webkit-tap-highlight-color: transparent;
+}
+/* Primary */
+:root :is(.lobby-btn-primary, .btn-gold, .m-play-btn, .btn-deal, .fv-yes, .btn-rematch) {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    box-shadow: 0 var(--btn-edge) 0 var(--btn-primary-edge), 0 10px 22px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .45);
+    margin-bottom: var(--btn-edge);
+}
+:root :is(.lobby-btn-primary, .btn-gold, .m-play-btn, .btn-deal, .fv-yes, .btn-rematch):hover:not(:disabled) {
+    filter: brightness(1.05); transform: none;
+}
+/* Secondary */
+:root :is(.lobby-btn:not(.lobby-btn-primary):not([data-provider]), .lobby-btn-ghost:not([data-provider]), .btn-secondary,
+          .btn-play-card:not(.btn-gold), .fv-rules, .qc-match-btn, .qc-rules-btn, .wait-btn, .btn-lobby-join,
+          .lobby-create-btn, .play-settings-done, .btn-stamp) {
+    background: var(--btn-secondary-bg);
+    color: var(--btn-secondary-text);
+    box-shadow: 0 var(--btn-edge) 0 var(--btn-secondary-edge), 0 8px 18px rgba(0, 0, 0, .22), inset 0 1px 0 var(--btn-secondary-top);
+    margin-bottom: var(--btn-edge);
+}
+:root :is(.lobby-btn:not(.lobby-btn-primary):not([data-provider]), .lobby-btn-ghost:not([data-provider]), .btn-secondary,
+          .btn-play-card:not(.btn-gold), .fv-rules, .qc-match-btn, .qc-rules-btn, .wait-btn, .btn-lobby-join,
+          .lobby-create-btn, .play-settings-done, .btn-stamp):hover:not(:disabled) {
+    filter: brightness(1.08); border-color: transparent; background: var(--btn-secondary-bg); color: var(--btn-secondary-text); transform: none;
+}
+/* Pressed: smaller, the edge shrinks. */
+:root :is(.lobby-btn-primary, .btn-gold, .m-play-btn, .btn-deal, .fv-yes, .btn-rematch):active:not(:disabled) {
+    transform: translateY(calc(var(--btn-edge) - 1px)) scale(.96);
+    box-shadow: 0 1px 0 var(--btn-primary-edge), 0 4px 10px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+:root :is(.lobby-btn:not(.lobby-btn-primary):not([data-provider]), .lobby-btn-ghost:not([data-provider]), .btn-secondary,
+          .btn-play-card:not(.btn-gold), .fv-rules, .qc-match-btn, .qc-rules-btn, .wait-btn, .btn-lobby-join,
+          .lobby-create-btn, .play-settings-done, .btn-stamp):active:not(:disabled) {
+    transform: translateY(calc(var(--btn-edge) - 1px)) scale(.96);
+    box-shadow: 0 1px 0 var(--btn-secondary-edge), 0 4px 10px rgba(0, 0, 0, .2), inset 0 1px 0 var(--btn-secondary-top);
+}
+/* Ghost: text only. */
+:root :is(.btn-ghost, .acct-prompt-later, .play-card-link, .fv-account, .wait-link-btn) {
+    background: none; border: 0; box-shadow: none;
+    color: var(--btn-ghost-text);
+    font-family: var(--font-display); font-weight: 700;
+    text-decoration: underline; text-decoration-color: rgba(246, 240, 226, .45); text-underline-offset: 4px;
+    border-radius: var(--btn-radius);
+    transition: transform var(--btn-press) ease-out, background var(--btn-press);
+}
+:root :is(.btn-ghost, .acct-prompt-later, .play-card-link, .fv-account, .wait-link-btn):hover { background: rgba(255, 255, 255, .06); color: var(--btn-ghost-text); }
+:root :is(.btn-ghost, .acct-prompt-later, .play-card-link, .fv-account, .wait-link-btn):active { transform: scale(.96); }
+/* Disabled, all three. */
+:root :is(.lobby-btn, .btn-gold, .m-play-btn, .btn-deal, .fv-btn, .btn-rematch, .btn-secondary, .btn-play-card,
+          .qc-match-btn, .qc-rules-btn, .wait-btn, .btn-lobby-join, .lobby-create-btn, .btn-ghost, .btn-stamp):is(:disabled, [aria-disabled="true"]) {
+    opacity: .5; filter: saturate(.6); cursor: not-allowed; transform: none;
+}
+/* The focus ring: visible on every button and tile, cream (gold is for the main action). */
+:root :is(button, a, [role="button"], .m-tile, input, select, textarea):focus-visible {
+    outline: 3px solid var(--color-focus); outline-offset: 3px;
+}
+/* Destructive actions (block, delete account): a secondary button with danger text, no red fill. */
+:root :is(.pp-block-yes, .btn-danger, .acct-danger-btn) { color: var(--color-danger); }
+@media (prefers-reduced-motion: reduce) {
+    :root :is(button, .lobby-btn, .btn-gold):active { transform: none !important; }
+}
+
+/* Selected segment (1v1 / 2v2, difficulty, filters): cream, not gold. */
+:root .seg { background: rgba(0, 0, 0, .22); border: 0; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35); }
+:root .seg-btn[aria-pressed="true"] { background: var(--color-text); color: var(--color-bg); box-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+:root .seg-btn[aria-pressed="false"] { color: var(--color-text-muted); }
+
+/* ── Surfaces: tiles and cards ─────────────────────────────────────────────
+   Rounded 18 px, a solid fill and a soft inner highlight instead of thin
+   outlines. The table felt and the cards are untouched. */
+:root :is(.panel, .play-card, .m-tile, .acct-prompt, .first-visit, .ux-dialog, .hud-user-dropdown, .m-continue) {
+    background: var(--color-tile);
+    border: 0;
+    border-radius: var(--tile-radius);
+    box-shadow: var(--tile-shadow);
+}
+:root .play-card-primary { background: var(--color-tile); border: 0; box-shadow: var(--tile-shadow); }
+:root :is(.stat-grid > div, .feats-grid > div, .goal, .history-row, .rg-row) {
+    background: rgba(255, 255, 255, .055);
+    border: 0;
+    border-radius: 14px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+:root .m-tile:active { transform: scale(.97); }
+:root .m-tile { transition: transform var(--btn-press) ease-out; }
+
+/* Gold is for the main action, levels and XP: other accents go cream or muted. */
+:root :is(.eyebrow, .play-card-head h2, .panel-title, .goals-head h2) { color: var(--color-text); }
+:root .eyebrow { color: var(--color-text-muted); }
+:root :is(.play-card-link, .recent-all, .goals-count) { color: var(--color-text); }
+/* Orange: rewards and streaks. */
+:root .acct-reward-line { color: var(--color-reward); }
+:root .badges .badge { color: var(--color-reward); background: var(--color-reward-soft); border-color: rgba(255, 138, 61, .4); }
+:root .stat-grid dd:is([data-key="current_streak"], [data-key="best_streak"]) { color: var(--color-reward); }
+:root .seg-btn.on { background: var(--color-text); color: var(--color-bg); }
+/* The friends page / window: a solid card, no gold outline. */
+:root .friends-hub-box { background: var(--color-tile); border: 0; border-radius: var(--tile-radius); box-shadow: var(--tile-shadow); }
+:root .friends-hub-title { color: var(--color-text); font-size: var(--text-xl); font-weight: 800; }
+:root .friends-hub-row { background: rgba(255, 255, 255, .055); border: 0; border-radius: 14px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); }
+:root .friends-hub-row .friends-hub-player { background: none; box-shadow: none; }
+/* The profile's name: big and bold, cream (the level stays gold). */
+:root .profile-head h1 .landing-player-name { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 800; color: var(--color-text); }
+:root .profile-sub strong { color: var(--color-gold); }
+:root .landing-player-name { color: var(--color-text); }
+:root .profile-head h1 .landing-player-name { max-width: 100%; }
+
+/* ── 3. Icons: Fluent Emoji 3D in the game areas (services/emoji.py) ───── */
+.emoji3d { display: inline-block; flex: none; object-fit: contain; vertical-align: middle; user-select: none; -webkit-user-drag: none; }
+/* Mode icons: the 3D picture, no gold box. */
+:root .mode-icon.mode-emoji { background: none; border: 0; box-shadow: none; width: auto; height: auto; }
+.m-play-btn .emoji3d { margin-inline-end: 2px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .25)); }
+.m-tile-emoji { width: 48px; height: 48px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .3)); }
+@media (max-width: 820px) and (max-height: 700px) { .m-tile-emoji { width: 40px; height: 40px; } }
+/* Goals: the picture of the goal, the XP star in the reward. */
+:root .goal { display: flex; align-items: center; gap: var(--space-3); }
+.goal-emoji { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .3)); }
+:root .goal-reward { display: inline-flex; align-items: center; gap: 4px; color: var(--color-gold); font-family: var(--font-display); font-weight: 800; }
+:root .goal-name { flex: 1 1 auto; }
+/* Stats: the picture above the label. */
+:root :is(.stat-grid, .feats-grid) > div { position: relative; align-items: center; text-align: center; }
+.stat-emoji { width: 32px; height: 32px; margin: 0 auto 2px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .3)); }
+:root .feats-grid dt { text-align: center; }
+:root .badge-icon .emoji3d { width: 22px; height: 22px; }
+
+/* ── 4. Phone navigation: a slim top HUD (partials/hud_phone.html) ─────────
+   ≤ 820 px, outside games: back home (not on home), the avatar with its
+   level ring and XP bar → profile; Friends with a red count badge, sound,
+   the connection dot. The language is in Profile → Settings (and on the
+   first-visit card). Games keep their own bar. Desktop keeps its layout. */
+.phud-back, .phud-me, .phud-friends, .phud-dot { display: none; }
+.phud-ring { position: relative; flex: none; width: 42px; height: 42px; border-radius: 50%; padding: 3px;
+             background: conic-gradient(var(--color-gold) calc(var(--p, 0) * 1%), rgba(255, 255, 255, .16) 0); }
+.phud-ring .human-avatar-slot { display: block; width: 36px; height: 36px; border-radius: 50%; overflow: visible;
+                                box-shadow: 0 0 0 2px var(--color-bg); }
+.phud-ring .human-avatar-slot :is(img, .avatar-dot) { width: 36px; height: 36px; border-radius: 50%; display: block; margin: 0; }
+.phud-level { position: absolute; bottom: -5px; inset-inline-end: -7px; min-width: 20px; height: 20px; padding: 0 5px;
+              border-radius: 10px; background: var(--color-gold); color: var(--color-on-gold);
+              font: 800 12px/20px var(--font-display); text-align: center; box-shadow: 0 0 0 2px var(--color-bg); }
+.phud-xp { width: 64px; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.phud-xp > span { display: block; height: 100%; border-radius: 4px; background: var(--color-gold); }
+/* A count on an icon (friends requests, rewards): red, dark digits (AA). */
+.count-badge { position: absolute; top: -3px; inset-inline-end: -3px; min-width: 19px; height: 19px; padding: 0 5px;
+               border-radius: 10px; background: var(--color-badge); color: var(--color-on-badge);
+               font: 800 11px/19px var(--font-display); text-align: center; box-shadow: 0 0 0 2px var(--color-bg); }
+.count-badge[hidden] { display: none; }
+@media (max-width: 820px) {
+    body:not(.session-game) .hud.has-phud {
+        position: sticky; top: 0;
+        min-height: 56px; height: auto; gap: var(--space-2);
+        padding: calc(env(safe-area-inset-top, 0px) + 6px) max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
+        background: rgba(15, 42, 30, .94); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+        border-bottom: 0; box-shadow: 0 1px 0 rgba(255, 255, 255, .06), 0 6px 16px rgba(0, 0, 0, .25);
+    }
+    .has-phud :is(.hud-brand, .lang-wrap, .hud-btn, .hud-user-wrap) { display: none !important; }
+    .has-phud .phud-me { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; color: inherit; }
+    .has-phud :is(.phud-back, .phud-friends) { display: inline-flex; }
+    .has-phud .conn-dot { display: inline-block !important; }
+    .has-phud .hud-nav { gap: var(--space-2); align-items: center; }
+    .has-phud .hud-icon-btn { position: relative; width: 44px; height: 44px; min-width: 44px; border-radius: 14px;
+                              background: rgba(255, 255, 255, .07); border: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
+                              align-items: center; justify-content: center; }
+    .has-phud .hud-icon-btn:active { transform: scale(.94); }
+    /* The home's name · XP line is the HUD's job now. */
+    .m-home .m-head { display: none; }
+}
+/* The sound toggle's 3D faces. */
+.hud .emoji3d.ic-volume-on, .hud .emoji3d.ic-volume-off { width: 24px; height: 24px; }
+/* The first-visit card's language choice (phones only; desktop keeps the globe). */
+.fv-langs { display: none; }
+@media (max-width: 820px) {
+    .fv-langs { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; margin-top: var(--space-2); }
+    .fv-lang { min-height: 36px; padding: 0 12px; border-radius: var(--radius-pill); border: 0; cursor: pointer;
+               background: rgba(255, 255, 255, .07); color: var(--color-text-muted); font: 700 var(--text-sm) var(--font-display); }
+    .fv-lang[aria-pressed="true"] { background: var(--color-text); color: var(--color-bg); }
+    .fv-lang[lang="ar-TN"] { font-family: 'Baloo Bhaijaan 2', 'IBM Plex Sans Arabic', sans-serif; }
+}
+
+/* ── 5. Avatars: the illustrated set (services/avatars.py AVATAR_SET) ─────
+   Every avatar wears a frame: the default frame (rich green ring), the
+   Founder frame when earned (gold ring, orange glow: a reward). .av-frame
+   is on the avatar's own box (table seats) or a span around it
+   (partials/player_avatar.html avatar_frame, ChkAvatar.frame); data-level
+   adds the small level badge (gold: levels). Bots: frame, no badge. */
+:root :is(.avatar-img, .avatar-dot) { border-radius: 50%; box-shadow: 0 0 0 2px var(--color-green-top), 0 0 0 3px rgba(0, 0, 0, .35); }
+:root .avatar-img { background: var(--color-green); object-fit: cover; }
+.av-frame { position: relative; }
+span.av-frame { display: inline-flex; flex: none; border-radius: 50%; vertical-align: middle; }
+:root :is(.av-founder, .has-frame-founder) > :is(.avatar-img, .avatar-dot) {
+    box-shadow: 0 0 0 2px var(--color-gold), 0 0 0 4px rgba(0, 0, 0, .4), 0 0 10px 2px rgba(var(--reward-rgb, 255, 138, 61), .55); }
+.av-frame[data-level]::after {
+    content: attr(data-level); position: absolute; bottom: -4px; inset-inline-end: -6px; z-index: 1;
+    min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
+    background: var(--color-gold); color: var(--color-on-gold); font: 800 10px/17px var(--font-display);
+    text-align: center; box-shadow: 0 0 0 2px var(--color-bg); pointer-events: none; }
+.av-frame.av-lg[data-level]::after { min-width: 22px; height: 22px; font-size: 13px; line-height: 22px; border-radius: 11px; bottom: -2px; inset-inline-end: -4px; }
+/* The Founder star of the first version: the gold frame says it now. */
+:root .has-frame-founder::after { display: none; }
+
+/* ── 6. Juice (js/game-juice.js) ───────────────────────────────────────────
+   Screen changes without a white flash: the page colour is the deep green
+   from the first paint; cross-document View Transitions where supported
+   (a short cross-fade), a fade-in otherwise. */
+html { background: var(--color-bg); }
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+@supports not (view-transition-name: none) {
+    body { animation: chk-page-in 180ms ease-out both; }
+}
+@keyframes chk-page-in { from { opacity: 0; } to { opacity: 1; } }
+/* A number counting up keeps its width. */
+.is-counting { font-variant-numeric: tabular-nums; }
+
+/* The reward moment: level up, goal completed, Founder. */
+.reward-moment { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center;
+                 padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+                 background: radial-gradient(circle at 50% 40%, #2f5a35 0, #173c2b 34%, #0a1d14 72%);
+                 opacity: 0; transition: opacity 180ms ease-out; cursor: pointer; }
+.reward-moment.is-in { opacity: 1; }
+.reward-moment.is-leaving { opacity: 0; }
+.reward-confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.reward-card { position: relative; display: grid; justify-items: center; gap: 6px; text-align: center; max-width: 340px;
+               transform: scale(.85); transition: transform 320ms cubic-bezier(.2, 1.4, .4, 1); }
+.reward-moment.is-in .reward-card { transform: scale(1); }
+.reward-icon { width: 112px; height: 112px; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .45)); }
+.reward-kicker { margin: 8px 0 0; font: 700 var(--text-sm) var(--font-display); letter-spacing: .08em; text-transform: uppercase;
+                 color: var(--color-text-muted); }
+.reward-title { margin: 0; font: 800 clamp(2rem, 9vw, 3rem)/1.05 var(--font-display); color: var(--color-gold); text-wrap: balance;
+                text-shadow: 0 4px 0 rgba(0, 0, 0, .25); }
+.reward-prize { margin: 4px 0 10px; padding: 6px 16px; border-radius: var(--radius-pill); background: var(--color-reward);
+                color: var(--color-on-reward); font: 800 var(--text-lg) var(--font-display); }
+:root .reward-ok { min-width: 200px; min-height: 52px; font-size: var(--text-lg); }
+.reward-skip { margin: 4px 0 0; font-size: var(--text-xs); color: var(--color-text-subtle); }
+@media (prefers-reduced-motion: reduce) {
+    .reward-moment, .reward-card { transition: none; transform: none; }
+    body { animation: none; }
+    ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+
+/* The sound chip: once, on the first tap, for a player who never chose. */
+.sound-chip { position: fixed; z-index: 9000; inset-inline: 0; margin-inline: auto; width: max-content; max-width: calc(100vw - 24px);
+              bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); display: flex; align-items: center; gap: 2px;
+              padding: 4px; border-radius: var(--radius-pill); background: var(--color-tile); box-shadow: var(--tile-shadow), 0 10px 28px rgba(0, 0, 0, .4);
+              animation: chk-chip-in 220ms ease-out both; }
+.sound-chip.is-leaving { opacity: 0; transition: opacity 200ms; }
+.sound-chip button { border: 0; background: none; color: var(--color-text); cursor: pointer; min-height: 44px; }
+.sound-chip-yes { display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: var(--radius-pill);
+                  font: 700 var(--text-base) var(--font-display); }
+.sound-chip-yes:hover { background: rgba(255, 255, 255, .06); }
+.sound-chip-no { width: 44px; font-size: 1.3rem; color: var(--color-text-muted); border-radius: 50%; }
+@keyframes chk-chip-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sound-chip { animation: none; } }
+/* XP bars fill on arrival (transform only). */
+:root :is(.lvl-bar, .phud-xp) > span { transform-origin: left center; animation: chk-fill 600ms 120ms cubic-bezier(.2, .8, .3, 1) both; }
+[dir="rtl"] :is(.lvl-bar, .phud-xp) > span { transform-origin: right center; }
+@keyframes chk-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { :root :is(.lvl-bar, .phud-xp) > span { animation: none; } }
+/* A reward waiting (the Founder reward until saved): the red count on the HUD avatar. */
+.phud-ring .phud-reward-badge { top: -6px; inset-inline-end: -8px; }
+
+/* ── 7. Results screen (partials/results_hero.html) ───────────────────────
+   The end of a match as a game moment: a dark card (not the notebook page)
+   with the big title, the score counting up, the XP bar filling (+XP of
+   this game), the Chkobbas / 7aya, then Play again (primary) and Home
+   (secondary), the save card, and the last round folded away. */
+:root .res-overlay { background: radial-gradient(circle at 50% 30%, rgba(23, 60, 43, .92), rgba(6, 18, 12, .96) 70%); }
+:root .res-card { font-family: var(--font-ui); background: var(--color-surface-solid); color: var(--color-text);
+                  max-width: 420px; border-radius: 24px; clip-path: none; padding: 22px 20px 18px;
+                  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 24px 60px rgba(0, 0, 0, .55);
+                  animation: chk-res-in 380ms cubic-bezier(.2, 1.3, .4, 1) both; }
+:root .res-card::before { display: none; }
+@keyframes chk-res-in { from { opacity: 0; transform: translateY(24px) scale(.96); } to { opacity: 1; transform: none; } }
+.res-hero { display: grid; justify-items: center; gap: 6px; text-align: center; }
+/* One outcome shown: win / lose / draw (data-outcome). */
+.res-hero :is(.res-when-win, .res-when-lose, .res-when-draw) { display: none; }
+.res-hero[data-outcome="win"] .res-when-win, .res-hero[data-outcome="lose"] .res-when-lose,
+.res-hero[data-outcome="draw"] .res-when-draw { display: inline; }
+.res-emoji .emoji3d { width: 96px; height: 96px; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .4)); }
+.res-hero[data-outcome="win"] .res-emoji .emoji3d { animation: chk-res-pop 520ms 120ms cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes chk-res-pop { from { transform: scale(.4) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.res-title { margin: 0; font: 800 clamp(2.4rem, 11vw, 3.2rem)/1 var(--font-display); letter-spacing: -.01em; color: var(--color-text);
+             text-shadow: 0 4px 0 rgba(0, 0, 0, .25); }
+.res-hero[data-outcome="win"] .res-title { color: var(--color-gold); }
+.res-score { display: flex; align-items: flex-start; justify-content: center; gap: 14px; margin: 4px 0 2px; }
+.res-side { display: grid; justify-items: center; min-width: 84px; }
+.res-side small { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); color: var(--color-text-muted); }
+.res-n { font: 800 3rem/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--color-text); }
+.res-hero[data-outcome="win"] .res-me .res-n { color: var(--color-gold); }
+.res-dash { font: 800 2rem/1.4 var(--font-display); color: var(--color-text-subtle); }
+.res-xp { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 300px; margin-top: 4px; }
+.res-level { flex: none; font: 800 var(--text-sm) var(--font-display); color: var(--color-gold); }
+:root .res-bar { flex: 1; height: 10px; margin: 0; border-radius: 6px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+:root .res-bar > span { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--color-gold-strong), var(--color-gold)); }
+.res-gain { flex: none; padding: 2px 8px; border-radius: var(--radius-pill); background: rgba(var(--gold-rgb), .16);
+            color: var(--color-gold-light); font: 800 var(--text-sm) var(--font-display); }
+.res-highlights { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0 0; padding: 0; }
+.res-highlights:empty { display: none; }
+.res-hl { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 6px; border-radius: var(--radius-pill);
+          background: var(--color-tile); font: 700 var(--text-sm) var(--font-display); color: var(--color-text); }
+.res-hl b { font-size: var(--text-lg); }
+.res-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.res-actions form { display: contents; }
+:root .res-btn { width: 100%; min-height: 54px; font-size: var(--text-lg); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.res-card .rematch-status, .res-card .nb-ready { color: var(--color-text-muted); text-align: center; font-family: var(--font-ui); }
+/* The last round, folded: the notebook lines it had before, in the card's colours. */
+.res-last-round { margin-top: 12px; border-radius: 14px; background: rgba(0, 0, 0, .18); padding: 2px 12px; }
+.res-last-round summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font: 700 var(--text-sm) var(--font-display); color: var(--color-text-muted); }
+.res-last-round :is(.nb-columns, .nb-row, .nb-total-row, .nb-label, .nb-score, .nb-total-label, .nb-total-score) { color: var(--color-text); font-family: var(--font-ui); }
+.res-last-round .nb-divider { border-color: rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .15); }
+@media (prefers-reduced-motion: reduce) { :root .res-card, .res-hero .res-emoji .emoji3d { animation: none; } }

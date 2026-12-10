@@ -193,7 +193,8 @@
     "ambient_mute": "Mute music and sounds",
     "ambient_enable": "Turn on music and sounds",
     "commentary_on": "Commentary on: click to mute",
-    "commentary_off": "Commentary off: click to turn on"
+    "commentary_off": "Commentary off: click to turn on",
+    "chip": "Turn the sound on?"
   },
   "cards": {
     "name": "{{rank}} of {{suit}}",
@@ -452,7 +453,19 @@
       "tea": "Tea glass",
       "door": "Sidi Bou Said door",
       "olive": "Olive branch",
-      "boat": "Fishing boat"
+      "boat": "Fishing boat",
+      "sami": "Young man",
+      "leila": "Woman",
+      "hedi": "Grandpa with a moustache",
+      "zohra": "Grandma with glasses",
+      "mokhtar": "Man with a chechia",
+      "amira": "Woman with a headscarf",
+      "karim": "Bearded man",
+      "ines": "Woman with curly hair",
+      "yassine": "Teen with a cap",
+      "salma": "Woman with glasses",
+      "taoufik": "Bald man with glasses",
+      "nour": "Girl with a ponytail"
     },
     "display_name": "Display name",
     "name_placeholder": "Enter a name…",
@@ -685,7 +698,7 @@
       "title": "Play online",
       "lead": "A real opponent, live.",
       "find": "Find a game",
-      "browse": "Browse open tables",
+      "browse": "Open tables",
       "searching": "Searching…",
       "lead_2v2": "Four players, two teams, live.",
       "target_one": "{{count}}-point game",
@@ -693,19 +706,21 @@
     },
     "table_size": "Table size",
     "friends": {
-      "title": "Play with friends",
+      "title": "With friends",
       "settings": "Table settings",
-      "lead": "A private table and a link to share. Friends join as guests, no signup.",
+      "lead": "A private table, one link to share.",
       "steps_label": "Create, share, play",
       "step_create": "Create",
       "step_share": "Share",
       "step_play": "Play",
-      "create": "Create table & share",
-      "lead_2v2": "Four seats, two teams, one link. Fill empty seats with bots if you like."
+      "create": "Create & share",
+      "lead_2v2": "Four seats, two teams, one link.",
+      "info": "Friends join as guests, no signup. In 2v2 you can fill empty seats with bots.",
+      "info_label": "About friends tables"
     },
     "settings": "Settings",
     "practice": {
-      "title": "Practice vs bots",
+      "title": "Vs bots",
       "info_label": "About bot games",
       "info": "Bot games count in your “Vs bots” stats. A 2v2 game counts as online only when both opponents are real people.",
       "settings": "Practice settings",
@@ -723,9 +738,9 @@
     "see_all": "See all",
     "m": {
       "play": "Play online",
-      "friends": "With friends",
+      "friends": "Friends",
       "friends_hint": "Private link to share",
-      "bots": "Vs bots",
+      "bots": "Bots",
       "bots_hint": "1v1 or 2v2 · 3 levels"
     },
     "continue": {
@@ -851,7 +866,7 @@
   "first_visit": {
     "question": "Do you know how to play Chkobba?",
     "yes": "Yes, let’s play",
-    "rules": "Show me the rules",
+    "rules": "The rules",
     "got_it": "Got it"
   },
   "t2": {
@@ -1009,8 +1024,8 @@
     "language": "Language",
     "score_help": "“How to score” panel",
     "score_help_note": "Beside the table in games against bots",
-    "turn_vibrate": "Vibrate on my turn",
-    "turn_vibrate_note": "Phones that support it",
+    "turn_vibrate": "Vibrations",
+    "turn_vibrate_note": "Buttons, cards, Chkobba and your turn, on phones that allow it",
     "turn_ticks": "Countdown ticks",
     "turn_ticks_note": "A soft tick in my last 3 seconds",
     "version": "App version"
@@ -1058,5 +1073,33 @@
     "settings_title": "Blocked players",
     "settings_note": "They can’t message you or add you, and aren’t matched with you in random games.",
     "none": "Nobody."
+  },
+  "hud": {
+    "me_label": "{{name}}, level {{level}}, {{xp}} / {{next}} XP: your profile",
+    "friends_label_one": "Friends: {{count}} new request",
+    "friends_label_other": "Friends: {{count}} new requests",
+    "reward_waiting": "a reward is waiting: save your progress"
+  },
+  "reward": {
+    "ok": "Great!",
+    "tap_to_skip": "Tap anywhere to continue",
+    "level_kicker": "Level up",
+    "level_title": "Level {{level}}!",
+    "level_prize": "Keep it up",
+    "goal_kicker": "Goal completed",
+    "founder_kicker": "Progress saved",
+    "founder_title": "Founder",
+    "founder_prize": "+{{xp}} XP · Founder frame"
+  },
+  "results": {
+    "victory": "Victory",
+    "defeat": "Defeat",
+    "draw": "Draw",
+    "again": "Play again",
+    "home": "Home",
+    "last_round": "Last round",
+    "chkobbas_one": "Chkobba",
+    "chkobbas_other": "Chkobbas",
+    "haya": "You took the 7aya"
   }
 }

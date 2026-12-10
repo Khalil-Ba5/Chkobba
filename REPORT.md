@@ -2629,3 +2629,82 @@ Screenshots (390×844, fr and ar-TN) are in `docs/media/social/`: `profile_numbe
 
 1. **Retired player numbers:** they still kept the deleted player's id and dates. Now deletion moves only the bare number to `retired_numbers` (never reused) and deletes the linked row; migration 0024 does the same for earlier deletions, and a test checks it.
 2. **Save prompts:** the save sheet, the home card and the results card list four benefits with small icons above the buttons, then the +100 XP / Founder line. Each benefit stays on one line at 375 px. Note: "the weekly leaderboard" doesn't exist yet. Screenshots: `docs/media/save-benefits/`.
+
+# Game UI: a mobile card game look (branch `game-ui`)
+
+Seven commits, one per part: typography, buttons/surfaces/colours, 3D icons, phone navigation, avatars, juice, results screen. Game rules and features are unchanged. All new texts are in en, fr and ar-TN (RTL checked), and the glossary is updated. Tests pass on SQLite and Postgres before every commit.
+
+## Screenshots
+
+Before (main at `283c5fd`) and after, at 390×844 in fr and ar-TN and at 1920×1080 in fr: `docs/media/game-ui/before/` and `docs/media/game-ui/after/`, with the same file names. The 375×667 check is in the after folder too. The reward moment, the sound chip and the 2v2 results are new, so they have no "before".
+
+| Screen | Before (390×844, fr) | After (390×844, fr) |
+|---|---|---|
+| Home, first visit | ![](docs/media/game-ui/before/home_new_fr_390x844.webp) | ![](docs/media/game-ui/after/home_new_fr_390x844.webp) |
+| Home, returning | ![](docs/media/game-ui/before/home_ret_fr_390x844.webp) | ![](docs/media/game-ui/after/home_ret_fr_390x844.webp) |
+| Friends sheet | ![](docs/media/game-ui/before/home_sheet-friends_fr_390x844.webp) | ![](docs/media/game-ui/after/home_sheet-friends_fr_390x844.webp) |
+| Bots sheet | ![](docs/media/game-ui/before/home_sheet-bots_fr_390x844.webp) | ![](docs/media/game-ui/after/home_sheet-bots_fr_390x844.webp) |
+| Table 1v1 | ![](docs/media/game-ui/before/game_1v1_fr_390x844.webp) | ![](docs/media/game-ui/after/game_1v1_fr_390x844.webp) |
+| Table 2v2 | ![](docs/media/game-ui/before/game_2v2_fr_390x844.webp) | ![](docs/media/game-ui/after/game_2v2_fr_390x844.webp) |
+| Results | ![](docs/media/game-ui/before/results_fr_390x844.webp) | ![](docs/media/game-ui/after/results_fr_390x844.webp) |
+| Reward moment | — | ![](docs/media/game-ui/after/reward_fr_390x844.webp) |
+| Profile | ![](docs/media/game-ui/before/profile_fr_390x844.webp) | ![](docs/media/game-ui/after/profile_fr_390x844.webp) |
+| Friends | ![](docs/media/game-ui/before/friends_fr_390x844.webp) | ![](docs/media/game-ui/after/friends_fr_390x844.webp) |
+
+`tools/perf/uishots.py` takes them all again (`venv\Scripts\python tools\perf\uishots.py 5805 out 390x844,375x667,1920x1080 fr,ar-TN`). Every shot reports horizontal overflow (none), the fonts in use and tap targets under 44 px. The only small targets left are older ones outside this task: the footer feedback link, a toast's ×, the copy button next to the player number and the first-visit card's "I have an account" link.
+
+## Decisions
+
+- **Fonts.** Baloo Bhaijaan 2 (OFL, weights 600–800) is self-hosted as three subsets, each loaded only when its characters appear: Latin 35 KB, Latin Extended 31 KB, Arabic 38 KB. Titles, buttons and numbers use it. Rules, legal pages, chat and leads keep Inter / IBM Plex Sans Arabic. Card faces keep Cinzel.
+- **Colours and contrast.**
+  - Cream text has 6.7:1 on the rich green, but muted text has only 4.2:1, so buttons and tiles on green carry cream text only. The subtle text colour became #b5ac95 (at least 4.8:1 on every surface).
+  - Badge digits are dark (#1a0606, 5.0:1). White on #e5484d would be 3.9:1.
+  - Red is reserved for count badges, so errors and destructive actions use a coral text (#f58f88) instead.
+  - The felt, the cards and the table's own accents are unchanged, as asked.
+- **Icons.** I picked 21 Fluent Emoji 3D icons and stored them as 128 px WebP, 76 KB in total, with Microsoft's MIT licence next to them and a credit on the legal notice. Three icons were swapped where the obvious one read badly when small:
+  - Friends uses the handshake, because the silhouettes were too dark on green.
+  - The bermila uses the Joker.
+  - Games uses the game controller.
+- **Phone HUD.** It shows on screens up to 820 px wide, outside games. Desktop keeps its header and its language globe. On phones, the language is chosen on the first-visit card (three pills) and in Profile → Settings. Outside a game, the connection dot shows the browser's online state.
+- **Avatars.**
+  - Migration 0025 gives every player without their own Google/Facebook photo a random picture from the new set. There was no way to tell a picture someone chose from the default ♦ everyone received, so I moved them all.
+  - Players who had the man's or woman's portrait get a picture of the same gender. Their stored grammatical gender is kept.
+  - Choosing a picture still sets the grammatical gender, as before.
+  - The old pictures are still drawn if a row holds one, but are no longer offered.
+  - Bots without a portrait get a fixed picture chosen from their name. Sidi Daoued keeps his own portrait.
+  - The level badge is gold (a level). The Founder frame is gold with an orange glow (a reward). Bots have a frame but no badge.
+  - At the table, the opponent's level is the one they had when they joined.
+  - To replace the set later: swap the files in `ui/static/avatar/set/` and edit `AVATAR_SET` in `services/avatars.py`.
+- **Reward moment.** The page sends the player's level, first goals and Founder status, keyed by the public player number. The browser keeps the last values it saw and celebrates what changed. It shows on the next page outside a game (usually Home after a match), never on top of the table. A browser that has never seen the player stays silent. Another device celebrates once too.
+- **Vibrations.** The existing "Vibrate on my turn" switch became "Vibrations" and now controls every vibration: buttons, card play, Chkobba and your turn. I did not add a second switch. Phones without `navigator.vibrate`, including iPhones, skip it silently.
+- **Sound chip.** A player who never chose a sound setting (here or on the server) now starts muted until they answer "Activer le son ?". The chip appears on the first tap, once per browser. Anyone who already chose keeps their setting. Before this change, sound simply started on.
+- **Screen changes.** Pages use cross-document View Transitions where the browser supports them (Chrome, Safari 18.2+) and a 180 ms fade elsewhere. The page background is the deep green from the first paint, so there is no white flash.
+- **Results.**
+  - "Rejouer" against bots now starts the same game right away (same target and difficulty). Before, it went back to the start screen.
+  - In 1v1 online, "Rejouer" is the rematch. In 2v2 online, it is the four-player rematch, and "Accueil" declines it.
+  - The last round's breakdown is folded under the save card.
+  - The "+XP" shown is this game's XP: 10, plus 20 for a win. On the 2v2 pages, which end without a reload, it also adds 50 for each first goal reached.
+- **Budget.** Every new file together comes to about 242 KB: fonts 104, icons 76, CSS 28, JS 17, avatars 17. A first visit in French loads about half of that (the Latin fonts, the home icons, one avatar, the CSS and JS). All of it uses the existing hashed `?v=` URLs, so it is cached.
+- **Flaky test.** During part 3, the commit hook once reported one SQLite failure. The full suite passed when run again, and I could not reproduce it.
+
+## Performance
+
+I ran `tools/perf/perf.py` on main (`283c5fd`) and on this branch on the same machine: every card animation in solo, online and 2v2, at 1920×1080 and 390×844, with and without 4× CPU throttling. Each full run takes about an hour.
+
+Late in both runs the machine slowed down. Long tasks appeared even inside socket.io, the baseline's own 2v2 run at 390×844 @4× crashed with a MemoryError, and some configurations failed in both runs because of a Windows console encoding error. So I ran the heaviest case again on its own, before and after back to back:
+
+| 390×844, 4× CPU | Before: fps / dropped | After: fps / dropped |
+|---|---|---|
+| Online 1v1 (18 animations) | 51.0 / 15.0 % | 52.1 / 13.2 % |
+| Solo (9–11 animations) | 57.5 / 4.2 % | 56.0 / 6.6 % |
+| 2v2 (2–4 animations) | 55.8 / 7.0 % | 54.9 / 8.6 % |
+
+Where both full runs finished (1920×1080, and 390×844 at 1×), the results are also within run-to-run noise: for example online 1920×1080 went from 52.0 to 50.8 fps and solo 390×844 from 51.3 to 56.9. I found no regression. The table changed only in avatars, labels and the results card, and the new scripts do nothing during play except a passive pointerdown listener.
+
+## Check on your iPhone
+
+1. **The top HUD:** on Home, Profile and Friends, check it clears the notch and the Dynamic Island, the back arrow works, and the friends badge appears when someone sends you a request.
+2. **The reward moment:** play a bot game that takes you to a new level, then go Home. You should see a big title and confetti, and a tap should skip it. With Settings → Accessibility → Reduce Motion on, there should be no confetti.
+3. **The sound chip:** in a private tab, your first tap should show "Activer le son ?". After "Yes", card sounds should play.
+4. **No white flash:** move between Home, the lobby and a game in Safari.
+5. **The results screen:** "Rejouer" starts the same game, and the save card sits below the buttons.

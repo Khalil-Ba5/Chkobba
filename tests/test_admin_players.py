@@ -7,6 +7,7 @@ import json
 from tests.admin_helpers import AdminTestCase, Player, app, audit_rows, unittest, web
 from models import identity
 from models.db import get_connection
+from services.avatars import DEFAULT_PLAYER_AVATAR_KEY
 from services import moderation
 from services.stats import history, record_game
 
@@ -175,13 +176,13 @@ class NameAndAccountTests(PlayersTestCase):
 
     def test_reset_name(self):
         p = Player()
-        p.post("/api/profile/name", name="Rude Name", avatar_key="male")
+        p.post("/api/profile/name", name="Rude Name", avatar_key="karim")
         self.assertEqual(self.act(p.guest_id, "reset-name", reason="offensive").status_code, 302)
         conn = get_connection()
         row = conn.execute("SELECT display_name, avatar_key FROM guests WHERE guest_id = ?", (p.guest_id,)).fetchone()
         conn.close()
         self.assertRegex(row["display_name"], r"^#\d{4}$")
-        self.assertEqual(row["avatar_key"], "diamond")
+        self.assertEqual(row["avatar_key"], DEFAULT_PLAYER_AVATAR_KEY)
         hist = moderation.name_history(p.guest_id)
         self.assertEqual((hist[0]["old_name"], hist[0]["changed_by"]), ("Rude Name", self.username))
         self.assertIsNone(hist[1]["changed_by"])                          # the player's own change

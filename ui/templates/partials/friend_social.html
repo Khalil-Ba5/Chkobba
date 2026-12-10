@@ -59,6 +59,7 @@
         sock._friendSocialBound = true;
 
         sock.on('friend_request_received', function(data){
+            document.dispatchEvent(new CustomEvent('chk:friend-request', {detail: data}));   // the top bar's badge (js/game-ui.js)
             var from = (data && data.from) || {};
             var name = from.display_name || t('friends.someone');
             showToast(t('friends.wants_to_be_friends', { name: name }), [

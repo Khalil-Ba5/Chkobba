@@ -134,7 +134,7 @@ class BotMarkTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         css = (root / "ui/static/style.css").read_text(encoding="utf-8")
         self.assertIn('.bot-tag::before { content: "🤖"', css)
-        self.assertIn("shownName(1), b: shownName(3)", (root / "ui/static/js/team-table.js").read_text(encoding="utf-8"))
+        self.assertIn("shownName(1) + ' · ' + shownName(3)", (root / "ui/static/js/team-table.js").read_text(encoding="utf-8"))
         self.assertIn("~ ' 🤖'", (root / "ui/templates/index.html").read_text(encoding="utf-8"))
 
 

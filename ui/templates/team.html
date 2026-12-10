@@ -19,6 +19,7 @@
     <script src="{{ static_url('js/team-table.js') }}"></script>
     <script src="{{ static_url('js/save-card.js') }}" defer></script>
     {% include 'partials/sound_urls.html' %}
+    {% include 'partials/game_ui_head.html' %}
 </head>
 <body class="session-game table-3d" data-music="{{ 'game' if team_view.active else 'menu' }}">
 {% from 'partials/icons.html' import icon %}
@@ -36,7 +37,7 @@
         <span class="hud-score bot"><span class="hs-label">{{ _('common.them') }}</span><span class="hs-val" id="score-them">{{ team_view.match_scores[1] }}</span></span>
         <span class="hud-score target"><span class="hs-label">{{ _('score.to') }}</span><span class="hs-val gold">{{ team_view.target }}</span></span>
     </div>
-    <button class="hud-icon-btn" id="team-sound-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{{ icon('volume-on', 17, 'ic-vol-on') }}{{ icon('volume-off', 17, 'ic-vol-off') }}</button>
+    <button class="hud-icon-btn" id="team-sound-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{% include 'partials/sound_icons.html' %}</button>
     <form action="{{ url_for('team_restart') }}" method="post" class="inl">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <button class="hud-btn" title="{{ _('team.quit_hint') }}">{{ _('team.quit') }}</button>
@@ -89,7 +90,7 @@
     <div class="team-row-top">
         <div class="team-seat team-partner" id="seat-2" data-seat="2">
             <div class="seat-head">
-                <span class="avatar-dot team-avatar ally" aria-hidden="true">S</span>
+                <span class="av-frame"><img class="avatar-img team-avatar ally" src="{{ 'Sahbi'|bot_avatar_url_filter }}" alt="" decoding="async"></span>
                 <span class="seat-titles">
                     <span class="team-name team-ally">Sahbi</span>
                     <span class="team-tag">{{ _('team.your_partner') }} <span class="bot-tag">{{ _('common.bot') }}</span></span>
@@ -103,7 +104,7 @@
     <!-- ── Middle: left opponent | felt | right opponent ── -->
     <div class="team-row-mid">
         <div class="team-seat team-side team-side-left" id="seat-1" data-seat="1">
-            <span class="avatar-dot team-avatar opp" aria-hidden="true">S</span>
+            <span class="av-frame"><img class="avatar-img team-avatar opp" src="{{ 'Salah'|bot_avatar_url_filter }}" alt="" decoding="async"></span>
             <span class="team-name team-opp">Salah</span> <span class="bot-tag">{{ _('common.bot') }}</span>
             <span class="seat-status" id="seat-status-1"></span>
             <div class="seat-cards" id="seat-cards-1"></div>
@@ -118,7 +119,7 @@
         </div>
 
         <div class="team-seat team-side team-side-right" id="seat-3" data-seat="3">
-            <span class="avatar-dot team-avatar opp" aria-hidden="true">K</span>
+            <span class="av-frame"><img class="avatar-img team-avatar opp" src="{{ 'Karim'|bot_avatar_url_filter }}" alt="" decoding="async"></span>
             <span class="team-name team-opp">Karim</span> <span class="bot-tag">{{ _('common.bot') }}</span>
             <span class="seat-status" id="seat-status-3"></span>
             <div class="seat-cards" id="seat-cards-3"></div>
@@ -134,7 +135,7 @@
             <div class="zone-cards" id="hand-cards"></div>
             <div class="zone-side zone-side-player">
                 <div class="zone-identity zone-identity-player">
-                    <div class="zone-avatar-inline human-avatar-slot">
+                    {% set _me = me_stats() %}<div class="zone-avatar-inline human-avatar-slot av-frame{% if _me.founder %} av-founder{% endif %}" data-level="{{ _me.level }}">
                         {{ player_avatar(avatar_initial|default('Y'), avatar_color|default('#1e7d45'), human_avatar_url|default(none), false, 'zone-avatar-sm') }}
                     </div>
                     <span class="zone-name player-name"><span>{{ display_name or _('common.you') }}</span></span>
@@ -178,15 +179,21 @@
 </div>
 
 <!-- ── Match over: the same notebook page as a round ── -->
-<div class="notebook-overlay" id="team-match-over" style="display:none">
-    <div class="notebook-card">
-        <div class="nb-badge" id="tmo-icon"><span class="tmo-win">{{ icon('trophy', 40) }}</span><span class="tmo-lose">{{ icon('frown', 40) }}</span></div>
-        <div class="nb-title" id="tmo-title">{{ _('matchover.title') }}</div>
-        <div class="nb-subtitle">{{ _('team.match_results') }}</div>
-        <div class="nb-columns">
-            <span>{{ _('common.us') }}</span>
-            <span class="nb-opp-col">{{ _('common.them') }}</span>
+{% from 'partials/results_hero.html' import results_hero with context %}
+<div class="notebook-overlay res-overlay" id="team-match-over" style="display:none">
+    <div class="notebook-card res-card" role="dialog" aria-modal="true" aria-labelledby="res-title">
+        {# Filled when the match ends (js/team-table.js → ChkResults.fill). #}
+        {{ results_hero('', 0, 0, me_label=_('common.us'), opp_label=_('common.them'), xp_in=false) }}
+        <div class="res-actions">
+            <form action="{{ url_for('team_restart') }}" method="post" class="inl">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <button class="btn-gold res-btn res-again">{{ _('results.again') }}</button>
+            </form>
+            <a href="{{ url_for('index') }}" class="btn-secondary res-btn res-home">{{ _('results.home') }}</a>
         </div>
+        <div class="acct-results-slot" id="tmo-save" hidden></div>{# the save card (js/save-card.js) #}
+        <details class="res-last-round"><summary>{{ _('results.last_round') }}</summary>
+        <div class="nb-columns"><span>{{ _('common.us') }}</span><span class="nb-opp-col">{{ _('common.them') }}</span></div>
         <div id="tmo-breakdown"></div>
         <div class="nb-divider"></div>
         <div class="nb-total-row">
@@ -194,15 +201,7 @@
             <span class="nb-total-score" id="tmo-us">0</span>
             <span class="nb-total-score nb-total-right" id="tmo-them">0</span>
         </div>
-        <p class="nb-final">{{ _('matchover.final_score') }} <b id="tmo-score">—</b></p>
-        <div class="nb-continue">
-            <form action="{{ url_for('team_restart') }}" method="post" class="inl">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <button class="btn-stamp">{{ _('matchover.play_again') }}</button>
-            </form>
-            <a href="{{ url_for('index') }}" class="btn-stamp">{{ _('nav.home_short') }}</a>
-        </div>
-        <div class="acct-results-slot" id="tmo-save" hidden></div>{# the save card (js/save-card.js) #}
+        </details>
     </div>
 </div>
 

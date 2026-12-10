@@ -35,7 +35,7 @@
   var DEFAULTS = { volume: 0.8, muted: false };
 
   var urls = window.CHK_SOUND_URLS || {};
-  var pools = {}, loaded = {}, lastAt = {}, voiceNow = null, prefs = null;
+  var pools = {}, loaded = {}, lastAt = {}, voiceNow = null, prefs = null, undecided = false;
 
   /* Volume that works on iPhones too. Safari on iOS ignores audio.volume
      (every element plays at full level), but it obeys a Web Audio gain node.
@@ -126,6 +126,10 @@
     var server = window.CHK_SOUND_PREF || {};
     if (typeof server.volume === 'number') prefs.volume = Math.max(0, Math.min(1, server.volume));
     if (typeof server.muted === 'boolean') prefs.muted = server.muted;
+    // Never chosen (here or on the server): silent until the player answers
+    // the "Turn the sound on?" chip (js/game-juice.js) or the sound button.
+    try { undecided = !readSaved() && !localStorage.getItem('chk_sound') && typeof server.muted !== 'boolean'; } catch (e) { undecided = false; }
+    if (undecided) prefs.muted = true;
     return prefs;
   }
 
@@ -139,13 +143,15 @@
       var body = { _csrf_token: m.content, prefs: {} };
       body.prefs.sound = prefs.muted ? 'off' : 'on';
       body.prefs.volume = String(Math.round(prefs.volume * 100));
-      window.CHK_SOUND_PREF = { muted: prefs.muted, volume: Math.round(prefs.volume * 100) / 100 };
+      window.CHK_SOUND_PREF = Object.assign({}, window.CHK_SOUND_PREF,     // keeps vibrate / ticks
+        { muted: prefs.muted, volume: Math.round(prefs.volume * 100) / 100 });
       fetch('/api/prefs', { method: 'POST', credentials: 'same-origin', keepalive: true,
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(function () {});
     }, 600);
   }
 
   function save() {
+    undecided = false;
     try {
       localStorage.setItem(storeKey(), JSON.stringify(prefs));
       localStorage.setItem('chk_sound', prefs.muted ? 'off' : 'on');   // older pages read this
@@ -259,6 +265,7 @@
   window.ChkAudio = {
     play: play, preload: preload, ready: soundsReady, settings: settings,
     isMuted: function () { return load().muted; },
+    undecided: function () { load(); return undecided; },
     setMuted: setMuted, toggleMuted: function () { setMuted(!load().muted); return prefs.muted; },
     setVolume: setVolume, SOUNDS: Object.keys(SOUNDS),
     setElementVolume: setElementVolume, whenReady: whenReady

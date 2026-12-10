@@ -1,0 +1,21 @@
+{# The game look (branch game-ui): loaded last in every page's head, so it
+   wins over style.css at the same specificity. css/game-ui.css holds the
+   type, buttons, surfaces, HUD and avatars; the tokens are in tokens.css.
+   ChkAvatar (inline, so the pages' own scripts can use it at once): the
+   frame and level badge around any avatar, and a set picture for a player
+   or bot without one (partials/player_avatar.html does the same in Jinja). #}
+<link rel="stylesheet" href="{{ static_url('css/game-ui.css') }}">
+<script>window.CHK_EMOJI={{ emoji_urls()|tojson }};window.CHK_AVATARS={{ avatar_set_urls()|tojson }};
+window.ChkAvatar={
+pick:function(n){n=String(n||'').trim().toLowerCase();var h=0;for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))|0;var a=window.CHK_AVATARS;return a[Math.abs(h)%a.length];},
+img:function(url,name,cls){return '<img class="avatar-img'+(cls?' '+cls:'')+'" src="'+String(url||ChkAvatar.pick(name)).replace(/"/g,'&quot;')+'" alt="" decoding="async">';},
+frame:function(inner,o){o=o||{};var l=parseInt(o.level,10);return '<span class="av-frame'+(o.founder?' av-founder':'')+(o.size?' av-'+o.size:'')+'"'+(l>0?' data-level="'+l+'"':'')+'>'+inner+'</span>';}
+};</script>
+{# CHK_ME: what the reward moment compares with this browser's last copy
+   (js/game-juice.js): level, first goals, Founder. Keyed by the public
+   player number, never the guest id. #}
+{% if session.get('guest_id') and my_player_number() %}{% set _st = me_stats() %}
+<script>window.CHK_ME={{ {'id': my_player_number().replace(' ', ''), 'level': _st.level, 'goals': _st.goals_done,
+  'founder': _st.founder, 'goal_xp': _st.goal_xp, 'founder_xp': _st.reward_xp}|tojson }};</script>{% endif %}
+<script src="{{ static_url('js/game-ui.js') }}" defer></script>
+<script src="{{ static_url('js/game-juice.js') }}" defer></script>

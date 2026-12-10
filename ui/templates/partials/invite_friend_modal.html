@@ -1,4 +1,5 @@
 {# Invite friends to play — home page & anywhere friends list is passed #}
+{% from 'partials/player_avatar.html' import avatar_frame %}
 <div id="invite-friend-modal" class="invite-friend-backdrop" role="dialog" aria-modal="true" aria-label="{{ _('invite.label') }}" hidden>
     <div class="invite-friend-box" role="document">
         <button type="button" class="invite-friend-close" id="invite-friend-close" aria-label="{{ _('common.close') }}">&times;</button>
@@ -21,11 +22,7 @@
             {% for f in friends|default([]) %}
             <div class="lobby-friend-row" data-guest-id="{{ f.guest_id }}">
                 <div class="lobby-friend-player">
-                    {% if f.avatar_url %}
-                    <img class="avatar-img avatar-lg" src="{{ f.avatar_url }}" alt="">
-                    {% else %}
-                    <span class="avatar-dot avatar-lg" style="background:{{ f.avatar_color }}">{{ f.avatar_initial }}</span>
-                    {% endif %}
+                    {% call avatar_frame(f.level|default(none), f.founder|default(false), 'lg') %}{% if f.avatar_url %}<img class="avatar-img avatar-lg" src="{{ f.avatar_url }}" alt="">{% else %}<span class="avatar-dot avatar-lg" style="background:{{ f.avatar_color }}">{{ f.avatar_initial }}</span>{% endif %}{% endcall %}
                     <span class="lobby-friend-name">{{ f.display_name }}</span>
                 </div>
                 <button type="button" class="btn-lobby-join lobby-friend-invite-btn" data-guest-id="{{ f.guest_id }}">{{ _('invite.invite') }}</button>
@@ -118,10 +115,8 @@
             var row = document.createElement('div');
             row.className = 'lobby-friend-row';
             row.dataset.guestId = f.guest_id || '';
-            var av = f.avatar_url
-                ? '<img class="avatar-img avatar-lg" src="'+esc(f.avatar_url)+'" alt="">'
-                : '<span class="avatar-dot avatar-lg" style="background:'+esc(f.avatar_color||'#888')+'">'
-                  + esc(f.avatar_initial || '?') + '</span>';
+            var av = ChkAvatar.frame(ChkAvatar.img(f.avatar_url, f.display_name, 'avatar-lg'),
+                                     {level: f.level, founder: f.founder, size: 'lg'});
             row.innerHTML =
                 '<div class="lobby-friend-player">'+av
                 + '<span class="lobby-friend-name">'+esc(f.display_name || t('friends.friend'))+'</span></div>'

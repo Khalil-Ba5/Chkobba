@@ -60,7 +60,7 @@ class TurnSettingsTests(WebTestCase):
         html = p.http.get("/profile").get_data(as_text=True)
         self.assertIn('id="set-turn-vibrate"', html)
         self.assertNotRegex(html, r'id="set-turn-vibrate"[^>]*checked')
-        self.assertIn("Vibrate on my turn", html)
+        self.assertIn(">Vibrations<small", html)                # one switch: buttons, cards, Chkobba, my turn
         self.assertIn("Countdown ticks", html)
         self.assertEqual(p.post("/api/prefs", key="turn_ticks", value="maybe").status_code, 400)
 

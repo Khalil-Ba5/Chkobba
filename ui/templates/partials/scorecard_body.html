@@ -3,7 +3,7 @@
 <div class="nb-columns">
     <span>{{ _('common.you') }}</span>
     <span class="nb-opp-col">
-        {% if bot_avatar_url %}{{ player_avatar('', '', bot_avatar_url, false, 'avatar-hs') }}{% endif %}
+        {% if bot_avatar_url %}<span class="av-frame">{{ player_avatar('', '', bot_avatar_url, false, 'avatar-hs') }}</span>{% endif %}
         {{ bot_name or _('common.opponent') }}
     </span>
 </div>

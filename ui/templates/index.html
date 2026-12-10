@@ -27,9 +27,11 @@
     <script src="{{ static_url('js/turn-ui.js') }}"></script>
     <script src="{{ static_url('js/cut-popup.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
+    {% include 'partials/game_ui_head.html' %}
 </head>
 <body class="{% if not show_start_screen %}session-game table-3d{% endif %}" data-music="{{ 'menu' if show_start_screen else 'game' }}">
 {% from 'partials/icons.html' import icon %}
+{% from 'partials/emoji.html' import emoji %}
 
 {% from 'partials/player_avatar.html' import player_avatar %}
 {% from 'partials/chk_count.html' import chk_count %}
@@ -105,7 +107,7 @@
         {# Reserved: the daily reward chip (hidden until the feature exists). #}
         <div class="m-slot m-daily" data-slot="daily-reward" hidden></div>
         <div class="m-play">
-            <button type="button" class="m-play-btn btn-gold" id="m-play-btn" aria-describedby="m-play-target">{{ icon('zap', 22) }}<span>{{ _('home.m.play') }}</span></button>
+            <button type="button" class="m-play-btn btn-gold" id="m-play-btn" aria-describedby="m-play-target">{{ emoji('zap', 32) }}<span>{{ _('home.m.play') }}</span></button>
             {# Random online games all have one target (ONLINE_TARGET_POINTS). #}
             <p class="online-target" id="m-play-target">{{ _('home.online.target', count=online_target()) }}</p>
             <div class="m-play-sub">
@@ -117,13 +119,14 @@
             </div>
         </div>
         <div class="m-tiles">
-            <button type="button" class="m-tile" data-sheet="friends" aria-haspopup="dialog" aria-controls="sheet-friends">
-                <span class="mode-icon" aria-hidden="true">{{ icon('link', 20) }}</span>
-                <b>{{ _('home.m.friends') }}</b><small>{{ _('home.m.friends_hint') }}</small>
+            {# One word and an icon; the hint is the tooltip, the sheet explains. #}
+            <button type="button" class="m-tile" data-sheet="friends" aria-haspopup="dialog" aria-controls="sheet-friends" title="{{ _('home.m.friends_hint') }}">
+                {{ emoji('friends', 48, 'm-tile-emoji') }}
+                <b>{{ _('home.m.friends') }}</b>
             </button>
-            <button type="button" class="m-tile" data-sheet="bots" aria-haspopup="dialog" aria-controls="sheet-practice">
-                <span class="mode-icon" aria-hidden="true">{{ icon('robot', 20) }}</span>
-                <b>{{ _('home.m.bots') }}</b><small>{{ _('home.m.bots_hint') }}</small>
+            <button type="button" class="m-tile" data-sheet="bots" aria-haspopup="dialog" aria-controls="sheet-practice" title="{{ _('home.m.bots_hint') }}">
+                {{ emoji('bots', 48, 'm-tile-emoji') }}
+                <b>{{ _('home.m.bots') }}</b>
             </button>
         </div>
         {# Reserved: the weekly top 3 (hidden until the feature exists). #}
@@ -141,6 +144,13 @@
         </div>
         {# The legal links are in the footer and the sign-in sheet, not here. #}
         <button type="button" class="fv-account js-open-signin" id="fv-account">{{ _('account.have_account') }}</button>
+        {# Phones: the top bar has no globe; the language is here on the first visit (then Profile → Settings). #}
+        <div class="fv-langs" role="group" aria-label="{{ _('language.choose') }}">
+            {% for code in LOCALES %}
+            <button type="button" class="fv-lang" lang="{{ code }}" dir="{{ 'rtl' if code == 'ar-TN' else 'ltr' }}" data-lang="{{ code }}"
+                    aria-pressed="{{ 'true' if code == lang else 'false' }}">{{ LOCALE_NAMES[code] }}</button>
+            {% endfor %}
+        </div>
         <button type="button" class="fv-close" id="fv-close" aria-label="{{ _('common.close') }}" title="{{ _('common.close') }}">&times;</button>
     </aside>
     <div class="rules-modal-backdrop" id="rules-modal" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title" hidden>
@@ -171,6 +181,13 @@
             document.getElementById('rules-modal-ok').focus();
         });
         document.getElementById('rules-modal-ok').addEventListener('click', closeRules);
+        bar.querySelectorAll('.fv-lang').forEach(function(b){
+            b.addEventListener('click', function(){
+                if (b.getAttribute('aria-pressed') === 'true') return;
+                bar.querySelectorAll('.fv-lang').forEach(function(o){ o.disabled = true; });
+                window.ChkI18n.setLanguage(b.dataset.lang);
+            });
+        });
         modal.addEventListener('click', function(e){ if (e.target === modal) closeRules(); });
         document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeRules(); });
     })();
@@ -185,7 +202,7 @@
     <section class="play-modes" aria-label="{{ _('home.modes_label') }}" id="play-modes">
         <article class="play-card play-card-primary" data-card="online">
             <header class="play-card-head">
-                <span class="mode-icon" aria-hidden="true">{{ icon('zap', 22) }}</span>
+                <span class="mode-icon mode-emoji" aria-hidden="true">{{ emoji('zap', 40) }}</span>
                 <h2>{{ _('home.online.title') }}</h2>
             </header>
             <p class="play-card-lead" data-lead-1v1="{{ _('home.online.lead') }}" data-lead-2v2="{{ _('home.online.lead_2v2') }}">{{ _('home.online.lead') }}</p>
@@ -207,9 +224,13 @@
         <article class="play-card" data-card="friends" id="sheet-friends" aria-labelledby="friends-title">
             <div class="m-sheet-handle" aria-hidden="true"></div>
             <header class="play-card-head">
-                <span class="mode-icon" aria-hidden="true">{{ icon('link', 22) }}</span>
+                <span class="mode-icon mode-emoji" aria-hidden="true">{{ emoji('friends', 40) }}</span>
                 <h2 id="friends-title">{{ _('home.friends.title') }}</h2>
                 <button type="button" class="play-card-icon-btn m-sheet-close" aria-label="{{ _('common.close') }}">&times;</button>
+                <span class="play-info">
+                    <button type="button" class="play-card-icon-btn" aria-label="{{ _('home.friends.info_label') }}" aria-describedby="friends-info">{{ icon('info', 18) }}</button>
+                    <span class="play-tip" role="tooltip" id="friends-info">{{ _('home.friends.info') }}</span>
+                </span>
                 <button type="button" class="play-card-icon-btn play-gear" aria-label="{{ _('home.friends.settings') }}" title="{{ _('home.settings') }}"
                         aria-expanded="false" aria-controls="friends-settings">{{ icon('settings', 18) }}</button>
             </header>
@@ -241,7 +262,7 @@
         <article class="play-card" data-card="practice" id="sheet-practice" aria-labelledby="practice-title">
             <div class="m-sheet-handle" aria-hidden="true"></div>
             <header class="play-card-head">
-                <span class="mode-icon" aria-hidden="true">{{ icon('robot', 22) }}</span>
+                <span class="mode-icon mode-emoji" aria-hidden="true">{{ emoji('bots', 40) }}</span>
                 <h2 id="practice-title">{{ _('home.practice.title') }}</h2>
                 <button type="button" class="play-card-icon-btn m-sheet-close" aria-label="{{ _('common.close') }}">&times;</button>
                 <span class="play-info">
@@ -321,10 +342,10 @@
             </div>
             {% if not st.show_goals %}
             <dl class="stat-grid">
-                <div><dt>{{ _('stats.games') }}</dt><dd>{{ st.games }}</dd></div>
-                <div><dt>{{ _('stats.win_rate') }}</dt><dd>{{ st.win_rate }}%</dd></div>
-                <div><dt>{{ _('stats.streak') }}</dt><dd>{{ st.streak }}</dd></div>
-                <div><dt title="{{ _('stats.best_streak_long') }}">{{ _('stats.best_streak') }}</dt><dd>{{ st.best_streak }}</dd></div>
+                <div><dt>{{ _('stats.games') }}</dt><dd data-countup="{{ st.games }}">{{ st.games }}</dd></div>
+                <div><dt>{{ _('stats.win_rate') }}</dt><dd data-countup="{{ st.win_rate }}" data-countup-suffix="%">{{ st.win_rate }}%</dd></div>
+                <div><dt>{{ _('stats.streak') }}</dt><dd data-countup="{{ st.streak }}">{{ st.streak }}</dd></div>
+                <div><dt title="{{ _('stats.best_streak_long') }}">{{ _('stats.best_streak') }}</dt><dd data-countup="{{ st.best_streak }}">{{ st.best_streak }}</dd></div>
             </dl>
             {% else %}
             <p class="goals-note">{{ _('goals.note') }}</p>
@@ -344,8 +365,9 @@
                 {% set done = st.goals.get(key) %}
                 <li class="goal{{ ' goal-done' if done }}" data-goal="{{ key }}">
                     <span class="goal-check" aria-hidden="true">{{ icon('check', 16) if done }}</span>
+                    {{ emoji({'win': 'trophy', 'chkobba': 'chkobba', 'haya': 'haya'}[key], 32, 'goal-emoji') }}
                     <span class="goal-name">{{ _('goals.' ~ key) }}</span>
-                    <span class="goal-reward" dir="ltr">{{ _('goals.reward', xp=st.goal_xp) }}</span>
+                    <span class="goal-reward" dir="ltr">{{ emoji('xp', 16) }}{{ _('goals.reward', xp=st.goal_xp) }}</span>
                     {# Not reached yet: the empty circle says it; no "Not yet" text. #}
                     {% if done %}<span class="goal-state">{{ _('goals.done') }}</span>{% endif %}
                 </li>
@@ -398,7 +420,7 @@
             <div class="zone-side zone-side-opp">
                 <div class="zone-identity">
                     {% if bot_avatar_url %}
-                    <div class="zone-avatar-inline">
+                    <div class="zone-avatar-inline av-frame">
                         {{ player_avatar('', '', bot_avatar_url, false, 'zone-avatar-sm') }}
                     </div>
                     {% endif %}
@@ -505,7 +527,7 @@
             </div>
             <div class="zone-side zone-side-player">
                 <div class="zone-identity zone-identity-player">
-                    <div class="zone-avatar-inline human-avatar-slot" id="zone-player-avatar">
+                    {% set _me = me_stats() %}<div class="zone-avatar-inline human-avatar-slot av-frame{% if _me.founder %} av-founder{% endif %}" data-level="{{ _me.level }}" id="zone-player-avatar">
                         {{ player_avatar(avatar_initial, avatar_color, human_avatar_url|default(none), false, 'zone-avatar-sm') }}
                     </div>
                     <span class="zone-name player-name">
@@ -591,33 +613,35 @@
 </div>
 {% endif %}
 
-<!-- ════ Match Over: the same notebook page as a round ════ -->
+<!-- ════ Match Over: the results screen (partials/results_hero.html) ════ -->
 {% if match_over %}
-<div class="notebook-overlay" id="match-over-modal">
-    <div class="notebook-card">
+{% from 'partials/results_hero.html' import results_hero with context %}
+<div class="notebook-overlay res-overlay" id="match-over-modal">
+    <div class="notebook-card res-card" role="dialog" aria-modal="true" aria-labelledby="res-title">
         {% if match_winner == 0 %}
-            <div class="nb-badge win">{{ icon('trophy', 40) }}</div>
-            <div class="nb-title">{{ _('matchover.you_win') }}</div>
-            <script>window.addEventListener('load', function(){ if(window.ChkAnim) window.ChkAnim.matchWinCelebration(); });</script>
-        {% elif match_winner == 1 %}
-            <div class="nb-badge">{{ icon('robot', 40) }}</div>
-            <div class="nb-title">{{ _('matchover.name_wins', name=(bot_name or _('common.bot')) ~ ' 🤖') }}</div>
-        {% else %}
-            <div class="nb-badge">{{ icon('tie', 40) }}</div>
-            <div class="nb-title">{{ _('matchover.tie') }}</div>
+        <script>window.addEventListener('load', function(){ if(window.ChkAnim) window.ChkAnim.matchWinCelebration(); });</script>
         {% endif %}
-        <div class="nb-subtitle">{{ _('matchover.subtitle') }}</div>
-        {% if round_breakdown %}
-        {% include 'partials/scorecard_body.html' %}
-        {% endif %}
-        <p class="nb-final">{{ _('matchover.final_score') }} <b>{{ match_scores[0] }} – {{ match_scores[1] }}</b></p>
-        <div class="nb-continue">
+        {{ results_hero('win' if match_winner == 0 else ('lose' if match_winner == 1 else 'draw'),
+                        match_scores[0], match_scores[1], opp_label=(bot_name or _('common.bot')) ~ ' 🤖', feats=my_match_feats|default(none)) }}
+        <div class="res-actions">
+            {# Play again: the same target and difficulty, at once. Home: this finished game is closed. #}
+            <form action="{{ url_for('start') }}" method="post" class="inl">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="target_score" value="{{ target_score }}">
+                <input type="hidden" name="bot_difficulty" value="{{ match_difficulty|default('medium') }}">
+                <button class="btn-gold res-btn res-again">{{ _('results.again') }}</button>
+            </form>
             <form action="{{ url_for('restart') }}" method="post" class="inl">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <button class="btn-stamp">{{ _('matchover.play_again') }}</button>
+                <button class="btn-secondary res-btn res-home">{{ _('results.home') }}</button>
             </form>
         </div>
         <div class="acct-results-slot" id="mo-save" hidden></div>{# the save card (js/save-card.js) #}
+        {% if round_breakdown %}
+        <details class="res-last-round"><summary>{{ _('results.last_round') }}</summary>
+        {% include 'partials/scorecard_body.html' %}
+        </details>
+        {% endif %}
     </div>
 </div>
 <script src="{{ static_url('js/save-card.js') }}" defer></script>

@@ -188,6 +188,7 @@ def _seat_public(blob: dict, abs_seat: int, viewer: int | None, now: float) -> d
         "abs": abs_seat, "empty": False, "name": name,
         "initial": name[:1].upper(), "color": avatar_color(s.get("guest_id") or name),
         "avatar_url": s.get("avatar_url"), "is_bot": bool(s.get("is_bot")),
+        "level": None if s.get("is_bot") else s.get("level"), "founder": bool(s.get("founder")),
         "difficulty": s.get("difficulty") if s.get("is_bot") else None,
         "connected": connected,
         "is_me": viewer is not None and abs_seat == viewer,
@@ -311,6 +312,8 @@ def view_for(blob: dict, viewer: int, now: float | None = None) -> dict:
         "round_breakdown": breakdown,
         "match_over": g.match_over,
         "match_winner": None if g.match_winner is None else (0 if g.match_winner == mine else 1),
+        # The results screen's highlights: this player's Chkobbas and 7aya in the match.
+        "my_match_feats": (g.match_feats[viewer] if viewer < len(g.match_feats) else None) if g.match_over else None,
         "seats": v["room"]["seats"],
         "turn": _turn_view(blob, viewer, now),
         "round_ready": sorted(_rel(s, viewer) for s in (blob.get("round_ready") or [])),

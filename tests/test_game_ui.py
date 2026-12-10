@@ -1,0 +1,180 @@
+"""Game UI (branch game-ui): fonts, icons, HUD, avatars, effects and the
+results screen. Checks the pieces a test can see: files, budgets, markup."""
+from __future__ import annotations
+
+import os
+import re
+import unittest
+
+from tests.test_web import Player, WebTestCase, app, web  # noqa: F401  (sets up the test DB)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+STATIC = os.path.join(ROOT, "ui", "static")
+
+
+class FontTests(unittest.TestCase):
+    def test_baloo_is_self_hosted_with_its_licence(self):
+        css = open(os.path.join(STATIC, "css", "fonts.css"), encoding="utf-8").read()
+        files = re.findall(r"url\('\.\./fonts/(baloo-bhaijaan-2-[a-z-]+-[0-9a-f]{6}\.woff2)'\)", css)
+        self.assertEqual(len(files), 3)                               # arabic, latin-ext, latin
+        for f in files:
+            self.assertTrue(os.path.isfile(os.path.join(STATIC, "fonts", f)), f)
+        self.assertNotIn("googleapis", css)
+        self.assertIn("## Baloo Bhaijaan 2", open(os.path.join(STATIC, "fonts", "LICENSES.md"), encoding="utf-8").read())
+
+
+class EmojiTests(unittest.TestCase):
+    def test_the_list_and_the_folder_match(self):
+        from services.emoji import EMOJI
+        folder = os.path.join(STATIC, "img", "emoji")
+        on_disk = {f[:-5] for f in os.listdir(folder) if f.endswith(".webp")}
+        self.assertEqual(on_disk, set(EMOJI))                         # only the files used
+        self.assertTrue(os.path.isfile(os.path.join(folder, "LICENSE.md")))
+        total = sum(os.path.getsize(os.path.join(folder, k + ".webp")) for k in EMOJI)
+        self.assertLess(total, 120_000)                               # small WebP files
+
+    def test_credit_on_the_legal_notice(self):
+        c = app.test_client()
+        for q, word in (("en", "Fluent Emoji by Microsoft (MIT licence)"), ("fr", "Fluent Emoji de Microsoft"),
+                        ("ar", "Fluent Emoji من Microsoft")):
+            self.assertIn(word, c.get(f"/impressum?lang={q}").get_data(as_text=True), q)
+
+
+class HomeIconTests(WebTestCase):
+    def test_home_and_profile_use_the_3d_icons_with_versioned_urls(self):
+        p = Player()
+        html = p.http.get("/").get_data(as_text=True)
+        for key in ("zap", "friends", "bots"):
+            self.assertRegex(html, rf'src="/static/img/emoji/{key}\.webp\?v=[0-9a-f]+"')
+        self.assertIn("window.CHK_EMOJI=", html)
+        html = p.http.get("/profile").get_data(as_text=True)
+        for key in ("games", "winrate", "streak", "medal", "chkobba", "haya"):
+            self.assertIn(f"/static/img/emoji/{key}.webp?v=", html)
+
+
+class PhoneHudTests(WebTestCase):
+    def test_home_profile_and_friends_have_the_phone_hud(self):
+        p = Player()
+        for path in ("/", "/profile", "/friends", "/lobby"):
+            html = p.http.get(path).get_data(as_text=True)
+            self.assertIn('class="phud-me"', html, path)
+            self.assertIn('id="phud-friends"', html, path)
+            self.assertIn('href="/profile" class="phud-me"', html, path)
+        self.assertNotIn('class="phud-back', p.http.get("/").get_data(as_text=True))       # home: no back
+        self.assertIn('class="phud-back', p.http.get("/profile").get_data(as_text=True))
+
+    def test_the_friends_badge_counts_pending_requests(self):
+        from tests.test_blocks import save
+        a, b = save(Player()), save(Player())
+        html = a.http.get("/").get_data(as_text=True)
+        self.assertIn('id="phud-friends-count" data-count="0" hidden', html)
+        self.assertEqual(b.post("/api/friends/add", guest_id=a.guest_id).status_code, 200)
+        html = a.http.get("/").get_data(as_text=True)
+        self.assertIn('id="phud-friends-count" data-count="1">1</span>', html)
+
+    def test_not_during_a_game(self):
+        a, b, room_id, _m = self.room_1v1()
+        html = a.http.get(f"/play/{room_id}").get_data(as_text=True)
+        self.assertNotIn('class="phud-me"', html)
+
+    def test_the_first_visit_card_offers_the_languages(self):
+        html = Player().http.get("/").get_data(as_text=True)
+        self.assertIn('class="fv-langs"', html)
+        for code in ("en", "fr", "ar-TN"):
+            self.assertIn(f'class="fv-lang" lang="{code}"', html)
+
+
+class AvatarSetTests(WebTestCase):
+    def test_one_folder_one_list(self):
+        from services.avatars import AVATAR_SET
+        folder = os.path.join(STATIC, "avatar", "set")
+        self.assertEqual({f[:-4] for f in os.listdir(folder) if f.endswith(".svg")}, {k for k, _ in AVATAR_SET})
+        self.assertLess(sum(os.path.getsize(os.path.join(folder, f)) for f in os.listdir(folder)), 30_000)
+
+    def test_frames_and_level_badges(self):
+        from tests.test_blocks import save
+        a, b = save(Player()), save(Player())                         # saved: the Founder frame
+        home = a.http.get("/?view=table").get_data(as_text=True)
+        self.assertIn("window.ChkAvatar=", home)
+        # Friends: level and founder in the list, for the badge and the frame.
+        self.assertEqual(b.post("/api/friends/add", guest_id=a.guest_id).status_code, 200)
+        req = a.http.get("/api/friends/requests").get_json()["requests"][0]
+        self.assertEqual(a.post("/api/friends/respond", request_id=req["request_id"], accept=True).status_code, 200)
+        f = b.http.get("/api/friends/list").get_json()["friends"][0]
+        self.assertTrue(f["founder"])
+        self.assertGreaterEqual(f["level"], 1)
+        # The table: the opponent's frame and badge (as of joining).
+        room_id = a.post("/api/rooms/invite").get_json()["room_id"]
+        self.assertEqual(b.post(f"/api/rooms/{room_id}/join").status_code, 200)
+        web.GameManager.create_mp(room_id, 11, app.game_store, 0).commit_opening_cut_choice(True, 0)
+        html = b.http.get(f"/play/{room_id}").get_data(as_text=True)
+        self.assertRegex(html, r'class="opp-profile-trigger zone-avatar-inline av-frame av-founder" data-level="\d+"')
+        self.assertRegex(html, r'human-avatar-slot av-frame av-founder" data-level="\d+" id="zone-player-avatar"')
+
+    def test_bots_get_a_picture_of_the_set(self):
+        p = Player()
+        p.http.post("/team/start", data={"target_score": 11, "_csrf_token": p.csrf})
+        html = p.http.get("/team").get_data(as_text=True)
+        self.assertNotIn('team-avatar ally" aria-hidden="true">S<', html)
+        self.assertEqual(len(re.findall(r'<img class="avatar-img team-avatar (?:ally|opp)" src="/static/avatar/set/\w+\.svg\?v=', html)), 3)
+
+    def test_the_picker_offers_the_set(self):
+        html = Player().http.get("/profile").get_data(as_text=True)
+        keys = re.findall(r'class="avatar-pick-btn[^"]*" role="radio"\s+data-key="(\w+)"', html)
+        from services.avatars import AVATAR_SET
+        self.assertEqual(keys, [k for k, _ in AVATAR_SET])
+
+
+class JuiceTests(WebTestCase):
+    def test_the_record_for_the_reward_moment_has_no_guest_id(self):
+        import json
+        p = Player()
+        html = p.http.get("/profile").get_data(as_text=True)
+        self.assertIn("/static/js/game-juice.js?v=", html)
+        m = re.search(r"window\.CHK_ME=(\{.*?\});", html)
+        self.assertIsNotNone(m)
+        me = json.loads(m.group(1))
+        self.assertEqual(set(me), {"id", "level", "goals", "founder", "goal_xp", "founder_xp"})
+        self.assertRegex(me["id"], r"^\d{8}$")                         # the public number
+        self.assertNotIn(p.guest_id, m.group(1))
+        first = app.test_client().get("/").get_data(as_text=True)       # first visit: no account yet
+        self.assertNotIn("window.CHK_ME=", first)
+
+    def test_counts_up_and_vibrations_setting(self):
+        html = Player().http.get("/profile").get_data(as_text=True)
+        self.assertIn('data-key="games" data-countup="0"', html)
+        self.assertIn('data-pref="turn_vibrate"', html)
+
+    def test_a_reward_waiting_shows_on_the_hud(self):
+        from tests.test_blocks import save
+        from tests.test_profile import finish_a_game
+        p = Player()
+        self.assertNotIn('class="count-badge phud-reward-badge"', p.http.get("/").get_data(as_text=True))
+        finish_a_game(p.guest_id)                                       # played, not saved: the Founder reward waits
+        self.assertIn('class="count-badge phud-reward-badge"', p.http.get("/").get_data(as_text=True))
+        save(p)
+        self.assertNotIn('class="count-badge phud-reward-badge"', p.http.get("/").get_data(as_text=True))
+
+
+class ResultsTests(WebTestCase):
+    def test_a_game_moment_with_play_again_first_and_the_save_card_below(self):
+        a, b, room_id, manager = self.room_1v1()
+        manager.match_scores = [30, 0]
+        self.play_out_round(manager)
+        html = a.http.get(f"/play/{room_id}").get_data(as_text=True)
+        self.assertIn('id="res-hero" data-outcome="win"', html)
+        self.assertRegex(html, r'id="res-my" data-countup="\d+"')
+        i_again, i_home = html.index('id="rematch-btn" class="btn-gold res-btn res-again'), html.index('res-btn res-home')
+        i_save = html.index('id="mo-save"')
+        self.assertLess(i_again, i_home)
+        self.assertLess(i_home, i_save)                                  # the save card below the buttons
+        self.assertIn("Play again", html)
+        lost = b.http.get(f"/play/{room_id}").get_data(as_text=True)
+        self.assertIn('data-outcome="lose"', lost)
+
+    def test_the_2v2_pages_have_the_same_screen(self):
+        p = Player()
+        p.http.post("/team/start", data={"target_score": 11, "_csrf_token": p.csrf})
+        html = p.http.get("/team").get_data(as_text=True)
+        self.assertIn('id="res-hero" data-outcome="" data-xp="', html)
+        self.assertIn('data-xp-in="0"', html)
