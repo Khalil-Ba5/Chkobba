@@ -4607,7 +4607,7 @@ main.profile {
    Arabic text use it too, so a line reads as one. */
 html[lang="ar-TN"] {
     --font-ui: 'IBM Plex Sans Arabic', 'Inter', system-ui, 'Segoe UI', Tahoma, sans-serif;
-    --font-display: 'Baloo Bhaijaan 2', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+    --font-display: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif;
     --font-hand: 'IBM Plex Sans Arabic', 'Caveat', cursive;
 }
 /* The cards keep their faces in every language. */

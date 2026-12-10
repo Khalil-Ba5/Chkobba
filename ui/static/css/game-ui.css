@@ -2,11 +2,13 @@
    The game look (branch game-ui). Loaded last on every page
    (partials/game_ui_head.html), after style.css and the page sheets.
    Colours, fonts, radii and the three button types are tokens
-   (tokens.css); this file applies them.
+   (tokens.css); this file applies them. game-ui-tone: the same structure,
+   a calmer style ("a Tunisian café at night"): dark desaturated surfaces,
+   12 px corners, shallow edges, gold only on small things.
    ═══════════════════════════════════════════════════════════════════════ */
 
 /* ── 1. Type ─────────────────────────────────────────────────────────────
-   Baloo Bhaijaan 2 (--font-display) for titles, buttons and numbers;
+   --font-display (Cairo) for titles, buttons and numbers;
    --font-ui for longer texts (rules, legal, chat, explanations). */
 h1, h2, h3, .panel-title, .home-title, .eyebrow, legend,
 button, .lobby-btn, a.btn-gold, .btn-stamp, .seg-btn, .m-tile b, .m-continue b,
@@ -41,9 +43,9 @@ button, .lobby-btn, .seg-btn { font-weight: 700; }
 }
 
 /* ── 2. Buttons: three types only ─────────────────────────────────────────
-   Primary: big, rounded, gold, a darker bottom edge, a soft shadow (the
-   main action of a screen). Secondary: solid rich green, a lighter top edge
-   and a darker bottom edge. Ghost: text only. All three press down (scale
+   Primary: 12 px corners, metallic gold (a very light vertical gradient), a
+   3 px darker bottom edge (the main action of a screen). Secondary: the
+   dark tile surface, a thin gold-tinted border, the same shallow edge. Ghost: text only. All three press down (scale
    .96, the edge shrinks), show a disabled state and a cream focus ring.
    Existing classes map onto them here (tokens: tokens.css "Buttons").
    Provider buttons (Google, Facebook) keep their brands' colours. */
@@ -66,7 +68,7 @@ button, .lobby-btn, .seg-btn { font-weight: 700; }
 :root :is(.lobby-btn-primary, .btn-gold, .m-play-btn, .btn-deal, .fv-yes, .btn-rematch) {
     background: var(--btn-primary-bg);
     color: var(--btn-primary-text);
-    box-shadow: 0 var(--btn-edge) 0 var(--btn-primary-edge), 0 10px 22px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .45);
+    box-shadow: 0 var(--btn-edge) 0 var(--btn-primary-edge), 0 6px 14px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .32);
     margin-bottom: var(--btn-edge);
 }
 :root :is(.lobby-btn-primary, .btn-gold, .m-play-btn, .btn-deal, .fv-yes, .btn-rematch):hover:not(:disabled) {
@@ -78,31 +80,32 @@ button, .lobby-btn, .seg-btn { font-weight: 700; }
           .lobby-create-btn, .play-settings-done, .btn-stamp) {
     background: var(--btn-secondary-bg);
     color: var(--btn-secondary-text);
-    box-shadow: 0 var(--btn-edge) 0 var(--btn-secondary-edge), 0 8px 18px rgba(0, 0, 0, .22), inset 0 1px 0 var(--btn-secondary-top);
+    border: 1px solid var(--btn-secondary-border);
+    box-shadow: 0 var(--btn-edge) 0 var(--btn-secondary-edge), 0 6px 14px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .04);
     margin-bottom: var(--btn-edge);
 }
 :root :is(.lobby-btn:not(.lobby-btn-primary):not([data-provider]), .lobby-btn-ghost:not([data-provider]), .btn-secondary,
           .btn-play-card:not(.btn-gold), .fv-rules, .qc-match-btn, .qc-rules-btn, .wait-btn, .btn-lobby-join,
           .lobby-create-btn, .play-settings-done, .btn-stamp):hover:not(:disabled) {
-    filter: brightness(1.08); border-color: transparent; background: var(--btn-secondary-bg); color: var(--btn-secondary-text); transform: none;
+    filter: brightness(1.1); border-color: rgba(var(--gold-rgb), .5); background: var(--btn-secondary-bg); color: var(--btn-secondary-text); transform: none;
 }
 /* Pressed: smaller, the edge shrinks. */
 :root :is(.lobby-btn-primary, .btn-gold, .m-play-btn, .btn-deal, .fv-yes, .btn-rematch):active:not(:disabled) {
     transform: translateY(calc(var(--btn-edge) - 1px)) scale(.96);
-    box-shadow: 0 1px 0 var(--btn-primary-edge), 0 4px 10px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .45);
+    box-shadow: 0 1px 0 var(--btn-primary-edge), 0 3px 8px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .32);
 }
 :root :is(.lobby-btn:not(.lobby-btn-primary):not([data-provider]), .lobby-btn-ghost:not([data-provider]), .btn-secondary,
           .btn-play-card:not(.btn-gold), .fv-rules, .qc-match-btn, .qc-rules-btn, .wait-btn, .btn-lobby-join,
           .lobby-create-btn, .play-settings-done, .btn-stamp):active:not(:disabled) {
     transform: translateY(calc(var(--btn-edge) - 1px)) scale(.96);
-    box-shadow: 0 1px 0 var(--btn-secondary-edge), 0 4px 10px rgba(0, 0, 0, .2), inset 0 1px 0 var(--btn-secondary-top);
+    box-shadow: 0 1px 0 var(--btn-secondary-edge), 0 3px 8px rgba(0, 0, 0, .2), inset 0 1px 0 rgba(255, 255, 255, .04);
 }
 /* Ghost: text only. */
 :root :is(.btn-ghost, .acct-prompt-later, .play-card-link, .fv-account, .wait-link-btn) {
     background: none; border: 0; box-shadow: none;
     color: var(--btn-ghost-text);
     font-family: var(--font-display); font-weight: 700;
-    text-decoration: underline; text-decoration-color: rgba(246, 240, 226, .45); text-underline-offset: 4px;
+    text-decoration: underline; text-decoration-color: rgba(243, 234, 215, .4); text-underline-offset: 4px;
     border-radius: var(--btn-radius);
     transition: transform var(--btn-press) ease-out, background var(--btn-press);
 }
@@ -119,18 +122,22 @@ button, .lobby-btn, .seg-btn { font-weight: 700; }
 }
 /* Destructive actions (block, delete account): a secondary button with danger text, no red fill. */
 :root :is(.pp-block-yes, .btn-danger, .acct-danger-btn) { color: var(--color-danger); }
+/* A long label never runs out of its card (wider display fonts, French). */
+:root :is(.lobby-btn, .btn-gold, .btn-secondary) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) {
     :root :is(button, .lobby-btn, .btn-gold):active { transform: none !important; }
 }
 
-/* Selected segment (1v1 / 2v2, difficulty, filters): cream, not gold. */
-:root .seg { background: rgba(0, 0, 0, .22); border: 0; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35); }
-:root .seg-btn[aria-pressed="true"] { background: var(--color-text); color: var(--color-bg); box-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+/* Selected segment (1v1 / 2v2, difficulty, filters): a gold selected state,
+   tinted (gold-light on gold-soft: 7.9:1), not a solid fill. */
+:root .seg { background: rgba(0, 0, 0, .25); border: 0; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35); }
+:root .seg-btn[aria-pressed="true"] { background: var(--color-gold-soft); color: var(--color-gold-light); box-shadow: inset 0 0 0 1px rgba(var(--gold-rgb), .55); }
 :root .seg-btn[aria-pressed="false"] { color: var(--color-text-muted); }
 
 /* ── Surfaces: tiles and cards ─────────────────────────────────────────────
-   Rounded 18 px, a solid fill and a soft inner highlight instead of thin
-   outlines. The table felt and the cards are untouched. */
+   12 px corners, a solid dark fill and a faint inner highlight instead of
+   thin outlines; no decoration in the corners. The table felt and the
+   cards are untouched. */
 :root :is(.panel, .play-card, .m-tile, .acct-prompt, .first-visit, .ux-dialog, .hud-user-dropdown, .m-continue) {
     background: var(--color-tile);
     border: 0;
@@ -138,11 +145,13 @@ button, .lobby-btn, .seg-btn { font-weight: 700; }
     box-shadow: var(--tile-shadow);
 }
 :root .play-card-primary { background: var(--color-tile); border: 0; box-shadow: var(--tile-shadow); }
+:root .play-card::after { display: none; }                  /* the zellige corner: gone */
+:root main.home::before { background: radial-gradient(ellipse 60% 70% at 70% 40%, rgba(var(--felt-rgb), .16), transparent 70%); }
 :root :is(.stat-grid > div, .feats-grid > div, .goal, .history-row, .rg-row) {
-    background: rgba(255, 255, 255, .055);
+    background: rgba(255, 255, 255, .04);
     border: 0;
-    border-radius: 14px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+    border-radius: 10px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
 }
 :root .m-tile:active { transform: scale(.97); }
 :root .m-tile { transition: transform var(--btn-press) ease-out; }
@@ -155,11 +164,11 @@ button, .lobby-btn, .seg-btn { font-weight: 700; }
 :root .acct-reward-line { color: var(--color-reward); }
 :root .badges .badge { color: var(--color-reward); background: var(--color-reward-soft); border-color: rgba(255, 138, 61, .4); }
 :root .stat-grid dd:is([data-key="current_streak"], [data-key="best_streak"]) { color: var(--color-reward); }
-:root .seg-btn.on { background: var(--color-text); color: var(--color-bg); }
+:root .seg-btn.on { background: var(--color-gold-soft); color: var(--color-gold-light); box-shadow: inset 0 0 0 1px rgba(var(--gold-rgb), .55); }
 /* The friends page / window: a solid card, no gold outline. */
 :root .friends-hub-box { background: var(--color-tile); border: 0; border-radius: var(--tile-radius); box-shadow: var(--tile-shadow); }
 :root .friends-hub-title { color: var(--color-text); font-size: var(--text-xl); font-weight: 800; }
-:root .friends-hub-row { background: rgba(255, 255, 255, .055); border: 0; border-radius: 14px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); }
+:root .friends-hub-row { background: rgba(255, 255, 255, .04); border: 0; border-radius: 10px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
 :root .friends-hub-row .friends-hub-player { background: none; box-shadow: none; }
 /* The profile's name: big and bold, cream (the level stays gold). */
 :root .profile-head h1 .landing-player-name { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 800; color: var(--color-text); }
@@ -167,23 +176,29 @@ button, .lobby-btn, .seg-btn { font-weight: 700; }
 :root .landing-player-name { color: var(--color-text); }
 :root .profile-head h1 .landing-player-name { max-width: 100%; }
 
-/* ── 3. Icons: Fluent Emoji 3D in the game areas (services/emoji.py) ───── */
+/* ── 3. Icons ──────────────────────────────────────────────────────────────
+   Flat filled icons, one colour (partials/emoji.html icon, img/icons.svg):
+   navigation, tiles, HUD, profile, goals. Gold on the mode tiles (the
+   action), cream elsewhere. The 3D emoji (services/emoji.py) stay only in
+   the reward moment and the results screen's highlights. */
+.uic { display: inline-block; flex: none; vertical-align: middle; fill: currentColor; }
 .emoji3d { display: inline-block; flex: none; object-fit: contain; vertical-align: middle; user-select: none; -webkit-user-drag: none; }
-/* Mode icons: the 3D picture, no gold box. */
-:root .mode-icon.mode-emoji { background: none; border: 0; box-shadow: none; width: auto; height: auto; }
-.m-play-btn .emoji3d { margin-inline-end: 2px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .25)); }
-.m-tile-emoji { width: 48px; height: 48px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .3)); }
-@media (max-width: 820px) and (max-height: 700px) { .m-tile-emoji { width: 40px; height: 40px; } }
-/* Goals: the picture of the goal, the XP star in the reward. */
+/* Mode icons (online: crossed cards, friends: two people, bots: a card with
+   a cog): the same size and weight, gold, no box. */
+:root .mode-icon.mode-flat { background: none; border: 0; box-shadow: none; width: auto; height: auto; color: var(--color-gold); }
+.m-play-btn .uic { color: var(--color-on-gold); margin-inline-end: 4px; }
+.m-tile-icon { width: 40px; height: 40px; color: var(--color-gold); }
+@media (max-width: 820px) and (max-height: 700px) { .m-tile-icon { width: 34px; height: 34px; } }
+/* Goals: the goal's icon (cream), the XP star in the reward (gold). */
 :root .goal { display: flex; align-items: center; gap: var(--space-3); }
-.goal-emoji { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .3)); }
+.goal-icon { color: var(--color-text-muted); }
 :root .goal-reward { display: inline-flex; align-items: center; gap: 4px; color: var(--color-gold); font-family: var(--font-display); font-weight: 800; }
 :root .goal-name { flex: 1 1 auto; }
-/* Stats: the picture above the label. */
+/* Stats: the icon above the label. */
 :root :is(.stat-grid, .feats-grid) > div { position: relative; align-items: center; text-align: center; }
-.stat-emoji { width: 32px; height: 32px; margin: 0 auto 2px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .3)); }
+.stat-icon { display: block; width: 22px; height: 22px; margin: 0 auto 4px; color: var(--color-text-muted); }
 :root .feats-grid dt { text-align: center; }
-:root .badge-icon .emoji3d { width: 22px; height: 22px; }
+:root .badge-icon .uic { width: 18px; height: 18px; }
 
 /* ── 4. Phone navigation: a slim top HUD (partials/hud_phone.html) ─────────
    ≤ 820 px, outside games: back home (not on home), the avatar with its
@@ -211,7 +226,7 @@ button, .lobby-btn, .seg-btn { font-weight: 700; }
         position: sticky; top: 0;
         min-height: 56px; height: auto; gap: var(--space-2);
         padding: calc(env(safe-area-inset-top, 0px) + 6px) max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
-        background: rgba(15, 42, 30, .94); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+        background: rgba(11, 23, 18, .94); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
         border-bottom: 0; box-shadow: 0 1px 0 rgba(255, 255, 255, .06), 0 6px 16px rgba(0, 0, 0, .25);
     }
     .has-phud :is(.hud-brand, .lang-wrap, .hud-btn, .hud-user-wrap) { display: none !important; }
@@ -219,23 +234,23 @@ button, .lobby-btn, .seg-btn { font-weight: 700; }
     .has-phud :is(.phud-back, .phud-friends) { display: inline-flex; }
     .has-phud .conn-dot { display: inline-block !important; }
     .has-phud .hud-nav { gap: var(--space-2); align-items: center; }
-    .has-phud .hud-icon-btn { position: relative; width: 44px; height: 44px; min-width: 44px; border-radius: 14px;
-                              background: rgba(255, 255, 255, .07); border: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
+    .has-phud .hud-icon-btn { position: relative; width: 44px; height: 44px; min-width: 44px; border-radius: 12px; color: var(--color-text);
+                              background: rgba(255, 255, 255, .05); border: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
                               align-items: center; justify-content: center; }
     .has-phud .hud-icon-btn:active { transform: scale(.94); }
     /* The home's name · XP line is the HUD's job now. */
     .m-home .m-head { display: none; }
 }
-/* The sound toggle's 3D faces. */
-.hud .emoji3d.ic-volume-on, .hud .emoji3d.ic-volume-off { width: 24px; height: 24px; }
+/* The sound toggle's two faces. */
+.hud .uic:is(.ic-volume-on, .ic-volume-off) { width: 22px; height: 22px; color: var(--color-text); }
 /* The first-visit card's language choice (phones only; desktop keeps the globe). */
 .fv-langs { display: none; }
 @media (max-width: 820px) {
     .fv-langs { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; margin-top: var(--space-2); }
     .fv-lang { min-height: 36px; padding: 0 12px; border-radius: var(--radius-pill); border: 0; cursor: pointer;
                background: rgba(255, 255, 255, .07); color: var(--color-text-muted); font: 700 var(--text-sm) var(--font-display); }
-    .fv-lang[aria-pressed="true"] { background: var(--color-text); color: var(--color-bg); }
-    .fv-lang[lang="ar-TN"] { font-family: 'Baloo Bhaijaan 2', 'IBM Plex Sans Arabic', sans-serif; }
+    .fv-lang[aria-pressed="true"] { background: var(--color-gold-soft); color: var(--color-gold-light); box-shadow: inset 0 0 0 1px rgba(var(--gold-rgb), .55); }
+    .fv-lang[lang="ar-TN"] { font-family: var(--font-display), 'IBM Plex Sans Arabic', sans-serif; }
 }
 
 /* ── 5. Avatars: the illustrated set (services/avatars.py AVATAR_SET) ─────
@@ -249,7 +264,7 @@ button, .lobby-btn, .seg-btn { font-weight: 700; }
 .av-frame { position: relative; }
 span.av-frame { display: inline-flex; flex: none; border-radius: 50%; vertical-align: middle; }
 :root :is(.av-founder, .has-frame-founder) > :is(.avatar-img, .avatar-dot) {
-    box-shadow: 0 0 0 2px var(--color-gold), 0 0 0 4px rgba(0, 0, 0, .4), 0 0 10px 2px rgba(var(--reward-rgb, 255, 138, 61), .55); }
+    box-shadow: 0 0 0 2px var(--color-gold), 0 0 0 4px rgba(0, 0, 0, .4), 0 0 8px 1px rgba(var(--reward-rgb), .45); }
 .av-frame[data-level]::after {
     content: attr(data-level); position: absolute; bottom: -4px; inset-inline-end: -6px; z-index: 1;
     min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
@@ -276,21 +291,21 @@ html { background: var(--color-bg); }
 /* The reward moment: level up, goal completed, Founder. */
 .reward-moment { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center;
                  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
-                 background: radial-gradient(circle at 50% 40%, #2f5a35 0, #173c2b 34%, #0a1d14 72%);
+                 background: radial-gradient(circle at 50% 40%, #1f362b 0, #13241c 34%, #08110d 72%);
                  opacity: 0; transition: opacity 180ms ease-out; cursor: pointer; }
 .reward-moment.is-in { opacity: 1; }
 .reward-moment.is-leaving { opacity: 0; }
 .reward-confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .reward-card { position: relative; display: grid; justify-items: center; gap: 6px; text-align: center; max-width: 340px;
-               transform: scale(.85); transition: transform 320ms cubic-bezier(.2, 1.4, .4, 1); }
+               transform: scale(.92); transition: transform 280ms cubic-bezier(.2, 1.1, .4, 1); }
 .reward-moment.is-in .reward-card { transform: scale(1); }
 .reward-icon { width: 112px; height: 112px; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .45)); }
 .reward-kicker { margin: 8px 0 0; font: 700 var(--text-sm) var(--font-display); letter-spacing: .08em; text-transform: uppercase;
                  color: var(--color-text-muted); }
 .reward-title { margin: 0; font: 800 clamp(2rem, 9vw, 3rem)/1.05 var(--font-display); color: var(--color-gold); text-wrap: balance;
-                text-shadow: 0 4px 0 rgba(0, 0, 0, .25); }
-.reward-prize { margin: 4px 0 10px; padding: 6px 16px; border-radius: var(--radius-pill); background: var(--color-reward);
-                color: var(--color-on-reward); font: 800 var(--text-lg) var(--font-display); }
+                text-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
+.reward-prize { margin: 4px 0 10px; padding: 3px 12px; border-radius: var(--radius-pill); background: var(--color-reward);
+                color: var(--color-on-reward); font: 800 var(--text-sm) var(--font-display); }
 :root .reward-ok { min-width: 200px; min-height: 52px; font-size: var(--text-lg); }
 .reward-skip { margin: 4px 0 0; font-size: var(--text-xs); color: var(--color-text-subtle); }
 @media (prefers-reduced-motion: reduce) {
@@ -325,11 +340,11 @@ html { background: var(--color-bg); }
    with the big title, the score counting up, the XP bar filling (+XP of
    this game), the Chkobbas / 7aya, then Play again (primary) and Home
    (secondary), the save card, and the last round folded away. */
-:root .res-overlay { background: radial-gradient(circle at 50% 30%, rgba(23, 60, 43, .92), rgba(6, 18, 12, .96) 70%); }
+:root .res-overlay { background: radial-gradient(circle at 50% 30%, rgba(19, 36, 28, .94), rgba(5, 11, 8, .97) 70%); }
 :root .res-card { font-family: var(--font-ui); background: var(--color-surface-solid); color: var(--color-text);
-                  max-width: 420px; border-radius: 24px; clip-path: none; padding: 22px 20px 18px;
-                  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 24px 60px rgba(0, 0, 0, .55);
-                  animation: chk-res-in 380ms cubic-bezier(.2, 1.3, .4, 1) both; }
+                  max-width: 420px; border-radius: 16px; clip-path: none; padding: 22px 20px 18px;
+                  box-shadow: inset 0 0 0 1px rgba(var(--gold-rgb), .14), 0 24px 60px rgba(0, 0, 0, .55);
+                  animation: chk-res-in 320ms cubic-bezier(.2, 1, .4, 1) both; }
 :root .res-card::before { display: none; }
 @keyframes chk-res-in { from { opacity: 0; transform: translateY(24px) scale(.96); } to { opacity: 1; transform: none; } }
 .res-hero { display: grid; justify-items: center; gap: 6px; text-align: center; }
@@ -338,10 +353,10 @@ html { background: var(--color-bg); }
 .res-hero[data-outcome="win"] .res-when-win, .res-hero[data-outcome="lose"] .res-when-lose,
 .res-hero[data-outcome="draw"] .res-when-draw { display: inline; }
 .res-emoji .emoji3d { width: 96px; height: 96px; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .4)); }
-.res-hero[data-outcome="win"] .res-emoji .emoji3d { animation: chk-res-pop 520ms 120ms cubic-bezier(.2, 1.6, .4, 1) both; }
-@keyframes chk-res-pop { from { transform: scale(.4) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
-.res-title { margin: 0; font: 800 clamp(2.4rem, 11vw, 3.2rem)/1 var(--font-display); letter-spacing: -.01em; color: var(--color-text);
-             text-shadow: 0 4px 0 rgba(0, 0, 0, .25); }
+.res-hero[data-outcome="win"] .res-emoji .emoji3d { animation: chk-res-pop 420ms 100ms cubic-bezier(.2, 1.2, .4, 1) both; }
+@keyframes chk-res-pop { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+.res-title { margin: 0; font: 800 clamp(2.4rem, 11vw, 3.2rem)/1.1 var(--font-display); letter-spacing: -.01em; color: var(--color-text);
+             text-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
 .res-hero[data-outcome="win"] .res-title { color: var(--color-gold); }
 .res-score { display: flex; align-items: flex-start; justify-content: center; gap: 14px; margin: 4px 0 2px; }
 .res-side { display: grid; justify-items: center; min-width: 84px; }
@@ -365,7 +380,7 @@ html { background: var(--color-bg); }
 :root .res-btn { width: 100%; min-height: 54px; font-size: var(--text-lg); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .res-card .rematch-status, .res-card .nb-ready { color: var(--color-text-muted); text-align: center; font-family: var(--font-ui); }
 /* The last round, folded: the notebook lines it had before, in the card's colours. */
-.res-last-round { margin-top: 12px; border-radius: 14px; background: rgba(0, 0, 0, .18); padding: 2px 12px; }
+.res-last-round { margin-top: 12px; border-radius: 10px; background: rgba(0, 0, 0, .18); padding: 2px 12px; }
 .res-last-round summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font: 700 var(--text-sm) var(--font-display); color: var(--color-text-muted); }
 .res-last-round :is(.nb-columns, .nb-row, .nb-total-row, .nb-label, .nb-score, .nb-total-label, .nb-total-score) { color: var(--color-text); font-family: var(--font-ui); }
 .res-last-round .nb-divider { border-color: rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .15); }

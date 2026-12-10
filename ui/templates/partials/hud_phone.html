@@ -3,7 +3,7 @@
    level ring and a small XP bar → the profile. phone_right: Friends with a
    red count badge (pending requests). The sound toggle and the connection
    dot are the header's own. Desktop hides all of this. #}
-{% from 'partials/emoji.html' import emoji %}
+{% from 'partials/emoji.html' import ficon %}
 {% from 'partials/icons.html' import icon %}
 {% from 'partials/player_avatar.html' import player_avatar %}
 {% macro phone_left(home=false) %}
@@ -24,6 +24,6 @@
 {% set _n = friend_requests_count() %}
 <a href="{{ url_for('friends_page') }}" class="phud-friends hud-icon-btn" id="phud-friends"
    aria-label="{{ _('hud.friends_label', count=_n) if _n else _('account.friends') }}" title="{{ _('account.friends') }}">
-    {{ emoji('friends', 26) }}<span class="count-badge" id="phud-friends-count" data-count="{{ _n }}"{% if not _n %} hidden{% endif %}>{{ _n if _n < 10 else '9+' }}</span>
+    {{ ficon('friends', 24) }}<span class="count-badge" id="phud-friends-count" data-count="{{ _n }}"{% if not _n %} hidden{% endif %}>{{ _n if _n < 10 else '9+' }}</span>
 </a>
 {% endmacro %}
