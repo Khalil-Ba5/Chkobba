@@ -98,6 +98,7 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Partner (2v2) | partner | partenaire | الشريك |
 | Us / Them (2v2 teams) | Us / Them | Nous / Eux | إحنا / هوما |
 | Friend / friends | friend / friends | ami / amis | صاحب / صحاب |
+| Player number (8 digits, public, "48 213 907"; always left to right, `dir="ltr"`) | player number | numéro de joueur | نومرو اللاعب |
 
 ## Tables (1v1 and 2v2)
 

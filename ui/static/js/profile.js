@@ -22,6 +22,15 @@
     });
   });
 
+  // ── Player number: copy (digits only; the add field takes it with or without spaces) ──
+  var numCopy = $('pf-number-copy'), numDone = $('pf-number-done');
+  if (numCopy) numCopy.addEventListener('click', function () {
+    var n = numCopy.dataset.number;
+    function done() { numDone.hidden = false; setTimeout(function () { numDone.hidden = true; }, 2000); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(n).then(done, function () { window.prompt('', n); });
+    else window.prompt('', n);
+  });
+
   // Dates (Today / Yesterday / the date): js/dates.js.
 
   // ── Settings ──

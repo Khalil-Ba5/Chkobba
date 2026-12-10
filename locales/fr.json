@@ -1037,5 +1037,10 @@
     "cafe_regular_desc": "Tu as atteint tes trois premiers objectifs.",
     "founder": "Fondateur",
     "founder_desc": "Tu as sauvegardé ta progression : le cadre Fondateur est à toi."
+  },
+  "player_number": {
+    "label": "Numéro de joueur :",
+    "copy": "Copier mon numéro de joueur",
+    "copied": "Copié"
   }
 }

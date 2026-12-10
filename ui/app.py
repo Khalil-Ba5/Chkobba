@@ -4688,8 +4688,10 @@ def profile():
     if filt not in ("all", "online", "bot"):
         filt = "all"
     games = stats_history(guest_id, limit=100, category=None if filt == "all" else filt)
+    from services import player_numbers
     return render_template(
         "profile.html",
+        public_number=player_numbers.fmt(player_numbers.for_guest(guest_id)),
         st=summary(guest_id),
         feats=feats_summary(guest_id),
         games=games,

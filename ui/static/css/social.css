@@ -1,0 +1,17 @@
+/* Player number (profile), add a friend by number (friends window),
+   blocked players (profile settings, player card). */
+
+/* ── Profile: "Numéro de joueur : 48 213 907 📋" ── */
+.pf-number {
+    display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2);
+    margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--color-text-muted);
+}
+.pf-number-value { color: var(--color-text); font-variant-numeric: tabular-nums; letter-spacing: .04em; unicode-bidi: isolate; }
+.pf-number-copy {
+    display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+    border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-surface);
+    color: var(--color-gold); cursor: pointer;
+}
+.pf-number-copy:hover, .pf-number-copy:focus-visible { border-color: var(--color-border-gold); }
+.pf-number-done { color: var(--color-success, #4fd18b); font-size: var(--text-xs); }
+.pf-number-done[hidden] { display: none; }

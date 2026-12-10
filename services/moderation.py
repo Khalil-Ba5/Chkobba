@@ -262,6 +262,8 @@ def delete_account(guest_id: str, *, reason: str, admin: str, ip: str) -> bool:
         conn.execute("UPDATE guests SET display_name = ?, avatar_key = NULL, locale = NULL, gender = 'neutral', "
                      "deleted_at = ?, last_seen_at = NULL WHERE guest_id = ?", (DELETED_NAME, _now(), guest_id))
         conn.execute("DELETE FROM guest_tokens WHERE guest_id = ?", (guest_id,))
+        from services.player_numbers import retire
+        retire(conn, guest_id)                         # the number stops working, never reused
         conn.execute("DELETE FROM guest_friends WHERE guest_id = ? OR friend_guest_id = ?", (guest_id, guest_id))
         conn.execute("DELETE FROM guest_friend_requests WHERE from_guest_id = ? OR to_guest_id = ?", (guest_id, guest_id))
         conn.execute("DELETE FROM name_history WHERE guest_id = ?", (guest_id,))
