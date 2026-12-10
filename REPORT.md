@@ -2624,3 +2624,8 @@ Screenshots (390×844, fr and ar-TN) are in `docs/media/social/`: `profile_numbe
 2. Online 1v1 with a friend: tap their picture → "Bloquer" → confirm. From their phone, send a chat message and a reaction: nothing reaches you, and they see nothing unusual. You're no longer friends.
 3. Both of you tap "Jouer en ligne": you aren't put at the same table. Unblock in Profile → Réglages → "Joueurs bloqués", then try again: you're matched.
 4. After the next deploy, send a report with "Avis / Signaler un bug": in /admin/ Feedback, the entry shows the same version as Profile → Réglages.
+
+# Small fixes 2 (branch `small-fixes-2`)
+
+1. **Retired player numbers:** they still kept the deleted player's id and dates. Now deletion moves only the bare number to `retired_numbers` (never reused) and deletes the linked row; migration 0024 does the same for earlier deletions, and a test checks it.
+2. **Save prompts:** the save sheet, the home card and the results card list four benefits with small icons above the buttons, then the +100 XP / Founder line. Each benefit stays on one line at 375 px. Note: "the weekly leaderboard" doesn't exist yet. Screenshots: `docs/media/save-benefits/`.

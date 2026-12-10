@@ -385,7 +385,13 @@
       "line": "Sauvegarde ta progression et gagne +100 XP et le cadre Fondateur."
     },
     "not_saved": "Progression non sauvegardée",
-    "unsaved_dot": "Progression non sauvegardée"
+    "unsaved_dot": "Progression non sauvegardée",
+    "benefits": {
+      "devices": "Joue sur ton téléphone et ton ordinateur",
+      "friends": "Retrouve tes amis",
+      "weekly": "Participe au classement de la semaine",
+      "never_lose": "Ne perds jamais ta progression"
+    }
   },
   "chat": {
     "title": "À table",

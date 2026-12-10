@@ -10,7 +10,7 @@ from unittest import mock
 
 from tests.admin_helpers import AdminTestCase, Player
 from models.db import get_connection
-from models.migrations import _m0022_player_numbers
+from models.migrations import _m0022_player_numbers, _m0024_retired_numbers
 from services import moderation, player_numbers as N
 
 
@@ -88,15 +88,39 @@ class NumberTests(AdminTestCase):
         self.assertEqual(N.lookup(n), p.guest_id)
         moderation.delete_account(p.guest_id, reason="asked by the player", admin="owner", ip="127.0.0.1")
         self.assertIsNone(N.lookup(n))
+        self.assertIsNone(N.for_guest(p.guest_id))                 # a deleted account gets no new number
         conn = get_connection()
         try:
-            row = conn.execute("SELECT guest_id, retired_at FROM player_numbers WHERE number = ?", (n,)).fetchone()
-            self.assertEqual(row["guest_id"], p.guest_id)          # the row stays: the number is used up
-            self.assertIsNotNone(row["retired_at"])
+            # Nothing links the number to the deleted account: no row with its id, the number alone is kept.
+            self.assertIsNone(conn.execute("SELECT 1 FROM player_numbers WHERE guest_id = ? OR number = ?",
+                                           (p.guest_id, n)).fetchone())
+            row = conn.execute("SELECT * FROM retired_numbers WHERE number = ?", (n,)).fetchone()
+            self.assertEqual(dict(row), {"number": n})
             q = Player()
             conn.execute("DELETE FROM player_numbers WHERE guest_id = ?", (q.guest_id,))
             with mock.patch.object(N, "random_number", side_effect=[n, 66_666_666]):
-                self.assertEqual(N.assign(conn, q.guest_id), 66_666_666)
+                self.assertEqual(N.assign(conn, q.guest_id), 66_666_666)   # never given again
+            conn.commit()
+        finally:
+            conn.close()
+
+    def test_a_number_retired_while_being_given_is_dropped(self):
+        q = Player()
+        conn = get_connection()
+        try:
+            conn.execute("DELETE FROM player_numbers WHERE guest_id = ?", (q.guest_id,))
+            conn.execute("DELETE FROM retired_numbers WHERE number IN (55555556, 44444444)")
+
+            class Racy:                     # the number is retired between the check and the insert
+                def execute(self, sql, params=()):
+                    if sql.startswith("INSERT INTO player_numbers") and params[0] == 55_555_556:
+                        conn.execute("INSERT INTO retired_numbers (number) VALUES (?)", (55_555_556,))
+                    return conn.execute(sql, params)
+
+            with mock.patch.object(N, "random_number", side_effect=[55_555_556, 44_444_444]):
+                self.assertEqual(N.assign(Racy(), q.guest_id), 44_444_444)
+            self.assertEqual(conn.execute("SELECT number FROM player_numbers WHERE guest_id = ?",
+                                          (q.guest_id,)).fetchone()[0], 44_444_444)
             conn.commit()
         finally:
             conn.close()
@@ -140,6 +164,21 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual([r[1] for r in rows if r[2]], ["g007"])
         _m0022_player_numbers(cur)                                     # again: nothing changes
         self.assertEqual(conn.execute("SELECT COUNT(*) FROM player_numbers").fetchone()[0], 300)
+
+    def test_0024_unlinks_retired_numbers(self):
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE guests (guest_id TEXT PRIMARY KEY, display_name TEXT, deleted_at TEXT)")
+        conn.executemany("INSERT INTO guests VALUES (?, ?, ?)",
+                         [("alive", "A", None), ("gone", "Deleted player", "2026-12-01"), ("gone2", "Deleted player", "2026-12-02")])
+        cur = conn.cursor()
+        _m0022_player_numbers(cur)
+        conn.execute("UPDATE player_numbers SET retired_at = NULL WHERE guest_id = 'gone2'")   # never retired
+        nums = dict(conn.execute("SELECT guest_id, number FROM player_numbers").fetchall())
+        _m0024_retired_numbers(cur)
+        _m0024_retired_numbers(cur)                                    # again: nothing changes
+        self.assertEqual(conn.execute("SELECT guest_id, number FROM player_numbers").fetchall(), [("alive", nums["alive"])])
+        self.assertEqual(sorted(r[0] for r in conn.execute("SELECT * FROM retired_numbers")),
+                         sorted([nums["gone"], nums["gone2"]]))
 
 
 if __name__ == "__main__":

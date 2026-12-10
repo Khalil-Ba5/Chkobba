@@ -23,7 +23,7 @@ someone removes it by hand.
 | Online games: players' names and ids, scores, winner | `mp_matches` | game records | **kept**; on account deletion the name becomes "Deleted player" |
 | Running games, including **chat lines** (quick phrases and emoji; free text only at friends tables, `free_chat_allowed`) | in memory, and `game_rooms` (`services/game_store.py`) | the game and its chat | until the table expires: 2 to 24 hours after the last save (`ttl_seconds` 7200 or 86400 in `ui/app.py`; expired rows are deleted, `game_store.py`); on account deletion the player's chat lines are removed from live tables (`_scrub_live_rooms`) |
 | Friends and friend requests | `guest_friends`, `guest_friend_requests` (`models/social.py`) | friends list, invitations | until removed by the player; deleted on account deletion |
-| Public player number: 8 random digits (not derived from the id), when given, when retired | `player_numbers` (`services/player_numbers.py`) | finding friends: exact lookup only (`/api/friends/lookup`, limited to 10 per 10 min per player and 30 per IP); shown on the profile and to admins | while the account exists. On account deletion it is **retired** (`retire`): no longer found or shown, never given again. The row (number → emptied guest id, `retired_at`) is **kept** for that reason |
+| Public player number: 8 random digits (not derived from the id), when given | `player_numbers` (`services/player_numbers.py`) | finding friends: exact lookup only (`/api/friends/lookup`, limited to 10 per 10 min per player and 30 per IP); shown on the profile and to admins | while the account exists. On account deletion it is **retired** (`retire`): the row is deleted and only the bare number goes to `retired_numbers` (no player id, no date), so it is never given again and nothing links it to the deleted account (migration 0024 did this for earlier deletions) |
 | Blocks: who blocked whom, when | `player_blocks` (`services/blocks.py`) | safety: the blocked player's friend requests, chat and emotes are dropped; no random match together | until unblocked; deleted on account deletion (both directions); moved to the kept account on a merge |
 | Settings: "How to score" panel, sound on/off, volume, turn vibration, countdown ticks; when the save card was shown and how often "Not now" | `player_prefs` (`services/stats.py` `PREFS`, `services/account_prompts.py`) | settings on every device; the save card's frequency | while the account exists; deleted on account deletion |
 | Days played (one row per player per day) | `player_activity` (`services/activity.py`) | admin dashboard (daily active players) | 35 days (`KEEP_DAYS`), deleted as new rows are written |
@@ -127,8 +127,8 @@ on request both call `services/moderation.py` `delete_account`.
   - first goals;
   - mutes and bans;
   - reports (without their texts);
-  - the retired player number's row (number → emptied guest id), so it is
-    never reused;
+  - the retired player number alone (`retired_numbers`: no player id, no
+    date), so it is never reused;
   - the audit log entry of the deletion, **with the former name**.
 
 **Facebook data deletion callback** (`ui/accounts.py`

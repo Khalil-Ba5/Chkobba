@@ -1,9 +1,10 @@
 """Save-prompt screenshots: the save card on the results screen (a solo game
 won with a Chkobba), the home card's loss reminder (10 games), and the
-profile's "Not saved" status with the top bar's dot.
+profile's "Not saved" status with the top bar's dot, and the save sheet
+itself (scene "sheet": the profile's save button, with the four benefits).
 
 usage: python saveshots.py <port> <outdir> [sizes] [langs] [scenes]
-  sizes: 390x844   langs: fr,ar-TN   scenes: results,reminder,profile
+  sizes: 390x844   langs: fr,ar-TN   scenes: results,reminder,profile,sheet
 The server has fake Google / Facebook keys (the buttons show; no sign-in is
 made) and CHKOBBA_TEST_HOOKS. Prints one JSON line per screenshot.
 """
@@ -27,6 +28,11 @@ CHECKS = r"""(() => {
     const e = document.getElementById(id);
     if (e && e.offsetParent) { const b = e.getBoundingClientRect(); out[id] = [Math.round(b.top), Math.round(b.height)]; }
   }
+  const d = document.getElementById('save-dialog');
+  if (d && d.open) { const b = d.getBoundingClientRect(); out.sheet = [Math.round(b.top), Math.round(b.height)];
+    out.sheetScrolls = d.scrollHeight > d.clientHeight + 1; }
+  out.benefitLines = Array.from(document.querySelectorAll('dialog[open] .acct-benefits li, #acct-prompt .acct-benefits li, #acct-results .acct-benefits li'))
+    .filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height));
   out.dot = !!document.querySelector('.has-unsaved-dot');
   out.order = Array.from(document.querySelectorAll('#acct-results [data-provider], #acct-results .acct-recovery-btn, #acct-prompt [data-provider], #acct-prompt .acct-recovery-btn'))
     .map(e => e.dataset.provider || 'code');
@@ -76,6 +82,11 @@ def scene(name, lang, w, h):
         c = player(w, h, lang)
         games(c, 2)
         H.go(c, BASE, "/profile", 1.5)
+    elif name == "sheet":
+        c = player(w, h, lang)
+        games(c, 2)
+        H.go(c, BASE, "/profile", 1.5)
+        c.js("document.querySelector('#pf-unsaved .js-open-save').click()"); time.sleep(0.8)
     else:
         raise SystemExit(f"unknown scene {name}")
     return c

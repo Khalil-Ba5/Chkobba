@@ -7,7 +7,7 @@
     <div class="acct-prompt-text">
         <h2 id="acct-results-title">{{ _('account.prompt.title') }}</h2>
         <p>{% if kind == 'win' %}{{ _('account.prompt.results_win') }}{% else %}{{ _('account.prompt.results_chkobba') }}{% endif %}</p>
-        <p class="acct-reward-line">{{ _('account.reward.line') }}</p>
+        {% include 'partials/account_benefits.html' %}
     </div>
     <div class="acct-prompt-actions">
         {{ provider_buttons('link', '/', 'results') }}

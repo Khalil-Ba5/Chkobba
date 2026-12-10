@@ -16,7 +16,7 @@
     <h2>Profile</h2>
     <dl class="adm-dl">
       <dt>Internal id</dt><dd>{{ g.guest_id }}</dd>
-      <dt>Player number</dt><dd id="public-number">{{ p.public_number or '–' }}{% if p.public_number_retired %} <span class="adm-muted">(retired)</span>{% endif %}</dd>
+      <dt>Player number</dt><dd id="public-number">{{ p.public_number or '–' }}</dd>
       <dt>Internal number</dt><dd>{{ '#%04d' % g.player_number if g.player_number else '–' }}</dd>
       <dt>Joined</dt><dd>{{ (g.created_at or '')[:16]|replace('T', ' ') }}</dd>
       <dt>Last seen</dt><dd>{{ (g.last_seen_at or '–')[:16]|replace('T', ' ') }}</dd>
