@@ -87,7 +87,11 @@
     "recovery_wrong": "Ce code ne correspond à aucun compte. Vérifie-le et réessaie.",
     "signin_expired": "Cette connexion a expiré. Recommence.",
     "finish_game_first": "Termine d’abord ta partie.",
-    "account_required": "Sauvegarde d’abord ta progression (Profil → Compte) pour ajouter des amis."
+    "account_required": "Sauvegarde d’abord ta progression (Profil → Compte) pour ajouter des amis.",
+    "number_invalid": "Un numéro de joueur a 8 chiffres.",
+    "number_not_found": "Aucun joueur n’a ce numéro.",
+    "number_is_you": "C’est ton propre numéro.",
+    "number_lookup_first": "Cherche d’abord le joueur."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -491,7 +495,7 @@
     "no_requests": "Aucune demande en attente.",
     "sent": "Demandes envoyées",
     "no_sent": "Aucune demande envoyée.",
-    "none_html": "Pas encore d’amis. Joue en ligne contre quelqu’un et utilise <b>Ajouter en ami</b> sur son profil.",
+    "none_html": "Pas encore d’amis. Ajoute quelqu’un avec son <b>numéro de joueur</b>, ou joue en ligne contre quelqu’un et utilise <b>Ajouter en ami</b> sur son profil.",
     "pending": "En attente",
     "someone": "Un joueur",
     "wants_to_be_friends": "{{name}} veut devenir ton ami",
@@ -503,7 +507,13 @@
     "invited_you_many": "{{name}} t’invite à jouer (en {{count}} points)",
     "invited_you_other": "{{name}} t’invite à jouer (en {{count}} points)",
     "joined_starting": "Ton ami a rejoint. La partie commence…",
-    "declined_invite": "{{name}} a refusé ton invitation"
+    "declined_invite": "{{name}} a refusé ton invitation",
+    "add_by_number": "Ajouter par numéro de joueur",
+    "number_input": "Numéro de joueur (8 chiffres)",
+    "search": "Chercher",
+    "add_short": "Ajouter",
+    "they_asked": "T’a envoyé une demande",
+    "your_number": "Ton numéro :"
   },
   "result": {
     "won": "Gagné",

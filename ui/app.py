@@ -736,6 +736,11 @@ def _inject_player_summary():
         from services.settings import min_online_to_show
         return n >= min_online_to_show()
 
+    def my_player_number() -> str:
+        """This player's public number, "48 213 907" (services/player_numbers.py)."""
+        from services import player_numbers
+        return player_numbers.fmt(player_numbers.for_guest(session.get("guest_id")))
+
     def score_help_open() -> bool:
         """The "How to score" panel: open during the first 3 finished games,
         then folded behind its Rules button; the player's own choice wins."""
@@ -784,7 +789,8 @@ def _inject_player_summary():
     return {"me_stats": me_stats, "players_online": players_online, "show_online": show_online,
             "running_game": running_game,
             "player_notices": player_notices, "footer_info": footer_info,
-            "score_help_open": score_help_open, "sound_pref": sound_pref}
+            "score_help_open": score_help_open, "sound_pref": sound_pref,
+            "my_player_number": my_player_number}
 
 
 # ---------------------------------------------------------------------------
@@ -3612,10 +3618,50 @@ def api_report_player():
     return jsonify({"ok": True})
 
 
+@app.route("/api/friends/lookup", methods=["POST"])
+def api_friends_lookup():
+    """"Add by player number": the player with exactly this number (avatar,
+    name, level), or 404. Exact match only, no listing; at most
+    number_lookup per player and number_lookup_ip per IP (services/rate_limit.py),
+    so numbers can't be tried one after another. Never returns the guest id:
+    "Add" sends the number again (/api/friends/add {number})."""
+    _ensure_guest_session()
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    from services import player_numbers, rate_limit
+    from ui.accounts import client_ip
+    viewer_id = session.get("guest_id", "")
+    ip = client_ip()
+    for bucket, key in (("number_lookup", viewer_id), ("number_lookup_ip", ip)):
+        if not rate_limit.hit(bucket, key):
+            logger.info("[rate] %s limit hit  guest=%.8s", bucket, viewer_id)
+            return jsonify({"error": "rate_limited", "retry_after": rate_limit.retry_after(bucket, key)}), 429
+    number = player_numbers.normalize(data.get("number"))
+    if number is None:
+        return jsonify({"error": "number_invalid"}), 400
+    gid = player_numbers.lookup(number)
+    if not gid:
+        return jsonify({"error": "number_not_found"}), 404
+    if gid == viewer_id:
+        return jsonify({"error": "number_is_you"}), 400
+    # "Add" may use only numbers found here (no second way to test numbers).
+    session["found_numbers"] = ([n for n in session.get("found_numbers", []) if n != number] + [number])[-5:]
+    from models.social import get_friend_relation
+    from services.stats import levels_for
+    return jsonify({"ok": True, "player": {
+        **{k: v for k, v in _guest_notify_payload(gid).items() if k != "guest_id"},
+        "number": player_numbers.fmt(number),
+        "level": levels_for([gid]).get(gid, 1),
+        "friend_status": get_friend_relation(viewer_id, gid)["status"],
+    }})
+
+
 @app.route("/api/friends/add", methods=["POST"])
 @rate_limited("friend")
 def api_friends_add():
-    """Send a friend request (other player must accept)."""
+    """Send a friend request (other player must accept): to {guest_id} (a
+    player card) or to {number} (add by player number)."""
     _ensure_guest_session()
     data = request.get_json(force=True, silent=True) or {}
     token = session.get("_csrf_token")
@@ -3624,6 +3670,15 @@ def api_friends_add():
 
     viewer_id = session.get("guest_id", "")
     friend_id = (data.get("guest_id") or "").strip()
+    if not friend_id and data.get("number") is not None:
+        # Only a number this session found with /api/friends/lookup (rate limited).
+        from services import player_numbers
+        number = player_numbers.normalize(data.get("number"))
+        if number is None or number not in session.get("found_numbers", []):
+            return jsonify({"error": "number_lookup_first"}), 400
+        friend_id = player_numbers.lookup(number) or ""
+        if not friend_id:
+            return jsonify({"error": "number_not_found"}), 404
     if not viewer_id or not friend_id:
         return jsonify({"error": "missing_guest"}), 400
     if friend_id == viewer_id:

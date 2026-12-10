@@ -15,3 +15,22 @@
 .pf-number-copy:hover, .pf-number-copy:focus-visible { border-color: var(--color-border-gold); }
 .pf-number-done { color: var(--color-success, #4fd18b); font-size: var(--text-xs); }
 .pf-number-done[hidden] { display: none; }
+
+/* ── Friends window: add by player number ── */
+.fh-add-form { display: flex; gap: var(--space-2); }
+.fh-add-input {
+    flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 var(--space-3);
+    border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface);
+    color: var(--color-text); font: inherit; font-size: 1rem; letter-spacing: .06em;
+    font-variant-numeric: tabular-nums; text-align: left;
+}
+.fh-add-input:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 1px; }
+.fh-add-search { flex: none; min-height: 44px; padding: 0 var(--space-4); }
+.fh-add-msg { margin: var(--space-2) 0 0; font-size: .82rem; color: var(--muted); }
+.fh-add-msg[hidden], .fh-add-result[hidden] { display: none; }
+.fh-add-result { margin-top: var(--space-2); }
+.fh-found .btn-deal { padding: .35rem .8rem; font-size: .8rem; flex-shrink: 0; }
+.fh-found-text { display: flex; flex-direction: column; min-width: 0; }
+.fh-found-text small { font-size: .74rem; color: var(--muted); }
+.fh-my-number { margin: var(--space-2) 0 0; font-size: .78rem; color: var(--muted); }
+.fh-my-number b { color: var(--color-text); font-variant-numeric: tabular-nums; letter-spacing: .04em; unicode-bidi: isolate; }
