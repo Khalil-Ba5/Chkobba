@@ -76,9 +76,13 @@ front = oriented(rrect(152, 124, 108, 156, 16, 14), cw=True)
 gap = oriented(rrect(152, 124, 108 + 24, 156 + 24, 28, 14), cw=True)
 online = "".join(d(oriented(p, True)) for p in minus(back, gap))
 online += d(front) + d(oriented(diamond(152, 124, 46, 64), False))       # pip: opposite winding = a hole
-# Bots: one card with a small cog cut out (its hub stays).
-card = oriented(rrect(128, 128, 136, 192, 20, 0), cw=True)
-bots = d(card) + d(oriented(gear(128, 128, 46, 34, 8), False)) + d(oriented(circle(128, 128, 15), True))
+# Bots: a simple robot head (antenna, ears, two eyes and a mouth cut out).
+head = oriented(rrect(128, 148, 160, 124, 30, 0), cw=True)
+bots = (d(head)
+        + d(oriented(circle(96, 140, 15), False)) + d(oriented(circle(160, 140, 15), False))   # eyes: holes
+        + d(oriented(rrect(128, 182, 64, 14, 7, 0), False))                                   # mouth: a hole
+        + d(oriented(rrect(128, 72, 12, 32, 5, 0), True)) + d(oriented(circle(128, 48, 15), True))   # antenna
+        + d(oriented(rrect(38, 148, 20, 48, 8, 0), True)) + d(oriented(rrect(218, 148, 20, 48, 8, 0), True)))  # ears
 
 def ph(name):
     s = (PH / f"{name}.svg").read_text()
@@ -97,7 +101,7 @@ ICONS = {   # key (services/emoji.py keys) → content of a 0 0 256 256 symbol
 body = "".join(f'<symbol id="i-{k}" viewBox="0 0 256 256" fill="currentColor">{v}</symbol>' for k, v in ICONS.items())
 OUT.write_text('<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor">'
                '<!-- Filled UI icons (currentColor). Phosphor Icons fill set, MIT licence '
-               '(img/icons-LICENSE.md); zap (crossed cards) and bots (a card with a cog) '
+               '(img/icons-LICENSE.md); zap (crossed cards) and bots (a robot head) '
                'drawn for this site. Built by tools/make_icons.py. -->' + body + '</svg>\n', encoding="utf-8")
 # Preview sheet
 prev = "".join(f'<div style="display:inline-block;margin:8px;text-align:center;color:#d4af37"><svg width="48" height="48"><use href="icons.svg#i-{k}"/></svg><br><small style="color:#f3ead7">{k}</small></div>' for k in ICONS)

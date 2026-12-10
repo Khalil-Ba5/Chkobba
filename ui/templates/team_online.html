@@ -269,7 +269,7 @@ function seatCard(s, rel){
     var team = (rel % 2 === 0) ? 'us' : 'them';
     var h = '<div class="t2-seat t2-' + team + (s.empty ? ' t2-empty' : '') + (moving != null && moving !== s.abs ? ' t2-target' : '') + '">';
     if(s.empty){
-        h += '<span class="avatar-dot avatar-lg t2-empty-dot">?</span><span class="t2-name">' + t('t2.empty_seat') + '</span>';
+        h += '<span class="avatar-dot avatar-lg t2-empty-dot"></span><span class="t2-name">' + t('t2.empty_seat') + '</span>';
     } else {
         h += avatarHtml(s, 'avatar-lg') + '<span class="t2-name" dir="auto">' + esc(s.name) + '</span>';
     }

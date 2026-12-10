@@ -113,7 +113,6 @@ from engine.utils import card_to_str
 from services.game_store import GameStore, get_game_store
 from services.names import ensure_default_display_name, avatar_color, is_clean, is_reserved
 from services.avatars import (
-    DEFAULT_PLAYER_AVATAR_KEY,
     avatar_for_name,
     avatar_gender,
     bot_avatar_file_exists,
@@ -1032,14 +1031,23 @@ def _bot_avatar_url(display_name: str) -> str | None:
 app.jinja_env.filters["bot_avatar_url_filter"] = _bot_avatar_url
 
 
-def _player_avatar_url(avatar_key: str | None) -> str | None:
+def _player_avatar_url(avatar_key: str | None, seed: str = "") -> str:
+    """The picture to show: the provider photo the player chose, their
+    picture, or (no usable key) a picture of the set fixed by *seed* (the
+    guest id or the name). Never None: no letter avatar anywhere."""
     photo = photo_url_path(avatar_key)                 # a provider photo the player chose
     if photo:
         return photo
-    rel = player_avatar_static_path(avatar_key)
-    if not rel:
-        return None
+    rel = player_avatar_static_path(avatar_key) or player_avatar_static_path(avatar_for_name(seed or ""))
     return _static_url(rel)
+
+
+def _avatar_fallback_url(seed) -> str:
+    """For templates: a set picture fixed by *seed* (guest id or name)."""
+    return _player_avatar_url(None, str(seed or ""))
+
+
+app.jinja_env.globals["avatar_fallback_url"] = _avatar_fallback_url
 
 
 def _avatar_key_for_guest(guest_id: str) -> str | None:
@@ -1055,9 +1063,9 @@ def _avatar_key_for_guest(guest_id: str) -> str | None:
         db_key = guest.get("avatar_key")
         if db_key and is_shown_avatar_key(db_key):
             return db_key
-    if is_valid_player_avatar_key(DEFAULT_PLAYER_AVATAR_KEY):
-        return DEFAULT_PLAYER_AVATAR_KEY
-    return None
+    # No picture stored (an old row, a test account): one of the set, the
+    # same each time for this guest.
+    return avatar_for_name(guest_id)
 
 
 def _player_presence_fields(guest_id: str) -> dict:
@@ -1066,7 +1074,7 @@ def _player_presence_fields(guest_id: str) -> dict:
     key = _avatar_key_for_guest(guest_id)
     b = badges_for([guest_id]).get(guest_id, {"level": 1, "founder": False}) if guest_id else {}
     # level / founder: the avatar's badge and frame at the table (as of joining).
-    return {"avatar_key": key, "avatar_url": _player_avatar_url(key),
+    return {"avatar_key": key, "avatar_url": _player_avatar_url(key, guest_id),
             "level": b.get("level", 1), "founder": bool(b.get("founder"))}
 
 
@@ -3722,7 +3730,7 @@ def api_blocks_list():
     out = []
     for b in blocks.listing(session.get("guest_id", "")):
         name = b["display_name"] or "Player"
-        out.append({"guest_id": b["guest_id"], "display_name": name, "avatar_url": _player_avatar_url(b["avatar_key"]),
+        out.append({"guest_id": b["guest_id"], "display_name": name, "avatar_url": _player_avatar_url(b["avatar_key"], b["guest_id"]),
                     "avatar_initial": name[0].upper(), "avatar_color": avatar_color(b["guest_id"])})
     return jsonify({"blocked": out})
 
@@ -4902,7 +4910,7 @@ def profile():
         filt = "all"
     games = stats_history(guest_id, limit=100, category=None if filt == "all" else filt)
     from services import blocks, player_numbers
-    blocked = [{**b, "display_name": b["display_name"] or "Player", "avatar_url": _player_avatar_url(b["avatar_key"]),
+    blocked = [{**b, "display_name": b["display_name"] or "Player", "avatar_url": _player_avatar_url(b["avatar_key"], b["guest_id"]),
                 "avatar_color": avatar_color(b["guest_id"])} for b in blocks.listing(guest_id)]
     return render_template(
         "profile.html",

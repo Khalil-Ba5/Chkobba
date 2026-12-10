@@ -70,18 +70,8 @@
 
     function renderAvatarSlot(el, data){
         if(!el) return;
-        var url = data.avatar_url;
-        var initial = data.avatar_initial || '?';
-        var color = data.avatar_color || '#888';
-        var imgCls = 'avatar-img ' + avatarImgClassForSlot(el);
-        if(url){
-            el.innerHTML = '<img class="'+imgCls+'" src="'+url+'" alt="">';
-        } else {
-            var dotCls = (el.id === 'zone-player-avatar') ? 'avatar-dot zone-avatar-sm' : 'avatar-dot avatar-hs';
-            var span = document.createElement('span');
-            span.className = dotCls; span.style.background = color; span.textContent = initial;
-            el.innerHTML = ''; el.appendChild(span);
-        }
+        // No picture: one of the set, never a letter (ChkAvatar, game_ui_head).
+        el.innerHTML = ChkAvatar.img(data.avatar_url, data.display_name || data.avatar_initial || '', avatarImgClassForSlot(el));
     }
 
     function refreshHumanAvatars(data){

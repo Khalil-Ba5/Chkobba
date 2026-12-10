@@ -340,7 +340,6 @@ html { background: var(--color-bg); }
    with the big title, the score counting up, the XP bar filling (+XP of
    this game), the Chkobbas / 7aya, then Play again (primary) and Home
    (secondary), the save card, and the last round folded away. */
-:root .res-overlay { background: radial-gradient(circle at 50% 30%, rgba(19, 36, 28, .94), rgba(5, 11, 8, .97) 70%); }
 :root .res-card { font-family: var(--font-ui); background: var(--color-surface-solid); color: var(--color-text);
                   max-width: 420px; border-radius: 16px; clip-path: none; padding: 22px 20px 18px;
                   box-shadow: inset 0 0 0 1px rgba(var(--gold-rgb), .14), 0 24px 60px rgba(0, 0, 0, .55);
@@ -385,3 +384,41 @@ html { background: var(--color-bg); }
 .res-last-round :is(.nb-columns, .nb-row, .nb-total-row, .nb-label, .nb-score, .nb-total-label, .nb-total-score) { color: var(--color-text); font-family: var(--font-ui); }
 .res-last-round .nb-divider { border-color: rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .15); }
 @media (prefers-reduced-motion: reduce) { :root .res-card, .res-hero .res-emoji .emoji3d { animation: none; } }
+
+/* ── 8. Atmosphere (game-ui-atmosphere) ───────────────────────────────────
+   Outside the game table (home, lobby, profile, friends, the results card's
+   backdrop): a lamp over a café table. A soft radial light, deep green
+   #1c4a35 at the top centre (mostly behind the top bar), #0f2a1e, then
+   #0b1712 at the edges; a light vignette; and a faint zellige lattice (an
+   8-point star tile, cream at 4 %, inline SVG: no image file) on the
+   background only: tiles and cards are solid, so it never shows under
+   them. Static; symmetric, so it reads the same in RTL. Text sitting on
+   the background keeps AA (tools/perf/uishots.py measures every text
+   that sits on it: "lowContrast").
+   The older zellige touches (under the bar, behind the desktop hero) go:
+   one pattern, on the background. */
+:root {
+    --bg-zellige: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56"%3E%3Cg fill="none" stroke="%23e9d9a8" stroke-opacity=".04" stroke-width="1"%3E%3Cpath d="M16 16h24v24H16z"/%3E%3Cpath d="M28 11l17 17-17 17-17-17z"/%3E%3Ccircle cx="28" cy="28" r="5"/%3E%3Cpath d="M16 16L0 0M40 16L56 0M40 40l16 16M16 40L0 56M28 11V0M45 28h11M28 45v11M11 28H0"/%3E%3C/g%3E%3C/svg%3E');
+    --bg-lamp: radial-gradient(ellipse 150% 680px at 50% 0, #1c4a35 0, #0f2a1e 40%, #0b1712 100%);
+    --bg-vignette: radial-gradient(ellipse 120% 100% at 50% 30%, transparent 55%, rgba(4, 10, 7, .5) 100%);
+}
+body:not(.session-game) {
+    background-color: #0b1712;
+    background-image: var(--bg-zellige), var(--bg-vignette), var(--bg-lamp);
+    background-size: 56px 56px, 100% 100%, 100% 100%;
+    background-repeat: repeat, no-repeat, no-repeat;
+    background-position: center top, center, center top;
+    background-attachment: scroll;   /* the lamp hangs over the top of the page, not the screen */
+}
+:root .res-overlay {
+    background-color: rgba(11, 23, 18, .97);
+    background-image: var(--bg-zellige), var(--bg-vignette), radial-gradient(ellipse 150% 680px at 50% 0, rgba(28, 74, 53, .96) 0, rgba(15, 42, 30, .97) 40%, rgba(11, 23, 18, .98) 100%);
+    background-size: 56px 56px, 100% 100%, 100% 100%;
+    background-repeat: repeat, no-repeat, no-repeat;
+    background-position: center top, center, center top;
+}
+:root .hud::after, :root main.home::before, :root main.home::after { display: none; }
+/* Bars over the lamp stay a touch see-through, so the light reads behind them. */
+@media (max-width: 820px) {
+    body:not(.session-game) .hud.has-phud { background: rgba(11, 23, 18, .82); }
+}

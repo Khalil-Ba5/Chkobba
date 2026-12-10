@@ -51,6 +51,30 @@ CHECKS = r"""(() => {
   }).map(e => (e.id || e.className || e.tagName).toString().slice(0, 40));
   if (small.length) out.smallTargets = small.slice(0, 8);
   const fx = document.querySelector('.reward-moment'); if (fx) out.reward = vis(fx);
+  // Text sitting on the page background (no solid box under it): its
+  // contrast against the lamp gradient + the zellige lines (game-ui.css "8").
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+  const lum = c => { const v = c.map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); });
+                     return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const W = document.documentElement.clientWidth;
+  const lamp = (x, y) => { const t = Math.min(1, Math.hypot((x - W / 2) / (1.5 * W), y / 680));
+    const c = t <= .4 ? mix(hex('#1c4a35'), hex('#0f2a1e'), t / .4) : mix(hex('#0f2a1e'), hex('#0b1712'), (t - .4) / .6);
+    return mix(c, hex('#e9d9a8'), .04); };
+  const onBg = e => { for (let a = e; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a);
+    const bg = s.backgroundColor.match(/[\d.]+/g); if ((bg && (bg.length < 4 || +bg[3] > .5)) || s.backgroundImage !== 'none') return false; } return true; };
+  const low = [];
+  if (!document.body.classList.contains('session-game')) document.querySelectorAll('body *').forEach(e => {
+    if (!vis(e) || !Array.from(e.childNodes).some(n => n.nodeType === 3 && n.textContent.trim())) return;
+    if (e.closest('.res-overlay, .reward-moment, svg') || !onBg(e)) return;
+    const s = getComputedStyle(e), b = e.getBoundingClientRect(); if (+s.opacity < .99) return;
+    const col = s.color.match(/[\d.]+/g).slice(0, 3).map(Number);
+    const r = ratio(col, lamp(b.left + b.width / 2, b.top + scrollY + b.height / 2));
+    const big = parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.66 && +s.fontWeight >= 700);
+    if (r < (big ? 3 : 4.5)) low.push((e.id || e.className || e.tagName).toString().slice(0, 30) + ' ' + r.toFixed(2));
+  });
+  if (low.length) out.lowContrast = low.slice(0, 8);
   return JSON.stringify(out);
 })()"""
 
