@@ -32,6 +32,7 @@
 <ul>
   <li><b>Ton identifiant de joueur et ton jeton de connexion.</b> Un identifiant aléatoire, et un jeton aléatoire dans le cookie <code>chk_id</code>. Nous ne gardons qu’une empreinte (hash) du jeton. Base b). Le jeton cesse de fonctionner 1 an après ta dernière visite. Ta fiche de joueur reste jusqu’à ce que tu supprimes ton compte (elle n’est pas supprimée automatiquement si tu arrêtes de jouer).</li>
   <li><b>Le nom et l’image que tu choisis, ta langue.</b> Les autres joueurs voient ton nom et ton image. Base b). Jusqu’à ce que tu les changes ou supprimes ton compte. Les anciens noms sont gardés dans un historique pour la modération (base f)), jusqu’à la suppression de ton compte.</li>
+  <li><b>Ton numéro de joueur.</b> Un numéro aléatoire à 8 chiffres, affiché sur ton profil, pour que tes amis te trouvent (Amis → Ajouter par numéro de joueur). Il faut le numéro exact pour trouver un joueur, et les recherches sont limitées. Base b). Quand tu supprimes ton compte, le numéro cesse de fonctionner et n’est jamais redonné à quelqu’un d’autre (nous gardons seulement la note qu’il a servi, liée à la fiche de joueur vidée).</li>
   <li><b>Résultats et statistiques</b> (mode, noms des adversaires, scores, résultat, durée, Chkobbas, 7aya, niveaux et premiers objectifs). Base b). Conservés, même après la suppression de ton compte, sans ton nom, pour que l’historique des autres joueurs reste juste.</li>
   <li><b>Réglages</b> (son, volume, vibration, tic-tac du compte à rebours, panneau « Comment marquer »). Base b). Jusqu’à la suppression de ton compte.</li>
 </ul>
@@ -44,6 +45,9 @@
 
 <h3>Amis</h3>
 <p>Tes amis et tes demandes d’ami. Base b). Jusqu’à ce que tu les retires ou supprimes ton compte. Ajouter des amis demande un compte sauvegardé (section 4).</p>
+
+<h3>Joueurs bloqués</h3>
+<p>Les joueurs que tu bloques, et quand. Base f) : ta sécurité et un jeu agréable. Un joueur bloqué ne peut plus t’envoyer de demande d’ami, de message ni de réaction, et ne tombe pas contre toi en partie aléatoire ; il n’est pas prévenu. Jusqu’à ce que tu le débloques ou que l’un de vous supprime son compte : les blocages dans les deux sens sont alors supprimés.</p>
 
 <h3>Signalements et modération</h3>
 <ul>
@@ -102,8 +106,8 @@
 </table>
 
 <h2 id="p-delete">7. Supprimer ton compte</h2>
-<p>Profil et statistiques → Compte → <b>Supprimer mon compte</b> (tape DELETE pour confirmer). Cela supprime ton nom, ton image, ta langue, tes jetons de connexion, tes liens Google / Facebook et leurs e-mails, ton code de récupération, ta photo enregistrée, tes amis et demandes d’ami, l’historique de tes noms, tes jours de jeu, tes réglages, tes messages d’avis, tes lignes de chat et les textes de tes signalements. Ton nom devient « Deleted player » dans l’historique des autres joueurs.</p>
-<p>Conservés, sans ton nom : tes résultats et statistiques, les mises en sourdine et bannissements, les signalements (sans leurs textes) et l’entrée du journal d’audit de la suppression.</p>
+<p>Profil et statistiques → Compte → <b>Supprimer mon compte</b> (tape DELETE pour confirmer). Cela supprime ton nom, ton image, ta langue, tes jetons de connexion, tes liens Google / Facebook et leurs e-mails, ton code de récupération, ta photo enregistrée, tes amis et demandes d’ami, les joueurs que tu as bloqués et les blocages des autres sur toi, l’historique de tes noms, tes jours de jeu, tes réglages, tes messages d’avis, tes lignes de chat et les textes de tes signalements. Ton numéro de joueur cesse de fonctionner et n’est jamais redonné à quelqu’un d’autre. Ton nom devient « Deleted player » dans l’historique des autres joueurs.</p>
+<p>Conservés, sans ton nom : tes résultats et statistiques, les mises en sourdine et bannissements, les signalements (sans leurs textes), la note que ton ancien numéro de joueur a servi et l’entrée du journal d’audit de la suppression.</p>
 <p>Si tu retires notre appli dans tes réglages Facebook, Facebook nous prévient. Si ton compte a un autre moyen de connexion (Google ou un code de récupération), nous supprimons seulement les données Facebook : l’identifiant Facebook, l’e-mail reçu avec et une photo Facebook. Ton compte reste. Sinon, nous supprimons tout le compte de la même façon.</p>
 
 <h2 id="p-rights">8. Tes droits</h2>

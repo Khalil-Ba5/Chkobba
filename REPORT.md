@@ -2614,6 +2614,8 @@ One commit per part. Tests pass on SQLite and Postgres (new: `tests/test_player_
    - **The date:** git, or a `VERSION` file that the build writes (`tools/write_version.py`, now in `render.yaml`'s build command).
    - **Feedback:** every report stores the server's version. If the page was loaded before a deploy, it also stores the page's version ("(page 9f8e7d6)").
 
+5. **Privacy texts.** `docs/LEGAL-FACTS.md` and /privacy (en, fr, ar) now describe the player number (for finding friends) and the block list (for safety), and what account deletion does to them. "Delete my account" deletes blocks in both directions and retires the number. A new test covers that through the real route. The number's row is kept, marked retired, so the number is never given again; the privacy page says so instead of claiming it is deleted. Last updated: 2026-12-10.
+
 Screenshots (390×844, fr and ar-TN) are in `docs/media/social/`: `profile_number`, `add_by_number`, `card_block` (lobby card, the confirmation), `blocked_list`. The tool is `tools/perf/socialshots.py`.
 
 ## Check yourself (max 4)

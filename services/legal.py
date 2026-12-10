@@ -18,7 +18,7 @@ import re
 from datetime import date
 
 # The date the texts were last changed (shown as "Last updated").
-LAST_UPDATED = date(2026, 12, 9)
+LAST_UPDATED = date(2026, 12, 10)
 VARS = ("LEGAL_NAME", "LEGAL_ADDRESS", "LEGAL_EMAIL")
 KINDS = ("impressum", "privacy", "terms")
 # The texts' languages: Arabic pages are in Modern Standard Arabic (the site's

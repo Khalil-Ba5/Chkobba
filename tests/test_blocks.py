@@ -86,6 +86,20 @@ class BlockApiTests(WebTestCase):
         self.assertEqual(blocks.listing(a.guest_id), [])
         self.assertEqual(blocks.blocked_ids(b.guest_id), set())
 
+    def test_delete_my_account_removes_blocks_both_ways_and_retires_the_number(self):
+        from services import player_numbers as N
+        a, b, c = Player(), Player(), Player()
+        block(b, a)                                    # b blocked a
+        block(a, c)                                    # a blocked c
+        number = N.for_guest(a.guest_id)
+        self.assertEqual(N.lookup(number), a.guest_id)
+        self.assertEqual(a.post("/api/account/delete", confirm="DELETE").status_code, 200)
+        self.assertFalse(blocks.either(a.guest_id, b.guest_id))
+        self.assertFalse(blocks.either(a.guest_id, c.guest_id))
+        self.assertEqual(blocks.listing(b.guest_id), [])
+        self.assertIsNone(N.lookup(number))            # retired: no longer found
+        self.assertEqual(c.post("/api/friends/lookup", number=str(number)).get_json()["error"], "number_not_found")
+
 
 class MergeTests(WebTestCase):
     def test_blocks_follow_a_merged_guest(self):

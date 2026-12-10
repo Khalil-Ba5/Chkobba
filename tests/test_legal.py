@@ -115,7 +115,7 @@ class LegalPageTests(WebTestCase):
                 self.assertIn(f'id="legal-{kind}" lang="{tl}" dir="{d}"', html)
                 self.assertNotIn("chk_id=", r.headers.get("Set-Cookie", ""))
                 self.assertIn("legal-prevails", html)
-                self.assertIn('<time datetime="2026-12-09">', html)
+                self.assertIn('<time datetime="2026-12-10">', html)
                 self.assertNotIn("legal-missing", html)
         self.assertEqual(guests(), before)                       # reading them never makes a guest
 
@@ -153,6 +153,11 @@ class LegalPageTests(WebTestCase):
         self.assertIn("EU-U.S. Data Privacy Framework", html)
         self.assertIn("Better Stack", html)
         self.assertIn("we delete the stored photo at once", html)
+        # social-basics: the public player number and the block list, and what account deletion does to them.
+        self.assertIn("<b>Your player number.</b>", html)
+        self.assertIn("never given to anyone else", html)
+        self.assertIn("<h3>Blocked players</h3>", html)
+        self.assertIn("the players you blocked and the blocks others set on you", html)
         self.assertNotIn("[VERIFY:", html)                                  # everything is checked now
 
     def test_terms_cover_the_rules(self):
