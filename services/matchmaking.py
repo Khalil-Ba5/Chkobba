@@ -50,8 +50,10 @@ class MatchmakingQueue:
             )
         logger.info("[matchmaking] enqueued guest %.8s (queue len=%d)", guest_id, len(self._queue))
 
-    def pop_opponent(self, exclude_guest_id: str = "") -> Optional[dict]:
-        """Remove and return the oldest entry that isn't *exclude_guest_id*.
+    def pop_opponent(self, exclude_guest_id: str = "", avoid=None) -> Optional[dict]:
+        """Remove and return the oldest entry that isn't *exclude_guest_id*
+        and for which ``avoid(guest_id)`` is not true (blocked players,
+        services/blocks.py: they stay in the queue for someone else).
 
         Stale entries (> QUEUE_TTL_SECONDS) are discarded.  Returns None if
         no suitable opponent is waiting.
@@ -62,9 +64,16 @@ class MatchmakingQueue:
             self._queue = [
                 e for e in self._queue if now - e["enqueued_at"] < QUEUE_TTL_SECONDS
             ]
-            for i, entry in enumerate(self._queue):
-                if entry["guest_id"] != exclude_guest_id:
+            candidates = [(i, e) for i, e in enumerate(self._queue) if e["guest_id"] != exclude_guest_id]
+        for i, entry in candidates:                    # outside the lock: avoid() reads the database
+            if avoid is not None and avoid(entry["guest_id"]):
+                continue
+            with self._lock:
+                if i < len(self._queue) and self._queue[i] is entry:
                     return self._queue.pop(i)
+                if entry in self._queue:
+                    self._queue.remove(entry)
+                    return entry
         return None
 
     def cancel(self, guest_id: str) -> None:

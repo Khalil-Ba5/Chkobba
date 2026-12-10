@@ -907,10 +907,14 @@ def api_t_quickmatch():
         return _bad_csrf()
     gid, name = _me()
     now = _now()
+    from services import blocks
     for t in open_tables():
         with _store().room_lock(t["room_id"]):
             blob = load_room(t["room_id"])
             if not blob or blob["status"] != "waiting":
+                continue
+            # Not a table with someone either player blocked (services/blocks.py).
+            if any(blocks.either(gid, blob["seats"][i].get("guest_id")) for i in _humans(blob)):
                 continue
             seat, err = join(blob, gid, name, now)
             if err is None:
@@ -1262,4 +1266,11 @@ def on_t_quick(data):
         return
     _quick_sent[(room_id, seat)] = t
     name = blob["seats"][seat].get("name", "")
-    _to_seats(blob, "t_quick", lambda i: {"seat": _rel(seat, i), "name": name, "id": item})
+    # Not to the players who blocked the sender (services/blocks.py); the sender is not told.
+    from services import blocks
+    sender = blob["seats"][seat].get("guest_id", "")
+    deaf = blocks.who_blocked(sender, [blob["seats"][i].get("guest_id", "") for i in _humans(blob)])
+    for i in _humans(blob):
+        s = blob["seats"][i]
+        if s.get("sid") and s.get("guest_id") not in deaf:
+            socketio.emit("t_quick", {"seat": _rel(seat, i), "name": name, "id": item}, to=s["sid"])

@@ -91,7 +91,10 @@
     "number_invalid": "A player number has 8 digits.",
     "number_not_found": "No player has this number.",
     "number_is_you": "That’s your own number.",
-    "number_lookup_first": "Search for the player first."
+    "number_lookup_first": "Search for the player first.",
+    "you_blocked": "You blocked this player. Unblock them first (Profile → Settings).",
+    "cannot_block_self": "You can’t block yourself.",
+    "too_many_blocks": "You’ve blocked too many players. Unblock some first."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -1037,5 +1040,16 @@
     "label": "Player number:",
     "copy": "Copy my player number",
     "copied": "Copied"
+  },
+  "block": {
+    "button": "Block",
+    "unblock": "Unblock",
+    "unblock_name": "Unblock {{name}}",
+    "confirm_title": "Block {{name}}?",
+    "explain": "You won’t see their messages or reactions, they can’t send you friend requests, you’re no longer friends, and you won’t be matched together in random games. They aren’t told.",
+    "is_blocked": "You blocked this player.",
+    "settings_title": "Blocked players",
+    "settings_note": "They can’t message you or add you, and aren’t matched with you in random games.",
+    "none": "Nobody."
   }
 }

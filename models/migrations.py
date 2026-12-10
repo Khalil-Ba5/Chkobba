@@ -613,6 +613,20 @@ def _m0022_player_numbers(cur) -> None:
                     "(SELECT guest_id FROM guests WHERE deleted_at IS NOT NULL)", (now,))
 
 
+def _m0023_player_blocks(cur) -> None:
+    """Blocked players (services/blocks.py): one row per blocker and blocked
+    player; guests too. The second index finds who blocked a chat sender."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS player_blocks (
+            blocker_id TEXT NOT NULL,
+            blocked_id TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (blocker_id, blocked_id)
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_player_blocks_blocked ON player_blocks(blocked_id)")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -636,6 +650,7 @@ MIGRATIONS = [
     ("0020_hidden_photos", _m0020_hidden_photos),
     ("0021_founder", _m0021_founder),
     ("0022_player_numbers", _m0022_player_numbers),
+    ("0023_player_blocks", _m0023_player_blocks),
 ]
 
 

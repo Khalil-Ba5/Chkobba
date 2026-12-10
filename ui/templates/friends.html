@@ -6,6 +6,9 @@
 {% block content %}
 <p class="friends-page-lead">{{ _('friends_page.lead') }}</p>
 {% include 'partials/friends_hub_modal.html' %}
+{# A friend's card: Block and Report (they work for friends' rows here). #}
+{% include 'partials/player_profile_modal.html' %}
+{% include 'partials/report_dialog.html' %}
 <script>
 (function(){
     if (typeof window.openFriendsHub === 'function') window.openFriendsHub();

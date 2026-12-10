@@ -253,6 +253,20 @@ def _seat_to_sid(room_id: str, seat: int, blob: dict | None = None) -> str | Non
     return None
 
 
+def _sids_blocking(room_id: str, blob: dict, sender: str) -> list[str]:
+    """The sockets, in this 1v1 room, of players who blocked *sender*."""
+    from services import blocks
+    players = blob.get("players") or []
+    deaf = blocks.who_blocked(sender, [p.get("guest_id", "") for p in players])
+    out = []
+    for p in players:
+        if p.get("guest_id") in deaf:
+            sid = _seat_to_sid(room_id, p.get("seat", 0), blob)
+            if sid:
+                out.append(sid)
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Connection lifecycle
 # ---------------------------------------------------------------------------
@@ -438,10 +452,12 @@ def on_room_chat(data: dict):
         blob["chat"] = chat[-50:]
         app.game_store.set(room_id, blob)
 
+    # Not to the players who blocked the sender (services/blocks.py); the sender is not told.
+    sender = session.get("guest_id", "")
     socketio.emit(
         "chat_message",
-        {"display_name": display_name, "message": raw_msg},
-        to=room_id,
+        {"display_name": display_name, "message": raw_msg, "guest_id": sender},
+        to=room_id, skip_sid=_sids_blocking(room_id, blob, sender) or None,
     )
     logger.debug("[chat] room=%.8s  %s: %s", room_id, display_name, raw_msg[:40])
 
@@ -1075,7 +1091,9 @@ def on_quick_chat(data: dict):
         return
     _quick_chat_sent[(room_id, seat)] = now
     # No "seq": a reaction must never make the client drop a game event.
-    socketio.emit("quick_chat", {"seat": seat, "id": item}, to=room_id)
+    # Not to a player who blocked the sender (services/blocks.py).
+    socketio.emit("quick_chat", {"seat": seat, "id": item}, to=room_id,
+                  skip_sid=_sids_blocking(room_id, blob, session.get("guest_id", "")) or None)
 
 
 @socketio.on("cut_choice")

@@ -298,8 +298,9 @@
         {# ── Chat: once someone else is here ── #}
         <div class="waiting-chat" id="waiting-chat"{% if not both_in %} hidden{% endif %} data-free="{{ 'true' if free_chat else 'false' }}">
             <div id="chat-messages" class="chat-messages">
-                {% for m in blob.chat or [] %}
-                <div class="chat-msg"><span class="chat-name">{{ m.display_name | e }}</span>{{ m.message | e }}</div>
+                {% set _blocked = my_blocked_ids() %}
+                {% for m in blob.chat or [] if m.guest_id not in _blocked %}
+                <div class="chat-msg">{% if m.guest_id and m.guest_id != guest_id %}<button type="button" class="opp-profile-trigger chat-who" data-guest-id="{{ m.guest_id }}" title="{{ _('play.view_profile') }}"><span class="chat-name">{{ m.display_name | e }}</span></button>{% else %}<span class="chat-name">{{ m.display_name | e }}</span>{% endif %}{{ m.message | e }}</div>
                 {% endfor %}
             </div>
             {% if free_chat %}
@@ -3112,6 +3113,16 @@ document.addEventListener('DOMContentLoaded', function(){
         var n = document.createElement('span');
         n.className = 'chat-name';
         n.textContent = data.display_name || t('common.player');
+        if(data.guest_id && data.guest_id !== ps.guest_id){
+            // The sender's name opens their card (Add friend, Block, Report).
+            var who = document.createElement('button');
+            who.type = 'button';
+            who.className = 'opp-profile-trigger chat-who';
+            who.setAttribute('data-guest-id', data.guest_id);
+            who.title = t('play.view_profile');
+            who.appendChild(n);
+            n = who;
+        }
         d.appendChild(n);
         d.appendChild(document.createTextNode(data.message || ''));
         list.appendChild(d);

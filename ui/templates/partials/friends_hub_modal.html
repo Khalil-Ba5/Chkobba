@@ -82,14 +82,24 @@
         return '<span class="avatar-dot avatar-lg" style="background:'+esc(color)+'">'+esc(initial)+'</span>';
     }
 
+    // A friend's (or a request's) picture and name open their card when the
+    // page has it (partials/player_profile_modal.html): Block and Report there.
+    function playerCell(p, name){
+        var inner = renderPlayerAvatar(p)+'<span class="friends-hub-name" dir="auto">'+esc(name)+'</span>';
+        if (p.guest_id && document.getElementById('player-profile-modal')) {
+            return '<button type="button" class="friends-hub-player fh-card opp-profile-trigger" data-guest-id="'+esc(p.guest_id)+
+                   '" title="'+esc(t('play.view_profile'))+'">'+inner+'</button>';
+        }
+        return '<div class="friends-hub-player">'+inner+'</div>';
+    }
+
     function renderIncomingRow(req){
         var from = req.from || {};
         var name = from.display_name || t('common.player');
         var row = document.createElement('div');
         row.className = 'friends-hub-row';
         row.innerHTML =
-            '<div class="friends-hub-player">'+renderPlayerAvatar(from)+
-            '<span class="friends-hub-name">'+esc(name)+'</span></div>'+
+            playerCell(from, name)+
             '<div class="friends-hub-actions">'+
             '<button type="button" class="btn-deal friends-hub-accept" data-request-id="'+req.request_id+'">'+esc(t('common.accept'))+'</button>'+
             '<button type="button" class="btn-deal btn-secondary friends-hub-decline" data-request-id="'+req.request_id+'">'+esc(t('common.decline'))+'</button>'+
@@ -129,9 +139,7 @@
     function renderFriendRow(f){
         var row = document.createElement('div');
         row.className = 'friends-hub-row';
-        row.innerHTML =
-            '<div class="friends-hub-player">'+renderPlayerAvatar(f)+
-            '<span class="friends-hub-name">'+esc(f.display_name || t('friends.friend'))+'</span></div>';
+        row.innerHTML = playerCell(f, f.display_name || t('friends.friend'));
         return row;
     }
 

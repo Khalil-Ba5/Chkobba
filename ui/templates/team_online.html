@@ -382,7 +382,11 @@ function renderHeads(v){
         var tag = rel === 2 ? t('t2.tag_partner') : t('t2.tag_opponent');
         box.className = 'seat-head t2-head ' + (rel === 2 ? 'ally' : 'opp') + (s.connected === false ? ' t2-away' : '');
         box.innerHTML =
-            '<span class="t2-ava">' + avatarHtml(s, 'team-avatar ' + (rel === 2 ? 'ally' : 'opp')) + '</span>' +
+            // Another person: the picture opens their card (Add friend, Block, Report).
+            (s.guest_id && !s.is_bot && !s.is_me
+                ? '<button type="button" class="t2-ava opp-profile-trigger" data-guest-id="' + esc(s.guest_id) + '" title="' + esc(t('play.view_profile')) + '">'
+                  + avatarHtml(s, 'team-avatar ' + (rel === 2 ? 'ally' : 'opp')) + '</button>'
+                : '<span class="t2-ava">' + avatarHtml(s, 'team-avatar ' + (rel === 2 ? 'ally' : 'opp')) + '</span>') +
             '<span class="seat-titles"><span class="team-name ' + (rel === 2 ? 'team-ally' : 'team-opp') + '" dir="auto">' + esc(s.name || '') + '</span>' +
             '<span class="team-tag">' + esc(tag) + (s.is_bot ? ' <span class="bot-tag">' + esc(t('common.bot')) + '</span>' : '') +
             (s.connected === false ? ' <span class="t2-conn">' + esc(seatStatus(s)) + '</span>' : '') + '</span></span>' +
@@ -528,5 +532,7 @@ $('t2-leave-go').addEventListener('click', function(){
 </script>
 {% endif %}
 {% include 'partials/name_modal.html' %}
+{% include 'partials/player_profile_modal.html' %}
+{% include 'partials/report_dialog.html' %}
 </body>
 </html>

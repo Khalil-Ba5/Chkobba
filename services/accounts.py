@@ -436,6 +436,22 @@ def merge(src: str, dst: str) -> dict:
                 conn.execute("INSERT INTO guest_friend_requests (from_guest_id, to_guest_id, status, created_at) "
                              "VALUES (?, ?, 'pending', ?) ON CONFLICT DO NOTHING", (a, b, now))
         conn.execute("DELETE FROM guest_friend_requests WHERE from_guest_id = ? OR to_guest_id = ?", (src, src))
+        # Blocks (services/blocks.py): the ones src made, and the ones against src, now hold for dst.
+        conn.execute("INSERT INTO player_blocks (blocker_id, blocked_id, created_at) SELECT ?, blocked_id, created_at "
+                     "FROM player_blocks WHERE blocker_id = ? AND blocked_id <> ? ON CONFLICT DO NOTHING", (dst, src, dst))
+        conn.execute("INSERT INTO player_blocks (blocker_id, blocked_id, created_at) SELECT blocker_id, ?, created_at "
+                     "FROM player_blocks WHERE blocked_id = ? AND blocker_id <> ? ON CONFLICT DO NOTHING", (dst, src, dst))
+        conn.execute("DELETE FROM player_blocks WHERE blocker_id = ? OR blocked_id = ?", (src, src))
+        for sql in ("DELETE FROM guest_friends WHERE guest_id = ? AND friend_guest_id IN "
+                    "(SELECT blocked_id FROM player_blocks WHERE blocker_id = ? UNION "
+                    "SELECT blocker_id FROM player_blocks WHERE blocked_id = ?)",
+                    "DELETE FROM guest_friends WHERE friend_guest_id = ? AND guest_id IN "
+                    "(SELECT blocked_id FROM player_blocks WHERE blocker_id = ? UNION "
+                    "SELECT blocker_id FROM player_blocks WHERE blocked_id = ?)",
+                    "DELETE FROM guest_friend_requests WHERE (from_guest_id = ? AND to_guest_id IN "
+                    "(SELECT blocker_id FROM player_blocks WHERE blocked_id = ?)) OR (to_guest_id = ? AND from_guest_id IN "
+                    "(SELECT blocked_id FROM player_blocks WHERE blocker_id = ?))"):
+            conn.execute(sql, (dst, dst, dst) if sql.count("?") == 3 else (dst, dst, dst, dst))
         conn.execute("INSERT INTO player_prefs (guest_id, key, value, updated_at) SELECT ?, key, value, updated_at "
                      "FROM player_prefs WHERE guest_id = ? ON CONFLICT DO NOTHING", (dst, src))
         conn.execute("DELETE FROM player_prefs WHERE guest_id = ?", (src,))

@@ -31,6 +31,20 @@
     else window.prompt('', n);
   });
 
+  // ── Blocked players: unblock ──
+  var blockedList = $('blocked-list');
+  if (blockedList) blockedList.addEventListener('click', function (e) {
+    var b = e.target.closest('.js-unblock');
+    if (!b) return;
+    b.disabled = true;
+    post('/api/blocks/remove', { guest_id: b.dataset.guestId }).then(function (d) {
+      if (!d.ok) { b.disabled = false; return; }
+      var li = b.closest('li');
+      if (li) li.remove();
+      if (!blockedList.children.length) $('blocked-empty').hidden = false;
+    }, function () { b.disabled = false; });
+  });
+
   // Dates (Today / Yesterday / the date): js/dates.js.
 
   // ── Settings ──

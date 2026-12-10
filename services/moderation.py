@@ -266,6 +266,7 @@ def delete_account(guest_id: str, *, reason: str, admin: str, ip: str) -> bool:
         retire(conn, guest_id)                         # the number stops working, never reused
         conn.execute("DELETE FROM guest_friends WHERE guest_id = ? OR friend_guest_id = ?", (guest_id, guest_id))
         conn.execute("DELETE FROM guest_friend_requests WHERE from_guest_id = ? OR to_guest_id = ?", (guest_id, guest_id))
+        conn.execute("DELETE FROM player_blocks WHERE blocker_id = ? OR blocked_id = ?", (guest_id, guest_id))
         conn.execute("DELETE FROM name_history WHERE guest_id = ?", (guest_id,))
         conn.execute("DELETE FROM player_activity WHERE guest_id = ?", (guest_id,))
         conn.execute("DELETE FROM player_sessions WHERE guest_id = ?", (guest_id,))

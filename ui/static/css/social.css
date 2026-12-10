@@ -34,3 +34,48 @@
 .fh-found-text small { font-size: .74rem; color: var(--muted); }
 .fh-my-number { margin: var(--space-2) 0 0; font-size: .78rem; color: var(--muted); }
 .fh-my-number b { color: var(--color-text); font-variant-numeric: tabular-nums; letter-spacing: .04em; unicode-bidi: isolate; }
+
+/* A friend's row opens their card. */
+.friends-hub-player.fh-card {
+    all: unset; box-sizing: border-box; display: flex; align-items: center; gap: .55rem; min-width: 0;
+    cursor: pointer; border-radius: var(--radius-md); line-height: normal;
+}
+.friends-hub-player.fh-card:hover .friends-hub-name { color: var(--gold); }
+.friends-hub-player.fh-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.friends-hub-player.fh-card:hover { transform: none; box-shadow: none; }
+
+/* ── Player card: Block next to Report, and the confirmation ── */
+.pp-safety { display: flex; justify-content: center; gap: var(--space-4); flex-wrap: wrap; }
+.pp-blocked-note { margin: var(--space-2) 0 0; text-align: center; font-size: .85rem; color: var(--color-text-muted); }
+.pp-blocked-note[hidden], .pp-block-confirm[hidden] { display: none; }
+.pp-block-confirm {
+    margin-top: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md);
+    border: 1px solid rgba(var(--danger-rgb, 220, 80, 80), .45); background: rgba(0, 0, 0, .2);
+}
+.pp-block-q { margin: 0 0 var(--space-1); font-weight: 700; color: var(--color-text); }
+.pp-block-explain { margin: 0 0 var(--space-3); font-size: .85rem; line-height: 1.45; color: var(--color-text-muted); }
+.pp-block-yes { background: var(--color-danger); border-color: var(--color-danger); color: #fff; }
+
+/* ── Profile → Settings → Blocked players ── */
+.set-blocked { flex-direction: column; align-items: stretch; gap: var(--space-2); }
+.blocked-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.blocked-row {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+    padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+    border: 1px solid var(--color-border); background: var(--color-surface);
+}
+.blocked-who { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.blocked-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.blocked-row .lobby-btn { flex: none; min-height: 36px; }
+.blocked-empty { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+.blocked-empty[hidden] { display: none; }
+
+/* Chat: the sender's name opens their card. */
+.chat-who.opp-profile-trigger { border-radius: 4px; line-height: inherit; }
+.chat-who .chat-name { text-decoration: underline dotted; text-underline-offset: 3px; }
+.chat-who.opp-profile-trigger:hover { transform: none; box-shadow: none; }
+.blocked-who .avatar-img, .blocked-who .avatar-dot {
+    flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: .85rem; font-weight: 700; color: #fff;
+}
