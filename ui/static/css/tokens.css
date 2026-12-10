@@ -3,24 +3,38 @@
    layers are defined. style.css and the templates use these variables.
    Loaded first on every page (before style.css).
 
-   Contrast (WCAG 2.1) on --color-bg / --color-surface-solid:
-     --color-text 16.1 / 13.0 · --color-text-muted 10.0 / 8.1
-     --color-text-subtle 6.6 / 5.3 · --color-gold 9.3 / 7.5
-     --color-danger 6.3 / 5.1 · --color-on-gold on gold 9.4 · card red on card 5.4
-   (AA needs 4.5 for body text.) On the felt use --color-text or -muted only.
+   Colour roles (game-ui), one job per colour:
+     deep green  --color-bg #0f2a1e       the page
+     rich green  --color-green #245e43    secondary buttons, selected tiles
+     gold        --color-gold #f2c14e     ONLY the main action, levels and XP
+     orange      --color-reward #ff8a3d   ONLY rewards and streaks
+     red         --color-badge #e5484d    ONLY notification count badges
+
+   Contrast (WCAG 2.1; AA needs 4.5 for body text), checked for every pair used:
+     on --color-bg:           text 13.5 · muted 8.4 · subtle 6.8 · gold 9.1 · orange 6.5 · danger 6.7
+     on --color-surface-solid text 10.8 · muted 6.7 · subtle 5.4 · gold 7.3 · orange 5.2 · danger 5.3
+     on --color-tile:         text 9.6 · muted 6.0 · subtle 4.8
+     on --color-green:        text 6.7 (only --color-text on green)
+     on gold:   --color-on-gold 10.0 · on orange: --color-on-reward 7.9
+     on red badge: --color-on-badge 5.0 (white would be 3.9: not AA)
+     card red on card 5.4. On the felt use --color-text or -muted only.
    ═══════════════════════════════════════════════════════════════════════ */
 :root {
     /* ── Raw palette (as "r,g,b" so alpha can be applied: rgba(var(--x-rgb), .5)) */
-    --gold-rgb:   216, 181, 74;      /* #d8b54a */
+    --gold-rgb:   242, 193, 78;      /* #f2c14e */
     --cream-rgb:  250, 246, 237;     /* #faf6ed — card face */
     --ink-rgb:    10, 20, 15;        /* #0a140f — near-black green */
     --felt-rgb:   22, 92, 58;        /* #165c3a */
     --red-rgb:    193, 39, 45;       /* #c1272d — card red */
 
     /* ── Surfaces */
-    --color-bg:            #0c1712;  /* page */
-    --color-bg-raised:     #13231b;  /* bars, cards */
-    --color-surface-solid: #182c22;  /* panels, menus */
+    --color-bg:            #0f2a1e;  /* page: deep green */
+    --color-bg-raised:     #133426;  /* bars */
+    --color-surface-solid: #173c2b;  /* panels, menus */
+    --color-tile:          #1b4532;  /* tiles and cards: a solid fill, no outline */
+    --color-green:         #245e43;  /* secondary buttons, selected tiles */
+    --color-green-top:     #337a59;  /* its lighter top edge */
+    --color-green-edge:    #163b2a;  /* its darker bottom edge */
     --color-surface:       rgba(255, 255, 255, .06);
     --color-surface-hover: rgba(255, 255, 255, .10);
     --color-panel:         rgba(12, 23, 18, .86);   /* over the table wood */
@@ -38,23 +52,28 @@
     --color-card-black: #16110c;
 
     /* ── Brand + text */
-    --color-gold:        #d8b54a;
-    --color-gold-light:  #f0d47a;
-    --color-gold-strong: #b8932c;
+    --color-gold:        #f2c14e;   /* ONLY the main action, levels and XP */
+    --color-gold-light:  #f8d888;
+    --color-gold-strong: #c28e1f;   /* the primary button's bottom edge */
     --color-gold-soft:   rgba(var(--gold-rgb), .16);
-    --color-on-gold:     #1a1204;   /* text on gold buttons */
+    --color-on-gold:     #2a1a00;   /* text on gold buttons */
+    --color-reward:      #ff8a3d;   /* ONLY rewards and streaks */
+    --color-reward-soft: rgba(255, 138, 61, .16);
+    --color-on-reward:   #1a1204;
+    --color-badge:       #e5484d;   /* ONLY notification count badges */
+    --color-on-badge:    #1a0606;
     --color-text:        #f6f0e2;
     --color-text-muted:  #c9bfa7;
-    --color-text-subtle: #a39a84;   /* smallest still-AA text */
+    --color-text-subtle: #b5ac95;   /* smallest still-AA text (also on --color-tile) */
     --color-on-card:     #16110c;
 
     /* ── States */
     --color-success: #4fd18b;
-    --color-danger:  #f0716b;       /* text-safe red on dark */
+    --color-danger:  #f58f88;       /* error and destructive text (not a fill) */
     --color-danger-bg: #b3261e;     /* fills (white text 6.5:1) */
     --color-warning: #f0a54a;
     --color-info:    #6cc8f2;
-    --color-focus:   #ffd970;
+    --color-focus:   #fff4d6;       /* the focus ring: cream, not gold */
     /* 2 vs 2 seats (white initials on both pass AA: 5.6 and 5.4) */
     --color-team-ally: #1e7d45;
     --color-team-opp:  #236fa0;
@@ -109,7 +128,24 @@
     --shadow-3: 0 12px 32px rgba(0, 0, 0, .5);
     --shadow-card: 0 2px 6px rgba(0, 0, 0, .35);
     --shadow-gold: 0 0 0 1px rgba(var(--gold-rgb), .5), 0 0 22px rgba(var(--gold-rgb), .35);
-    --ring-focus: 0 0 0 3px rgba(255, 217, 112, .55);
+    --ring-focus: 0 0 0 3px rgba(255, 244, 214, .85);
+
+    /* ── Buttons: three types only (css/game-ui.css) */
+    --btn-radius: 16px;
+    --btn-edge: 4px;                 /* the bottom edge's depth; 1px while pressed */
+    --btn-press: 100ms;
+    --btn-primary-bg:    linear-gradient(180deg, var(--color-gold-light), var(--color-gold) 60%);
+    --btn-primary-edge:  var(--color-gold-strong);
+    --btn-primary-text:  var(--color-on-gold);
+    --btn-secondary-bg:   var(--color-green);
+    --btn-secondary-top:  var(--color-green-top);
+    --btn-secondary-edge: var(--color-green-edge);
+    --btn-secondary-text: var(--color-text);
+    --btn-ghost-text:     var(--color-text);
+
+    /* ── Tiles and cards: rounded, solid, a soft inner highlight */
+    --tile-radius: 18px;
+    --tile-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 6px 18px rgba(0, 0, 0, .22);
 
     /* ── Motion */
     --ease-out: cubic-bezier(.22, 1, .36, 1);

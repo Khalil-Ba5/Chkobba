@@ -39,3 +39,130 @@ button, .lobby-btn, .seg-btn { font-weight: 700; }
 @media (max-width: 820px) and (max-height: 700px) {
     .m-tile { min-height: 72px; }
 }
+
+/* ── 2. Buttons: three types only ─────────────────────────────────────────
+   Primary: big, rounded, gold, a darker bottom edge, a soft shadow (the
+   main action of a screen). Secondary: solid rich green, a lighter top edge
+   and a darker bottom edge. Ghost: text only. All three press down (scale
+   .96, the edge shrinks), show a disabled state and a cream focus ring.
+   Existing classes map onto them here (tokens: tokens.css "Buttons").
+   Provider buttons (Google, Facebook) keep their brands' colours. */
+:root :is(.lobby-btn-primary, .btn-gold, .m-play-btn, .btn-deal, .fv-yes, .btn-rematch),
+:root :is(.lobby-btn:not(.lobby-btn-primary):not([data-provider]), .lobby-btn-ghost:not([data-provider]), .btn-secondary,
+          .btn-play-card:not(.btn-gold), .fv-rules, .qc-match-btn, .qc-rules-btn, .wait-btn, .btn-lobby-join,
+          .lobby-create-btn, .play-settings-done, .btn-stamp) {
+    position: relative;
+    border-radius: var(--btn-radius);
+    border: 0;
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: .01em;
+    text-transform: none;
+    cursor: pointer;
+    transition: transform var(--btn-press) ease-out, box-shadow var(--btn-press) ease-out, filter var(--btn-press);
+    -webkit-tap-highlight-color: transparent;
+}
+/* Primary */
+:root :is(.lobby-btn-primary, .btn-gold, .m-play-btn, .btn-deal, .fv-yes, .btn-rematch) {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    box-shadow: 0 var(--btn-edge) 0 var(--btn-primary-edge), 0 10px 22px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .45);
+    margin-bottom: var(--btn-edge);
+}
+:root :is(.lobby-btn-primary, .btn-gold, .m-play-btn, .btn-deal, .fv-yes, .btn-rematch):hover:not(:disabled) {
+    filter: brightness(1.05); transform: none;
+}
+/* Secondary */
+:root :is(.lobby-btn:not(.lobby-btn-primary):not([data-provider]), .lobby-btn-ghost:not([data-provider]), .btn-secondary,
+          .btn-play-card:not(.btn-gold), .fv-rules, .qc-match-btn, .qc-rules-btn, .wait-btn, .btn-lobby-join,
+          .lobby-create-btn, .play-settings-done, .btn-stamp) {
+    background: var(--btn-secondary-bg);
+    color: var(--btn-secondary-text);
+    box-shadow: 0 var(--btn-edge) 0 var(--btn-secondary-edge), 0 8px 18px rgba(0, 0, 0, .22), inset 0 1px 0 var(--btn-secondary-top);
+    margin-bottom: var(--btn-edge);
+}
+:root :is(.lobby-btn:not(.lobby-btn-primary):not([data-provider]), .lobby-btn-ghost:not([data-provider]), .btn-secondary,
+          .btn-play-card:not(.btn-gold), .fv-rules, .qc-match-btn, .qc-rules-btn, .wait-btn, .btn-lobby-join,
+          .lobby-create-btn, .play-settings-done, .btn-stamp):hover:not(:disabled) {
+    filter: brightness(1.08); border-color: transparent; background: var(--btn-secondary-bg); color: var(--btn-secondary-text); transform: none;
+}
+/* Pressed: smaller, the edge shrinks. */
+:root :is(.lobby-btn-primary, .btn-gold, .m-play-btn, .btn-deal, .fv-yes, .btn-rematch):active:not(:disabled) {
+    transform: translateY(calc(var(--btn-edge) - 1px)) scale(.96);
+    box-shadow: 0 1px 0 var(--btn-primary-edge), 0 4px 10px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+:root :is(.lobby-btn:not(.lobby-btn-primary):not([data-provider]), .lobby-btn-ghost:not([data-provider]), .btn-secondary,
+          .btn-play-card:not(.btn-gold), .fv-rules, .qc-match-btn, .qc-rules-btn, .wait-btn, .btn-lobby-join,
+          .lobby-create-btn, .play-settings-done, .btn-stamp):active:not(:disabled) {
+    transform: translateY(calc(var(--btn-edge) - 1px)) scale(.96);
+    box-shadow: 0 1px 0 var(--btn-secondary-edge), 0 4px 10px rgba(0, 0, 0, .2), inset 0 1px 0 var(--btn-secondary-top);
+}
+/* Ghost: text only. */
+:root :is(.btn-ghost, .acct-prompt-later, .play-card-link, .fv-account, .wait-link-btn) {
+    background: none; border: 0; box-shadow: none;
+    color: var(--btn-ghost-text);
+    font-family: var(--font-display); font-weight: 700;
+    text-decoration: underline; text-decoration-color: rgba(246, 240, 226, .45); text-underline-offset: 4px;
+    border-radius: var(--btn-radius);
+    transition: transform var(--btn-press) ease-out, background var(--btn-press);
+}
+:root :is(.btn-ghost, .acct-prompt-later, .play-card-link, .fv-account, .wait-link-btn):hover { background: rgba(255, 255, 255, .06); color: var(--btn-ghost-text); }
+:root :is(.btn-ghost, .acct-prompt-later, .play-card-link, .fv-account, .wait-link-btn):active { transform: scale(.96); }
+/* Disabled, all three. */
+:root :is(.lobby-btn, .btn-gold, .m-play-btn, .btn-deal, .fv-btn, .btn-rematch, .btn-secondary, .btn-play-card,
+          .qc-match-btn, .qc-rules-btn, .wait-btn, .btn-lobby-join, .lobby-create-btn, .btn-ghost, .btn-stamp):is(:disabled, [aria-disabled="true"]) {
+    opacity: .5; filter: saturate(.6); cursor: not-allowed; transform: none;
+}
+/* The focus ring: visible on every button and tile, cream (gold is for the main action). */
+:root :is(button, a, [role="button"], .m-tile, input, select, textarea):focus-visible {
+    outline: 3px solid var(--color-focus); outline-offset: 3px;
+}
+/* Destructive actions (block, delete account): a secondary button with danger text, no red fill. */
+:root :is(.pp-block-yes, .btn-danger, .acct-danger-btn) { color: var(--color-danger); }
+@media (prefers-reduced-motion: reduce) {
+    :root :is(button, .lobby-btn, .btn-gold):active { transform: none !important; }
+}
+
+/* Selected segment (1v1 / 2v2, difficulty, filters): cream, not gold. */
+:root .seg { background: rgba(0, 0, 0, .22); border: 0; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35); }
+:root .seg-btn[aria-pressed="true"] { background: var(--color-text); color: var(--color-bg); box-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+:root .seg-btn[aria-pressed="false"] { color: var(--color-text-muted); }
+
+/* ── Surfaces: tiles and cards ─────────────────────────────────────────────
+   Rounded 18 px, a solid fill and a soft inner highlight instead of thin
+   outlines. The table felt and the cards are untouched. */
+:root :is(.panel, .play-card, .m-tile, .acct-prompt, .first-visit, .ux-dialog, .hud-user-dropdown, .m-continue) {
+    background: var(--color-tile);
+    border: 0;
+    border-radius: var(--tile-radius);
+    box-shadow: var(--tile-shadow);
+}
+:root .play-card-primary { background: var(--color-tile); border: 0; box-shadow: var(--tile-shadow); }
+:root :is(.stat-grid > div, .feats-grid > div, .goal, .history-row, .rg-row) {
+    background: rgba(255, 255, 255, .055);
+    border: 0;
+    border-radius: 14px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+:root .m-tile:active { transform: scale(.97); }
+:root .m-tile { transition: transform var(--btn-press) ease-out; }
+
+/* Gold is for the main action, levels and XP: other accents go cream or muted. */
+:root :is(.eyebrow, .play-card-head h2, .panel-title, .goals-head h2) { color: var(--color-text); }
+:root .eyebrow { color: var(--color-text-muted); }
+:root :is(.play-card-link, .recent-all, .goals-count) { color: var(--color-text); }
+/* Orange: rewards and streaks. */
+:root .acct-reward-line { color: var(--color-reward); }
+:root .badges .badge { color: var(--color-reward); background: var(--color-reward-soft); border-color: rgba(255, 138, 61, .4); }
+:root .stat-grid dd:is([data-key="current_streak"], [data-key="best_streak"]) { color: var(--color-reward); }
+:root .seg-btn.on { background: var(--color-text); color: var(--color-bg); }
+/* The friends page / window: a solid card, no gold outline. */
+:root .friends-hub-box { background: var(--color-tile); border: 0; border-radius: var(--tile-radius); box-shadow: var(--tile-shadow); }
+:root .friends-hub-title { color: var(--color-text); font-size: var(--text-xl); font-weight: 800; }
+:root .friends-hub-row { background: rgba(255, 255, 255, .055); border: 0; border-radius: 14px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); }
+:root .friends-hub-row .friends-hub-player { background: none; box-shadow: none; }
+/* The profile's name: big and bold, cream (the level stays gold). */
+:root .profile-head h1 .landing-player-name { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 800; color: var(--color-text); }
+:root .profile-sub strong { color: var(--color-gold); }
+:root .landing-player-name { color: var(--color-text); }
+:root .profile-head h1 .landing-player-name { max-width: 100%; }
