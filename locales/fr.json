@@ -94,7 +94,8 @@
     "number_lookup_first": "Cherche d’abord le joueur.",
     "you_blocked": "Tu as bloqué ce joueur. Débloque-le d’abord (Profil → Réglages).",
     "cannot_block_self": "Tu ne peux pas te bloquer toi-même.",
-    "too_many_blocks": "Tu as bloqué trop de joueurs. Débloques-en d’abord."
+    "too_many_blocks": "Tu as bloqué trop de joueurs. Débloques-en d’abord.",
+    "transfer_wrong": "Ce code ne marche pas. Vérifie-le, ou crée un nouveau code dans Safari."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -1141,6 +1142,19 @@
       "step2_html": "Choisis <b>Sur l’écran d’accueil</b> {{icon}}",
       "step3_html": "Touche <b>Ajouter</b>",
       "done": "OK"
+    },
+    "transfer": {
+      "title": "Ta progression vient avec toi",
+      "lead": "À l’ouverture de l’app, entre ce code. Il marche une fois, pendant 15 minutes.",
+      "expires": "Valable encore {{time}}",
+      "expired": "Ce code a expiré.",
+      "renew": "Nouveau code",
+      "saved_note": "Compte enregistré ? Tu peux aussi te connecter dans l’app.",
+      "ask_title": "Tu as déjà joué dans Safari ?",
+      "ask_lead": "Entre ton code pour retrouver ta progression ici. Safari l’affiche sous « Installer l’app ».",
+      "input_label": "Code à 6 chiffres",
+      "submit": "Valider",
+      "skip": "Non, je débute"
     }
   }
 }

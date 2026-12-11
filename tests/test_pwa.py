@@ -439,3 +439,139 @@ class InstallOfferJsTests(unittest.TestCase):
         self.js("window.dispatchEvent(new Event('appinstalled')); 1")
         self.assertFalse(self.visible())
         self.assertIn("installed", self.js("__tracked"))
+
+
+class TransferCodeTests(WebTestCase):
+    """Safari → the iPhone home-screen app: services/transfer.py, /api/pwa/transfer*."""
+
+    def client(self, name=None):
+        """A browser with its own guest once a name is set."""
+        c = app.test_client()
+        c.get("/")
+        with c.session_transaction() as s:
+            s["_csrf_token"] = "tok"
+        if name:
+            r = c.post("/api/profile/name", json={"name": name, "_csrf_token": "tok"})
+            self.assertIn(r.status_code, (200, 201), r.get_data(as_text=True))
+        return c
+
+    def gid(self, c):
+        with c.session_transaction() as s:
+            return s.get("guest_id")
+
+    def post(self, c, url, body=None):
+        return c.post(url, json=dict(body or {}, _csrf_token="tok"))
+
+    def test_code_shape_hashed_and_stored(self):
+        safari = self.client("Safari")
+        r = self.post(safari, "/api/pwa/transfer")
+        self.assertEqual(r.status_code, 200)
+        d = r.get_json()
+        self.assertRegex(d["code"], r"^\d{6}$")
+        self.assertEqual(d["expires_in"], 900)
+        conn = get_connection()
+        try:
+            rows = conn.execute("SELECT code_hash, guest_id FROM transfer_codes WHERE guest_id = ?",
+                                (self.gid(safari),)).fetchall()
+        finally:
+            conn.close()
+        self.assertEqual(len(rows), 1)
+        self.assertNotIn(d["code"], rows[0]["code_hash"])           # never in clear
+        self.assertEqual(len(rows[0]["code_hash"]), 64)
+        self.assertEqual(rows[0]["guest_id"], self.gid(safari))
+
+    def test_new_app_gets_the_same_player_once(self):
+        safari = self.client("Safari")
+        code = self.post(safari, "/api/pwa/transfer").get_json()["code"]
+        app_ = self.client()                                          # the home-screen app: new cookies
+        r = self.post(app_, "/api/pwa/transfer/use", {"code": code[:3] + " " + code[3:]})
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        self.assertEqual(r.get_json()["status"], "signed_in")
+        self.assertEqual(self.gid(app_), self.gid(safari))            # same account, Safari keeps it too
+        self.assertEqual(app_.get("/profile").status_code, 200)
+        other = self.client()
+        r = self.post(other, "/api/pwa/transfer/use", {"code": code})  # single use
+        self.assertEqual((r.status_code, r.get_json()["error"]), (400, "transfer_wrong"))
+
+    def test_expiry(self):
+        from datetime import timedelta
+        from services import transfer
+        safari = self.client("Safari")
+        code, expires = transfer.create(self.gid(safari))
+        self.assertIsNone(transfer.redeem(code, now=expires + timedelta(seconds=1)))
+        self.assertEqual(transfer.redeem(code, now=expires - timedelta(seconds=5)), self.gid(safari))
+
+    def test_a_new_code_replaces_the_old(self):
+        from services import transfer
+        safari = self.client("Safari")
+        old, _ = transfer.create(self.gid(safari))
+        new, _ = transfer.create(self.gid(safari))
+        if old != new:
+            self.assertIsNone(transfer.redeem(old))
+        self.assertEqual(transfer.redeem(new), self.gid(safari))
+
+    def test_wrong_and_malformed(self):
+        from services import transfer
+        app_ = self.client()
+        for bad in ("", "12345", "1234567", "abcdef", "١٢٣٤٥٦"):
+            r = self.post(app_, "/api/pwa/transfer/use", {"code": bad})
+            self.assertEqual(r.status_code, 400, bad)
+        self.assertIsNone(transfer.normalize("١٢٣٤٥٦"))
+        self.assertEqual(transfer.normalize("123-456"), "123456")
+        self.assertEqual(app_.post("/api/pwa/transfer/use", json={"code": "123456"}).status_code, 403)   # CSRF
+
+    def test_rate_limits(self):
+        from unittest import mock
+        from services import rate_limit
+        safari = self.client("Safari")
+        app_ = self.client()
+        with mock.patch.object(rate_limit, "enabled", return_value=True):
+            rate_limit.reset()
+            made = [self.post(safari, "/api/pwa/transfer").status_code for _ in range(8)]
+            tries = [self.post(app_, "/api/pwa/transfer/use", {"code": "000000"}).status_code for _ in range(8)]
+            rate_limit.reset()
+        self.assertEqual(made.count(200), rate_limit.LIMITS["transfer_new"][0])
+        self.assertEqual(made[-1], 429)
+        self.assertEqual(tries[:5], [400] * 5)
+        self.assertEqual(tries[5:], [429] * 3)
+
+    def test_progress_in_the_app_is_never_lost(self):
+        """The app played a game before typing the code: the usual keep-or-merge choice."""
+        from unittest import mock
+        safari = self.client("Safari")
+        code = self.post(safari, "/api/pwa/transfer").get_json()["code"]
+        app_ = self.client("App")
+        app_gid = self.gid(app_)
+        with mock.patch("ui.accounts._has_progress", return_value=True):
+            r = self.post(app_, "/api/pwa/transfer/use", {"code": code})
+        self.assertEqual(r.get_json()["status"], "choose")
+        self.assertEqual(self.gid(app_), app_gid)                       # nothing switched yet
+        with mock.patch("ui.accounts.accounts.merge") as merge:
+            r = self.post(app_, "/api/account/choose", {"choice": "merge"})
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        merge.assert_called_once_with(app_gid, self.gid(safari))
+        self.assertEqual(self.gid(app_), self.gid(safari))
+
+    def test_first_start_flag(self):
+        import json as _json
+        c = self.client("Safari")
+        def info(path):
+            html = c.get(path).get_data(as_text=True)
+            return _json.loads(re.search(r"window\.CHK_PWA=(\{.*?\});", html).group(1))
+        self.assertFalse(info("/")["fresh"])                          # not the app's start URL
+        self.assertTrue(info("/?source=pwa")["fresh"])                 # a new guest, no game yet
+        from unittest import mock
+        with mock.patch("services.stats.finished_games", return_value=2):
+            self.assertFalse(info("/?source=pwa")["fresh"])
+
+    def test_deleting_the_account_removes_its_codes(self):
+        from services import accounts, transfer
+        safari = self.client("Safari")
+        transfer.create(self.gid(safari))
+        conn = get_connection()
+        try:
+            accounts.forget(conn, self.gid(safari)); conn.commit()
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM transfer_codes WHERE guest_id = ?",
+                                          (self.gid(safari),)).fetchone()[0], 0)
+        finally:
+            conn.close()

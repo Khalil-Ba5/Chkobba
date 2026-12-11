@@ -742,6 +742,21 @@ def _m0027_pwa_daily(cur) -> None:
     """)
 
 
+def _m0028_transfer_codes(cur) -> None:
+    """One-time codes from Safari to the iPhone home-screen app
+    (services/transfer.py): an HMAC of the code, never the code."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS transfer_codes (
+            code_hash  TEXT PRIMARY KEY,
+            guest_id   TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            used_at    TEXT
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_transfer_codes_guest ON transfer_codes(guest_id)")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -770,6 +785,7 @@ MIGRATIONS = [
     ("0025_avatar_set", _m0025_avatar_set),
     ("0026_avatar_chosen", _m0026_avatar_chosen),
     ("0027_pwa_daily", _m0027_pwa_daily),
+    ("0028_transfer_codes", _m0028_transfer_codes),
 ]
 
 

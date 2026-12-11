@@ -94,7 +94,8 @@
     "number_lookup_first": "Search for the player first.",
     "you_blocked": "You blocked this player. Unblock them first (Profile → Settings).",
     "cannot_block_self": "You can’t block yourself.",
-    "too_many_blocks": "You’ve blocked too many players. Unblock some first."
+    "too_many_blocks": "You’ve blocked too many players. Unblock some first.",
+    "transfer_wrong": "This code doesn’t work. Check it, or make a new one in Safari."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -1124,6 +1125,19 @@
       "step2_html": "Choose <b>Add to Home Screen</b> {{icon}}",
       "step3_html": "Tap <b>Add</b>",
       "done": "OK"
+    },
+    "transfer": {
+      "title": "Your progress comes with you",
+      "lead": "When the app opens, enter this code. It works once, for 15 minutes.",
+      "expires": "Valid for {{time}}",
+      "expired": "This code has expired.",
+      "renew": "New code",
+      "saved_note": "Saved account? You can also just sign in inside the app.",
+      "ask_title": "Already played in Safari?",
+      "ask_lead": "Enter your code to bring your progress here. Safari shows it under “Install the app”.",
+      "input_label": "6-digit code",
+      "submit": "Continue",
+      "skip": "No, I’m new"
     }
   }
 }

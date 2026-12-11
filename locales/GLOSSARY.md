@@ -184,9 +184,10 @@ starts as a guest (that word is not shown to players).
 | The provider's photo | Use my photo · Keep my current picture | Utiliser ma photo · Garder mon image actuelle | استعمل تصويرتي · خلّي التصويرة اللي عندي |
 | The card's dismiss button | Not now | Pas maintenant | موش توّا |
 
-Google, Facebook and Apple are never translated and stay in Latin letters in
+Google, Facebook, Apple and Safari are never translated and stay in Latin letters in
 ar-TN (with "بـ": «بـ Google»). The recovery code is always shown left to
-right (`dir="ltr"`), in groups of four: K7Q2-M4P9-XR3T.
+right (`dir="ltr"`), in groups of four: K7Q2-M4P9-XR3T. The transfer code (Safari → the
+installed iPhone app) is 6 digits, shown left to right in two groups: 935 894.
 
 A game against bots left before the end of its first round is **Abandoned**
 (fr « Abandonnée », ar-TN متروك): kept in the history, counted nowhere.

@@ -11,6 +11,8 @@
  * - Install offer (part 4): "Install the app" on the home screen, profile
  *   and a won game's results (partials/pwa_install.html), by Chrome's own
  *   prompt, the iPhone guide, or "open in your browser" inside Facebook &co.
+ * - Transfer code (part 5): the iPhone guide shows a one-time code; the
+ *   home-screen app's first start as a new guest asks for it.
  *
  * ChkPwa.betweenGames / eligible / mode are unit-tested (tests/test_pwa.py).
  */
@@ -302,7 +304,7 @@
   }
   Pwa.install = install;
 
-  /* iPhone: Share → Add to Home Screen → Add. (Part 5 adds the transfer code.) */
+  /* iPhone: Share → Add to Home Screen → Add, then the transfer code (part 5). */
   Pwa.openIosGuide = function () {
     var old = document.getElementById('pwa-ios');
     if (old) old.remove();
@@ -316,8 +318,9 @@
     h.id = 'pwa-ios-title';
     var ol = el('ol', 'pwa-steps');
     [['pwa.ios.step1_html', SHARE_SVG], ['pwa.ios.step2_html', ADD_SVG], ['pwa.ios.step3_html', '']].forEach(function (s) {
-      var li = el('li');
-      li.innerHTML = window.t ? window.t(s[0], { icon: s[1] }) : s[0];
+      var li = el('li'), span = el('span', 'pwa-step-text');
+      span.innerHTML = window.t ? window.t(s[0], { icon: s[1] }) : s[0];
+      li.appendChild(span);
       ol.appendChild(li);
     });
     sheet.appendChild(h);
@@ -352,8 +355,114 @@
     refreshInstall();
   });
 
+  // ── Transfer code (part 5): Safari → the iPhone home-screen app ─────────
+  // The home-screen app on iPhone starts with its own cookies: a new guest.
+  // The iPhone guide makes a one-time code (6 digits, 15 minutes); the app's
+  // first start (start_url ?source=pwa, a guest with no game yet) asks for it.
+  function postJson(url, body) {
+    body = body || {};
+    body._csrf_token = csrf();
+    return fetch(url, { method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }); });
+  }
+  function errText(code) { return window.ChkI18n ? ChkI18n.err(code) : code; }
+  function mmss(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+
+  Pwa.showTransferCode = function (box) {
+    box.innerHTML = '';
+    var h = el('h3', 'pwa-transfer-title', tr('pwa.transfer.title'));
+    var p = el('p', 'pwa-transfer-lead', tr('pwa.transfer.lead'));
+    var code = el('output', 'pwa-code');
+    code.setAttribute('dir', 'ltr');
+    code.setAttribute('aria-live', 'polite');
+    code.textContent = '······';
+    var left = el('p', 'pwa-transfer-left');
+    var renew = el('button', 'pwa-install-ghost pwa-transfer-renew', tr('pwa.transfer.renew'));
+    renew.type = 'button'; renew.hidden = true;
+    box.appendChild(h); box.appendChild(p); box.appendChild(code); box.appendChild(left); box.appendChild(renew);
+    if ((window.CHK_PWA || {}).saved) box.appendChild(el('p', 'pwa-transfer-note', tr('pwa.transfer.saved_note')));
+    var timer = null;
+    function get() {
+      renew.hidden = true;
+      postJson('/api/pwa/transfer').then(function (d) {
+        if (!d || !d.code) { left.textContent = errText(d && d.error); renew.hidden = false; return; }
+        code.textContent = d.code.slice(0, 3) + ' ' + d.code.slice(3);
+        code.classList.remove('is-expired');
+        var end = Date.now() + d.expires_in * 1000;
+        clearInterval(timer);
+        var tick = function () {
+          var s = (end - Date.now()) / 1000;
+          if (s <= 0) {
+            clearInterval(timer);
+            code.classList.add('is-expired');
+            left.textContent = tr('pwa.transfer.expired');
+            renew.hidden = false;
+            return;
+          }
+          left.textContent = window.t ? window.t('pwa.transfer.expires', { time: mmss(s) }) : mmss(s);
+        };
+        tick();
+        timer = setInterval(tick, 1000);
+      }, function () { left.textContent = errText('network'); renew.hidden = false; });
+    }
+    renew.addEventListener('click', get);
+    get();
+  };
+
+  /* The installed iPhone app, first start as a new guest: "Already played in Safari?" */
+  Pwa.askTransferCode = function () {
+    var wrap = el('div', 'pwa-sheet-wrap');
+    wrap.id = 'pwa-transfer-ask';
+    var sheet = el('form', 'pwa-sheet');
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-labelledby', 'pwa-ask-title');
+    sheet.noValidate = true;
+    var h = el('h2', 'pwa-sheet-title', tr('pwa.transfer.ask_title'));
+    h.id = 'pwa-ask-title';
+    var p = el('p', 'pwa-transfer-lead', tr('pwa.transfer.ask_lead'));
+    var label = el('label', 'pwa-code-label', tr('pwa.transfer.input_label'));
+    label.setAttribute('for', 'pwa-code-input');
+    var input = el('input', 'pwa-code-input');
+    input.id = 'pwa-code-input';
+    input.type = 'text'; input.inputMode = 'numeric'; input.autocomplete = 'one-time-code';
+    input.maxLength = 7; input.setAttribute('pattern', '[0-9 ]*'); input.setAttribute('dir', 'ltr');
+    var msg = el('p', 'pwa-transfer-error');
+    msg.setAttribute('role', 'alert');
+    var go = el('button', 'pwa-install-btn pwa-sheet-ok', tr('pwa.transfer.submit'));
+    go.type = 'submit';
+    var skip = el('button', 'pwa-install-later pwa-transfer-skip', tr('pwa.transfer.skip'));
+    skip.type = 'button';
+    [h, p, label, input, msg, go, skip].forEach(function (x) { sheet.appendChild(x); });
+    wrap.appendChild(sheet);
+    function close() { Pwa.setState({ asked: 1 }); wrap.remove(); }
+    skip.addEventListener('click', close);
+    sheet.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var v = input.value.replace(/\D/g, '');
+      if (v.length !== 6) { msg.textContent = errText('transfer_wrong'); input.focus(); return; }
+      go.disabled = true; msg.textContent = '';
+      postJson('/api/pwa/transfer/use', { code: v }).then(function (d) {
+        if (d && d.ok) { Pwa.setState({ asked: 1 }); location.href = d.redirect || '/'; return; }
+        go.disabled = false;
+        msg.textContent = errText(d && d.error);
+      }, function () { go.disabled = false; msg.textContent = errText('network'); });
+    });
+    document.body.appendChild(wrap);
+    input.focus({ preventScroll: true });
+    return wrap;
+  };
+
+  Pwa.shouldAskTransfer = function () {
+    var c = window.CHK_PWA || {};
+    return !!c.fresh && Pwa.standalone() && Pwa.platform() === 'ios' && !load().asked;
+  };
+  Pwa.onIosGuide = function (extra) { Pwa.showTransferCode(extra); };
+
   function startInstall() {
     countVisit();
+    if (Pwa.shouldAskTransfer()) Pwa.askTransferCode();
     refreshInstall();
     // The results' save card arrives a moment later; game state changes too.
     setInterval(refreshInstall, 1500);

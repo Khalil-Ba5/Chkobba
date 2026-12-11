@@ -141,3 +141,70 @@ def pwa_event():
         return jsonify({"error": "missing_data"}), 400
     pwa_metrics.record(event, platform)
     return jsonify({"ok": True})
+
+
+# --- Part 5: transfer code, Safari → the iPhone home-screen app ------------
+
+def pwa_page_info() -> dict:
+    """window.CHK_PWA: is this the installed app's first start as a new guest
+    (start_url ?source=pwa, no finished game, not saved)? Only then the app
+    asks for a transfer code. Saved: the iPhone guide mentions signing in."""
+    from flask import g
+    from services import accounts
+    from services.stats import finished_games
+    gid = g.get("guest_id")
+    saved = bool(gid) and accounts.is_saved(gid)
+    fresh = request.args.get("source") == "pwa" and (not gid or (not saved and finished_games(gid) == 0))
+    return {"fresh": fresh, "saved": saved}
+
+
+@bp.app_context_processor
+def _pwa_context():
+    return {"pwa_page_info": pwa_page_info}
+
+
+@bp.route("/api/pwa/transfer", methods=["POST"])
+def transfer_create():
+    """A one-time code for this player (the iPhone guide, before installing)."""
+    from flask import jsonify
+    from models import admin as A_
+    from services import rate_limit, transfer
+    A = _app()
+    data = request.get_json(force=True, silent=True) or {}
+    if not A._json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    from flask import g
+    gid = g.get("guest_id")
+    if not gid:
+        return jsonify({"error": "no_session"}), 401
+    if not rate_limit.hit("transfer_new", gid):
+        return jsonify({"error": "rate_limited", "retry_after": rate_limit.retry_after("transfer_new", gid)}), 429
+    code, expires = transfer.create(gid)
+    A_.audit("player", "transfer_code_created", target_type="player", target_id=gid)
+    return jsonify({"ok": True, "code": code, "expires_in": int(transfer.TTL.total_seconds())})
+
+
+@bp.route("/api/pwa/transfer/use", methods=["POST"])
+def transfer_use():
+    """The installed app: the code → this app gets that player (ui/accounts.sign_in:
+    a guest with progress here is asked keep-or-merge first)."""
+    from flask import jsonify
+    from models import admin as A_
+    from services import rate_limit, transfer
+    from ui.accounts import client_ip, sign_in, _guest
+    A = _app()
+    data = request.get_json(force=True, silent=True) or {}
+    if not A._json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    ip = client_ip()
+    if not rate_limit.hit("transfer_ip", ip) or not rate_limit.hit("transfer_all", "all"):
+        A_.audit("player", "transfer_limited", target_type="player", target_id=_guest())
+        return jsonify({"error": "rate_limited", "retry_after": rate_limit.retry_after("transfer_ip", ip)}), 429
+    target = transfer.redeem(str(data.get("code", ""))[:20])
+    if not target:
+        A_.audit("player", "transfer_failed", target_type="player", target_id=_guest())
+        return jsonify({"error": "transfer_wrong"}), 400
+    status = sign_in(target, "transfer")
+    if status == "choose":
+        return jsonify({"ok": True, "status": status, "redirect": "/profile?account=choose#account"})
+    return jsonify({"ok": True, "status": status, "redirect": "/?account=signed_in"})

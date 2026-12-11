@@ -66,10 +66,45 @@ def scene(name, lang):
         c.js("document.querySelector('.pwa-install .pwa-install-btn').click(); 1")
         time.sleep(1.2)
         shot(c, f"install-ios-guide-{lang}")
+    elif name == "transfer":
+        transfer(lang)
     elif name == "inapp":
         c = phone("inapp", lang)
         H.go(c, BASE, "/", 1.0)
         shot(c, f"install-inapp-{lang}")
+
+
+STANDALONE_IOS = ("Object.defineProperty(navigator, 'standalone', {value: true});"
+                  "window.addEventListener('beforeinstallprompt', function (e) { e.stopImmediatePropagation(); }, true);")
+
+
+def transfer(lang):
+    """Safari makes a code in the iPhone guide; the home-screen app (another
+    browser profile = its own cookies, as on iPhone) starts as a new guest,
+    is asked for the code, and gets the same player."""
+    a = phone("ios", lang, name="Safari Khalil")
+    H.go(a, BASE, "/", 1.0)
+    a.js("document.querySelector('.pwa-install .pwa-install-btn').click(); 1")
+    time.sleep(1.5)
+    code = a.js("document.querySelector('.pwa-code').textContent.replace(/\\D/g, '')")
+    a.js("document.querySelector('#pwa-ios .pwa-sheet').scrollTop = 1e4; 1")
+    shot(a, f"transfer-code-{lang}")
+    me_a = a.js("fetch('/api/profile/prompt').then(r => r.json()).then(d => JSON.stringify(d)).catch(() => '')")
+    b = H.browser(w=390, h=844, mobile=True)
+    b.call("Emulation.setUserAgentOverride", userAgent=UA["ios"], platform="iPhone")
+    b.call("Page.addScriptToEvaluateOnNewDocument", source=STANDALONE_IOS)
+    b.call("Network.enable")
+    b.call("Network.setCookie", name="chk_lang", value=lang, url=BASE)
+    H.go(b, BASE, "/?source=pwa", 1.5)
+    asked = b.js("!!document.getElementById('pwa-transfer-ask')")
+    b.js("document.getElementById('pwa-code-input').value = %r; 1" % (code[:3] + " " + code[3:]))
+    shot(b, f"transfer-ask-{lang}")
+    b.js("document.querySelector('#pwa-transfer-ask .pwa-sheet-ok').click(); 1")
+    time.sleep(3)
+    same = b.js("document.cookie.length >= 0 && document.body.innerHTML.indexOf('Safari Khalil') >= 0")
+    print(json.dumps({"transfer": lang, "code": bool(code) and len(code) == 6, "asked": asked,
+                      "same_player": same, "url": b.js("location.pathname + location.search")}), flush=True)
+    del me_a
 
 
 def main():

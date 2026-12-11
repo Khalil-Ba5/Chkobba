@@ -1,5 +1,20 @@
 # Installable app (PWA): report
 
+## Identity in the installed app
+
+The player is the `chk_id` cookie: httponly, `SameSite=Lax`, set by the server, with a long lifetime. Whether the installed app sees it depends on the platform.
+
+- **Android (Chrome, and Samsung Internet the same way).** The installed app is a WebAPK that runs inside Chrome's own profile. It shares cookies and storage with the Chrome tab, so the app opens as the same player, with nothing to do. The same holds on desktop Chrome and Edge.
+- **iPhone and iPad.** A home-screen web app has its own cookies and storage, separate from Safari. This has been so since iOS 11.3 and is still the case on current iOS: each home-screen app gets its own website data. The app therefore starts as a brand new guest, without the Safari player's games, level or friends. The Safari player itself is untouched, so nothing is lost, but it looks lost. On the bright side, home-screen apps are exempt from Safari's 7-day deletion of script-written storage, and our cookie is server-set anyway.
+- **What we do about it on iPhone.** The install guide shows "Ta progression vient avec toi" and a one-time code: 6 digits, valid 15 minutes, single use, one live code per player. The code is stored as an HMAC with the server key, never in clear. Making codes is limited to 6 an hour per player. Typing codes is limited to 5 per 15 minutes per IP, and 60 per 10 minutes for everyone together; every try is audited. On its first start (`/?source=pwa`, standalone, iPhone, a guest with no finished game) the app asks "Tu as déjà joué dans Safari ? Entre ton code". The code goes through the existing `sign_in` flow. A fresh app simply becomes that player, and Safari keeps the player too. An app that has already played gets the usual keep-or-merge choice, so nothing is ever dropped. "Non, je débute" hides the question for good in that app. Saved accounts can also sign in inside the app; the guide says so.
+- **Tested.** Unit tests cover the code's shape, hashing, expiry, single use, the replacement of an older code, rate limits, the keep-or-merge path, deletion with the account, and the first-start flag. The full flow ran in emulation (`tools/perf/pwa_shots.py … transfer`), with two separate browser profiles standing in for Safari and the home-screen app (separate cookie jars, as on iPhone). Safari made the code, the "app" was asked for it on its first start, and after "Valider" the app showed the Safari player's name, in fr and in ar-TN.
+- **Manual iPhone test.**
+  1. In Safari, play one game, then open Profile and tap "Installer l'app": the guide shows a code.
+  2. Follow the steps: Partager → Sur l'écran d'accueil → Ajouter.
+  3. Open the app from the home screen. It should ask "Tu as déjà joué dans Safari ?"; type the code. Your name, level and games should be there.
+  4. Type the same code again, or wait 15 minutes: "Ce code ne marche pas".
+  5. Back in Safari, you are still the same player.
+
 ## Decisions
 
 - **One brand value.** `services/brand.py` reads `BRAND_NAME` (default "Chkobba"): the manifest name, `short_name` (cut to 12 characters) and the iPhone home-screen title all come from it. Pages in Arabic still write "شكبّة" while the name is Chkobba (`BRAND_NAME_AR`). After a rename they use the new name too. The `brand.name` translation key is gone.
