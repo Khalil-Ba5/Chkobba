@@ -121,3 +121,19 @@
 .pwa-code-input:focus { outline: 2px solid var(--color-gold, #d4af37); outline-offset: 1px; }
 .pwa-transfer-error { min-height: 1.3em; margin: 8px 0 4px; font-size: var(--text-sm, .82rem); color: var(--color-danger, #f58f88); }
 .pwa-transfer-skip { display: block; margin: 8px auto 0; }
+
+/* ── Safe areas in the installed app (part 6) ──────────────────────────
+   With viewport-fit=cover and the black-translucent status bar, the page
+   runs under the iPhone's status bar / Dynamic Island and home indicator.
+   env() is 0 in a browser tab and on phones without them, so nothing moves
+   there. Phone pages outside games already pad their slim HUD
+   (css/game-ui.css "4"); sheets, the results overlay and the game's bottom
+   bar pad themselves too (css/ux.css, game-ui.css, bar.css). */
+html body .hud,
+html body.session-game .hud {
+    height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
+    min-height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+}
+html body .site-footer-inner { padding-bottom: calc(var(--space-8, 32px) + env(safe-area-inset-bottom, 0px)); }
+html body .conn-banner { top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px) + 8px); }   /* "Reconnexion…" under the HUD */

@@ -1,5 +1,30 @@
 # Installable app (PWA): report
 
+## What changed
+
+- **Part 1, installable.** The app has a web app manifest (`/manifest.webmanifest`), with its name from one setting (`BRAND_NAME`) and its text in the page's language. Icons (192, 512, maskable, iPhone 180) and 11 iPhone startup images are generated from `assets/brand/logo-1024.png`. The iPhone tags are in place.
+- **Part 2, service worker.** `/sw.js` caches content-hashed files only and never caches pages, the API, socket.io, admin or auth. Offline, the player sees a page in fr / en / ar-TN that retries by itself.
+- **Part 3, updates.** "Nouvelle version disponible – Mettre à jour" appears only between games. A tap reloads into the new version; ignored, the new version applies at the next cold start.
+- **Part 4, install offer.** "Installer l'app" appears on the home screen, the profile, and the results after a win. Android and desktop Chrome get Chrome's own prompt, iPhone gets a 3-step guide, and Facebook, Instagram, Messenger and WhatsApp get "Ouvre dans ton navigateur pour installer". The admin dashboard counts offers shown, "Later", installs and sessions in the app.
+- **Part 5, identity.** On iPhone the installed app has its own cookies (see below). A one-time 6-digit code brings the Safari player into the app.
+- **Part 6, standalone polish.** The game HUD, the 2v2 bar, the footer and the "Reconnexion…" banner now clear the notch, the Dynamic Island and the home indicator. Every page outside a game already had an in-app "home" button. Sharing uses the phone's share sheet. The sound chip works in standalone.
+- **Checks.** 44 tests in `tests/test_pwa.py`, part of the full suites, which pass on SQLite and on Postgres. `tools/perf/pwa_check.py` runs 19 end-to-end checks in headless Chrome against a real server: what is cached, the offline page with the server really stopped, coming back by itself, a short blip during a game, and a deploy during a game, then the update. `tools/perf/pwa_shots.py` covers the screens and the Safari → app flow. Screenshots are in `screenshots/pwa/` (390×844, fr and ar-TN).
+
+## Lighthouse and installability
+
+The Lighthouse CLI needs Node.js, which this machine doesn't have, and downloading it was not allowed here. Lighthouse 12 and later also no longer has a PWA category. What it used to check comes from Chrome itself, so I asked Chrome directly over the DevTools protocol (`Page.getInstallabilityErrors`, `Page.getAppManifest`), at 390×844:
+
+| Check | Before (`main`) | After (`pwa`) |
+|---|---|---|
+| Chrome installability errors | `no-manifest` | none |
+| Manifest | none | loads, no errors |
+| Service worker controls the page | no | yes |
+| `theme-color` | missing | #0f2a1e |
+| Start with no network | Chrome's dinosaur page | our "Pas de connexion" page, retrying |
+| Install prompt offered by Chrome (`beforeinstallprompt`) | no | yes (seen in headless Chrome) |
+
+For the Performance, Accessibility, Best Practices and SEO scores, run Lighthouse from Chrome on the deployed site: DevTools → Lighthouse → Mobile → Analyze, once on the current production version and once after the merge. I can't produce those numbers here.
+
 ## Identity in the installed app
 
 The player is the `chk_id` cookie: httponly, `SameSite=Lax`, set by the server, with a long lifetime. Whether the installed app sees it depends on the platform.
@@ -15,6 +40,14 @@ The player is the `chk_id` cookie: httponly, `SameSite=Lax`, set by the server, 
   4. Type the same code again, or wait 15 minutes: "Ce code ne marche pas".
   5. Back in Safari, you are still the same player.
 
+## Check on your phones (5 things)
+
+1. **iPhone, install.** In Safari, open Profile, tap "Installer l'app", follow the 3 steps, then open the app from the home screen. Check that it opens full screen on dark green with no Safari bars, the top bar sits below the notch or Dynamic Island, and nothing hides behind the home indicator (home screen, a game table, the results).
+2. **iPhone, your progress.** On the app's first start, type the code from the guide. Your name, level and games should appear. Then try a Google or Facebook sign-in inside the app. Sign-ins that leave the site are the one flow iOS home-screen apps sometimes send to a Safari sheet instead of back to the app. If that happens, the code and the recovery code still work.
+3. **Android, install and identity.** In Chrome, on your second visit, tap "Installer l'app", then "Install". Open the app: it should already be you, with no code needed.
+4. **Offline and updates (either phone).** With the app open on the home screen, turn on airplane mode and open Profile: "Pas de connexion. Nouvelle tentative…". Turn the network back on and it comes back by itself. After the next deploy, the bar "Nouvelle version disponible" shows on the home screen or the results, never during a game.
+5. **Sound and sharing in the app.** Start a game in the installed app. Check that "Activer le son ?" turns the sound on, and that "Créer et partager" opens the phone's share sheet.
+
 ## Decisions
 
 - **One brand value.** `services/brand.py` reads `BRAND_NAME` (default "Chkobba"): the manifest name, `short_name` (cut to 12 characters) and the iPhone home-screen title all come from it. Pages in Arabic still write "شكبّة" while the name is Chkobba (`BRAND_NAME_AR`). After a rename they use the new name too. The `brand.name` translation key is gone.
@@ -27,6 +60,7 @@ The player is the `chk_id` cookie: httponly, `SameSite=Lax`, set by the server, 
 - **Install offer: when.** A "visit" is a browser session; the count lives in `localStorage`. The offer never shows on the first visit. From the second visit it shows on the home screen and the profile, and on the results screen after a win. "After a win" adds a moment; it does not skip the first visit. It never shows in a game, or while a save prompt is on screen (the home card, the results save card). "Plus tard" hides it for 14 days. It is gone for good once the app runs standalone, or once the browser reports `appinstalled` or an accepted prompt.
 - **Install offer: how.** Android and desktop Chrome get our button, which calls the `beforeinstallprompt` captured earlier: the button only exists when Chrome offers installation. iPhone gets a three-step guide (Partager → Sur l'écran d'accueil → Ajouter) in a bottom sheet. In-app browsers (Facebook, Messenger, Instagram, WhatsApp) get "Ouvre dans ton navigateur pour installer" with "open in the browser" and "copy the link" buttons, like the sign-in sheet. Other browsers (Firefox, desktop Safari) get nothing.
 - **Navigation preload.** The worker answers page loads with the browser's navigation preload, not its own `fetch()`. A worker's `fetch()` carries the worker's User-Agent. Android in-app browsers add "FBAN", "Instagram" and so on only to the page's User-Agent, so the server would have stopped recognising them, and with that the existing "Google doesn't work here" note. `pwa_check.py` checks that a controlled page still gets `data-inapp="facebook"`. The page script also checks the User-Agent itself as a fallback.
+- **Standalone: no browser buttons.** There is no back button or address bar in the app, so I checked each page. Pages outside games all have the "home" arrow in their bar (a test covers profile, lobby, rules, privacy and friends). Games have their own Leave and Home buttons. Legal links that open a new tab open in the in-app browser sheet on iPhone and in a Custom Tab on Android; both close back to the app. WhatsApp links open WhatsApp. One known limit: an installed app has no pull-to-refresh, so a stuck page needs the app to be closed and reopened. The offline page and the update bar cover the usual cases.
 - **Metrics.** `pwa_daily` (migration 0027) holds counts per day, event and platform, with no player and no IP. `POST /api/pwa/event` is CSRF-checked and rate-limited (40 per 10 minutes per IP). The admin dashboard gets "Installed app, last 30 days": offer shown (once per session), "Later", installed, and the share of sessions in the app. "Installed" on iPhone is the home-screen app's first start, because Safari gives no install signal.
 
 # First visit and guest identity: report

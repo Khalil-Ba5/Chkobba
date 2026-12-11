@@ -66,6 +66,8 @@ def scene(name, lang):
         c.js("document.querySelector('.pwa-install .pwa-install-btn').click(); 1")
         time.sleep(1.2)
         shot(c, f"install-ios-guide-{lang}")
+    elif name == "standalone":
+        standalone(lang)
     elif name == "transfer":
         transfer(lang)
     elif name == "inapp":
@@ -105,6 +107,67 @@ def transfer(lang):
     print(json.dumps({"transfer": lang, "code": bool(code) and len(code) == 6, "asked": asked,
                       "same_player": same, "url": b.js("location.pathname + location.search")}), flush=True)
     del me_a
+
+
+INSETS = {"top": 59, "bottom": 34, "left": 0, "right": 0}     # iPhone 15/16 Pro, portrait
+
+
+def mark_insets(path):
+    """Shade the status bar and home indicator zones, so overlaps show."""
+    from PIL import Image, ImageDraw
+    im = Image.open(path).convert("RGBA")
+    ov = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    w, h = im.size
+    d.rectangle([0, 0, w, INSETS["top"] - 1], fill=(255, 0, 80, 70))
+    d.rectangle([0, h - INSETS["bottom"], w, h], fill=(255, 0, 80, 70))
+    d.rounded_rectangle([w // 2 - 62, 11, w // 2 + 62, 47], radius=18, fill=(0, 0, 0, 255))   # the island
+    d.rounded_rectangle([w // 2 - 67, h - 13, w // 2 + 67, h - 8], radius=3, fill=(255, 255, 255, 200))
+    Image.alpha_composite(im, ov).convert("RGB").save(path)
+
+
+OFFENDERS = r"""(() => {
+  const top = 59, bottom = innerHeight - 34, out = [];
+  document.querySelectorAll('button, a, input, [role=button], h1, h2').forEach(e => {
+    const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+    if (!r.width || !r.height || cs.visibility === 'hidden' || cs.display === 'none') return;
+    if (e.closest('[hidden]')) return;
+    const fixedish = (() => { for (let x = e; x; x = x.parentElement) { const p = getComputedStyle(x).position; if (p === 'fixed' || p === 'sticky') return true; } return false; })();
+    if (!fixedish && scrollY > 0) return;
+    if (r.top < top && r.bottom > 0) out.push('top:' + (e.id || e.className || e.tagName).toString().slice(0, 40));
+    if (r.bottom > bottom && r.top < innerHeight && fixedish) out.push('bottom:' + (e.id || e.className || e.tagName).toString().slice(0, 40));
+  });
+  return out;
+})()"""
+
+
+def standalone(lang):
+    c = H.browser(w=390, h=844, mobile=True)
+    c.call("Emulation.setUserAgentOverride", userAgent=UA["ios"], platform="iPhone")
+    c.call("Page.addScriptToEvaluateOnNewDocument", source=STANDALONE_IOS)
+    c.call("Emulation.setSafeAreaInsetsOverride", insets=INSETS)
+    H.set_name(c, BASE, "Khalil")
+    H.post(c, "/api/profile/locale", json.dumps({"locale": lang}))
+    H.post(c, "/api/first_visit/dismiss")
+    c.js("localStorage.setItem('chk_pwa', JSON.stringify({visits: 3, installed: 1, asked: 1}))")
+    for name, path, setup in (("home", "/?source=pwa", None),
+                              ("sound", "/", "document.body.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}))"),
+                              ("profile", "/profile", None),
+                              ("sheet", "/", "document.querySelector('.m-tile[data-sheet=bots]').click()"),
+                              ("game", "/", "document.getElementById('solo-form').submit()")):
+        H.go(c, BASE, path, 1.2)
+        if setup:
+            c.js(setup + "; 1"); time.sleep(4 if name == "game" else 1.2)
+        out = os.path.join(OUT, f"standalone-{name}-{lang}.png")
+        time.sleep(0.5); c.shot(out); mark_insets(out)
+        extra = {}
+        if name == "sound":
+            extra["chip"] = c.js("(function(e){return !!e && e.getClientRects().length > 0 && "
+                                 "e.getBoundingClientRect().bottom <= innerHeight - 34})(document.querySelector('.sound-chip'))")
+            c.js("var b = document.querySelector('.sound-chip-yes'); b && b.click(); 1"); time.sleep(0.5)
+            extra["sound_on"] = c.js("!!window.ChkAudio && !ChkAudio.isMuted() && !ChkAudio.undecided()")
+        print(json.dumps({"file": f"standalone-{name}-{lang}", "under_insets": c.js(OFFENDERS), **extra,
+                          "standalone": c.js("ChkPwa.standalone()")}, ensure_ascii=False), flush=True)
 
 
 def main():

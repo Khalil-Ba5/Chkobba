@@ -575,3 +575,30 @@ class TransferCodeTests(WebTestCase):
                                           (self.gid(safari),)).fetchone()[0], 0)
         finally:
             conn.close()
+
+
+class StandalonePolishTests(WebTestCase):
+    """Part 6: nothing that needs the browser's own buttons or bars."""
+
+    def test_safe_areas(self):
+        css = (ROOT / "ui" / "static" / "css" / "pwa.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"html body\.session-game \.hud[^{]*\{[^}]*safe-area-inset-top")
+        self.assertRegex(css, r"\.site-footer-inner \{[^}]*safe-area-inset-bottom")
+        self.assertRegex(css, r"\.pwa-sheet \{[^}]*safe-area-inset-bottom")
+        self.assertRegex(css, r"\.pwa-bar \{[^}]*safe-area-inset-bottom")
+        for page in ("index.html", "lobby.html", "page_base.html", "play.html", "profile.html", "team.html",
+                     "team_online.html"):
+            html = (ROOT / "ui" / "templates" / page).read_text(encoding="utf-8")
+            self.assertIn("viewport-fit=cover", html, page)
+
+    def test_every_page_has_an_in_app_way_home(self):
+        """No browser back button in the app: pages outside games show "home" in their bar."""
+        c = app.test_client()
+        c.post("/api/profile/name", json={"name": "Back"})
+        for path in ("/profile", "/lobby", "/rules", "/privacy", "/friends"):
+            html = c.get(path).get_data(as_text=True)
+            self.assertRegex(html, r'class="phud-back[^"]*"', path)
+
+    def test_share_uses_the_share_sheet(self):
+        js = (ROOT / "ui" / "static" / "js" / "share.js").read_text(encoding="utf-8")
+        self.assertIn("navigator.share", js)
