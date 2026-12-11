@@ -120,3 +120,24 @@ def offline():
     resp.headers["Cache-Control"] = "no-cache"
     resp.headers["X-Robots-Tag"] = "noindex"
     return resp
+
+
+# --- Part 4: the install prompt's numbers ---------------------------------
+
+@bp.route("/api/pwa/event", methods=["POST"])
+def pwa_event():
+    """Counts for the admin dashboard (services/pwa_metrics.py)."""
+    from flask import jsonify
+    from services import pwa_metrics, rate_limit
+    from ui.accounts import client_ip
+    A = _app()
+    data = request.get_json(force=True, silent=True) or {}
+    if not A._json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    if not rate_limit.hit("pwa_event", client_ip()):
+        return jsonify({"error": "rate_limited"}), 429
+    event, platform = str(data.get("event", "")), str(data.get("platform", ""))
+    if event not in pwa_metrics.EVENTS:
+        return jsonify({"error": "missing_data"}), 400
+    pwa_metrics.record(event, platform)
+    return jsonify({"ok": True})

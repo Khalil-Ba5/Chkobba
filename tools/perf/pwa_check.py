@@ -79,6 +79,16 @@ def main():
               any(".woff2" in p for p in paths) and any(p.startswith("/static/js/") for p in paths)
               and any(".css" in p for p in paths), len(paths))
 
+        # Pages through the worker reach the server with the page's own User-Agent
+        # (navigation preload): Android in-app browsers are still recognised.
+        ua = c.js("navigator.userAgent")
+        c.call("Emulation.setUserAgentOverride", userAgent=ua + " [FBAN/FB4A;FBAV/489.0]")
+        H.go(c, base, "/", 1.0)
+        check("controlled page sees the in-app browser server-side",
+              c.js("!!navigator.serviceWorker.controller") and
+              c.js("(document.querySelector('.pwa-install')||{}).getAttribute && document.querySelector('.pwa-install').getAttribute('data-inapp')") == "facebook")
+        c.call("Emulation.setUserAgentOverride", userAgent=ua)
+
         # Offline: the server goes away.
         for lang in ("fr", "ar-TN"):
             c.js("document.cookie='chk_lang=%s;path=/'" % lang)
@@ -143,7 +153,7 @@ def main():
     finally:
         srv.stop(); c.proc.kill(); H.cleanup()
     failed = [r for r in results if not r[1]]
-    print(json.dumps({"passed": len(results) - len(failed), "failed": len(failed)}))
+    print(json.dumps({"passed": len(results) - len(failed), "failed": len(failed)}), flush=True)
     os._exit(1 if failed else 0)
 
 

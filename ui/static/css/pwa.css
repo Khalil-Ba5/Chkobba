@@ -31,3 +31,63 @@
 .pwa-bar-go:disabled { opacity: .7; cursor: progress; }
 @keyframes pwa-bar-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .pwa-bar { animation: none; } }
+
+/* ── "Install the app": a small line on the home screen, profile, won results */
+.pwa-install {
+    margin: var(--space-3, 12px) auto; max-width: 560px;
+    padding: 12px 14px; border-radius: 12px;
+    background: var(--color-surface, rgba(255, 255, 255, .05)); border: 1px solid var(--color-border, rgba(255, 255, 255, .08));
+    color: var(--color-text, #f3ead7); text-align: start;
+}
+.pwa-install[hidden] { display: none; }
+.res-card .pwa-install { margin: var(--space-3, 12px) 0 0; }
+.profile-settings .pwa-install { margin: var(--space-3, 12px) 0; }
+.pwa-install-note { margin: 0 0 10px; font-size: var(--text-sm, .82rem); color: var(--color-text-muted, #b9b19c); }
+.pwa-install-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pwa-install-btn, .pwa-install-ghost, .pwa-install-later {
+    min-height: 44px; padding: 0 16px; border-radius: 10px; cursor: pointer;
+    font: var(--weight-bold, 700) var(--text-md, .9rem)/1 var(--font-display, system-ui, sans-serif);
+    display: inline-flex; align-items: center; gap: 8px;
+}
+.pwa-install-btn {
+    border: 1px solid var(--color-border-gold, rgba(212, 175, 55, .34));
+    background: var(--color-green, #22392d); color: var(--color-text, #f3ead7);
+}
+.pwa-install-btn .pwa-ico { color: var(--color-gold, #d4af37); }
+.pwa-install-ghost { border: 1px solid var(--color-border-strong, rgba(255, 255, 255, .15)); background: transparent; color: var(--color-text, #f3ead7); }
+.pwa-install-later {
+    border: 0; background: transparent; color: var(--color-text-muted, #b9b19c);
+    font-weight: var(--weight-semibold, 600); margin-inline-start: auto; padding: 0 8px;
+}
+.pwa-install-btn:focus-visible, .pwa-install-ghost:focus-visible, .pwa-install-later:focus-visible {
+    outline: 2px solid var(--color-focus, #f3ead7); outline-offset: 2px;
+}
+
+/* ── The iPhone guide and the transfer code: a bottom sheet */
+.pwa-sheet-wrap {
+    position: fixed; inset: 0; z-index: 10080; display: flex; align-items: flex-end; justify-content: center;
+    background: var(--color-overlay, rgba(3, 8, 6, .76));
+}
+.pwa-sheet {
+    width: min(480px, 100%); max-height: 92vh; overflow: auto; box-sizing: border-box;
+    padding: 22px 20px calc(18px + env(safe-area-inset-bottom, 0px));
+    background: var(--color-surface-solid, #13241c); color: var(--color-text, #f3ead7);
+    border-radius: 16px 16px 0 0; border: 1px solid var(--color-border-gold, rgba(212, 175, 55, .34)); border-bottom: 0;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, .5);
+    animation: pwa-sheet-in .24s ease-out;
+}
+@keyframes pwa-sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pwa-sheet { animation: none; } }
+.pwa-sheet-title { margin: 0 0 14px; font: var(--weight-bold, 700) var(--text-lg, 1.15rem)/1.25 var(--font-display, system-ui, sans-serif); }
+.pwa-steps { margin: 0 0 16px; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 10px; }
+.pwa-steps li {
+    counter-increment: s; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 12px; border-radius: 12px; background: var(--color-surface, rgba(255, 255, 255, .05));
+}
+.pwa-steps li::before {
+    content: counter(s); flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--color-gold-soft, rgba(212, 175, 55, .14)); color: var(--color-gold, #d4af37); font-weight: 700;
+}
+.pwa-steps .pwa-ico { color: #4fa3ff; vertical-align: middle; }   /* the iOS blue, as on the real button */
+.pwa-sheet-ok { width: 100%; justify-content: center; margin-top: 6px; }
+.pwa-sheet-extra:empty { display: none; }

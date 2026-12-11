@@ -122,4 +122,18 @@
   {% else %}<p class="adm-muted">Nothing yet.</p>{% endif %}
   <p class="adm-muted">"Saved" counts each Google, Facebook or recovery-code save by where it started. The home card, the results screen (after a win or a Chkobba) and the loss reminders share one limit: one card every 3 days, none after 3 "Not now". Moments without a card (Profile, Adding a friend, Sign-in sheet) only have saves.</p>
 </section>
+<section class="adm-panel" id="pwa-installs">
+  <h2>Installed app, last 30 days</h2>
+  {% if pwa.rows %}
+  <table class="adm-table">
+    <thead><tr><th>Platform</th><th>Install offer shown</th><th>Later</th><th>Installed</th><th>Sessions in the app</th></tr></thead>
+    <tbody>{% for r in pwa.rows + [pwa.total] %}
+    <tr><td data-label="Platform">{{ r.platform }}</td><td data-label="Shown">{{ r.shown }}</td>
+      <td data-label="Later">{{ r.dismissed }}</td><td data-label="Installed">{{ r.installed }}</td>
+      <td data-label="In the app">{% if r.pct is none %}–{% else %}{{ r.pct }} % <span class="adm-muted">({{ r.standalone }} of {{ r.standalone + r.browser }})</span>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<p class="adm-muted">Nothing yet.</p>{% endif %}
+  <p class="adm-muted">"Shown" counts once per session. "Installed" comes from Android and computer browsers when the player accepts, and from the first launch of the home-screen app on iPhone, where Safari gives no signal. "Sessions in the app": the share of sessions opened from the home screen (standalone) rather than in a browser tab.</p>
+</section>
 {% endblock %}

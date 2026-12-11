@@ -1128,6 +1128,19 @@
       "text": "Nouvelle version disponible",
       "button": "Mettre à jour",
       "later": "Plus tard"
+    },
+    "install": {
+      "button": "Installer l’app",
+      "lead": "En plein écran, à un geste de ton écran d’accueil.",
+      "later": "Plus tard",
+      "inapp": "Ouvre dans ton navigateur pour installer"
+    },
+    "ios": {
+      "title": "Installer sur ton iPhone",
+      "step1_html": "Touche <b>Partager</b> {{icon}} en bas de Safari",
+      "step2_html": "Choisis <b>Sur l’écran d’accueil</b> {{icon}}",
+      "step3_html": "Touche <b>Ajouter</b>",
+      "done": "OK"
     }
   }
 }

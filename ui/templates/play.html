@@ -533,6 +533,7 @@
         <!-- Rematch status messages (hidden by default) -->
         <p id="rematch-status" class="rematch-status" style="display:none"></p>
         <div class="acct-results-slot" id="mo-save" hidden></div>{# the save card (js/save-card.js) #}
+        {% from 'partials/pwa_install.html' import pwa_install with context %}{{ pwa_install('results', match_winner == 0) }}
         {% if round_breakdown %}
         <details class="res-last-round"><summary>{{ _('results.last_round') }}</summary>
         {% include 'partials/scorecard_body.html' %}

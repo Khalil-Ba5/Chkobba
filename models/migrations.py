@@ -727,6 +727,21 @@ def _m0026_avatar_chosen(cur) -> None:
             f"WHERE g.avatar_chosen = 0{alive.replace('deleted_at', 'g.deleted_at')}").fetchall()])
 
 
+def _m0027_pwa_daily(cur) -> None:
+    """The installable app's numbers per day (services/pwa_metrics.py): install
+    prompt shown / dismissed / installed, sessions in the app vs a browser tab.
+    Counts only: no player, no IP."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS pwa_daily (
+            day      TEXT    NOT NULL,           -- YYYY-MM-DD (UTC)
+            event    TEXT    NOT NULL,           -- see services/pwa_metrics.EVENTS
+            platform TEXT    NOT NULL,           -- android | ios | desktop | other
+            n        INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (day, event, platform)
+        )
+    """)
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -754,6 +769,7 @@ MIGRATIONS = [
     ("0024_retired_numbers", _m0024_retired_numbers),
     ("0025_avatar_set", _m0025_avatar_set),
     ("0026_avatar_chosen", _m0026_avatar_chosen),
+    ("0027_pwa_daily", _m0027_pwa_daily),
 ]
 
 

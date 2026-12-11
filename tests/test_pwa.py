@@ -281,3 +281,161 @@ class UpdateBarJsTests(unittest.TestCase):
         self.c.js("document.body.className='session-game';"
                   "document.body.innerHTML='<div id=\"waiting-screen\" style=\"height:50px\"></div>'; 1")
         self.assertFalse(self.c.js("ChkPwa.betweenGames()"))
+
+
+class InstallMetricsTests(WebTestCase):
+    def setUp(self):
+        super().setUp()
+        conn = get_connection()
+        try:
+            conn.execute("DELETE FROM pwa_daily"); conn.commit()
+        finally:
+            conn.close()
+
+    def post(self, c, body):
+        with c.session_transaction() as s:
+            s["_csrf_token"] = "tok"
+        return c.post("/api/pwa/event", json=dict(body, _csrf_token="tok"))
+
+    def test_counts_and_admin_table(self):
+        from services import pwa_metrics
+        c = app.test_client()
+        for ev, pf in (("prompt_shown", "android"), ("prompt_shown", "android"), ("prompt_dismissed", "android"),
+                       ("installed", "android"), ("prompt_shown", "ios"), ("session_standalone", "ios"),
+                       ("session_browser", "ios"), ("session_browser", "ios"), ("session_browser", "windowsphone")):
+            self.assertEqual(self.post(c, {"event": ev, "platform": pf}).status_code, 200)
+        t = pwa_metrics.table()
+        rows = {r["platform"]: r for r in t["rows"]}
+        self.assertEqual((rows["Android"]["shown"], rows["Android"]["dismissed"], rows["Android"]["installed"]), (2, 1, 1))
+        self.assertEqual(rows["iPhone / iPad"]["pct"], 33.3)
+        self.assertEqual(rows["Other"]["browser"], 1)                   # unknown platform: "other"
+        self.assertEqual(t["total"]["shown"], 3)
+        self.assertEqual(t["total"]["pct"], 25.0)
+
+    def test_rejects(self):
+        c = app.test_client()
+        self.assertEqual(c.post("/api/pwa/event", json={"event": "prompt_shown"}).status_code, 403)   # no CSRF
+        self.assertEqual(self.post(c, {"event": "drop table", "platform": "ios"}).status_code, 400)
+
+    def test_rate_limited(self):
+        from unittest import mock
+        from services import rate_limit
+        c = app.test_client()
+        with mock.patch.object(rate_limit, "enabled", return_value=True):
+            rate_limit.reset() if hasattr(rate_limit, "reset") else None
+            codes = [self.post(c, {"event": "session_browser", "platform": "ios"}).status_code for _ in range(45)]
+        self.assertIn(429, codes)
+        self.assertEqual(codes.count(200), rate_limit.LIMITS["pwa_event"][0])
+        if hasattr(rate_limit, "reset"):
+            rate_limit.reset()
+
+
+@unittest.skipUnless(_chrome(), "Chrome is not installed")
+class InstallOfferJsTests(unittest.TestCase):
+    """js/pwa.js: when "Install the app" may show."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.H = _chrome()
+        cls.c = cls.H.browser(w=390, h=844)
+        cls.c.call("Page.navigate", url="data:text/html,<meta name=csrf-token content=x><body></body>")
+        import time
+        time.sleep(0.5)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.c.proc.kill()
+
+    def js(self, expr):
+        return self.c.js(expr)
+
+    def setUp(self):
+        # A fresh page state: an iPhone (the guide), stubbed storage, our script.
+        self.js("""(function(){
+          window.__store = {}; window.__sess = {};
+          var mk = function (o) { return { getItem: function (k) { return k in o ? o[k] : null; },
+                                          setItem: function (k, v) { o[k] = String(v); } }; };
+          Object.defineProperty(window, 'localStorage', { value: mk(__store), configurable: true });
+          Object.defineProperty(window, 'sessionStorage', { value: mk(__sess), configurable: true });
+          Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', configurable: true });
+          window.__tracked = [];
+          window.fetch = function (u, o) { if (u === '/api/pwa/event') __tracked.push(JSON.parse(o.body).event); return Promise.resolve({ ok: true }); };
+          window.t = function (k) { return k; };
+          document.body.className = '';
+          document.body.innerHTML = '<div class="pwa-install" data-where="home" data-win="0" data-inapp="" hidden></div>';
+          return 1; })()""")
+        self.js((ROOT / "ui" / "static" / "js" / "pwa.js").read_text(encoding="utf-8").replace(
+            "'use strict';", "'use strict'; window.ChkPwa = {};", 1))
+
+    def visible(self):
+        return self.js("!document.querySelector('.pwa-install').hidden")
+
+    def new_visit(self):
+        self.js("for (var k in __sess) delete __sess[k]; 1")
+        self.js((ROOT / "ui" / "static" / "js" / "pwa.js").read_text(encoding="utf-8").replace(
+            "'use strict';", "'use strict'; window.ChkPwa = {};", 1))
+
+    def test_never_on_the_first_visit_then_from_the_second(self):
+        self.assertEqual(self.js("ChkPwa.state().visits"), 1)
+        self.assertFalse(self.visible())
+        self.js("ChkPwa.refreshInstall(); 1")
+        self.assertFalse(self.visible())
+        self.new_visit()
+        self.assertEqual(self.js("ChkPwa.state().visits"), 2)
+        self.assertTrue(self.visible())
+        self.assertEqual(self.js("document.querySelector('.pwa-install').getAttribute('data-mode')"), "ios")
+        self.assertEqual(self.js("__tracked.filter(function(e){return e==='prompt_shown'}).length"), 1)
+
+    def test_later_hides_for_14_days(self):
+        self.new_visit()
+        self.assertTrue(self.visible())
+        self.js("document.querySelector('.pwa-install-later').click(); 1")
+        self.assertFalse(self.visible())
+        self.assertIn("prompt_dismissed", self.js("__tracked"))
+        slot = "document.querySelector('.pwa-install')"
+        self.assertFalse(self.js("ChkPwa.eligible(%s, Date.now() + 13.9 * 864e5)" % slot))
+        self.assertTrue(self.js("ChkPwa.eligible(%s, Date.now() + 14.1 * 864e5)" % slot))
+
+    def test_hidden_forever_when_installed_or_standalone(self):
+        self.new_visit()
+        self.js("ChkPwa.setState({installed: 1}); ChkPwa.refreshInstall(); 1")
+        self.assertFalse(self.visible())
+        self.js("ChkPwa.setState({installed: 0}); ChkPwa.standalone = function () { return true; }; ChkPwa.refreshInstall(); 1")
+        self.assertFalse(self.visible())
+
+    def test_never_with_a_save_prompt_or_in_a_game(self):
+        self.new_visit()
+        self.js("document.body.insertAdjacentHTML('afterbegin', '<section class=\"acct-prompt\" style=\"height:40px\">Save</section>');"
+                "ChkPwa.refreshInstall(); 1")
+        self.assertFalse(self.visible())
+        self.js("document.querySelector('.acct-prompt').remove(); document.body.className = 'session-game'; ChkPwa.refreshInstall(); 1")
+        self.assertFalse(self.visible())
+
+    def test_results_only_after_a_win(self):
+        self.new_visit()
+        self.js("var s = document.querySelector('.pwa-install'); s.setAttribute('data-where', 'results');"
+                "document.body.className = 'session-game'; ChkPwa.refreshInstall(); 1")
+        self.assertFalse(self.visible())
+        self.js("document.querySelector('.pwa-install').setAttribute('data-win', '1'); ChkPwa.refreshInstall(); 1")
+        self.assertTrue(self.visible())
+
+    def test_in_app_browser_says_open_in_browser(self):
+        self.new_visit()
+        self.js("document.querySelector('.pwa-install').setAttribute('data-inapp', 'facebook'); ChkPwa.refreshInstall(); 1")
+        self.assertTrue(self.visible())
+        self.assertEqual(self.js("document.querySelector('.pwa-install').getAttribute('data-mode')"), "inapp")
+        self.assertIn("pwa.install.inapp", self.js("document.querySelector('.pwa-install').textContent"))
+
+    def test_android_needs_chrome_prompt(self):
+        self.js("Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Linux; Android 14) Chrome/131 Mobile', configurable: true }); 1")
+        self.new_visit()
+        self.assertFalse(self.visible())                     # no beforeinstallprompt yet: nothing to offer
+        self.js("""var ev = new Event('beforeinstallprompt'); window.__prompted = 0;
+                   ev.prompt = function () { __prompted++; }; ev.userChoice = Promise.resolve({outcome: 'accepted'});
+                   window.dispatchEvent(ev); 1""")
+        self.assertTrue(self.visible())
+        self.js("document.querySelector('.pwa-install-btn').click(); 1")
+        self.assertEqual(self.js("__prompted"), 1)
+        self.js("window.dispatchEvent(new Event('appinstalled')); 1")
+        self.assertFalse(self.visible())
+        self.assertIn("installed", self.js("__tracked"))

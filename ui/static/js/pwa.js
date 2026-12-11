@@ -8,7 +8,11 @@
  *   the new version takes over on the next cold start (the browser does that
  *   when no page uses the old worker any more).
  *
- * ChkPwa.betweenGames(doc) is pure enough to unit-test (tests/test_pwa.py).
+ * - Install offer (part 4): "Install the app" on the home screen, profile
+ *   and a won game's results (partials/pwa_install.html), by Chrome's own
+ *   prompt, the iPhone guide, or "open in your browser" inside Facebook &co.
+ *
+ * ChkPwa.betweenGames / eligible / mode are unit-tested (tests/test_pwa.py).
  */
 (function () {
   'use strict';
@@ -111,6 +115,251 @@
       reg.update().catch(function () {});
     });
   }
+
+  // ── Install offer (part 4) ──────────────────────────────────────────────
+  // When: from the 2nd visit (a visit = a browser session), on the home
+  // screen, the profile, or a won game's results; never on the first visit,
+  // never in a game, never while a save prompt is on screen. "Later": 14 days.
+  // Never again once installed (standalone, or the browser said so).
+  var KEY = 'chk_pwa', LATER_MS = 14 * 24 * 3600 * 1000;
+  var deferred = null;
+  Pwa.IN_APP = /messenger|Instagram|FBAN|FBAV|FB_IAB|FBIOS|FB4A|\[FB|WhatsApp/i;
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+  Pwa.state = load;
+  Pwa.setState = function (patch) { var s = load(); for (var k in patch) s[k] = patch[k]; save(s); return s; };
+
+  Pwa.platform = function (ua) {
+    ua = ua || navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+    if (/Android/i.test(ua)) return 'android';
+    if (/Mobi/i.test(ua)) return 'other';
+    return 'desktop';
+  };
+
+  function csrf() {
+    var m = document.querySelector('meta[name="csrf-token"]');
+    return m ? m.getAttribute('content') : '';
+  }
+  Pwa.track = function (event) {
+    try {
+      fetch('/api/pwa/event', { method: 'POST', credentials: 'same-origin', keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event: event, platform: Pwa.platform(), _csrf_token: csrf() }) }).catch(function () {});
+    } catch (e) {}
+  };
+
+  /* A new visit (once per browser session): count it, and tell the
+     dashboard whether it runs in the installed app. */
+  function countVisit() {
+    var fresh = false;
+    try {
+      if (!sessionStorage.getItem('chk_pwa_s')) { sessionStorage.setItem('chk_pwa_s', '1'); fresh = true; }
+    } catch (e) {}
+    if (!fresh) return;
+    var s = load();
+    s.visits = (s.visits || 0) + 1;
+    if (Pwa.standalone()) {
+      if (!s.installed) {
+        s.installed = 1;
+        // iPhone: Safari never says "installed"; the app's first start does.
+        if (Pwa.platform() === 'ios') Pwa.track('installed');
+      }
+    }
+    save(s);
+    if (csrf()) Pwa.track(Pwa.standalone() ? 'session_standalone' : 'session_browser');
+  }
+
+  function savePromptOnScreen() {
+    var els = document.querySelectorAll('.acct-prompt, #mo-save, #tmo-save, .acct-results');
+    for (var i = 0; i < els.length; i++) if (shown(els[i])) return true;
+    return false;
+  }
+
+  /** How this browser installs: 'native' (Chrome's prompt), 'ios' (the guide),
+      'inapp' (open in the browser first) or '' (nothing to offer). */
+  Pwa.mode = function (slot) {
+    if (Pwa.standalone() || load().installed) return '';
+    if (slot && slot.getAttribute('data-inapp')) return 'inapp';
+    if (Pwa.IN_APP.test(navigator.userAgent || '')) return 'inapp';  // as services/account_prompts._IN_APP
+    if (deferred) return 'native';
+    if (Pwa.platform() === 'ios') return 'ios';
+    return '';
+  };
+
+  /** Pure: may the offer show in this slot now? */
+  Pwa.eligible = function (slot, now) {
+    var s = load();
+    now = now || Date.now();
+    if (!slot || !Pwa.mode(slot)) return false;
+    if ((s.visits || 0) < 2) return false;                          // never on the first visit
+    if (s.later && now < s.later) return false;                     // "Later": 14 days
+    var where = slot.getAttribute('data-where');
+    if (where === 'results') {
+      if (slot.getAttribute('data-win') !== '1') return false;      // results: only after a win
+    } else if (!Pwa.betweenGames()) return false;
+    if (savePromptOnScreen()) return false;                          // never next to a save prompt
+    return true;
+  };
+
+  var SHARE_SVG = '<svg class="pwa-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var ADD_SVG = '<svg class="pwa-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8.5v7M8.5 12h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var APP_SVG = '<svg class="pwa-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v7.5M9 11.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function later() {
+    Pwa.setState({ later: Date.now() + LATER_MS });
+    Pwa.track('prompt_dismissed');
+    refreshInstall();
+  }
+
+  function openInBrowser() {
+    var url = location.origin + location.pathname, ua = navigator.userAgent || '';
+    if (/Android/i.test(ua)) {
+      location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=' +
+        location.protocol.replace(':', '') + ';action=android.intent.action.VIEW;end';
+    } else if (/iPhone|iPad|iPod/i.test(ua)) {
+      location.href = 'x-safari-' + url;
+    } else {
+      window.open(url, '_blank', 'noopener');
+    }
+  }
+  function copyLink(b) {
+    var url = location.origin + '/', done = function () { b.textContent = tr('account.inapp.copied'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { window.prompt('', url); });
+    else window.prompt('', url);
+  }
+
+  function fill(slot, mode) {
+    if (slot.getAttribute('data-mode') === mode) return;
+    slot.setAttribute('data-mode', mode);
+    slot.innerHTML = '';
+    if (mode === 'inapp') {
+      var p = el('p', 'pwa-install-note', tr('pwa.install.inapp'));
+      var row = el('div', 'pwa-install-row');
+      var open = el('button', 'pwa-install-btn', tr('account.inapp.open'));
+      open.type = 'button'; open.addEventListener('click', openInBrowser);
+      var copy = el('button', 'pwa-install-ghost', tr('account.inapp.copy'));
+      copy.type = 'button'; copy.addEventListener('click', function () { copyLink(copy); });
+      row.appendChild(open); row.appendChild(copy);
+      slot.appendChild(p); slot.appendChild(row);
+    } else {
+      var go = el('button', 'pwa-install-btn');
+      go.type = 'button';
+      go.innerHTML = APP_SVG;
+      go.appendChild(el('span', '', tr('pwa.install.button')));
+      go.addEventListener('click', install);
+      var lead = el('p', 'pwa-install-note', tr('pwa.install.lead'));
+      var r = el('div', 'pwa-install-row');
+      r.appendChild(go);
+      slot.appendChild(lead); slot.appendChild(r);
+    }
+    var x = el('button', 'pwa-install-later', tr('pwa.install.later'));
+    x.type = 'button'; x.addEventListener('click', later);
+    slot.querySelector('.pwa-install-row').appendChild(x);
+  }
+
+  var counted = {};
+  function refreshInstall() {
+    var slots = document.querySelectorAll('.pwa-install');
+    for (var i = 0; i < slots.length; i++) {
+      var slot = slots[i], ok = Pwa.eligible(slot);
+      if (ok) fill(slot, Pwa.mode(slot));
+      slot.hidden = !ok;
+      if (ok && !counted.shown) {
+        counted.shown = 1;
+        try {
+          if (!sessionStorage.getItem('chk_pwa_shown')) { sessionStorage.setItem('chk_pwa_shown', '1'); Pwa.track('prompt_shown'); }
+        } catch (e) { Pwa.track('prompt_shown'); }
+      }
+    }
+  }
+  Pwa.refreshInstall = refreshInstall;
+
+  function install() {
+    var mode = Pwa.mode(document.querySelector('.pwa-install:not([hidden])'));
+    if (mode === 'native' && deferred) {
+      var d = deferred;
+      try { d.prompt(); } catch (e) { return; }      // keep the offer; the next tap tries again
+      deferred = null;
+      (d.userChoice || Promise.resolve({})).then(function (c) {
+        if (c && c.outcome === 'accepted') { Pwa.setState({ installed: 1 }); }
+        else { Pwa.setState({ later: Date.now() + LATER_MS }); Pwa.track('prompt_dismissed'); }
+        refreshInstall();
+      });
+    } else if (mode === 'ios') {
+      Pwa.openIosGuide();
+    }
+  }
+  Pwa.install = install;
+
+  /* iPhone: Share → Add to Home Screen → Add. (Part 5 adds the transfer code.) */
+  Pwa.openIosGuide = function () {
+    var old = document.getElementById('pwa-ios');
+    if (old) old.remove();
+    var wrap = el('div', 'pwa-sheet-wrap');
+    wrap.id = 'pwa-ios';
+    var sheet = el('div', 'pwa-sheet');
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-labelledby', 'pwa-ios-title');
+    var h = el('h2', 'pwa-sheet-title', tr('pwa.ios.title'));
+    h.id = 'pwa-ios-title';
+    var ol = el('ol', 'pwa-steps');
+    [['pwa.ios.step1_html', SHARE_SVG], ['pwa.ios.step2_html', ADD_SVG], ['pwa.ios.step3_html', '']].forEach(function (s) {
+      var li = el('li');
+      li.innerHTML = window.t ? window.t(s[0], { icon: s[1] }) : s[0];
+      ol.appendChild(li);
+    });
+    sheet.appendChild(h);
+    sheet.appendChild(ol);
+    var extra = el('div', 'pwa-sheet-extra');
+    sheet.appendChild(extra);
+    var ok = el('button', 'pwa-install-btn pwa-sheet-ok', tr('pwa.ios.done'));
+    ok.type = 'button';
+    sheet.appendChild(ok);
+    wrap.appendChild(sheet);
+    var close = function () { wrap.remove(); };
+    ok.addEventListener('click', close);
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
+    document.addEventListener('keydown', function esc(e) {
+      if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc); }
+    });
+    document.body.appendChild(wrap);
+    ok.focus({ preventScroll: true });
+    if (Pwa.onIosGuide) Pwa.onIosGuide(extra);
+    return wrap;
+  };
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();            // our button, at our moment
+    deferred = e;
+    refreshInstall();
+  });
+  window.addEventListener('appinstalled', function () {
+    Pwa.setState({ installed: 1 });
+    Pwa.track('installed');
+    deferred = null;
+    refreshInstall();
+  });
+
+  function startInstall() {
+    countVisit();
+    refreshInstall();
+    // The results' save card arrives a moment later; game state changes too.
+    setInterval(refreshInstall, 1500);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startInstall);
+  else startInstall();
 
   function register() {
     if (!('serviceWorker' in navigator)) return;

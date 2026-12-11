@@ -1111,6 +1111,19 @@
       "text": "New version available",
       "button": "Update",
       "later": "Later"
+    },
+    "install": {
+      "button": "Install the app",
+      "lead": "Full screen, one tap from your home screen.",
+      "later": "Later",
+      "inapp": "Open in your browser to install"
+    },
+    "ios": {
+      "title": "Install on your iPhone",
+      "step1_html": "Tap <b>Share</b> {{icon}} at the bottom of Safari",
+      "step2_html": "Choose <b>Add to Home Screen</b> {{icon}}",
+      "step3_html": "Tap <b>Add</b>",
+      "done": "OK"
     }
   }
 }

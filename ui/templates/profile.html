@@ -189,6 +189,7 @@
             </ul>
             <p class="blocked-empty" id="blocked-empty"{% if blocked %} hidden{% endif %}>{{ _('block.none') }}</p>
         </div>
+        {% from 'partials/pwa_install.html' import pwa_install with context %}{{ pwa_install('profile') }}
         {# The app version, for bug reports (services/version.py). #}
         <p class="set-version" id="app-version">{{ _('settings.version') }} <span dir="ltr">{{ app_version() }}</span></p>
     </section>

@@ -56,8 +56,14 @@ function cacheFirst(request) {
 
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
-function networkFirstPage(request) {
-  return fetch(request).catch(function () {
+/* The page request itself goes out as navigation preload: the browser sends
+ * it with the page's own headers. A fetch() from here would carry the
+ * worker's User-Agent, and Android in-app browsers (Facebook, Instagram…)
+ * only add their name to the page's, which the server reads (in-app notes). */
+function networkFirstPage(event) {
+  var request = event.request;
+  var first = Promise.resolve(event.preloadResponse).then(function (pre) { return pre || fetch(request); });
+  return first.catch(function () {
     return wait(PAGE_RETRY_MS).then(function () { return fetch(request); });   // a short blip: no offline page
   }).catch(function () {
     return caches.open(PAGES_CACHE).then(function (c) { return c.match(OFFLINE_URL); }).then(function (hit) {
@@ -79,6 +85,8 @@ self.addEventListener('activate', function (event) {
     return Promise.all(names.filter(function (n) {
       return isOurs(n) && n !== STATIC_CACHE && n !== PAGES_CACHE;
     }).map(function (n) { return caches.delete(n); }));
+  }).then(function () {
+    return self.registration.navigationPreload ? self.registration.navigationPreload.enable() : null;
   }).then(function () { return self.clients.claim(); }));
 });
 
@@ -91,7 +99,7 @@ self.addEventListener('fetch', function (event) {
   var req = event.request;
   var how = route(req.url, req.method, req.mode, req.headers.has('range'));
   if (how === 'static') event.respondWith(cacheFirst(req));
-  else if (how === 'page') event.respondWith(networkFirstPage(req));
+  else if (how === 'page') event.respondWith(networkFirstPage(event));
   // 'bypass': no respondWith, the browser goes to the network as if there were no worker.
 });
 

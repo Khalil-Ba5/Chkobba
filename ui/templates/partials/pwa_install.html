@@ -1,0 +1,8 @@
+{# Where the "Install the app" offer may show (js/pwa.js fills it, or leaves it
+   hidden): home, profile, and a won game's results. where: home | profile |
+   results; win: the results are a win. The in-app browser (Facebook,
+   Messenger, Instagram, WhatsApp) comes from the server's User-Agent check. #}
+{% macro pwa_install(where, win=false) -%}
+<div class="pwa-install" data-where="{{ where }}" data-win="{{ 1 if win else 0 }}"
+     data-inapp="{{ account_info().in_app or '' }}" hidden></div>
+{%- endmacro %}
