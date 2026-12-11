@@ -1,0 +1,33 @@
+/* The installable app (js/pwa.js): the update bar (part 3), the install
+   button and guide (part 4), the transfer code (part 5). */
+
+/* ── "New version available – Update": only between games */
+.pwa-bar {
+    position: fixed; z-index: 10070;
+    left: 50%; transform: translateX(-50%);
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    width: min(440px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    display: flex; align-items: center; gap: var(--space-2, 8px);
+    padding: 8px 8px 8px 16px;
+    background: var(--color-surface-solid, #13241c); color: var(--color-text, #f3ead7);
+    border: 1px solid var(--color-border-gold, rgba(212, 175, 55, .34)); border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+    font: var(--weight-semibold, 600) var(--text-md, .9rem)/1.3 var(--font-display, system-ui, sans-serif);
+    animation: pwa-bar-in .22s ease-out;
+}
+[dir="rtl"] .pwa-bar { padding: 8px 16px 8px 8px; }
+.pwa-bar[hidden] { display: none; }
+.pwa-bar-text { flex: 1; min-width: 0; }
+.pwa-bar-go {
+    flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; cursor: pointer;
+    background: linear-gradient(180deg, var(--color-gold-light, #e3c766), var(--color-gold, #d4af37) 55%, var(--color-gold-strong, #8f7420));
+    color: var(--color-on-gold, #1f1606); font: inherit; font-weight: var(--weight-bold, 700);
+}
+.pwa-bar-x {
+    flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; cursor: pointer;
+    background: transparent; color: var(--color-text-muted, #b9b19c); font-size: 22px; line-height: 1;
+}
+.pwa-bar-go:focus-visible, .pwa-bar-x:focus-visible { outline: 2px solid var(--color-focus, #f3ead7); outline-offset: 2px; }
+.pwa-bar-go:disabled { opacity: .7; cursor: progress; }
+@keyframes pwa-bar-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .pwa-bar { animation: none; } }

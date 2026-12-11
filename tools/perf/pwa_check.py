@@ -35,6 +35,12 @@ def wait(c, expr, cap=15.0):
     return False
 
 
+def sw_version(c):
+    return c.js("""new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data);
+        const w = navigator.serviceWorker.controller; if (!w) return res(null);
+        w.postMessage({type: 'VERSION'}, [ch.port2]); setTimeout(() => res(null), 3000); })""")
+
+
 def cached_urls(c):
     return c.js("""caches.keys().then(ks => Promise.all(ks.map(k => caches.open(k).then(c => c.keys())
         .then(rs => rs.map(r => k + ' ' + new URL(r.url).pathname + new URL(r.url).search))))).then(a => [].concat(...a))""")
@@ -42,7 +48,8 @@ def cached_urls(c):
 
 def main():
     port = H.free_port()
-    srv = H.Server(port).start()
+    srv = H.Server(port, extra_env={"APP_VERSION": "aaaaaaa", "CHKOBBA_TEST_HOOKS": "1",
+                                    "CHKOBBA_RATE_LIMITS": "0", "TURN_SECONDS": "600"}).start()
     base = f"http://127.0.0.1:{port}"
     c = H.browser(w=390, h=844, mobile=True)
     try:
@@ -102,6 +109,37 @@ def main():
                   c.js("window.__marker===1 && !document.getElementById('t')"), c.js("location.pathname"))
         else:
             check("started a game against the computer", False, r)
+
+        # ── Part 3: a new version is deployed while the player is in a game.
+        H.go(c, base, "/", 1.0)
+        v1 = sw_version(c)
+        srv.stop(); srv.env["APP_VERSION"] = "bbbbbbb"; srv.start()
+        c.js("document.getElementById('solo-form').submit()"); time.sleep(4)      # a navigation: checks /sw.js
+        room = c.js("window.Game&&window.Game.roomId")
+        got = wait(c, "window.ChkPwa && ChkPwa.pendingUpdate()", 20)
+        time.sleep(2)
+        check("update found during the game", got)
+        check("no update bar during the game", not c.js("(function(b){return !!b && !b.hidden})(document.getElementById('pwa-update'))"))
+        r = json.loads(H.post(c, "/__test/end_match", json.dumps({"room_id": room, "my": 21, "opp": 14, "chk": 2})))
+        H.go(c, base, c.js("location.pathname+location.search"), 3.5)
+        bar = wait(c, "(function(b){return !!b && !b.hidden})(document.getElementById('pwa-update'))", 8)
+        check("update bar on the results screen", bar and r.get("ok"), c.js("document.getElementById('pwa-update') && document.getElementById('pwa-update').textContent"))
+        if OUT:
+            c.shot(os.path.join(OUT, "update-results-fr.png"))
+        c.js("document.cookie='chk_lang=ar-TN;path=/'")
+        H.go(c, base, "/", 1.5)
+        bar = wait(c, "(function(b){return !!b && !b.hidden})(document.getElementById('pwa-update'))", 8)
+        check("update bar on the home screen (ar-TN)", bar)
+        if OUT:
+            c.shot(os.path.join(OUT, "update-home-ar-TN.png"))
+        check("still the old worker until the tap", sw_version(c) == v1)
+        c.js("window.__marker=1; document.querySelector('#pwa-update .pwa-bar-go').click()")
+        reloaded = wait(c, "window.__marker===undefined && document.readyState==='complete'", 15)
+        time.sleep(1.5)
+        v2 = sw_version(c)
+        check("tap: new worker and a reload", reloaded and v2 and v2 != v1, (v1, v2))
+        check("no bar after the update", not c.js("(function(b){return !!b && !b.hidden})(document.getElementById('pwa-update'))"))
+        c.js("document.cookie='chk_lang=fr;path=/'")
     finally:
         srv.stop(); c.proc.kill(); H.cleanup()
     failed = [r for r in results if not r[1]]

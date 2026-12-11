@@ -231,3 +231,53 @@ class ServiceWorkerRouteJsTests(WebTestCase):
     def test_only_our_caches_are_cleaned(self):
         self.assertTrue(self.c.js("self.ChkSW.isOurs('chk-static-abc')"))
         self.assertFalse(self.c.js("self.ChkSW.isOurs('someone-else')"))
+
+
+@unittest.skipUnless(_chrome(), "Chrome is not installed")
+class UpdateBarJsTests(unittest.TestCase):
+    """js/pwa.js: the update bar shows only between games."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.H = _chrome()
+        cls.c = cls.H.browser(w=390, h=844)
+        cls.c.js("window.t = function (k) { return k; };")
+        cls.c.js((ROOT / "ui" / "static" / "js" / "pwa.js").read_text(encoding="utf-8"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.c.proc.kill()
+
+    def setUp(self):
+        self.c.js("document.body.className=''; document.body.innerHTML='';"
+                  "window.__posted=[]; ChkPwa.updateReady({postMessage: function (m) { __posted.push(m.type); }}); 1")
+
+    def bar(self):
+        return self.c.js("(function(b){return !!b && document.body.contains(b) && !b.hidden})"
+                         "(document.getElementById('pwa-update'))")
+
+    def test_home_profile_lobby(self):
+        self.assertTrue(self.c.js("ChkPwa.betweenGames()"))
+        self.c.js("document.body.innerHTML=''; ChkPwa.updateReady(ChkPwa.__w = {postMessage: function(){}}); 1")
+        self.assertTrue(self.bar())
+
+    def test_never_during_a_game(self):
+        self.c.js("document.body.className='session-game table-3d';"
+                  "document.body.insertAdjacentHTML('beforeend','<div id=\"match-over-modal\" style=\"display:none\"></div>"
+                  "<div id=\"team-match-over\" style=\"display:none\"></div>'); 1")
+        self.assertFalse(self.c.js("ChkPwa.betweenGames()"))
+        self.c.js("ChkPwa.updateReady({postMessage: function (m) { __posted.push(m.type); }}); 1")
+        self.assertFalse(self.bar())
+        self.c.js("ChkPwa.applyUpdate(); 1")
+        self.assertEqual(self.c.js("__posted"), [])                 # no update from inside a game
+
+    def test_results_screen(self):
+        for overlay in ("match-over-modal", "team-match-over"):
+            self.c.js("document.body.className='session-game';"
+                      "document.body.innerHTML='<div id=\"%s\" style=\"display:flex;height:50px\"></div>'; 1" % overlay)
+            self.assertTrue(self.c.js("ChkPwa.betweenGames()"), overlay)
+
+    def test_waiting_for_an_opponent_is_in_a_game(self):
+        self.c.js("document.body.className='session-game';"
+                  "document.body.innerHTML='<div id=\"waiting-screen\" style=\"height:50px\"></div>'; 1")
+        self.assertFalse(self.c.js("ChkPwa.betweenGames()"))

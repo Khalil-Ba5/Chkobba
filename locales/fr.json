@@ -1123,6 +1123,11 @@
       "title": "Pas de connexion",
       "retrying": "Nouvelle tentative…",
       "retry": "Réessayer maintenant"
+    },
+    "update": {
+      "text": "Nouvelle version disponible",
+      "button": "Mettre à jour",
+      "later": "Plus tard"
     }
   }
 }

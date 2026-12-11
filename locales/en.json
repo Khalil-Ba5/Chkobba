@@ -1106,6 +1106,11 @@
       "title": "No connection",
       "retrying": "Trying again…",
       "retry": "Try now"
+    },
+    "update": {
+      "text": "New version available",
+      "button": "Update",
+      "later": "Later"
     }
   }
 }
