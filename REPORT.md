@@ -1,3 +1,12 @@
+# Installable app (PWA): report
+
+## Decisions
+
+- **One brand value.** `services/brand.py` reads `BRAND_NAME` (default "Chkobba"): the manifest name, `short_name` (cut to 12 characters) and the iPhone home-screen title all come from it. Pages in Arabic still write "شكبّة" while the name is Chkobba (`BRAND_NAME_AR`). After a rename they use the new name too. The `brand.name` translation key is gone.
+- **Manifest per language.** `/manifest.webmanifest?lang=…` gives `lang`, `dir` (rtl for ar-TN) and the description in the page's language. It is served `no-cache` and never creates a guest.
+- **Icons.** `tools/make_pwa_icons.py` builds every icon from `assets/brand/logo-1024.png`: it cuts the logo out of its black square and puts it on the deep green (#0f2a1e). The maskable icon fills 76 % of its size, inside the safe zone. I checked it with a circle mask and a squircle mask. There are 11 iPhone startup images (iPhone SE to 16 Pro Max).
+- **Status bar.** `black-translucent`: the dark HUD runs under the iPhone status bar, and the safe-area padding comes in part 6.
+
 # First visit and guest identity: report
 
 Branch `first-visit`, one commit per part.

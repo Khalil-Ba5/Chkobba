@@ -1,4 +1,17 @@
-{# The app's logo as tab and home-screen icon (ui/static/avatar/logo/, made from logo.png). #}
+{# The app's icons and the installable app's tags (ui/pwa.py, REPORT.md "PWA").
+   Icons and splash screens: ui/static/pwa/, made by tools/make_pwa_icons.py
+   from assets/brand/logo-1024.png. The name: services/brand.py. #}
     <link rel="icon" type="image/png" sizes="32x32" href="{{ static_url('avatar/logo/logo-32.png') }}">
-    <link rel="icon" type="image/png" sizes="192x192" href="{{ static_url('avatar/logo/logo-192.png') }}">
-    <link rel="apple-touch-icon" href="{{ static_url('avatar/logo/apple-touch-icon.png') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ static_url('pwa/icon-192.png') }}">
+    <link rel="manifest" href="/manifest.webmanifest?lang={{ lang|default('en') }}">
+    <meta name="theme-color" content="{{ brand.THEME_COLOR }}">
+    <meta name="application-name" content="{{ brand_name }}">
+    {# iPhone: full screen from the home screen, the status bar over the dark
+       HUD (which pads for the notch), the home-screen title and icon. #}
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="{{ brand.SHORT_NAME }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ static_url('pwa/apple-touch-icon-180.png') }}">
+    {% for w, h, cw, ch, r in pwa_splash %}<link rel="apple-touch-startup-image" media="(device-width: {{ cw }}px) and (device-height: {{ ch }}px) and (-webkit-device-pixel-ratio: {{ r }}) and (orientation: portrait)" href="{{ static_url('pwa/splash/%dx%d.png' % (w, h)) }}">
+    {% endfor %}

@@ -511,6 +511,11 @@ def _ensure_guest_session(create: bool = False) -> str | None:
     return g.guest_id
 
 
+# The installed app's files (ui/pwa.py): fetched by the browser on its own,
+# never a guest, a session or "activity".
+_PASSIVE_PWA_ENDPOINTS = frozenset({"pwa.manifest", "pwa.service_worker", "pwa.offline"})
+
+
 @app.before_request
 def _identify_request():
     """Find the guest; make one lazily, only when the request needs one.
@@ -519,7 +524,7 @@ def _identify_request():
     POST needs one only when it carries this session's CSRF token, so a bot
     posting blindly makes nothing.
     """
-    if request.endpoint in ("static", "health"):
+    if request.endpoint in ("static", "health") or request.endpoint in _PASSIVE_PWA_ENDPOINTS:
         return                     # /health: uptime monitors are never guests or "active players"
     if request.blueprint == "admin" or request.path.startswith("/admin"):
         return                     # the admin area has its own session (ui/admin.py), never a guest
@@ -730,6 +735,11 @@ def _asset_urls() -> dict[str, str]:
 app.jinja_env.globals["asset_urls"] = _asset_urls
 app.jinja_env.globals["static_url"] = _static_url
 
+from services import brand as _brand  # noqa: E402
+app.jinja_env.globals["brand"] = _brand
+from ui.pwa import SPLASH as _PWA_SPLASH  # noqa: E402
+app.jinja_env.globals["pwa_splash"] = _PWA_SPLASH
+
 
 def _emoji_urls() -> dict[str, str]:
     """window.CHK_EMOJI: the 3D icons' versioned URLs, for scripts (reward moment)."""
@@ -893,6 +903,7 @@ def _inject_i18n():
     lang = get_locale()
     return {
         "lang": lang,
+        "brand_name": _brand.display_name(lang),     # services/brand.py
         "text_dir": i18n.text_dir(lang),
         "LOCALES": i18n.LOCALES,
         "LOCALE_NAMES": i18n.LOCALE_NAMES,
@@ -5577,6 +5588,8 @@ app.register_blueprint(_admin_bp)
 # Saved accounts: sign-in methods, recovery code, photo (ui/accounts.py, docs/ACCOUNTS.md).
 from ui.accounts import bp as _accounts_bp  # noqa: E402
 app.register_blueprint(_accounts_bp)
+from ui.pwa import bp as _pwa_bp  # noqa: E402
+app.register_blueprint(_pwa_bp)
 
 # Games nobody has been at for 15 minutes end on their own (services/stale_games.py):
 # the restored rooms now, then a background sweep.

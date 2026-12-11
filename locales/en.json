@@ -240,9 +240,6 @@
     "lobby": "Lobby",
     "home_short": "Home"
   },
-  "brand": {
-    "name": "Chkobba"
-  },
   "language": {
     "choose": "Language",
     "short": "EN"
@@ -1102,5 +1099,8 @@
     "chkobbas_one": "Chkobba",
     "chkobbas_other": "Chkobbas",
     "haya": "You took the 7aya"
+  },
+  "pwa": {
+    "description": "Tunisia's card game: play online, with friends or against the computer."
   }
 }
