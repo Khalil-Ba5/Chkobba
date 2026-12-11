@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     {% include 'partials/i18n_head.html' %}
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>{{ _('brand.name') }}</title>
+    <title>{{ brand_name }}</title>
     {% include 'partials/app_icons.html' %}
     <link rel="stylesheet" href="{{ static_url('css/fonts.css') }}">{# self-hosted: no request to Google #}
     <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
@@ -67,10 +67,11 @@
     </a>
     {% endif %}
     {% if not rg %}{% include 'partials/account_prompt.html' %}{% endif %}{# never while a game is on #}
+    {% from 'partials/pwa_install.html' import pwa_install with context %}{{ pwa_install('home') }}
     <section class="home-hero">
         <div class="hero-copy">
             <p class="eyebrow">{{ _('home.eyebrow') }}</p>
-            <h1 class="home-title">{{ _('brand.name') }}</h1>
+            <h1 class="home-title">{{ brand_name }}</h1>
             <p class="hero-lead">{{ _('home.lead') }}</p>
             {% if has_saved_session %}
             <div class="hero-actions">
@@ -639,6 +640,7 @@
             </form>
         </div>
         <div class="acct-results-slot" id="mo-save" hidden></div>{# the save card (js/save-card.js) #}
+        {% from 'partials/pwa_install.html' import pwa_install with context %}{{ pwa_install('results', match_winner == 0) }}
         {% if round_breakdown %}
         <details class="res-last-round"><summary>{{ _('results.last_round') }}</summary>
         {% include 'partials/scorecard_body.html' %}

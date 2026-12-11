@@ -29,7 +29,11 @@ LIMITS: dict[str, tuple[int, float]] = {
     "auth":        (20, 600.0),    # starting a Google / Facebook sign-in
     "recovery_ip": (5, 900.0),     # recovery codes typed, per IP (guessing one is hopeless at this pace)
     "recovery_all": (60, 600.0),   # recovery codes typed, everyone together (key "all")
-    "recovery_new": (5, 3600.0),   # new recovery codes made / shown again, per player
+    "recovery_new": (5, 3600.0),
+    "pwa_event": (40, 600.0),      # install prompt / app session counts, per IP
+    "transfer_new": (6, 3600.0),   # transfer codes made (iPhone guide), per player
+    "transfer_ip": (5, 900.0),     # transfer codes typed, per IP
+    "transfer_all": (60, 600.0),   # transfer codes typed, everyone together (key "all")   # new recovery codes made / shown again, per player
     "number_lookup": (10, 600.0),  # "add by player number" searches, per player (no enumeration)
     "number_lookup_ip": (30, 600.0),  # the same, per IP (new guests are cheap)
 }

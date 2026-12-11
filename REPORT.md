@@ -1,3 +1,68 @@
+# Installable app (PWA): report
+
+## What changed
+
+- **Part 1, installable.** The app has a web app manifest (`/manifest.webmanifest`), with its name from one setting (`BRAND_NAME`) and its text in the page's language. Icons (192, 512, maskable, iPhone 180) and 11 iPhone startup images are generated from `assets/brand/logo-1024.png`. The iPhone tags are in place.
+- **Part 2, service worker.** `/sw.js` caches content-hashed files only and never caches pages, the API, socket.io, admin or auth. Offline, the player sees a page in fr / en / ar-TN that retries by itself.
+- **Part 3, updates.** "Nouvelle version disponible – Mettre à jour" appears only between games. A tap reloads into the new version; ignored, the new version applies at the next cold start.
+- **Part 4, install offer.** "Installer l'app" appears on the home screen, the profile, and the results after a win. Android and desktop Chrome get Chrome's own prompt, iPhone gets a 3-step guide, and Facebook, Instagram, Messenger and WhatsApp get "Ouvre dans ton navigateur pour installer". The admin dashboard counts offers shown, "Later", installs and sessions in the app.
+- **Part 5, identity.** On iPhone the installed app has its own cookies (see below). A one-time 6-digit code brings the Safari player into the app.
+- **Part 6, standalone polish.** The game HUD, the 2v2 bar, the footer and the "Reconnexion…" banner now clear the notch, the Dynamic Island and the home indicator. Every page outside a game already had an in-app "home" button. Sharing uses the phone's share sheet. The sound chip works in standalone.
+- **Checks.** 44 tests in `tests/test_pwa.py`, part of the full suites, which pass on SQLite and on Postgres. `tools/perf/pwa_check.py` runs 19 end-to-end checks in headless Chrome against a real server: what is cached, the offline page with the server really stopped, coming back by itself, a short blip during a game, and a deploy during a game, then the update. `tools/perf/pwa_shots.py` covers the screens and the Safari → app flow. Screenshots are in `screenshots/pwa/` (390×844, fr and ar-TN).
+
+## Lighthouse and installability
+
+The Lighthouse CLI needs Node.js, which this machine doesn't have, and downloading it was not allowed here. Lighthouse 12 and later also no longer has a PWA category. What it used to check comes from Chrome itself, so I asked Chrome directly over the DevTools protocol (`Page.getInstallabilityErrors`, `Page.getAppManifest`), at 390×844:
+
+| Check | Before (`main`) | After (`pwa`) |
+|---|---|---|
+| Chrome installability errors | `no-manifest` | none |
+| Manifest | none | loads, no errors |
+| Service worker controls the page | no | yes |
+| `theme-color` | missing | #0f2a1e |
+| Start with no network | Chrome's dinosaur page | our "Pas de connexion" page, retrying |
+| Install prompt offered by Chrome (`beforeinstallprompt`) | no | yes (seen in headless Chrome) |
+
+For the Performance, Accessibility, Best Practices and SEO scores, run Lighthouse from Chrome on the deployed site: DevTools → Lighthouse → Mobile → Analyze, once on the current production version and once after the merge. I can't produce those numbers here.
+
+## Identity in the installed app
+
+The player is the `chk_id` cookie: httponly, `SameSite=Lax`, set by the server, with a long lifetime. Whether the installed app sees it depends on the platform.
+
+- **Android (Chrome, and Samsung Internet the same way).** The installed app is a WebAPK that runs inside Chrome's own profile. It shares cookies and storage with the Chrome tab, so the app opens as the same player, with nothing to do. The same holds on desktop Chrome and Edge.
+- **iPhone and iPad.** A home-screen web app has its own cookies and storage, separate from Safari. This has been so since iOS 11.3 and is still the case on current iOS: each home-screen app gets its own website data. The app therefore starts as a brand new guest, without the Safari player's games, level or friends. The Safari player itself is untouched, so nothing is lost, but it looks lost. On the bright side, home-screen apps are exempt from Safari's 7-day deletion of script-written storage, and our cookie is server-set anyway.
+- **What we do about it on iPhone.** The install guide shows "Ta progression vient avec toi" and a one-time code: 6 digits, valid 15 minutes, single use, one live code per player. The code is stored as an HMAC with the server key, never in clear. Making codes is limited to 6 an hour per player. Typing codes is limited to 5 per 15 minutes per IP, and 60 per 10 minutes for everyone together; every try is audited. On its first start (`/?source=pwa`, standalone, iPhone, a guest with no finished game) the app asks "Tu as déjà joué dans Safari ? Entre ton code". The code goes through the existing `sign_in` flow. A fresh app simply becomes that player, and Safari keeps the player too. An app that has already played gets the usual keep-or-merge choice, so nothing is ever dropped. "Non, je débute" hides the question for good in that app. Saved accounts can also sign in inside the app; the guide says so.
+- **Tested.** Unit tests cover the code's shape, hashing, expiry, single use, the replacement of an older code, rate limits, the keep-or-merge path, deletion with the account, and the first-start flag. The full flow ran in emulation (`tools/perf/pwa_shots.py … transfer`), with two separate browser profiles standing in for Safari and the home-screen app (separate cookie jars, as on iPhone). Safari made the code, the "app" was asked for it on its first start, and after "Valider" the app showed the Safari player's name, in fr and in ar-TN.
+- **Manual iPhone test.**
+  1. In Safari, play one game, then open Profile and tap "Installer l'app": the guide shows a code.
+  2. Follow the steps: Partager → Sur l'écran d'accueil → Ajouter.
+  3. Open the app from the home screen. It should ask "Tu as déjà joué dans Safari ?"; type the code. Your name, level and games should be there.
+  4. Type the same code again, or wait 15 minutes: "Ce code ne marche pas".
+  5. Back in Safari, you are still the same player.
+
+## Check on your phones (5 things)
+
+1. **iPhone, install.** In Safari, open Profile, tap "Installer l'app", follow the 3 steps, then open the app from the home screen. Check that it opens full screen on dark green with no Safari bars, the top bar sits below the notch or Dynamic Island, and nothing hides behind the home indicator (home screen, a game table, the results).
+2. **iPhone, your progress.** On the app's first start, type the code from the guide. Your name, level and games should appear. Then try a Google or Facebook sign-in inside the app. Sign-ins that leave the site are the one flow iOS home-screen apps sometimes send to a Safari sheet instead of back to the app. If that happens, the code and the recovery code still work.
+3. **Android, install and identity.** In Chrome, on your second visit, tap "Installer l'app", then "Install". Open the app: it should already be you, with no code needed.
+4. **Offline and updates (either phone).** With the app open on the home screen, turn on airplane mode and open Profile: "Pas de connexion. Nouvelle tentative…". Turn the network back on and it comes back by itself. After the next deploy, the bar "Nouvelle version disponible" shows on the home screen or the results, never during a game.
+5. **Sound and sharing in the app.** Start a game in the installed app. Check that "Activer le son ?" turns the sound on, and that "Créer et partager" opens the phone's share sheet.
+
+## Decisions
+
+- **One brand value.** `services/brand.py` reads `BRAND_NAME` (default "Chkobba"): the manifest name, `short_name` (cut to 12 characters) and the iPhone home-screen title all come from it. Pages in Arabic still write "شكبّة" while the name is Chkobba (`BRAND_NAME_AR`). After a rename they use the new name too. The `brand.name` translation key is gone.
+- **Manifest per language.** `/manifest.webmanifest?lang=…` gives `lang`, `dir` (rtl for ar-TN) and the description in the page's language. It is served `no-cache` and never creates a guest.
+- **Icons.** `tools/make_pwa_icons.py` builds every icon from `assets/brand/logo-1024.png`: it cuts the logo out of its black square and puts it on the deep green (#0f2a1e). The maskable icon fills 76 % of its size, inside the safe zone. I checked it with a circle mask and a squircle mask. There are 11 iPhone startup images (iPhone SE to 16 Pro Max).
+- **Status bar.** `black-translucent`: the dark HUD runs under the iPhone status bar, and the safe-area padding comes in part 6.
+- **Service worker (`/sw.js`).** Cache-first only for files whose URL holds their content hash: `/static/…?v=`, `/i18n/<lang>.js?v=` and the fonts, whose names carry a hash. Those fonts are now also served `immutable`. A file is stored only when the server marks it `immutable`, so a stale copy never lands under a new URL. Pages are network-first and never stored. Everything else gets no `respondWith` at all: `/socket.io`, `/api`, `/admin`, `/auth`, photos, `/health`, POSTs, other sites, and audio range requests. That traffic goes to the network as if there were no worker. The cache names carry a version built from the app version, so a deploy gives new caches and activation deletes the old `chk-*` ones.
+- **Offline page.** One page holds all three languages and picks one from the `chk_lang` cookie, then the phone's language. It is precached at install. It retries `/health` with backoff (2 s up to 20 s), and right away on `online`, on visibility or on a tap, then reloads the page the player asked for. A failed page load is retried once after 1.5 s before the offline page shows, so a short blip never shows it. Inside a game nothing changes: the game talks over socket.io, which the worker never touches, so the game keeps its own "Reconnexion…" state. `tools/perf/pwa_check.py` checks this in headless Chrome, with the server stopped for real.
+- **Updates.** A deploy changes the app version (`services/version.py`), so `/sw.js` changes. The browser checks it on every page load, and `js/pwa.js` also checks when an app left open for over 10 minutes comes back to the screen. The new worker installs and waits; the bar "Nouvelle version disponible – Mettre à jour" shows only between games. That means any page that is not a game table, or a table whose results overlay is on screen. The waiting screen for an opponent counts as in a game. Tapping the bar sends `SKIP_WAITING` and reloads once the new worker takes over. "×" hides the bar until the next page. If the player ignores it, the browser switches over at the next cold start, when no page uses the old worker. Checked end to end in `pwa_check.py`: a deploy happens during a game, there is no bar during play, the bar shows on the results and on the home screen, and a tap brings the new worker and a reload.
+- **Install offer: when.** A "visit" is a browser session; the count lives in `localStorage`. The offer never shows on the first visit. From the second visit it shows on the home screen and the profile, and on the results screen after a win. "After a win" adds a moment; it does not skip the first visit. It never shows in a game, or while a save prompt is on screen (the home card, the results save card). "Plus tard" hides it for 14 days. It is gone for good once the app runs standalone, or once the browser reports `appinstalled` or an accepted prompt.
+- **Install offer: how.** Android and desktop Chrome get our button, which calls the `beforeinstallprompt` captured earlier: the button only exists when Chrome offers installation. iPhone gets a three-step guide (Partager → Sur l'écran d'accueil → Ajouter) in a bottom sheet. In-app browsers (Facebook, Messenger, Instagram, WhatsApp) get "Ouvre dans ton navigateur pour installer" with "open in the browser" and "copy the link" buttons, like the sign-in sheet. Other browsers (Firefox, desktop Safari) get nothing.
+- **Navigation preload.** The worker answers page loads with the browser's navigation preload, not its own `fetch()`. A worker's `fetch()` carries the worker's User-Agent. Android in-app browsers add "FBAN", "Instagram" and so on only to the page's User-Agent, so the server would have stopped recognising them, and with that the existing "Google doesn't work here" note. `pwa_check.py` checks that a controlled page still gets `data-inapp="facebook"`. The page script also checks the User-Agent itself as a fallback.
+- **Standalone: no browser buttons.** There is no back button or address bar in the app, so I checked each page. Pages outside games all have the "home" arrow in their bar (a test covers profile, lobby, rules, privacy and friends). Games have their own Leave and Home buttons. Legal links that open a new tab open in the in-app browser sheet on iPhone and in a Custom Tab on Android; both close back to the app. WhatsApp links open WhatsApp. One known limit: an installed app has no pull-to-refresh, so a stuck page needs the app to be closed and reopened. The offline page and the update bar cover the usual cases.
+- **Metrics.** `pwa_daily` (migration 0027) holds counts per day, event and platform, with no player and no IP. `POST /api/pwa/event` is CSRF-checked and rate-limited (40 per 10 minutes per IP). The admin dashboard gets "Installed app, last 30 days": offer shown (once per session), "Later", installed, and the share of sessions in the app. "Installed" on iPhone is the home-screen app's first start, because Safari gives no install signal.
+
 # First visit and guest identity: report
 
 Branch `first-visit`, one commit per part.

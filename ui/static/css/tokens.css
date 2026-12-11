@@ -32,6 +32,7 @@
 
     /* ── Surfaces */
     --color-bg:            #0b1712;  /* page: night green, nearly black */
+    --color-brand-deep:    #0f2a1e;  /* the installed app's theme, splash and icon background (services/brand.py) */
     --color-bg-raised:     #0f1e17;  /* bars */
     --color-surface-solid: #13241c;  /* panels, menus */
     --color-tile:          #1a2f25;  /* raised tiles and cards: a solid fill */

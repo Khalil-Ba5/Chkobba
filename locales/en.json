@@ -94,7 +94,8 @@
     "number_lookup_first": "Search for the player first.",
     "you_blocked": "You blocked this player. Unblock them first (Profile → Settings).",
     "cannot_block_self": "You can’t block yourself.",
-    "too_many_blocks": "You’ve blocked too many players. Unblock some first."
+    "too_many_blocks": "You’ve blocked too many players. Unblock some first.",
+    "transfer_wrong": "This code doesn’t work. Check it, or make a new one in Safari."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -239,9 +240,6 @@
     "home": "Chkobba home",
     "lobby": "Lobby",
     "home_short": "Home"
-  },
-  "brand": {
-    "name": "Chkobba"
   },
   "language": {
     "choose": "Language",
@@ -1102,5 +1100,44 @@
     "chkobbas_one": "Chkobba",
     "chkobbas_other": "Chkobbas",
     "haya": "You took the 7aya"
+  },
+  "pwa": {
+    "description": "Tunisia's card game: play online, with friends or against the computer.",
+    "offline": {
+      "title": "No connection",
+      "retrying": "Trying again…",
+      "retry": "Try now"
+    },
+    "update": {
+      "text": "New version available",
+      "button": "Update",
+      "later": "Later"
+    },
+    "install": {
+      "button": "Install the app",
+      "lead": "Full screen, one tap from your home screen.",
+      "later": "Later",
+      "inapp": "Open in your browser to install"
+    },
+    "ios": {
+      "title": "Install on your iPhone",
+      "step1_html": "Tap <b>Share</b> {{icon}} at the bottom of Safari",
+      "step2_html": "Choose <b>Add to Home Screen</b> {{icon}}",
+      "step3_html": "Tap <b>Add</b>",
+      "done": "OK"
+    },
+    "transfer": {
+      "title": "Your progress comes with you",
+      "lead": "When the app opens, enter this code. It works once, for 15 minutes.",
+      "expires": "Valid for {{time}}",
+      "expired": "This code has expired.",
+      "renew": "New code",
+      "saved_note": "Saved account? You can also just sign in inside the app.",
+      "ask_title": "Already played in Safari?",
+      "ask_lead": "Enter your code to bring your progress here. Safari shows it under “Install the app”.",
+      "input_label": "6-digit code",
+      "submit": "Continue",
+      "skip": "No, I’m new"
+    }
   }
 }

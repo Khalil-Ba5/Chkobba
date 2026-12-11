@@ -184,9 +184,10 @@ starts as a guest (that word is not shown to players).
 | The provider's photo | Use my photo · Keep my current picture | Utiliser ma photo · Garder mon image actuelle | استعمل تصويرتي · خلّي التصويرة اللي عندي |
 | The card's dismiss button | Not now | Pas maintenant | موش توّا |
 
-Google, Facebook and Apple are never translated and stay in Latin letters in
+Google, Facebook, Apple and Safari are never translated and stay in Latin letters in
 ar-TN (with "بـ": «بـ Google»). The recovery code is always shown left to
-right (`dir="ltr"`), in groups of four: K7Q2-M4P9-XR3T.
+right (`dir="ltr"`), in groups of four: K7Q2-M4P9-XR3T. The transfer code (Safari → the
+installed iPhone app) is 6 digits, shown left to right in two groups: 935 894.
 
 A game against bots left before the end of its first round is **Abandoned**
 (fr « Abandonnée », ar-TN متروك): kept in the history, counted nowhere.
@@ -303,6 +304,18 @@ stays gender-neutral; Tunisian Derja's "you" verbs (تعرف، اختار) alrea
 
 The bot personas (Sahbi, Salah, Karim, Sidi Daoued) are proper names. They are
 not translated.
+
+## The installed app
+
+| Concept | en | fr | ar-TN |
+|---|---|---|---|
+| The app on the home screen | the app | l’app | التطبيق |
+| To install it | Install the app | Installer l’app | ركّب التطبيق |
+| No network | No connection | Pas de connexion | ما فمّاش كونيكسيون |
+| A new version | New version | Nouvelle version | نسخة جديدة |
+
+The app's name on the home screen comes from one setting (`services/brand.py`),
+not from the translations. Pages in Arabic write it "شكبّة".
 
 ## French typography and tone
 

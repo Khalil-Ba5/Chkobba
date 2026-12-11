@@ -1,0 +1,139 @@
+/* The installable app (js/pwa.js): the update bar (part 3), the install
+   button and guide (part 4), the transfer code (part 5). */
+
+/* ── "New version available – Update": only between games */
+.pwa-bar {
+    position: fixed; z-index: 10070;
+    left: 50%; transform: translateX(-50%);
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    width: min(440px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    display: flex; align-items: center; gap: var(--space-2, 8px);
+    padding: 8px 8px 8px 16px;
+    background: var(--color-surface-solid, #13241c); color: var(--color-text, #f3ead7);
+    border: 1px solid var(--color-border-gold, rgba(212, 175, 55, .34)); border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+    font: var(--weight-semibold, 600) var(--text-md, .9rem)/1.3 var(--font-display, system-ui, sans-serif);
+    animation: pwa-bar-in .22s ease-out;
+}
+[dir="rtl"] .pwa-bar { padding: 8px 16px 8px 8px; }
+.pwa-bar[hidden] { display: none; }
+.pwa-bar-text { flex: 1; min-width: 0; }
+.pwa-bar-go {
+    flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; cursor: pointer;
+    background: linear-gradient(180deg, var(--color-gold-light, #e3c766), var(--color-gold, #d4af37) 55%, var(--color-gold-strong, #8f7420));
+    color: var(--color-on-gold, #1f1606); font: inherit; font-weight: var(--weight-bold, 700);
+}
+.pwa-bar-x {
+    flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; cursor: pointer;
+    background: transparent; color: var(--color-text-muted, #b9b19c); font-size: 22px; line-height: 1;
+}
+.pwa-bar-go:focus-visible, .pwa-bar-x:focus-visible { outline: 2px solid var(--color-focus, #f3ead7); outline-offset: 2px; }
+.pwa-bar-go:disabled { opacity: .7; cursor: progress; }
+@keyframes pwa-bar-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .pwa-bar { animation: none; } }
+
+/* ── "Install the app": a small line on the home screen, profile, won results */
+.pwa-install {
+    margin: var(--space-3, 12px) auto; max-width: 560px;
+    padding: 12px 14px; border-radius: 12px;
+    background: var(--color-surface, rgba(255, 255, 255, .05)); border: 1px solid var(--color-border, rgba(255, 255, 255, .08));
+    color: var(--color-text, #f3ead7); text-align: start;
+}
+.pwa-install[hidden] { display: none; }
+.res-card .pwa-install { margin: var(--space-3, 12px) 0 0; }
+.profile-settings .pwa-install { margin: var(--space-3, 12px) 0; }
+.pwa-install-note { margin: 0 0 10px; font-size: var(--text-sm, .82rem); color: var(--color-text-muted, #b9b19c); }
+.pwa-install-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pwa-install-btn, .pwa-install-ghost, .pwa-install-later {
+    min-height: 44px; padding: 0 16px; border-radius: 10px; cursor: pointer;
+    font: var(--weight-bold, 700) var(--text-md, .9rem)/1 var(--font-display, system-ui, sans-serif);
+    display: inline-flex; align-items: center; gap: 8px;
+}
+.pwa-install-btn {
+    border: 1px solid var(--color-border-gold, rgba(212, 175, 55, .34));
+    background: var(--color-green, #22392d); color: var(--color-text, #f3ead7);
+}
+.pwa-install-btn .pwa-ico { color: var(--color-gold, #d4af37); }
+.pwa-install-ghost { border: 1px solid var(--color-border-strong, rgba(255, 255, 255, .15)); background: transparent; color: var(--color-text, #f3ead7); }
+.pwa-install-later {
+    border: 0; background: transparent; color: var(--color-text-muted, #b9b19c);
+    font-weight: var(--weight-semibold, 600); margin-inline-start: auto; padding: 0 8px;
+}
+.pwa-install-btn:focus-visible, .pwa-install-ghost:focus-visible, .pwa-install-later:focus-visible {
+    outline: 2px solid var(--color-focus, #f3ead7); outline-offset: 2px;
+}
+
+/* ── The iPhone guide and the transfer code: a bottom sheet */
+.pwa-sheet-wrap {
+    position: fixed; inset: 0; z-index: 10080; display: flex; align-items: flex-end; justify-content: center;
+    background: var(--color-overlay, rgba(3, 8, 6, .76));
+}
+.pwa-sheet {
+    width: min(480px, 100%); max-height: 92vh; overflow: auto; box-sizing: border-box;
+    padding: 22px 20px calc(18px + env(safe-area-inset-bottom, 0px));
+    background: var(--color-surface-solid, #13241c); color: var(--color-text, #f3ead7);
+    border-radius: 16px 16px 0 0; border: 1px solid var(--color-border-gold, rgba(212, 175, 55, .34)); border-bottom: 0;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, .5);
+    animation: pwa-sheet-in .24s ease-out;
+}
+@keyframes pwa-sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pwa-sheet { animation: none; } }
+.pwa-sheet-title { margin: 0 0 14px; font: var(--weight-bold, 700) var(--text-lg, 1.15rem)/1.25 var(--font-display, system-ui, sans-serif); }
+.pwa-steps { margin: 0 0 16px; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 10px; }
+.pwa-steps li {
+    counter-increment: s; display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: 12px; background: var(--color-surface, rgba(255, 255, 255, .05));
+}
+.pwa-steps li::before {
+    content: counter(s); flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--color-gold-soft, rgba(212, 175, 55, .14)); color: var(--color-gold, #d4af37); font-weight: 700;
+}
+.pwa-step-text { flex: 1; min-width: 0; line-height: 1.5; }
+.pwa-steps .pwa-ico { color: #4fa3ff; vertical-align: middle; }   /* the iOS blue, as on the real button */
+.pwa-sheet-ok { width: 100%; justify-content: center; margin-top: 6px; }
+.pwa-sheet-extra:empty { display: none; }
+
+/* ── Transfer code (iPhone guide → the home-screen app) */
+.pwa-sheet-extra {
+    margin: 4px 0 14px; padding: 14px; border-radius: 12px;
+    background: var(--color-gold-soft, rgba(212, 175, 55, .14)); border: 1px solid var(--color-border-gold, rgba(212, 175, 55, .34));
+    text-align: center;
+}
+.pwa-transfer-title { margin: 0 0 4px; font: var(--weight-bold, 700) var(--text-base, 1rem)/1.3 var(--font-display, system-ui, sans-serif); }
+.pwa-transfer-lead { margin: 0 0 10px; font-size: var(--text-sm, .82rem); color: var(--color-text-muted, #b9b19c); }
+.pwa-code {
+    display: block; margin: 4px 0; letter-spacing: .14em; unicode-bidi: isolate;
+    font: 800 2.1rem/1.1 var(--font-display, system-ui, sans-serif); color: var(--color-text, #f3ead7);
+    font-variant-numeric: tabular-nums;
+}
+.pwa-code.is-expired { opacity: .35; text-decoration: line-through; }
+.pwa-transfer-left { margin: 0; font-size: var(--text-sm, .82rem); color: var(--color-text-muted, #b9b19c); font-variant-numeric: tabular-nums; }
+.pwa-transfer-renew { margin-top: 10px; }
+.pwa-transfer-renew[hidden] { display: none; }
+.pwa-transfer-note { margin: 10px 0 0; font-size: var(--text-xs, .75rem); color: var(--color-text-subtle, #a39b86); }
+.pwa-code-label { display: block; margin: 4px 0 6px; font-size: var(--text-sm, .82rem); color: var(--color-text-muted, #b9b19c); }
+.pwa-code-input {
+    width: 100%; box-sizing: border-box; min-height: 56px; padding: 0 14px; border-radius: 12px; text-align: center;
+    background: var(--color-bg, #0b1712); color: var(--color-text, #f3ead7);
+    border: 1px solid var(--color-border-strong, rgba(255, 255, 255, .15));
+    font: 800 1.7rem/1 var(--font-display, system-ui, sans-serif); letter-spacing: .3em;
+}
+.pwa-code-input:focus { outline: 2px solid var(--color-gold, #d4af37); outline-offset: 1px; }
+.pwa-transfer-error { min-height: 1.3em; margin: 8px 0 4px; font-size: var(--text-sm, .82rem); color: var(--color-danger, #f58f88); }
+.pwa-transfer-skip { display: block; margin: 8px auto 0; }
+
+/* ── Safe areas in the installed app (part 6) ──────────────────────────
+   With viewport-fit=cover and the black-translucent status bar, the page
+   runs under the iPhone's status bar / Dynamic Island and home indicator.
+   env() is 0 in a browser tab and on phones without them, so nothing moves
+   there. Phone pages outside games already pad their slim HUD
+   (css/game-ui.css "4"); sheets, the results overlay and the game's bottom
+   bar pad themselves too (css/ux.css, game-ui.css, bar.css). */
+html body .hud,
+html body.session-game .hud {
+    height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
+    min-height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+}
+html body .site-footer-inner { padding-bottom: calc(var(--space-8, 32px) + env(safe-area-inset-bottom, 0px)); }
+html body .conn-banner { top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px) + 8px); }   /* "Reconnexion…" under the HUD */

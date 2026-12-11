@@ -17,6 +17,10 @@
 {# Player number, add by number, blocked players (css/social.css). #}
 <link rel="stylesheet" href="{{ static_url('css/social.css') }}">
 <script src="{{ static_url('js/share.js') }}"></script>
+{# The installable app: service worker, update banner, install button (js/pwa.js). #}
+<link rel="stylesheet" href="{{ static_url('css/pwa.css') }}">
+<script>window.CHK_PWA={{ pwa_page_info()|tojson }};</script>
+<script src="{{ static_url('js/pwa.js') }}" defer></script>
 <script src="{{ static_url('js/dates.js') }}" defer></script>
 <script src="{{ static_url('js/feedback.js') }}" defer></script>
 {# The app version ("a1b2c3d"): sent with feedback (js/feedback.js). #}

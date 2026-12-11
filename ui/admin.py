@@ -451,9 +451,10 @@ def player_delete(guest_id: str):
 def dashboard():
     from services import admin_stats
     from services.admin_games import MODE_LABELS
-    from services import account_prompts, legal
+    from services import account_prompts, legal, pwa_metrics
     return render("admin/dashboard.html", s=admin_stats.dashboard(STARTED_AT), pm=admin_stats.metrics(),
-                  mode_labels=MODE_LABELS, saves=account_prompts.table(), legal_missing=legal.dashboard_warning())
+                  mode_labels=MODE_LABELS, saves=account_prompts.table(), legal_missing=legal.dashboard_warning(),
+                  pwa=pwa_metrics.table())
 
 
 # ── Games ────────────────────────────────────────────────────────────────────

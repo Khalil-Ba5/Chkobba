@@ -207,6 +207,8 @@ def forget(conn, guest_id: str) -> None:
     conn.execute("DELETE FROM account_links WHERE guest_id = ?", (guest_id,))
     conn.execute("DELETE FROM recovery_codes WHERE guest_id = ?", (guest_id,))
     conn.execute("DELETE FROM player_photos WHERE guest_id = ?", (guest_id,))
+    from services import transfer
+    transfer.forget(conn, guest_id)
 
 
 # ── Provider photo (only when chosen) ────────────────────────────────────────

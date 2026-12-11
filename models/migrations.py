@@ -727,6 +727,36 @@ def _m0026_avatar_chosen(cur) -> None:
             f"WHERE g.avatar_chosen = 0{alive.replace('deleted_at', 'g.deleted_at')}").fetchall()])
 
 
+def _m0027_pwa_daily(cur) -> None:
+    """The installable app's numbers per day (services/pwa_metrics.py): install
+    prompt shown / dismissed / installed, sessions in the app vs a browser tab.
+    Counts only: no player, no IP."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS pwa_daily (
+            day      TEXT    NOT NULL,           -- YYYY-MM-DD (UTC)
+            event    TEXT    NOT NULL,           -- see services/pwa_metrics.EVENTS
+            platform TEXT    NOT NULL,           -- android | ios | desktop | other
+            n        INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (day, event, platform)
+        )
+    """)
+
+
+def _m0028_transfer_codes(cur) -> None:
+    """One-time codes from Safari to the iPhone home-screen app
+    (services/transfer.py): an HMAC of the code, never the code."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS transfer_codes (
+            code_hash  TEXT PRIMARY KEY,
+            guest_id   TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            used_at    TEXT
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_transfer_codes_guest ON transfer_codes(guest_id)")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -754,6 +784,8 @@ MIGRATIONS = [
     ("0024_retired_numbers", _m0024_retired_numbers),
     ("0025_avatar_set", _m0025_avatar_set),
     ("0026_avatar_chosen", _m0026_avatar_chosen),
+    ("0027_pwa_daily", _m0027_pwa_daily),
+    ("0028_transfer_codes", _m0028_transfer_codes),
 ]
 
 
