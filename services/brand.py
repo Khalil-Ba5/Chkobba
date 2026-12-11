@@ -22,3 +22,12 @@ BACKGROUND_COLOR = "#0f2a1e"
 def display_name(lang: str | None) -> str:
     """The name as a page in *lang* writes it."""
     return LOCAL_NAMES.get(lang or "", APP_NAME)
+
+
+# The home page's two illustrations (REPORT.md "Home art"): files in
+# assets/brand/. To swap the art: change a name here (or overwrite the file),
+# then run `python tools/make_home_art.py` and commit ui/static/img/home/.
+HOME_ART = {"desktop": "home-desktop.png", "phone": "home-phone.png"}
+# The tall phone scene is empty green below Sidi: only this top share of its
+# height is served (the page fades it out into the background anyway).
+HOME_ART_PHONE_KEEP = 0.43

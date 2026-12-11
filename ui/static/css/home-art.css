@@ -1,0 +1,58 @@
+/* The home page's café scene (partials: index.html .home-art; files and
+   sizes: services/brand.py HOME_ART, tools/make_home_art.py). Home only.
+
+   Below 1280 px (phones, tablets): the tall scene is a banner under the top
+   bar; Sidi, the cards and the tea sit above, the buttons stack below it on
+   the page's own green. The image fades out into the page (a mask, not a colour match),
+   so it blends with the lamp gradient whatever its tone.
+
+   Wide screens: the wide scene sits behind the page, Sidi on the right; the
+   content (title, the three modes, stats) lives in the empty green on the
+   left. In right-to-left languages the scene is mirrored (scaleX(-1), mask
+   included) and the content sits on the right: Sidi is always on the side
+   opposite the text. */
+.home-art { pointer-events: none; user-select: none; }
+.home-art picture { display: block; }
+.home-art img {
+    display: block; width: 100%; height: auto;
+    opacity: 0; transition: opacity .6s ease;          /* appears once decoded: no pop */
+}
+.home-art img[data-ready] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .home-art img { transition: none; } }
+
+/* ── Below 1280 px: a banner under the top bar */
+@media (max-width: 1279px) {
+    .home-art {
+        position: relative; width: min(100%, 480px); margin: 0 auto calc(min(100vw, 480px) * -.07);
+        --fade-y: linear-gradient(to bottom, #000 64%, transparent 98%);
+        -webkit-mask-image: var(--fade-y); mask-image: var(--fade-y);
+    }
+}
+@media (min-width: 521px) and (max-width: 1279px) {    /* wider than a phone: soften the sides too */
+    .home-art {
+        --fade-x: linear-gradient(to right, transparent, #000 13%, #000 87%, transparent);
+        -webkit-mask-image: var(--fade-y), var(--fade-x); mask-image: var(--fade-y), var(--fade-x);
+        -webkit-mask-composite: source-in; mask-composite: intersect;
+    }
+}
+
+/* ── 1280 px and up: the wide scene behind the page, Sidi on the right */
+@media (min-width: 1280px) {
+    .home-art {
+        position: absolute; z-index: 0; top: 0; inset-inline-end: 0;   /* before <main> (positioned too): the content paints over it */
+        width: min(100%, 1920px);
+        --fade-x: linear-gradient(to right, transparent 0, transparent 14%, #000 40%);   /* hides the lantern, blends the left */
+        --fade-y: linear-gradient(to bottom, #000 72%, transparent 100%);
+        -webkit-mask-image: var(--fade-x), var(--fade-y); mask-image: var(--fade-x), var(--fade-y);
+        -webkit-mask-composite: source-in; mask-composite: intersect;
+    }
+    [dir="rtl"] .home-art { transform: scaleX(-1); }
+    main.home.has-art {
+        max-width: min(57vw, 1180px);
+        margin-inline: 0 auto;
+        padding-inline: clamp(24px, 3.5vw, 72px) var(--space-6);
+    }
+    .has-art .home-hero { grid-template-columns: 1fr; }
+    .has-art .hero-cards { display: none; }            /* Sidi already holds the cards (see REPORT.md for both) */
+    .has-art .play-modes { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }   /* 3 across when wide, else 2 + 1 */
+}

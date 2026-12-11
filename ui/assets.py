@@ -92,3 +92,22 @@ COURT_FILES = [f"img/court/{r}{s}.webp" for r in "KQJ" for s in "SHDC"]
 # card back, which ChkAnim.prepare() decodes before the first deal (it takes
 # the table texture from the stylesheet, which picks one per screen size).
 PAGE_ASSET_FILES = COURT_FILES + ["card-back.svg"]
+
+
+def home_art() -> dict | None:
+    """The home page's two illustrations (services/brand.py HOME_ART, built by
+    tools/make_home_art.py): {"desktop": {srcset, src, w, h}, "phone": {...}},
+    every URL versioned. None when the art has not been built."""
+    import json
+    try:
+        manifest = json.loads((STATIC_DIR / "img" / "home" / "art.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    out = {}
+    for kind, variants in manifest.items():
+        if not variants:
+            return None
+        big = max(variants, key=lambda v: v["w"])
+        out[kind] = {"srcset": ", ".join(f"{url(v['file'])} {v['w']}w" for v in variants),
+                     "src": url(big["file"]), "w": big["w"], "h": big["h"]}
+    return out if {"desktop", "phone"} <= set(out) else None

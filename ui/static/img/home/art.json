@@ -1,0 +1,26 @@
+{
+ "desktop": [
+  {
+   "file": "img/home/home-desktop-960.webp",
+   "w": 960,
+   "h": 541
+  },
+  {
+   "file": "img/home/home-desktop-1671.webp",
+   "w": 1671,
+   "h": 941
+  }
+ ],
+ "phone": [
+  {
+   "file": "img/home/home-phone-640.webp",
+   "w": 640,
+   "h": 489
+  },
+  {
+   "file": "img/home/home-phone-941.webp",
+   "w": 941,
+   "h": 719
+  }
+ ]
+}
