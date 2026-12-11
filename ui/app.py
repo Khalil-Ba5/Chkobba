@@ -738,6 +738,7 @@ app.jinja_env.globals["static_url"] = _static_url
 
 from services import brand as _brand  # noqa: E402
 app.jinja_env.globals["brand"] = _brand
+app.jinja_env.globals["home_art"] = assets.home_art      # the home page art (ui/assets.py)
 from ui.pwa import SPLASH as _PWA_SPLASH  # noqa: E402
 app.jinja_env.globals["pwa_splash"] = _PWA_SPLASH
 

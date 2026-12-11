@@ -1,3 +1,63 @@
+# Home art: report
+
+Written for: you, checking the two new home illustrations.
+
+Only the home page changed (a new `css/home-art.css`, loaded by `index.html` only). Game rules and every other screen are untouched.
+
+## Files and sizes
+
+The files are `home-desktop.png` (1671×941, the wide café scene) and `home-phone.png` (941×1672, the tall one). The originals are kept in `assets/brand/`. `tools/make_home_art.py` builds the served WebP files in `ui/static/img/home/`. They go through the usual hashed URLs (`?v=`), so the service worker caches them for good.
+
+| File | Size | Budget |
+|---|---|---|
+| `home-desktop-1671.webp` | 130 KB | 250 KB |
+| `home-desktop-960.webp` | 60 KB | 250 KB |
+| `home-phone-941.webp` | 91 KB | 180 KB |
+| `home-phone-640.webp` | 55 KB | 180 KB |
+
+- **The phone scene is cropped.** Only the top 43 % is served; the rest is flat green, and the page fades the image out anyway. The tool stops if a file goes over its budget.
+- **One list.** The two file names, and the share of the phone scene to keep, are in `services/brand.py` (`HOME_ART`, `HOME_ART_PHONE_KEEP`). To swap the art, change the name there or overwrite the file in `assets/brand/`, run `python tools/make_home_art.py`, and commit.
+
+## Layout
+
+- **1280 px and wider.** The wide scene sits behind the page on the right. The title, the three modes and the stats live in the left 57 % of the width, the empty green.
+  - The modes sit 3 across from about 1600 px; below that they wrap 2 + 1, so a card never gets squeezed.
+  - The edges blend with a mask (the image's alpha fades out), not a colour match. It therefore blends with the lamp gradient whatever its tone, with no seam. The lantern at the far left is faded out on purpose, so text never sits on its glow.
+  - The bottom of the scene fades out at the table.
+- **Under 1280 px (phones and tablets).** The tall scene is a banner under the top bar, at most 480 px wide. Its bottom fades into the page, so the buttons stack below it on plain green. On a 375×667 phone the play button and both tiles are still on the first screen.
+- **No scrim needed.** `tools/perf/home_art_contrast.py` checks every text touching the art, at 1920, 1366, 1440, 1100, 390 and 375 wide, in fr and ar-TN, against the real pixels behind it. All pass AA; the lowest is 4.6. If you swap in brighter art, run it again.
+
+## RTL decision: flip the wide scene
+
+In Arabic the content sits on the right, and Sidi is on the right of the scene. I flip the wide scene horizontally in RTL (`scaleX(-1)`, which flips its mask too). The scene is placed with logical properties, so Sidi ends up on the left and the text never sits on the busy art. Nothing in the image is text, so the flip costs nothing; only his cards hand mirrors. The phone banner is not flipped. It is centred and the bottom is empty, so it works in both directions; screenshots in `screenshots/home-art/` confirm it.
+
+## Hero cards illustration: your choice
+
+- **Removed (the default, from 1280 px).** Sidi already holds the cards. Screenshot: `home_ret_fr_1920x1080.webp`.
+- **Kept.** The four floating cards sit between the title and Sidi and repeat his card fan. Screenshots: `option-B-hero-cards-kept_fr_1920x1080.webp` and `_ar-TN_`.
+
+I recommend removing them. To keep them, delete the line `.has-art .hero-cards { display: none; }` and the `grid-template-columns: 1fr` line above it in `css/home-art.css`. Below 1280 px (outside the art) they stay as before.
+
+## Speed
+
+The art is an `<img>` with `fetchpriority="low"` and `decoding="async"`, with no preload. Its size is reserved, so nothing shifts, and it fades in once decoded (instant under reduced motion). The page works without JavaScript: a `<noscript>` rule shows the image.
+
+Measured with `tools/perf/home_paint.py` (cold cache, median of 3, headless Chrome):
+
+| Profile | First paint, art loaded | First paint, art blocked | Largest paint, art loaded |
+|---|---|---|---|
+| Phone 390×844, 1.6 Mbit/s | 748 ms | 920 ms | 1392 ms |
+| Desktop 1920×1080, fast | 876 ms | 728 ms | 1560 ms |
+
+The first-paint differences go in both directions, so they are noise, not a cost of the art. The image itself does become the "largest paint", about 0.5 s later than the text on the throttled phone. That is inherent to showing a large picture, and it never delays the text or buttons. The existing `tools/perf` checks (`perf.py`, online) only measure game tables, which this change doesn't touch.
+
+## Check yourself (4 things)
+
+1. **Your real phone.** Open the home on it: the art should sit under the top bar and the green should blend smoothly into the buttons, with no line. This matters most on a very tall phone and in landscape.
+2. **A laptop around 1366–1600 px wide.** Sidi shouldn't be covered, and the modes wrap 2 + 1 under about 1600 px. If you'd rather always have 3 across, I can make the left column wider and shift Sidi right.
+3. **Arabic on desktop.** The flipped Sidi on the left and the text on the right; check you like the mirrored hand and cards.
+4. **The top bar on wide screens.** It still centres its content in the old 1130 px column while the page content now starts at the left edge. I left the bar alone, since it is shared by other pages. Say if you want it aligned on the home.
+
 # Installable app (PWA): report
 
 ## What changed

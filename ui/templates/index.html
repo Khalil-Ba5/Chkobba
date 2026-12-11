@@ -28,6 +28,7 @@
     <script src="{{ static_url('js/cut-popup.js') }}"></script>
     {% include 'partials/sound_urls.html' %}
     {% include 'partials/game_ui_head.html' %}
+    <link rel="stylesheet" href="{{ static_url('css/home-art.css') }}">{# the café scene: home only #}
 </head>
 <body class="{% if not show_start_screen %}session-game table-3d{% endif %}" data-music="{{ 'menu' if show_start_screen else 'game' }}">
 {% from 'partials/icons.html' import icon %}
@@ -51,7 +52,19 @@
 
 <!-- ════════════════ LANDING ════════════════ -->
 {% if show_start_screen %}
-<main class="home">
+{% set art = home_art() %}
+{% if art %}
+{# The café scene (css/home-art.css): behind the home from 1280 px (Sidi on
+   the side opposite the text: mirrored in RTL), a banner under the top bar below. Decorative, loaded last, never blocks the first paint. #}
+<div class="home-art" aria-hidden="true">
+    <picture>
+        <source media="(min-width: 1280px)" srcset="{{ art.desktop.srcset }}" sizes="(min-width: 1921px) 1920px, 100vw" width="{{ art.desktop.w }}" height="{{ art.desktop.h }}">
+        <img src="{{ art.phone.src }}" srcset="{{ art.phone.srcset }}" sizes="(min-width: 521px) 480px, 100vw" width="{{ art.phone.w }}" height="{{ art.phone.h }}" alt="" decoding="async" fetchpriority="low" onload="this.dataset.ready=1">
+    </picture>
+</div>
+<noscript><style>.home-art img{opacity:1}</style></noscript>
+{% endif %}
+<main class="home{% if art %} has-art{% endif %}">
     {% set st = me_stats() %}
     {# A live table (the same choice on phones and desktop: _running_game):
        first thing on the page, above everything else. #}
