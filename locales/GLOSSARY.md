@@ -304,6 +304,18 @@ stays gender-neutral; Tunisian Derja's "you" verbs (تعرف، اختار) alrea
 The bot personas (Sahbi, Salah, Karim, Sidi Daoued) are proper names. They are
 not translated.
 
+## The installed app
+
+| Concept | en | fr | ar-TN |
+|---|---|---|---|
+| The app on the home screen | the app | l’app | التطبيق |
+| To install it | Install the app | Installer l’app | ركّب التطبيق |
+| No network | No connection | Pas de connexion | ما فمّاش كونيكسيون |
+| A new version | New version | Nouvelle version | نسخة جديدة |
+
+The app's name on the home screen comes from one setting (`services/brand.py`),
+not from the translations. Pages in Arabic write it "شكبّة".
+
 ## French typography and tone
 
 - French uses **tu** everywhere (casual), with **toi** as a label ("Toi 3 – 1").

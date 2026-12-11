@@ -1101,6 +1101,11 @@
     "haya": "You took the 7aya"
   },
   "pwa": {
-    "description": "Tunisia's card game: play online, with friends or against the computer."
+    "description": "Tunisia's card game: play online, with friends or against the computer.",
+    "offline": {
+      "title": "No connection",
+      "retrying": "Trying again…",
+      "retry": "Try now"
+    }
   }
 }

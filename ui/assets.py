@@ -17,6 +17,8 @@ import re
 from pathlib import Path
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+# Font files carry a hash of their content in their name (fonts/cairo-latin-caa2f5.woff2).
+HASHED_FONT = re.compile(r"fonts/[\w-]+-[0-9a-f]{6}\.woff2")
 _CSS_URL = re.compile(r"""url\(\s*(['"]?)(/static/([^'")?#\s]+))\1\s*\)""")
 _cache: dict[str, tuple[float, int, str]] = {}          # path -> (mtime, size, version)
 # CSS: path -> (mtime, size, {referenced path: its version}, version, served text)

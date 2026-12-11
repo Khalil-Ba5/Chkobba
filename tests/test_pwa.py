@@ -106,3 +106,128 @@ class HeadTagTests(WebTestCase):
         c = app.test_client()
         c.set_cookie("chk_lang", "ar-TN")
         self.assertIn("شكبّة", c.get("/").get_data(as_text=True))
+
+
+class ServiceWorkerTests(WebTestCase):
+    def sw(self):
+        r = app.test_client().get("/sw.js")
+        self.assertEqual(r.status_code, 200)
+        return r
+
+    def test_served_at_the_root_never_cached_no_guest(self):
+        before = guest_count()
+        r = self.sw()
+        self.assertEqual(r.mimetype, "application/javascript")
+        self.assertIn("no-cache", r.headers["Cache-Control"])
+        self.assertNotIn("Set-Cookie", r.headers)
+        self.assertEqual(guest_count(), before)
+
+    def test_version_follows_the_app_version(self):
+        from unittest import mock
+        from services import version
+        v1 = re.search(r'var VERSION = "([0-9a-f]+)"', self.sw().get_data(as_text=True)).group(1)
+        with mock.patch.object(version, "info", return_value={"hash": "deadbee", "date": ""}):
+            body = self.sw().get_data(as_text=True)
+        v2 = re.search(r'var VERSION = "([0-9a-f]+)"', body).group(1)
+        self.assertNotEqual(v1, v2)
+        self.assertIn("'chk-static-' + VERSION", body)                      # one cache per version
+        self.assertIn("n !== STATIC_CACHE && n !== PAGES_CACHE", body)      # the others go on activate
+
+    def test_does_not_skip_waiting_by_itself(self):
+        body = self.sw().get_data(as_text=True)
+        self.assertEqual(body.count("self.skipWaiting()"), 1)
+        self.assertIn("event.data.type === 'SKIP_WAITING') self.skipWaiting()", body)
+
+    def test_precache_and_offline_page(self):
+        body = self.sw().get_data(as_text=True)
+        offline = re.search(r'var OFFLINE_URL = "([^"]+)"', body).group(1)
+        self.assertRegex(offline, r"^/offline\?v=[0-9a-f]{12}$")
+        before = guest_count()
+        r = app.test_client().get(offline)
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("Set-Cookie", r.headers)
+        self.assertEqual(guest_count(), before)
+        html = r.get_data(as_text=True)
+        import json
+        texts = json.loads(re.search(r"var TEXTS = (\{.*?\});", html).group(1))
+        self.assertEqual(set(texts), {"en", "fr", "ar-TN"})
+        self.assertEqual((texts["fr"]["title"], texts["fr"]["retrying"]), ("Pas de connexion", "Nouvelle tentative…"))
+        self.assertEqual(texts["en"]["title"], "No connection")
+        self.assertEqual(texts["ar-TN"]["title"], "ما فمّاش كونيكسيون")
+        self.assertIn("/health", html)                    # retries by itself
+        self.assertRegex(html, r'<img src="/static/pwa/icon-192\.png\?v=')
+
+    def test_every_page_registers_it(self):
+        html = app.test_client().get("/").get_data(as_text=True)
+        self.assertRegex(html, r'src="/static/js/pwa\.js\?v=[0-9a-f]{12}"')
+
+
+def _chrome():
+    import os
+    import sys
+    sys.path.insert(0, str(ROOT / "tools" / "perf"))
+    import harness as H
+    return H if os.path.exists(H.CHROME) else None
+
+
+import unittest  # noqa: E402
+
+
+@unittest.skipUnless(_chrome(), "Chrome is not installed")
+class ServiceWorkerRouteJsTests(WebTestCase):
+    """route() from the served sw.js, run in headless Chrome."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.H = _chrome()
+        cls.c = cls.H.browser(w=400, h=300)
+        src = app.test_client().get("/sw.js").get_data(as_text=True)
+        cls.c.js(src)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.c.proc.kill()
+        super().tearDownClass()
+
+    def route(self, url, method="GET", mode="cors", rng=False):
+        import json
+        return self.c.js("self.ChkSW.route(%s, %s, %s, %s, 'https://chk.test')" % (
+            json.dumps(url), json.dumps(method), json.dumps(mode), json.dumps(rng)))
+
+    def test_never_touched(self):
+        for url in ("/socket.io/?EIO=4&transport=polling&t=abc", "/socket.io/?EIO=4&transport=websocket",
+                    "/api/prefs", "/api/online", "/api/account/recovery", "/admin", "/admin/players",
+                    "/admin/login/code", "/auth/google/start", "/auth/google/callback?code=1",
+                    "/avatar/p/abc.webp", "/health", "/sw.js", "/manifest.webmanifest?lang=fr",
+                    "/dev/shot", "https://cdn.other.test/x.js?v=1", "/static/js/pwa.js",
+                    "/i18n/fr.js", "/static/img/x.png?w=1"):
+            self.assertEqual(self.route(url), "bypass", url)
+        for url in ("/socket.io/", "/admin/", "/auth/google/callback?state=x"):
+            self.assertEqual(self.route(url, mode="navigate"), "bypass", url)       # not even a page
+        self.assertEqual(self.route("/api/play", "POST"), "bypass")
+        self.assertEqual(self.route("/", "POST", "navigate"), "bypass")
+
+    def test_versioned_static_files_are_cache_first(self):
+        for url in ("/static/js/pwa.js?v=0123456789ab", "/static/css/tokens.css?v=0123456789ab",
+                    "/static/fonts/cairo-latin-caa2f5.woff2?v=0123456789ab",
+                    "/static/img/court/KS.webp?v=0123456789ab", "/static/sounds/deal.ogg?v=0123456789ab",
+                    "/i18n/ar-TN.js?v=0123456789ab"):
+            self.assertEqual(self.route(url), "static", url)
+        self.assertEqual(self.route("/static/sounds/background/x.ogg?v=0123456789ab", rng=True), "bypass")
+        self.assertEqual(self.route("/static/fonts/cairo-latin-caa2f5.woff2"), "static")
+        self.assertEqual(self.route("/static/fonts/LICENSES.md"), "bypass")
+
+    def test_hashed_fonts_are_served_as_immutable(self):
+        c = app.test_client()
+        self.assertIn("immutable", c.get("/static/fonts/cairo-latin-caa2f5.woff2").headers["Cache-Control"])
+        self.assertEqual(c.get("/static/js/pwa.js").headers["Cache-Control"], "no-cache")
+
+    def test_pages_are_network_first(self):
+        for url in ("/", "/?source=pwa", "/profile", "/play/abc123", "/privacy", "/rules", "/lobby"):
+            self.assertEqual(self.route(url, mode="navigate"), "page", url)
+        self.assertEqual(self.route("/profile"), "bypass")       # a fetch() of a page: not ours either
+
+    def test_only_our_caches_are_cleaned(self):
+        self.assertTrue(self.c.js("self.ChkSW.isOurs('chk-static-abc')"))
+        self.assertFalse(self.c.js("self.ChkSW.isOurs('someone-else')"))

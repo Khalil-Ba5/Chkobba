@@ -67,3 +67,56 @@ def manifest():
     resp = Response(body, mimetype="application/manifest+json")
     resp.headers["Cache-Control"] = "no-cache"
     return resp
+
+
+# --- Part 2: the service worker and the offline page -----------------------
+
+OFFLINE_LOGO = "pwa/icon-192.png"
+
+
+def offline_html() -> str:
+    """The offline page, the same for every player (it picks its language)."""
+    from flask import render_template
+    from ui import assets, i18n
+    texts = {lang: {k: i18n.translate(lang, f"pwa.offline.{k}") for k in ("title", "retrying", "retry")}
+             for lang in i18n.LOCALES}
+    return render_template("pwa/offline.html", texts=texts, logo=assets.url(OFFLINE_LOGO), brand=brand)
+
+
+def _hash(*parts: str) -> str:
+    import hashlib
+    h = hashlib.sha1()
+    for p in parts:
+        h.update(p.encode("utf-8")); h.update(b"\0")
+    return h.hexdigest()[:12]
+
+
+def sw_context() -> dict:
+    """What /sw.js is built from. Its VERSION follows the deployed app
+    version (services/version.py) and the offline page: a deploy changes the
+    file, so browsers install the new worker (part 3 shows the update)."""
+    from services import version as app_version
+    from ui import assets
+    offline = offline_html()
+    offline_url = f"/offline?v={_hash(offline)}"
+    precache = [assets.url(OFFLINE_LOGO)]
+    return {"version": _hash(app_version.info()["hash"], offline_url, *precache),
+            "offline_url": offline_url, "precache": precache}
+
+
+@bp.route("/sw.js")
+def service_worker():
+    from flask import render_template
+    body = render_template("pwa/sw.js", **sw_context())
+    resp = Response(body, mimetype="application/javascript")
+    resp.headers["Cache-Control"] = "no-cache"          # browsers check it on every navigation
+    resp.headers["Service-Worker-Allowed"] = "/"
+    return resp
+
+
+@bp.route("/offline")
+def offline():
+    resp = Response(offline_html(), mimetype="text/html")
+    resp.headers["Cache-Control"] = "no-cache"
+    resp.headers["X-Robots-Tag"] = "noindex"
+    return resp

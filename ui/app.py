@@ -603,7 +603,8 @@ def _cache_headers(response):
     everything else, pages and API answers included, is revalidated."""
     if request.endpoint == "static":
         v = request.args.get("v")
-        fresh = v and v == assets.version(request.view_args.get("filename", "") if request.view_args else "")
+        name = request.view_args.get("filename", "") if request.view_args else ""
+        fresh = (v and v == assets.version(name)) or (not v and assets.HASHED_FONT.fullmatch(name))
         response.headers["Cache-Control"] = YEAR_IMMUTABLE if fresh else "no-cache"
     elif "Cache-Control" not in response.headers:
         response.headers["Cache-Control"] = "no-cache"

@@ -1118,6 +1118,11 @@
     "haya": "Tu as pris la 7aya"
   },
   "pwa": {
-    "description": "Le jeu de cartes tunisien : joue en ligne, avec tes amis ou contre l’ordi."
+    "description": "Le jeu de cartes tunisien : joue en ligne, avec tes amis ou contre l’ordi.",
+    "offline": {
+      "title": "Pas de connexion",
+      "retrying": "Nouvelle tentative…",
+      "retry": "Réessayer maintenant"
+    }
   }
 }
