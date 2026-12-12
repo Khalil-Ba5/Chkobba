@@ -2900,3 +2900,18 @@ The home tiles name the action, with a one-line subtitle in the secondary colour
 | 390×844, returning | ![](docs/media/tile-labels/home_ret_fr_390x844.webp) | ![](docs/media/tile-labels/home_ret_ar-TN_390x844.webp) |
 | 375×667, first visit | ![](docs/media/tile-labels/home_new_fr_375x667.webp) | ![](docs/media/tile-labels/home_new_ar-TN_375x667.webp) |
 | 375×667, returning | ![](docs/media/tile-labels/home_ret_fr_375x667.webp) | ![](docs/media/tile-labels/home_ret_ar-TN_375x667.webp) |
+
+# Home layout fix, wide screens (branch `home-layout-fix`)
+
+Written for: the project owner. The three mode cards are now either all three across (from 1600 px) or stacked one per row (1280–1599 px), never 2+1; the "Chkobba" hero title always comes first and the save card is a slim banner under it (benefits hidden, buttons on one row).
+The empty right side is gone: stats, goals and recent games sit in the right column under Sidi (bottom-aligned, mirrored in ar-TN), or full width under the cards from 1600 px; the art fades out earlier so they read as the page continuing.
+Checked by `tools/perf/home_layout_shots.py` at 1280, 1536 and 1920 px in fr and ar-TN, new and returning (cards per row, title in the first screen, no horizontal overflow: 12/12 OK); top bar still uses the old centred column.
+
+| | fr | ar-TN |
+|---|---|---|
+| 1280, first visit | ![](docs/media/home-layout/home_new_fr_1280.webp) | ![](docs/media/home-layout/home_new_ar-TN_1280.webp) |
+| 1280, returning | ![](docs/media/home-layout/home_ret_fr_1280.webp) | ![](docs/media/home-layout/home_ret_ar-TN_1280.webp) |
+| 1536, first visit | ![](docs/media/home-layout/home_new_fr_1536.webp) | ![](docs/media/home-layout/home_new_ar-TN_1536.webp) |
+| 1536, returning | ![](docs/media/home-layout/home_ret_fr_1536.webp) | ![](docs/media/home-layout/home_ret_ar-TN_1536.webp) |
+| 1920, first visit | ![](docs/media/home-layout/home_new_fr_1920.webp) | ![](docs/media/home-layout/home_new_ar-TN_1920.webp) |
+| 1920, returning | ![](docs/media/home-layout/home_ret_fr_1920.webp) | ![](docs/media/home-layout/home_ret_ar-TN_1920.webp) |

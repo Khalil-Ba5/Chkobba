@@ -106,10 +106,39 @@ class HomeArtPageTests(WebTestCase):
         self.assertIn('[dir="rtl"] .home-art', wide)
         self.assertEqual(css.count("transform: scaleX(-1);"), 1)                           # one rule; the banner is not flipped
         self.assertIn("inset-inline-end: 0", wide)                                        # logical: the side flips with dir
-        self.assertIn("margin-inline: 0 auto", wide)
+        self.assertIn("margin: 0; width: 100%", wide)                                       # full-width two-column grid now
         self.assertEqual(self.home("ar-TN").count('dir="rtl"') >= 1, True)
 
     def test_reduced_motion_and_text_scrim_not_needed(self):
         css = (ROOT / "ui" / "static" / "css" / "home-art.css").read_text(encoding="utf-8")
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn("pointer-events: none", css)
+
+
+class HomeLayoutTests(WebTestCase):
+    """Wide screens: the mode cards are 3 across or 1 per row (never 2+1); the hero stays first."""
+
+    def css(self):
+        return (ROOT / "ui" / "static" / "css" / "home-art.css").read_text(encoding="utf-8")
+
+    def test_cards_never_two_plus_one(self):
+        css = self.css()
+        wide = css[css.index("@media (min-width: 1280px)"):]
+        self.assertRegex(wide, r"\.has-art \.play-modes \{ grid-template-columns: minmax\(0, 1fr\);")
+        big = wide[wide.index("@media (min-width: 1600px)"):]
+        self.assertIn("repeat(3, minmax(0, 1fr))", big)
+        self.assertNotIn("repeat(2", wide)
+
+    def test_hero_before_save_card_and_wrapper(self):
+        css = self.css()
+        self.assertRegex(css, r"\.has-art \.home-hero \{[^}]*order: -2")
+        self.assertRegex(css, r"\.has-art \.acct-prompt \{ order: -1")
+        c = app.test_client()
+        c.post("/api/profile/name", json={"name": "Lay"})
+        html = c.get("/").get_data(as_text=True)
+        self.assertIn('<div class="home-main">', html)
+        self.assertLess(html.index('<div class="home-main">'), html.index('class="home-lower"'))
+
+    def test_lower_row_fills_the_right_column(self):
+        css = self.css()
+        self.assertRegex(css, r"\.has-art \.home-lower \{\s*grid-column: 2; grid-row: 1;")
