@@ -20,6 +20,9 @@
 .home-art img[data-ready] { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .home-art img { transition: none; } }
 
+/* The wrapper around hero + modes only matters from 1280 px */
+.home-main { display: contents; }
+
 /* ── Below 1280 px: a banner under the top bar */
 @media (max-width: 1279px) {
     .home-art {
@@ -42,17 +45,44 @@
         position: absolute; z-index: 0; top: 0; inset-inline-end: 0;   /* before <main> (positioned too): the content paints over it */
         width: min(100%, 1920px);
         --fade-x: linear-gradient(to right, transparent 0, transparent 14%, #000 40%);   /* hides the lantern, blends the left */
-        --fade-y: linear-gradient(to bottom, #000 72%, transparent 100%);
+        --fade-y: linear-gradient(to bottom, #000 60%, transparent 96%);
         -webkit-mask-image: var(--fade-x), var(--fade-y); mask-image: var(--fade-x), var(--fade-y);
         -webkit-mask-composite: source-in; mask-composite: intersect;
     }
     [dir="rtl"] .home-art { transform: scaleX(-1); }
+    /* The page is two columns: text and modes on the left, Sidi on the right.
+       .home-main (hero, save card, modes) is the left column. */
     main.home.has-art {
-        max-width: min(57vw, 1180px);
-        margin-inline: 0 auto;
-        padding-inline: clamp(24px, 3.5vw, 72px) var(--space-6);
+        --pad: clamp(24px, 3.5vw, 72px);
+        --col: min(calc(57vw - var(--pad)), 1010px);
+        max-width: none; margin: 0; width: 100%;
+        display: grid; grid-template-columns: var(--col) minmax(0, 1fr); align-items: start;
+        row-gap: var(--space-8); padding-inline: var(--pad);
     }
-    .has-art .home-hero { grid-template-columns: 1fr; }
+    .has-art .home-main { grid-column: 1; display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+    .has-art .home-hero { grid-template-columns: 1fr; order: -2; }              /* the title is always the first thing */
     .has-art .hero-cards { display: none; }            /* Sidi already holds the cards (see REPORT.md for both) */
-    .has-art .play-modes { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }   /* 3 across when wide, else 2 + 1 */
+    .has-art .m-continue { order: -3; }
+    /* "Don't lose your progress": a slim banner under the title (no benefit list, buttons on one line). */
+    .has-art .acct-prompt { order: -1; padding: var(--space-3) var(--space-4); gap: var(--space-3); }
+    .has-art .acct-prompt .acct-benefits { display: none; }
+    .has-art .acct-prompt-actions { flex-direction: row; flex-wrap: wrap; align-items: center; flex: 1 1 320px; }
+    .has-art .acct-prompt-actions > * { flex: 1 1 150px; }
+    .has-art .acct-prompt-actions .acct-prompt-later { flex: 0 0 auto; }
+    /* The three modes: never 2 + 1. One row of three when the column is wide enough (1600 px), else one per row. */
+    .has-art .play-modes { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    /* Narrow desktops: the stats row goes under Sidi, on the right, so there is no empty block beside the stacked modes. */
+    .has-art .home-lower {
+        grid-column: 2; grid-row: 1; align-self: end; grid-template-columns: minmax(0, 1fr);
+        margin-inline-start: var(--space-8);
+    }
+    .has-art .home-lower .panel { min-width: 0; }
+}
+@media (min-width: 1600px) {
+    .has-art .play-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(6, auto); }
+    /* Wide: the stats row runs the full width under the modes (over the scene's faded foot), like the rest of the page. */
+    .has-art .home-lower {
+        grid-column: 1 / -1; grid-row: 2; margin-inline-start: 0; align-self: stretch;
+        grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+    }
 }
