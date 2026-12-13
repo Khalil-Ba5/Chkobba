@@ -80,7 +80,15 @@ def offline_html() -> str:
     from ui import assets, i18n
     texts = {lang: {k: i18n.translate(lang, f"pwa.offline.{k}") for k in ("title", "retrying", "retry")}
              for lang in i18n.LOCALES}
-    return render_template("pwa/offline.html", texts=texts, logo=assets.url(OFFLINE_LOGO), brand=brand)
+    return render_template("pwa/offline.html", texts=texts, logo=assets.url(OFFLINE_LOGO), brand=brand,
+                           tea_css=_tea_css())
+
+
+def _tea_css() -> str:
+    """The tea loader's styles, for the self-contained offline page."""
+    from pathlib import Path
+    css = (Path(__file__).parent / "static" / "css" / "game-ui.css").read_text(encoding="utf-8")
+    return css[css.index("/* tea-loader:start"):css.index("/* tea-loader:end")]
 
 
 def _hash(*parts: str) -> str:

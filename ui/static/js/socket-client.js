@@ -337,6 +337,8 @@
         bar.className = 'conn-banner';
         bar.setAttribute('role', 'status');
         bar.textContent = t('connection.lost');
+        var tea = document.getElementById('tea-tpl');
+        if (tea && tea.content) bar.insertBefore(tea.content.cloneNode(true), bar.firstChild);   // decoration
         document.body.appendChild(bar);
       }
       if (bar) bar.classList.toggle('show', status !== 'connected');

@@ -1,0 +1,25 @@
+{# The tea loader: a barrad pours mint tea into a glass that fills. Decoration
+   only (aria-hidden): the real status text stays next to it. The parts are
+   separate boxes so only transform and opacity animate (css/game-ui.css
+   "tea-loader"). Without motion it rests in its end state: a full glass. #}
+{% macro tea_loader(cls='') %}<span class="tea{% if cls %} {{ cls }}{% endif %}" aria-hidden="true" dir="ltr">
+<span class="tea-stream"></span>
+<span class="tea-pot"><svg viewBox="0 0 64 58" focusable="false">
+<path d="M13 25C2 23 1 44 15 43" fill="none" stroke="#8e969c" stroke-width="4" stroke-linecap="round"/>
+<path d="M40 40C52 38 50 20 58 14L63 13L61 17C56 23 58 44 43 49Z" fill="#c9d0d4" stroke="#737b81" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M19 50h19l3 6H16Z" fill="#aab2b8" stroke="#737b81" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M20 21C8 27 8 45 19 51h19c11-6 11-24-1-30Z" fill="#d5dbdf" stroke="#737b81" stroke-width="1.2"/>
+<path d="M19 22C20 14 25 11 28.5 11S37 14 38 22Z" fill="#c2cacf" stroke="#737b81" stroke-width="1.2"/>
+<circle cx="28.5" cy="8" r="3.4" fill="#d9b25c"/>
+<path d="M13 34h31M15 40h27" stroke="#8e969c" stroke-width="1.1" fill="none"/>
+<path d="M17 29c-3 6-3 11 1 17" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".8"/>
+</svg></span>
+<span class="tea-glass"><span class="tea-clip"><span class="tea-liquid"><span class="tea-wave"></span></span></span>
+<svg viewBox="0 0 28 46" focusable="false">
+<path d="M2 1C2 14 6 18 6 26S3 38 5 45h18c2-7-1-11-1-19S26 14 26 1" fill="none" stroke="#e8eef0" stroke-width="1.5" stroke-linejoin="round" opacity=".85"/>
+<path d="M2 3h24" stroke="#d9b25c" stroke-width="2"/>
+<path d="M17 9c5-7 9-6 10-6-1 5-4 8-10 6Z" fill="#4fae6a"/>
+<path d="M16 10C13 6 14 3 15 1c3 2 3 6 1 9Z" fill="#3d9459"/>
+<path d="M6 6c0 7 3 11 3 16" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".5"/>
+</svg></span>
+</span>{% endmacro %}
