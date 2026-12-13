@@ -483,3 +483,12 @@ body:not(.session-game) {
 .conn-banner .tea { vertical-align: middle; margin-inline-end: 8px; }
 .conn-banner:not(.show) .tea *, .wait-matched .tea * { animation: none; }
 body.session-game .conn-banner .tea { display: none; }
+
+/* Short entrances (with the page cross-fade above): a tab switch, and the
+   open-tables and goals lists when they appear. "backwards": no transform
+   stays behind, so sheets inside <main> keep their fixed position. */
+@media (prefers-reduced-motion: no-preference) {
+    main.tab-enter { animation: chk-enter 180ms var(--ease-out) backwards; }
+    :is(.lobby-list, .m-tables-list, .m-tables-empty, .goals-list) { animation: chk-enter 180ms 40ms var(--ease-out) backwards; }
+}
+@keyframes chk-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
