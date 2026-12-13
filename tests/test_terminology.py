@@ -41,9 +41,9 @@ class TerminologyTests(unittest.TestCase):
             self.assertEqual(bad, [], lang)
 
     def test_mode_tiles_name_the_action(self):
-        for lang, friends, bots in (("en", ("With friends", "Private table"), ("Vs computer", "Practice · 3 levels")),
-                                    ("fr", ("Avec tes amis", "Table privée"), ("Contre l’ordi", "Entraînement · 3 niveaux")),
-                                    ("ar-TN", ("إلعب مع صحابك", "طاولة خاصّة"), ("إلعب ضدّ الكمبيوتر", "تدريب · 3 مستويات"))):
+        for lang, friends, bots in (("en", ("With friends", "Private table"), ("Vs computer", "3 levels")),
+                                    ("fr", ("Avec tes amis", "Table privée"), ("Contre l’ordi", "3 niveaux")),
+                                    ("ar-TN", ("إلعب مع صحابك", "طاولة خاصّة"), ("إلعب ضدّ الكمبيوتر", "3 مستويات"))):
             m = json.loads((ROOT / "locales" / f"{lang}.json").read_text(encoding="utf-8"))["home"]["m"]
             self.assertEqual((m["friends"], m["friends_sub"]), friends, lang)
             self.assertEqual((m["bots"], m["bots_sub"]), bots, lang)

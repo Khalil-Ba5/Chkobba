@@ -239,7 +239,13 @@
   "nav": {
     "home": "Chkobba home",
     "lobby": "Lobby",
-    "home_short": "Home"
+    "home_short": "Home",
+    "tabs_label": "Sections",
+    "tab_play": "Play",
+    "tab_tables": "Tables",
+    "tab_goals": "Goals",
+    "tab_profile": "Profile",
+    "tab_new": "New"
   },
   "language": {
     "choose": "Language",
@@ -740,7 +746,17 @@
       "bots": "Vs computer",
       "bots_hint": "1v1 or 2v2 · 3 levels",
       "friends_sub": "Private table",
-      "bots_sub": "Practice · 3 levels"
+      "bots_sub": "3 levels",
+      "live": "Live",
+      "points_one": "{{count}} pt",
+      "points_other": "{{count}} pts",
+      "tables": "Open tables",
+      "tables_waiting_one": "{{count}} waiting",
+      "tables_waiting_other": "{{count}} waiting",
+      "tables_row": "{{name}}’s café",
+      "tables_loading": "Looking for tables…",
+      "tables_error": "Couldn’t load the tables. Trying again…",
+      "tables_empty": "No open table — create yours"
     },
     "continue": {
       "title": "Continue your game",
@@ -1012,7 +1028,11 @@
     "done": "Done",
     "progress": "{{n}}/3 done",
     "note": "Every mode counts, the computer included. Your stats show up here after 3 finished games.",
-    "reward": "+{{xp}} XP"
+    "reward": "+{{xp}} XP",
+    "page_title": "Goals · Chkobba",
+    "page_heading": "Goals",
+    "page_note": "Each goal gives +{{xp}} XP, once. Every mode counts, the computer included.",
+    "all_done": "All three done: you’re a Café regular."
   },
   "friends_page": {
     "page_title": "Friends · Chkobba",

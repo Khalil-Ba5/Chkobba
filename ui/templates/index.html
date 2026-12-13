@@ -29,6 +29,7 @@
     {% include 'partials/sound_urls.html' %}
     {% include 'partials/game_ui_head.html' %}
     <link rel="stylesheet" href="{{ static_url('css/home-art.css') }}">{# the café scene: home only #}
+    <link rel="stylesheet" href="{{ static_url('css/home-mobile.css') }}">{# the phone home (≤ 820 px) #}
 </head>
 <body class="{% if not show_start_screen %}session-game table-3d{% endif %}" data-music="{{ 'menu' if show_start_screen else 'game' }}">
 {% from 'partials/icons.html' import icon %}
@@ -37,6 +38,8 @@
 {% from 'partials/player_avatar.html' import player_avatar %}
 {% from 'partials/chk_count.html' import chk_count %}
 {% from 'partials/opponents.html' import opponents with context %}
+{% from 'partials/goals_panel.html' import goals_panel with context %}
+{% from 'partials/tab_bar.html' import tab_bar with context %}
 <div id="syncing-dot" aria-hidden="true"></div>
 
 {% include 'partials/hud_index.html' %}
@@ -82,6 +85,9 @@
     {% endif %}
     {% if not rg %}{% include 'partials/account_prompt.html' %}{% endif %}{# never while a game is on #}
     {% from 'partials/pwa_install.html' import pwa_install with context %}{{ pwa_install('home') }}
+    {% set n_online = players_online() %}
+    {# Phones: the "Live" badge over the art (hidden below MIN_ONLINE_TO_SHOW, and never for one player: yourself). #}
+    <p class="online-pill js-online-pill m-live"{{ ' hidden' if not (show_online(n_online) and n_online > 1) }}><span class="online-dot" aria-hidden="true"></span><b>{{ _('home.m.live') }}</b><span aria-hidden="true">·</span><span class="js-online-label">{{ _('home.online_html', count=n_online)|safe }}</span></p>
     <section class="home-hero">
         <div class="hero-copy">
             <p class="eyebrow">{{ _('home.eyebrow') }}</p>
@@ -110,7 +116,6 @@
        settings, with the target, show in the sheet, not behind the gear).
        Desktop hides this.
        The continue card (above) is shown on both. #}
-    {% set n_online = players_online() %}
     <section class="m-home" aria-label="{{ _('home.modes_label') }}">
         {# One compact line: name · XP bar. The avatar and the level are in the
            top bar's chip, so they are not repeated here. #}
@@ -122,15 +127,14 @@
         {# Reserved: the daily reward chip (hidden until the feature exists). #}
         <div class="m-slot m-daily" data-slot="daily-reward" hidden></div>
         <div class="m-play">
-            <button type="button" class="m-play-btn btn-gold" id="m-play-btn" aria-describedby="m-play-target">{{ ficon('zap', 26) }}<span>{{ _('home.m.play') }}</span></button>
-            {# Random online games all have one target (ONLINE_TARGET_POINTS). #}
-            <p class="online-target" id="m-play-target">{{ _('home.online.target', count=online_target()) }}</p>
+            <button type="button" class="m-play-btn btn-gold" id="m-play-btn" aria-describedby="m-play-target">{{ ficon('zap', 30) }}<span>{{ _('home.m.play') }}</span></button>
             <div class="m-play-sub">
                 <div class="seg seg-toggle seg-sm" id="m-size" role="group" aria-label="{{ _('home.table_size') }}">
                     <button type="button" class="seg-btn" data-size="1v1" aria-pressed="true">{{ _('mode.1v1') }}</button>
                     <button type="button" class="seg-btn" data-size="2v2" aria-pressed="false">{{ _('mode.2v2') }}</button>
                 </div>
-                <p class="online-pill js-online-pill"{{ ' hidden' if not show_online(n_online) }}><span class="online-dot" aria-hidden="true"></span><span class="js-online-label">{{ _('home.online_html', count=n_online)|safe }}</span></p>
+                {# Random online games all have one target (ONLINE_TARGET_POINTS). #}
+                <p class="online-target m-target" id="m-play-target"><span aria-hidden="true">{{ _('home.m.points', count=online_target()) }}</span><span class="sr-only">{{ _('home.online.target', count=online_target()) }}</span></p>
             </div>
         </div>
         <div class="m-tiles">
@@ -148,6 +152,23 @@
         </div>
         {# Reserved: the weekly top 3 (hidden until the feature exists). #}
         <div class="m-slot m-weekly" data-slot="weekly-top" hidden></div>
+    </section>
+
+    {# Open tables (the lobby's list: /api/lobby/tables), newest phones-only
+       section. Filled by the script below; never a made-up count. #}
+    <section class="m-tables" id="m-tables" aria-labelledby="m-tables-title" data-state="loading">
+        <div class="m-tables-head">
+            <h2 id="m-tables-title">{{ _('home.m.tables') }}</h2>
+            <span class="m-tables-count" id="m-tables-count" hidden></span>
+            <a href="{{ url_for('lobby') }}" class="mode-link m-tables-all">{{ _('home.see_all') }}</a>
+        </div>
+        <p class="m-tables-note" id="m-tables-loading">{{ _('home.m.tables_loading') }}</p>
+        <p class="m-tables-note" id="m-tables-error" hidden>{{ _('home.m.tables_error') }}</p>
+        <ul class="m-tables-list" id="m-tables-list" hidden></ul>
+        <div class="m-tables-empty" id="m-tables-empty" hidden>
+            <p>{{ _('home.m.tables_empty') }}</p>
+            <button type="button" class="lobby-btn m-tables-create" id="m-tables-create">{{ _('lobby.create') }}</button>
+        </div>
     </section>
 
     {% if show_rules_banner %}
@@ -183,6 +204,7 @@
         function dismiss(){
             if (!bar.hidden) {
                 bar.hidden = true;
+                var tabs = document.getElementById('tabbar'); if (tabs) tabs.hidden = false;
                 var m = document.querySelector('meta[name="csrf-token"]');
                 fetch('/api/first_visit/dismiss', {method: 'POST', credentials: 'same-origin',
                     headers: {'Content-Type': 'application/json'},
@@ -372,26 +394,7 @@
         </div>
         {% if st.show_goals %}
         {# New players: three first goals instead of empty stats (services/stats.py goals()). #}
-        {% set n_done = st.goals.values()|select|list|length %}
-        <div class="panel goals-panel" id="first-goals">
-            <div class="goals-head">
-                <h2 class="panel-title">{{ _('goals.title') }}</h2>
-                <span class="goals-count">{{ _('goals.progress', n=n_done) }}</span>
-            </div>
-            <ul class="goals-list">
-                {% for key in ('win', 'chkobba', 'haya') %}
-                {% set done = st.goals.get(key) %}
-                <li class="goal{{ ' goal-done' if done }}" data-goal="{{ key }}">
-                    <span class="goal-check" aria-hidden="true">{{ icon('check', 16) if done }}</span>
-                    {{ ficon({'win': 'trophy', 'chkobba': 'chkobba', 'haya': 'haya'}[key], 24, 'goal-icon') }}
-                    <span class="goal-name">{{ _('goals.' ~ key) }}</span>
-                    <span class="goal-reward" dir="ltr">{{ ficon('xp', 14) }}{{ _('goals.reward', xp=st.goal_xp) }}</span>
-                    {# Not reached yet: the empty circle says it; no "Not yet" text. #}
-                    {% if done %}<span class="goal-state">{{ _('goals.done') }}</span>{% endif %}
-                </li>
-                {% endfor %}
-            </ul>
-        </div>
+        {{ goals_panel(st.goals, st.goal_xp) }}
         {% else %}
         <div class="panel recent-panel">
             <div class="recent-head">
@@ -419,6 +422,7 @@
     </section>
 </main>
 {% include 'partials/site_footer.html' %}
+{{ tab_bar('play', show_rules_banner) }}{# never on the first-visit screen #}
 
 {% else %}
 <!-- ════════════════ GAME BOARD ════════════════ -->
@@ -3332,7 +3336,7 @@ document.addEventListener('DOMContentLoaded', function(){
                 document.querySelectorAll('.js-online-label').forEach(function(el){
                     el.innerHTML = t('home.online_html', { count: +d.online || 0 });
                 });
-                document.querySelectorAll('.js-online-pill').forEach(function(p){ p.hidden = d.show === false; });
+                document.querySelectorAll('.js-online-pill').forEach(function(p){ p.hidden = d.show === false || (p.classList.contains('m-live') && !(d.online > 1)); });
             }).catch(function(){});
         }, 30000);
     }
@@ -3340,6 +3344,7 @@ document.addEventListener('DOMContentLoaded', function(){
 })();
 </script>
 
+{% if show_start_screen %}<script src="{{ static_url('js/home-tables.js') }}" defer></script>{% endif %}
 {% include 'partials/leave_game_modal.html' %}
 {% include 'partials/name_modal.html' %}
 {% include 'partials/invite_friend_modal.html' %}

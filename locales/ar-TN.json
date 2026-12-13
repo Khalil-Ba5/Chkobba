@@ -251,7 +251,13 @@
   "nav": {
     "home": "الصفحة الرئيسية متاع الشكبّة",
     "lobby": "اللوبي",
-    "home_short": "الدار"
+    "home_short": "الدار",
+    "tabs_label": "الأقسام",
+    "tab_play": "العب",
+    "tab_tables": "الطاولات",
+    "tab_goals": "الأهداف",
+    "tab_profile": "البروفيل",
+    "tab_new": "جديد"
   },
   "language": {
     "choose": "اللغة",
@@ -796,7 +802,25 @@
       "bots": "إلعب ضدّ الكمبيوتر",
       "bots_hint": "3 مستويات · 1v1 ولا 2v2",
       "friends_sub": "طاولة خاصّة",
-      "bots_sub": "تدريب · 3 مستويات"
+      "bots_sub": "3 مستويات",
+      "live": "لايف",
+      "points_one": "نقطة وحدة",
+      "points_other": "{{count}} نقطة",
+      "tables": "الطاولات المحلولة",
+      "tables_waiting_one": "طاولة تستنّى",
+      "tables_waiting_other": "{{count}} تستنّى",
+      "tables_row": "قهوة {{name}}",
+      "tables_loading": "نلوّجو على الطاولات…",
+      "tables_error": "ما نجّمناش نجيبو الطاولات. باش نعاودو…",
+      "tables_empty": "ما ثمّة حتى طاولة محلولة — حلّ طاولتك",
+      "points_zero": "{{count}} نقطة",
+      "tables_waiting_zero": "{{count}} يستنّاو",
+      "points_two": "زوز نقاط",
+      "tables_waiting_two": "طاولتين يستنّاو",
+      "points_few": "{{count}} نقاط",
+      "tables_waiting_few": "{{count}} يستنّاو",
+      "points_many": "{{count}} نقطة",
+      "tables_waiting_many": "{{count}} تستنّى"
     },
     "continue": {
       "title": "كمّل الطرح متاعك",
@@ -1072,7 +1096,11 @@
     "done": "تعمل",
     "progress": "{{n}}/3 تعملو",
     "note": "كل أنواع اللعب تتحسب، حتى ضدّ الكمبيوتر. الإحصائيات متاعك تبان هوني بعد 3 طروح كاملين.",
-    "reward": "+{{xp}} XP"
+    "reward": "+{{xp}} XP",
+    "page_title": "الأهداف · شكبّة",
+    "page_heading": "الأهداف",
+    "page_note": "كل هدف يعطيك +{{xp}} XP، مرّة برك. الأنواع الكل تتحسب، حتى ضدّ الكمبيوتر.",
+    "all_done": "كمّلت الثلاثة: ولّيت قعّاد القهوة."
   },
   "friends_page": {
     "page_title": "الصحاب · شكبّة",

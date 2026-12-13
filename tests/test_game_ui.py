@@ -248,3 +248,19 @@ class ResultsTests(WebTestCase):
         html = p.http.get("/team").get_data(as_text=True)
         self.assertIn('id="res-hero" data-outcome="" data-xp="', html)
         self.assertIn('data-xp-in="0"', html)
+
+
+class PhoneTopBarTests(WebTestCase):
+    """The compact top bar of the mockup (already in place): avatar with level ring and XP bar
+    to the profile, friends with its badge, sound, the connection dot; the language in Profile."""
+
+    def test_home_top_bar_and_the_language_in_the_profile(self):
+        p = Player()
+        home = p.http.get("/").get_data(as_text=True)
+        head = home[home.index('<header class="hud'):home.index("</header>")]
+        for part in ('class="phud-me"', 'class="phud-ring"', 'class="phud-xp"', 'class="phud-level"',
+                     'id="phud-friends"', 'id="phud-friends-count"', 'id="sound-btn"', 'id="conn-dot"'):
+            self.assertIn(part, head, part)
+        self.assertIn('id="set-lang"', p.http.get("/profile").get_data(as_text=True))
+        css = open(os.path.join(STATIC, "css", "game-ui.css"), encoding="utf-8").read()
+        self.assertIn(".has-phud :is(.hud-brand, .lang-wrap, .hud-btn, .hud-user-wrap) { display: none !important; }", css)

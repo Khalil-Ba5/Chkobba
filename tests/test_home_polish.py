@@ -101,16 +101,18 @@ class MinOnlineTests(WebTestCase):
         self.addCleanup(S._cache.clear)
 
     def pills_hidden(self, env, online):
-        """(both pills hidden in the page, /api/online's "show") for this env and count."""
+        """(the online card's pill hidden, /api/online's "show") for this env and count.
+        The phone's "Live" badge follows it, and also stays hidden for one player."""
         with mock.patch.dict(os.environ, {"MIN_ONLINE_TO_SHOW": env}),                 mock.patch("services.presence.online_count", return_value=online):
             S._cache.clear()
             p = Player()
             html = p.http.get("/").get_data(as_text=True)
             pills = re.findall(r'<p class="online-pill js-online-pill"[^>]*>', html)
-            self.assertEqual(len(pills), 2)                       # under Play and in the online card
-            hidden = {" hidden" in t for t in pills}
-            self.assertEqual(len(hidden), 1)                      # both alike
-            return hidden.pop(), p.http.get("/api/online").get_json()["show"]
+            badge = re.findall(r'<p class="online-pill js-online-pill m-live"[^>]*>', html)
+            self.assertEqual((len(pills), len(badge)), (1, 1))    # the online card and the phone badge
+            hidden = " hidden" in pills[0]
+            self.assertEqual(" hidden" in badge[0], hidden or online < 2)
+            return hidden, p.http.get("/api/online").get_json()["show"]
 
     def test_default_zero_always_shows(self):
         with mock.patch.dict(os.environ):

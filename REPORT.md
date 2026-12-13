@@ -2915,3 +2915,47 @@ Checked by `tools/perf/home_layout_shots.py` at 1280, 1536 and 1920 px in fr and
 | 1536, returning | ![](docs/media/home-layout/home_ret_fr_1536.webp) | ![](docs/media/home-layout/home_ret_ar-TN_1536.webp) |
 | 1920, first visit | ![](docs/media/home-layout/home_new_fr_1920.webp) | ![](docs/media/home-layout/home_new_ar-TN_1920.webp) |
 | 1920, returning | ![](docs/media/home-layout/home_ret_fr_1920.webp) | ![](docs/media/home-layout/home_ret_ar-TN_1920.webp) |
+
+# Mobile home (branch `mobile-home`)
+
+Written for: the project owner. Phones only (≤ 820 px); the desktop and tablet layouts are unchanged.
+
+**The mockup image did not arrive with the task**, so layout, spacing and hierarchy follow the written description. Send the image and I will adjust.
+
+## What changed
+- **Home:** the art banner with a "Live · N players online" badge and the eyebrow + "Chkobba" title over its faded foot; one big gold "Play online" button, then 1v1/2v2 and an "11 pts" chip (`ONLINE_TARGET_POINTS`); two cards ("With friends / Private table", "Vs computer / 3 levels"); "Open tables" from the lobby's own list (`/api/lobby/tables`), with a real "N waiting" count, "Join", and an empty state with "Create a table".
+- **Top bar:** it already matched the description (avatar with level ring and XP bar, friends badge, sound, connection dot; language in Profile → Settings), so only a test was added.
+- **Tab bar:** Play `/`, Tables `/lobby`, Goals `/goals` (new page: level, XP and the three first goals), Profile `/profile`. Hidden in games and on the first-visit screen; sits above the iPhone home indicator.
+
+## Decisions
+- The "Live" badge also stays hidden for a count of 1 (yourself), on top of `MIN_ONLINE_TO_SHOW` (default 0). The desktop pill is unchanged.
+- The dot on "Goals" means a goal reached since you last opened that page (goals are awarded automatically, so there is nothing to "claim"). The waiting Founder reward stays on the avatar.
+- On phones the home no longer repeats the goals or recent games (Goals tab and Profile). The save card and install offer follow the open tables, so they never push the title down.
+- The home lists at most 4 tables ("See all" for the rest) and refreshes every 8 s while visible.
+- The "Vs computer" subtitle is now "3 levels" (was "Practice · 3 levels").
+
+## Tables or Classement later?
+"Play" and "Tables" overlap: the home now lists open tables and has a "See all" link. When a leaderboard exists, make the second tab **Classement** and keep the lobby behind "See all". Until then "Tables" is the only full list, so it stays.
+
+## Checks
+- Tests pass on SQLite and Postgres at each commit, plus lint and the translation check. Old tests that described the previous phone home were updated to this one.
+- `tools/perf/pwa_check.py`: 19/19. `home_paint.py`: phone first paint 852–1148 ms on `main` and 924–1220 ms here over 3 runs each, so no difference beyond the noise. The desktop home matches the previous screenshots (`home_layout_shots.py`).
+- `tools/perf/mobile_home_shots.py`: no horizontal overflow, and the Play button and both cards are above the tab bar at both sizes.
+
+## Check on your iPhone (5 things)
+1. **Installed app:** the tab bar sits above the home indicator, not under it, and nothing on the home is cut off at the top.
+2. **Title over the art:** "Chkobba" reads well over the fade, in French and Arabic, on your screen size.
+3. **Open tables:** create a table on another device; it appears within about 8 s and "Join" takes you to it.
+4. **The friends and computer sheets** open over the tab bar and swipe down to close.
+5. **Goals dot:** reach a new goal, check the red dot on "Goals", open the page, and see it go.
+
+## Screenshots
+First screen at each size; `_full.webp` next to each home file is the whole page.
+
+| Screen | fr 390×844 | ar-TN 390×844 | fr 375×667 | ar-TN 375×667 |
+|---|---|---|---|---|
+| Home | ![](docs/media/mobile-home/home_fr_390x844.webp) | ![](docs/media/mobile-home/home_ar-TN_390x844.webp) | ![](docs/media/mobile-home/home_fr_375x667.webp) | ![](docs/media/mobile-home/home_ar-TN_375x667.webp) |
+| Home, no open table | ![](docs/media/mobile-home/home_empty_fr_390x844.webp) | ![](docs/media/mobile-home/home_empty_ar-TN_390x844.webp) | ![](docs/media/mobile-home/home_empty_fr_375x667.webp) | ![](docs/media/mobile-home/home_empty_ar-TN_375x667.webp) |
+| Tables | ![](docs/media/mobile-home/tables_fr_390x844.webp) | ![](docs/media/mobile-home/tables_ar-TN_390x844.webp) | ![](docs/media/mobile-home/tables_fr_375x667.webp) | ![](docs/media/mobile-home/tables_ar-TN_375x667.webp) |
+| Goals | ![](docs/media/mobile-home/goals_fr_390x844.webp) | ![](docs/media/mobile-home/goals_ar-TN_390x844.webp) | ![](docs/media/mobile-home/goals_fr_375x667.webp) | ![](docs/media/mobile-home/goals_ar-TN_375x667.webp) |
+| First visit | ![](docs/media/mobile-home/home_new_fr_390x844.webp) | ![](docs/media/mobile-home/home_new_ar-TN_390x844.webp) | ![](docs/media/mobile-home/home_new_fr_375x667.webp) | ![](docs/media/mobile-home/home_new_ar-TN_375x667.webp) |

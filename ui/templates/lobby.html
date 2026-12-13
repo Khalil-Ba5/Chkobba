@@ -88,6 +88,8 @@
     </form>
 </div>
 {% include 'partials/site_footer.html' %}
+{% from 'partials/tab_bar.html' import tab_bar with context %}
+{{ tab_bar('tables') }}
 
 <script type="application/json" id="lobby-data">{{ tables|tojson }}</script>
 <script src="{{ static_url('js/wait-screen.js') }}"></script>
