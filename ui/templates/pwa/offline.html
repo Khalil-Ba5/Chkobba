@@ -25,11 +25,8 @@
         box-shadow: 0 8px 28px rgba(0, 0, 0, .35); }
   h1 { font-size: 21px; font-weight: 700; margin: 0 0 6px; }
   p { margin: 0 0 22px; color: #c9bfa8; font-size: 15px; }
-  .dot { display: inline-block; width: 7px; height: 7px; margin: 0 3px; border-radius: 50%; background: #d9b25c;
-         animation: pulse 1.2s infinite ease-in-out; }
-  .dot:nth-child(2) { animation-delay: .2s; } .dot:nth-child(3) { animation-delay: .4s; }
-  @keyframes pulse { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .dot { animation: none; opacity: .7; } }
+  .tea { display: block; margin: 0 auto; }
+{{ tea_css|safe }}
   button { margin-top: 22px; min-height: 44px; padding: 0 22px; border-radius: 12px; border: 1px solid #d9b25c;
            background: transparent; color: #f3ead6; font: inherit; font-weight: 600; cursor: pointer; }
 </style>
@@ -39,7 +36,7 @@
   <img src="{{ logo }}" alt="">
   <h1 id="t"></h1>
   <p id="s"></p>
-  <div aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  {% from 'partials/tea_loader.html' import tea_loader %}{{ tea_loader() }}
   <button id="b" type="button"></button>
 </main>
 <script>

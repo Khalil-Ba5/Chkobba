@@ -35,6 +35,7 @@
 {% from 'partials/icons.html' import icon %}
 {% from 'partials/emoji.html' import emoji, ficon %}
 
+{% if show_start_screen %}{% include 'partials/splash.html' %}{% endif %}{# installed app only #}
 {% from 'partials/player_avatar.html' import player_avatar %}
 {% from 'partials/chk_count.html' import chk_count %}
 {% from 'partials/opponents.html' import opponents with context %}

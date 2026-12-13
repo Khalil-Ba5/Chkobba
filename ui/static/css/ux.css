@@ -165,19 +165,9 @@ main.simple-page {
 @keyframes waitRing { from { transform: scale(.85); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
 
 .wait-status { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
-.wait-pulse {
-    position: relative;
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 76px; height: 76px; border-radius: 50%;
-    background: rgba(var(--gold-rgb), .08);
-    border: 2px solid rgba(var(--gold-rgb), .35);
-}
-.wait-pulse::before {
-    content: ''; position: absolute; inset: -2px; border-radius: 50%;
-    border: 2px solid transparent; border-top-color: var(--color-gold);
-    animation: waitSpin 1.4s linear infinite;
-}
-.wait-matched .wait-pulse::before { animation: none; border-color: var(--color-success); }
+.wait-pulse { display: inline-flex; align-items: center; justify-content: center; }   /* the timer, under the tea loader */
+.wait-matched .wait-pulse .waiting-timer { color: var(--color-success); }
+.wait-status > .tea, .t2-room > .tea { align-self: center; margin-inline: auto; }
 .wait-pulse .waiting-timer { font-size: var(--text-lg); font-weight: var(--weight-bold); color: var(--color-text); font-variant-numeric: tabular-nums; }
 /* Normal text: no yellow italics. */
 .waiting-box .waiting-status-msg.waiting-status-msg { font-style: normal; color: var(--color-text); font-size: var(--text-md); margin: 0; }

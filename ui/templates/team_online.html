@@ -61,6 +61,7 @@
 <main class="t2-room" id="t2-room">
     <p class="wait-mode t2-mode">{{ _('play.wait.mode_target', mode=_('mode.2v2'), n=room.target) }}</p>
     <h1 class="t2-title">{{ _('t2.title.' ~ room.kind) }}</h1>
+    {% from 'partials/tea_loader.html' import tea_loader %}{{ tea_loader() }}
     <p class="t2-sub" id="t2-sub" aria-live="polite"></p>
 
     <div class="t2-cross" id="t2-seats" aria-label="{{ _('t2.seats_label') }}">

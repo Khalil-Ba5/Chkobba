@@ -1,0 +1,23 @@
+{# The launch screen of the installed app: it takes over from the phone's own
+   startup image (same green, same logo, same place: tools/make_pwa_icons.py)
+   and adds the tea loader under the logo. Only in standalone mode, once per
+   launch; it goes as soon as the page is ready and never waits. In a browser
+   tab nothing shows and the logo is not downloaded. #}
+{% from 'partials/tea_loader.html' import tea_loader %}
+<div class="app-splash" id="app-splash" aria-hidden="true" hidden>
+    <img data-src="{{ static_url('pwa/icon-512.png') }}" alt="" width="512" height="512">
+    {{ tea_loader() }}
+</div>
+<script>
+(function(){
+    var s = document.getElementById('app-splash'), seen = null;
+    var app = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    try { seen = sessionStorage.getItem('chk_splash'); sessionStorage.setItem('chk_splash', '1'); } catch (e) {}
+    if (!app || seen) { s.remove(); return; }
+    var logo = s.querySelector('img');
+    logo.src = logo.getAttribute('data-src');
+    s.hidden = false;
+    function go(){ s.classList.add('is-gone'); setTimeout(function(){ s.remove(); }, 250); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();
+</script>

@@ -15,5 +15,16 @@
     </a>
     {% endfor %}
 </nav>
+<script>
+{# A tab was tapped: the page it opens slides in (css/game-ui.css "tab-enter"). Here, not deferred: before the first paint. #}
+(function(){
+    var bar = document.getElementById('tabbar'), main = document.querySelector('main');
+    try { if (sessionStorage.getItem('chk_tab') && main) main.classList.add('tab-enter'); sessionStorage.removeItem('chk_tab'); } catch (e) {}
+    bar.addEventListener('click', function(e){
+        var a = e.target.closest('a.tab');
+        if (a && !a.hasAttribute('aria-current')) try { sessionStorage.setItem('chk_tab', '1'); } catch (err) {}
+    });
+})();
+</script>
 <script src="{{ static_url('js/tab-bar.js') }}" defer></script>
 {% endmacro %}

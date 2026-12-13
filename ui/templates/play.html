@@ -234,6 +234,7 @@
 
         {# ── Status: text + "0:12" inside the searching animation ── #}
         <div class="wait-status" id="wait-status">
+            {% from 'partials/tea_loader.html' import tea_loader %}{{ tea_loader() }}
             <span class="wait-pulse" aria-hidden="true"><span id="waiting-timer" class="waiting-timer">0:00</span></span>
             <p id="waiting-status-msg" class="waiting-status-msg" aria-live="polite">
                 {%- if both_in -%}{{ _('play.both_joined') }}

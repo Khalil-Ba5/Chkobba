@@ -63,3 +63,19 @@
     main.home .m-play-btn { min-height: 58px; }
 }
 @media (min-width: 821px) { .online-pill.m-live, .m-tables { display: none; } }
+
+/* Life on the phone home: a shine across the Play button every 5 s and the
+   "Live" dot blinking (hidden badge: nothing runs). Transform and opacity only. */
+@media (max-width: 820px) and (prefers-reduced-motion: no-preference) {
+    main.home .m-play-btn { position: relative; overflow: hidden; }
+    main.home .m-play-btn::after {
+        content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 38%; pointer-events: none; opacity: 0;
+        background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, .45) 50%, transparent 80%);
+        transform: translateX(-110%); animation: m-shine 5s ease-in-out 1.5s infinite;
+    }
+    main.home .m-play-btn:disabled::after { animation: none; }
+    main.home .m-live .online-dot { animation: m-blink 2s ease-in-out infinite; }
+}
+@keyframes m-shine { 0% { opacity: 1; transform: translateX(-110%); } 18% { opacity: 1; transform: translateX(290%); }
+                     19%, 100% { opacity: 0; transform: translateX(290%); } }
+@keyframes m-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
