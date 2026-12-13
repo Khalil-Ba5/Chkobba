@@ -1,0 +1,16 @@
+{% extends "page_base.html" %}
+{% block title %}{{ _('goals.page_title') }}{% endblock %}
+{% block body_class %}goals-page{% endblock %}
+{% block content %}
+{% from 'partials/goals_panel.html' import goals_panel %}
+<h1 class="simple-title">{{ _('goals.page_heading') }}</h1>
+<div class="panel goals-level">
+    <div class="goals-head">
+        <h2 class="panel-title">{{ _('account.level', level=st.level) }}</h2>
+        <span class="lvl-xp" dir="ltr">{{ _('home.xp', xp=st.xp, next=st.next_xp) }}</span>
+    </div>
+    <div class="lvl-bar" role="progressbar" aria-label="{{ _('profile.progress_to', level=st.level + 1) }}" aria-valuetext="{{ _('home.xp', xp=st.xp, next=st.next_xp) }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
+</div>
+{{ goals_panel(goals, goal_xp) }}
+<p class="goals-note">{{ _('goals.all_done') if goals.values()|select|list|length == goals|length else _('goals.page_note', xp=goal_xp) }}</p>
+{% endblock %}

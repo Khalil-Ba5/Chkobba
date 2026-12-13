@@ -239,7 +239,13 @@
   "nav": {
     "home": "Chkobba home",
     "lobby": "Lobby",
-    "home_short": "Home"
+    "home_short": "Home",
+    "tabs_label": "Sections",
+    "tab_play": "Play",
+    "tab_tables": "Tables",
+    "tab_goals": "Goals",
+    "tab_profile": "Profile",
+    "tab_new": "New"
   },
   "language": {
     "choose": "Language",
@@ -1022,7 +1028,11 @@
     "done": "Done",
     "progress": "{{n}}/3 done",
     "note": "Every mode counts, the computer included. Your stats show up here after 3 finished games.",
-    "reward": "+{{xp}} XP"
+    "reward": "+{{xp}} XP",
+    "page_title": "Goals · Chkobba",
+    "page_heading": "Goals",
+    "page_note": "Each goal gives +{{xp}} XP, once. Every mode counts, the computer included.",
+    "all_done": "All three done: you’re a Café regular."
   },
   "friends_page": {
     "page_title": "Friends · Chkobba",

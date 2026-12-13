@@ -38,6 +38,8 @@
 {% from 'partials/player_avatar.html' import player_avatar %}
 {% from 'partials/chk_count.html' import chk_count %}
 {% from 'partials/opponents.html' import opponents with context %}
+{% from 'partials/goals_panel.html' import goals_panel with context %}
+{% from 'partials/tab_bar.html' import tab_bar with context %}
 <div id="syncing-dot" aria-hidden="true"></div>
 
 {% include 'partials/hud_index.html' %}
@@ -202,6 +204,7 @@
         function dismiss(){
             if (!bar.hidden) {
                 bar.hidden = true;
+                var tabs = document.getElementById('tabbar'); if (tabs) tabs.hidden = false;
                 var m = document.querySelector('meta[name="csrf-token"]');
                 fetch('/api/first_visit/dismiss', {method: 'POST', credentials: 'same-origin',
                     headers: {'Content-Type': 'application/json'},
@@ -391,26 +394,7 @@
         </div>
         {% if st.show_goals %}
         {# New players: three first goals instead of empty stats (services/stats.py goals()). #}
-        {% set n_done = st.goals.values()|select|list|length %}
-        <div class="panel goals-panel" id="first-goals">
-            <div class="goals-head">
-                <h2 class="panel-title">{{ _('goals.title') }}</h2>
-                <span class="goals-count">{{ _('goals.progress', n=n_done) }}</span>
-            </div>
-            <ul class="goals-list">
-                {% for key in ('win', 'chkobba', 'haya') %}
-                {% set done = st.goals.get(key) %}
-                <li class="goal{{ ' goal-done' if done }}" data-goal="{{ key }}">
-                    <span class="goal-check" aria-hidden="true">{{ icon('check', 16) if done }}</span>
-                    {{ ficon({'win': 'trophy', 'chkobba': 'chkobba', 'haya': 'haya'}[key], 24, 'goal-icon') }}
-                    <span class="goal-name">{{ _('goals.' ~ key) }}</span>
-                    <span class="goal-reward" dir="ltr">{{ ficon('xp', 14) }}{{ _('goals.reward', xp=st.goal_xp) }}</span>
-                    {# Not reached yet: the empty circle says it; no "Not yet" text. #}
-                    {% if done %}<span class="goal-state">{{ _('goals.done') }}</span>{% endif %}
-                </li>
-                {% endfor %}
-            </ul>
-        </div>
+        {{ goals_panel(st.goals, st.goal_xp) }}
         {% else %}
         <div class="panel recent-panel">
             <div class="recent-head">
@@ -438,6 +422,7 @@
     </section>
 </main>
 {% include 'partials/site_footer.html' %}
+{{ tab_bar('play', show_rules_banner) }}{# never on the first-visit screen #}
 
 {% else %}
 <!-- ════════════════ GAME BOARD ════════════════ -->

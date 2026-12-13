@@ -242,7 +242,13 @@
   "nav": {
     "home": "Accueil Chkobba",
     "lobby": "Salon",
-    "home_short": "Accueil"
+    "home_short": "Accueil",
+    "tabs_label": "Rubriques",
+    "tab_play": "Jouer",
+    "tab_tables": "Tables",
+    "tab_goals": "Objectifs",
+    "tab_profile": "Profil",
+    "tab_new": "Nouveau"
   },
   "language": {
     "choose": "Langue",
@@ -1039,7 +1045,11 @@
     "done": "Fait",
     "progress": "{{n}}/3 faits",
     "note": "Tous les modes comptent, l’ordi compris. Tes statistiques s’affichent ici après 3 parties terminées.",
-    "reward": "+{{xp}} XP"
+    "reward": "+{{xp}} XP",
+    "page_title": "Objectifs · Chkobba",
+    "page_heading": "Objectifs",
+    "page_note": "Chaque objectif donne +{{xp}} XP, une seule fois. Tous les modes comptent, l’ordi compris.",
+    "all_done": "Les trois sont faits : te voilà Habitué du café."
   },
   "friends_page": {
     "page_title": "Amis · Chkobba",

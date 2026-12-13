@@ -37,6 +37,8 @@
 {% block content %}{% endblock %}
 </main>
 {% include 'partials/site_footer.html' %}
+{% from 'partials/tab_bar.html' import tab_bar with context %}
+{{ tab_bar(active_tab|default('')) }}
 {% include 'partials/name_modal.html' %}
 {% block friends_hub %}{% include 'partials/friends_hub_modal.html' %}{% endblock %}
 {% if guest_id %}{% include 'partials/friend_social.html' %}{% endif %}

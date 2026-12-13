@@ -1,0 +1,19 @@
+{# Phones (≤ 820 px), outside games: the bottom bar (css/game-ui.css "Tab bar").
+   Four real destinations. Desktop never shows it. *hidden*: the home's
+   first-visit screen (shown once the card is answered). The Goals dot means a
+   goal reached since the Goals page was last opened (js/tab-bar.js). #}
+{% from 'partials/emoji.html' import ficon %}
+{% from 'partials/icons.html' import icon %}
+{% macro tab_bar(active='', hidden=false) %}
+<nav class="tabbar" id="tabbar" aria-label="{{ _('nav.tabs_label') }}"{% if hidden %} hidden{% endif %}>
+    {% for key, endpoint, label in (('play', 'index', _('nav.tab_play')), ('tables', 'lobby', _('nav.tab_tables')),
+                                 ('goals', 'goals_page', _('nav.tab_goals')), ('profile', 'profile', _('nav.tab_profile'))) %}
+    <a href="{{ url_for(endpoint) }}" class="tab" data-tab="{{ key }}"{% if key == active %} aria-current="page"{% endif %}>
+        {% if key == 'profile' %}{{ icon('user', 24) }}{% else %}{{ ficon({'play': 'zap', 'tables': 'cafe', 'goals': 'goals'}[key], 24) }}{% endif %}
+        <span>{{ label }}</span>
+        {% if key == 'goals' %}<i class="tab-dot" hidden><span class="sr-only">{{ _('nav.tab_new') }}</span></i>{% endif %}
+    </a>
+    {% endfor %}
+</nav>
+<script src="{{ static_url('js/tab-bar.js') }}" defer></script>
+{% endmacro %}

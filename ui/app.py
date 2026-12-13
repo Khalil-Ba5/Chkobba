@@ -4912,6 +4912,16 @@ def history():
     return redirect(url_for("profile") + "#history")
 
 
+@app.route("/goals")
+def goals_page():
+    """The phone tab "Goals": level, XP and the three first goals."""
+    _ensure_guest_session()
+    from services.stats import GOAL_XP, goals, summary
+    guest_id = session.get("guest_id", "")
+    return render_template("goals.html", st=summary(guest_id), goals=goals(guest_id),
+                           goal_xp=GOAL_XP, active_tab="goals", **_guest_profile_kwargs())
+
+
 @app.route("/profile")
 def profile():
     """The player's own stats (overall, online, vs bots) and match history."""
