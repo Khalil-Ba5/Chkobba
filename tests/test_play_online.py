@@ -60,7 +60,7 @@ class OnlineTargetTests(WebTestCase):
         with _target("21"):
             html = p.http.get("/").get_data(as_text=True)
         self.assertIn(">Play online</span>", html)
-        self.assertIn('id="m-play-target">21-point game<', html)
+        self.assertIn('id="m-play-target"><span aria-hidden="true">21 pts</span><span class="sr-only">21-point game</span>', html)
         self.assertIn('id="online-target">21-point game<', html)
         fr = Player().http.get("/", headers={"Accept-Language": "fr"}).get_data(as_text=True)
         self.assertIn(">Jouer en ligne</span>", fr)

@@ -754,7 +754,19 @@
       "bots": "Contre l’ordi",
       "bots_hint": "1v1 ou 2v2 · 3 niveaux",
       "friends_sub": "Table privée",
-      "bots_sub": "Entraînement · 3 niveaux"
+      "bots_sub": "3 niveaux",
+      "live": "En direct",
+      "points_one": "{{count}} pt",
+      "points_other": "{{count}} pts",
+      "tables": "Tables ouvertes",
+      "tables_waiting_one": "{{count}} en attente",
+      "tables_waiting_other": "{{count}} en attente",
+      "tables_row": "Café {{name}}",
+      "tables_loading": "Recherche des tables…",
+      "tables_error": "Impossible de charger les tables. Nouvel essai…",
+      "tables_empty": "Aucune table ouverte — crée la tienne",
+      "points_many": "{{count}} pts",
+      "tables_waiting_many": "{{count}} en attente"
     },
     "continue": {
       "title": "Reprends ta partie",

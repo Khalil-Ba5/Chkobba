@@ -740,7 +740,17 @@
       "bots": "Vs computer",
       "bots_hint": "1v1 or 2v2 · 3 levels",
       "friends_sub": "Private table",
-      "bots_sub": "Practice · 3 levels"
+      "bots_sub": "3 levels",
+      "live": "Live",
+      "points_one": "{{count}} pt",
+      "points_other": "{{count}} pts",
+      "tables": "Open tables",
+      "tables_waiting_one": "{{count}} waiting",
+      "tables_waiting_other": "{{count}} waiting",
+      "tables_row": "{{name}}’s café",
+      "tables_loading": "Looking for tables…",
+      "tables_error": "Couldn’t load the tables. Trying again…",
+      "tables_empty": "No open table — create yours"
     },
     "continue": {
       "title": "Continue your game",

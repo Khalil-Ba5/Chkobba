@@ -142,3 +142,33 @@ class HomeLayoutTests(WebTestCase):
     def test_lower_row_fills_the_right_column(self):
         css = self.css()
         self.assertRegex(css, r"\.has-art \.home-lower \{\s*grid-column: 2; grid-row: 1;")
+
+
+class PhoneHomeTests(WebTestCase):
+    """The phone home (branch mobile-home): badge, title, one Play button, two tiles, open tables."""
+
+    def page(self):
+        c = app.test_client()
+        c.post("/api/profile/name", json={"name": "Phone"})
+        return c, c.get("/").get_data(as_text=True)
+
+    def test_live_badge_never_shows_one_player(self):
+        from unittest import mock as m
+        for n, shown in ((1, False), (4, True)):
+            with m.patch("services.presence.online_count", return_value=n):
+                _, html = self.page()
+            tag = re.search(r'<p class="online-pill js-online-pill m-live"[^>]*>', html).group(0)
+            self.assertEqual("hidden" not in tag, shown, n)
+
+    def test_open_tables_section_starts_without_a_count(self):
+        c, html = self.page()
+        self.assertIn('id="m-tables"', html)
+        self.assertIn('data-state="loading"', html)
+        self.assertIn('<span class="m-tables-count" id="m-tables-count" hidden></span>', html)
+        self.assertIn('id="m-tables-empty" hidden', html)
+        self.assertIn("js/home-tables.js", html)
+        self.assertEqual(c.get("/api/lobby/tables").get_json()["tables"].__class__, list)
+
+    def test_phone_only(self):
+        css = (ROOT / "ui" / "static" / "css" / "home-mobile.css").read_text(encoding="utf-8")
+        self.assertIn("@media (min-width: 821px) { .online-pill.m-live, .m-tables { display: none; } }", css)
