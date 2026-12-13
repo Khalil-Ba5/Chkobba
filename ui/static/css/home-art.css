@@ -86,3 +86,10 @@
         grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
     }
 }
+
+/* The scene breathes, barely (1.5 %), inside its own frame. */
+@media (prefers-reduced-motion: no-preference) {
+    .home-art picture { overflow: hidden; }
+    .home-art img[data-ready] { animation: home-breathe 9s ease-in-out infinite alternate; }
+}
+@keyframes home-breathe { from { transform: scale(1); } to { transform: scale(1.015); } }
