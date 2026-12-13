@@ -28,8 +28,9 @@
     var name = make('b', '', t('home.m.tables_row', { name: tb.host_name }));
     name.dir = 'auto';
     text.appendChild(name);
+    // Each part isolated: in right-to-left text "1v1 · 11" would otherwise swap.
     text.appendChild(make('small', '', [t('mode.' + tb.mode), t('home.m.points', { count: tb.target }),
-      '\u2066' + tb.seats_taken + '/' + tb.seats_total + '\u2069'].join(' · ')));
+      tb.seats_taken + '/' + tb.seats_total].map(function (x) { return '\u2068' + x + '\u2069'; }).join(' · ')));
     li.appendChild(text);
     var go;
     if (tb.mine) {

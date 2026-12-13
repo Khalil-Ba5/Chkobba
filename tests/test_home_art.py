@@ -172,3 +172,7 @@ class PhoneHomeTests(WebTestCase):
     def test_phone_only(self):
         css = (ROOT / "ui" / "static" / "css" / "home-mobile.css").read_text(encoding="utf-8")
         self.assertIn("@media (min-width: 821px) { .online-pill.m-live, .m-tables { display: none; } }", css)
+
+    def test_table_row_parts_keep_their_order_right_to_left(self):
+        js = (ROOT / "ui" / "static" / "js" / "home-tables.js").read_text(encoding="utf-8")
+        self.assertIn("return '\\u2068' + x + '\\u2069';", js)
