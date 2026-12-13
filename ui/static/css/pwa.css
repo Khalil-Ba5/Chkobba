@@ -137,3 +137,13 @@ html body.session-game .hud {
 }
 html body .site-footer-inner { padding-bottom: calc(var(--space-8, 32px) + env(safe-area-inset-bottom, 0px)); }
 html body .conn-banner { top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px) + 8px); }   /* "Reconnexion…" under the HUD */
+
+/* ── The launch screen (partials/splash.html): matches the startup image */
+.app-splash { position: fixed; inset: 0; z-index: 10080; background: var(--color-brand-deep, #0f2a1e); transition: opacity .2s ease-out; }
+.app-splash[hidden] { display: none; }
+.app-splash.is-gone { opacity: 0; pointer-events: none; }
+.app-splash > img { position: absolute; left: 50%; top: 50%; width: 48.9vmin; height: 48.9vmin; transform: translate(-50%, -50%); }
+/* Under the logo (46 % of the shorter side, centred), never into the home indicator. */
+.app-splash > .tea { position: absolute; left: 50%; transform: translateX(-50%);
+                     top: min(calc(50% + 23vmin + 16px), calc(100% - 106px - env(safe-area-inset-bottom, 0px) - 8px)); }
+@media (prefers-reduced-motion: reduce) { .app-splash { transition: none; } }
