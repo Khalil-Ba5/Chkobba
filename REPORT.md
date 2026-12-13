@@ -2959,3 +2959,20 @@ First screen at each size; `_full.webp` next to each home file is the whole page
 | Tables | ![](docs/media/mobile-home/tables_fr_390x844.webp) | ![](docs/media/mobile-home/tables_ar-TN_390x844.webp) | ![](docs/media/mobile-home/tables_fr_375x667.webp) | ![](docs/media/mobile-home/tables_ar-TN_375x667.webp) |
 | Goals | ![](docs/media/mobile-home/goals_fr_390x844.webp) | ![](docs/media/mobile-home/goals_ar-TN_390x844.webp) | ![](docs/media/mobile-home/goals_fr_375x667.webp) | ![](docs/media/mobile-home/goals_ar-TN_375x667.webp) |
 | First visit | ![](docs/media/mobile-home/home_new_fr_390x844.webp) | ![](docs/media/mobile-home/home_new_ar-TN_390x844.webp) | ![](docs/media/mobile-home/home_new_fr_375x667.webp) | ![](docs/media/mobile-home/home_new_ar-TN_375x667.webp) |
+
+# Animations (branch `animations`)
+
+Written for: the project owner. As requested, **nothing was run or screenshotted**: these animations have not been seen on a screen. Lint, the translation check and the existing tests (SQLite) pass. Postgres was not run (no data code changed).
+
+## What changed
+- **Tea loader** (`partials/tea_loader.html`, styles in `game-ui.css`): a barrad pours and the glass fills, 3.2 s loop. In the 1v1 and 2v2 waiting rooms above the timer and status text, in the "Connection lost" banner (never over a card table), and on the offline page instead of the three dots.
+- **Launch screen** (installed app only, once per launch): same green and logo position as the phone's startup image, with the loader under the logo. It leaves as soon as the page is ready, so on a fast connection you only catch a moment of it. The phone's own startup image is a still picture and cannot animate.
+- **Home:** a shine on the phone's "Play online" button every 5 s, a blinking "Live" dot, the hero art breathing by 1.5 % (9 s).
+- **Transitions:** a 180 ms fade and slide when you switch tabs and when the open tables and goals appear.
+- Only `transform` and `opacity` move; with "reduce motion" on, everything rests in its end state.
+
+## Check on your phone (4 things)
+1. **The loader** (tap "Play online"): the tea should leave the spout and land in the glass, and the pot should look like the one in the art. This is the part most likely to need a nudge.
+2. **Installed app, fully closed then reopened:** the logo should not jump when the launch screen takes over. If it goes by too fast to enjoy, I can hold it for a minimum time, at the cost of a slightly later home.
+3. **Home:** the shine, the dot and the breathing should feel calm; no sideways scroll or thin edge around the art.
+4. **"Reduce motion" on:** nothing moves and the glass shows full.
