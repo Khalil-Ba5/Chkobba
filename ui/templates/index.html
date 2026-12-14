@@ -61,10 +61,15 @@
 {# The café scene (css/home-art.css): behind the home from 1280 px (Sidi on
    the side opposite the text: mirrored in RTL), a banner under the top bar below. Decorative, loaded last, never blocks the first paint. #}
 <div class="home-art" aria-hidden="true">
+    {# Spans, inside one moving layer: the light and the steam stay on their spots. #}
+    <span class="home-art-cam">
     <picture>
         <source media="(min-width: 1280px)" srcset="{{ art.desktop.srcset }}" sizes="(min-width: 1921px) 1920px, 100vw" width="{{ art.desktop.w }}" height="{{ art.desktop.h }}">
         <img src="{{ art.phone.src }}" srcset="{{ art.phone.srcset }}" sizes="(min-width: 521px) 480px, 100vw" width="{{ art.phone.w }}" height="{{ art.phone.h }}" alt="" decoding="async" fetchpriority="low" onload="this.dataset.ready=1">
     </picture>
+    <span class="home-glow"></span>
+    {% for n in range(3) %}<span class="home-steam"><svg viewBox="0 0 20 60" focusable="false"><path d="M10 58C3 47 17 38 10 26S6 11 11 2" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg></span>{% endfor %}
+    </span>
 </div>
 <noscript><style>.home-art img{opacity:1}</style></noscript>
 {% endif %}

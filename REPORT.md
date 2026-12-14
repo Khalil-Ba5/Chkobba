@@ -2976,3 +2976,14 @@ Written for: the project owner. As requested, **nothing was run or screenshotted
 2. **Installed app, fully closed then reopened:** the logo should not jump when the launch screen takes over. If it goes by too fast to enjoy, I can hold it for a minimum time, at the cost of a slightly later home.
 3. **Home:** the shine, the dot and the breathing should feel calm; no sideways scroll or thin edge around the art.
 4. **"Reduce motion" on:** nothing moves and the glass shows full.
+
+# Hero motion (branch `hero-motion`)
+
+Written for: the project owner. **Not seen on a screen** (no runs or screenshots, as requested). Lint, the translation check and the existing tests (SQLite) pass.
+
+The "breathing" of the home art is replaced by: a slow zoom and pan (18 s, at most 5 % closer, under 1 % sideways), a warm light that pulses (5.5 s; on the lantern on phones, on the sunlit arch on desktop, where the lantern is faded out) and three faint steam wisps over the tea glass (phone and desktop; the picture is never cropped, so the glass is at a fixed spot on each). Only transform and opacity move; with "reduce motion" the picture is still and the light and steam are gone. The button shine and the "Live" dot are unchanged. On wide screens the game panels may cover the glass, and then the steam too.
+
+## Check on your phone (3 things)
+1. **Steam:** it should start at the rim of the glass, not beside it. The "Live" badge sits just below that spot, so the wisps may seem to come from behind it.
+2. **Zoom:** Sidi's face, his fez and the cards stay in the frame, the fade into the page stays smooth and nothing scrolls sideways.
+3. **Strength:** the light and steam should be noticeable but calm, and scrolling should stay smooth.
