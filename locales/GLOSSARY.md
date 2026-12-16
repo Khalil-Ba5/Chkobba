@@ -325,6 +325,13 @@ not from the translations. Pages in Arabic write it "شكبّة".
 | To take it | Claim | Réclamer | خوذها |
 | Days claimed in a row | Days in a row | Jours d’affilée | أيام ورا بعضها |
 | The day-7 cosmetic | Mint frame | Cadre menthe | إطار النعناع |
+| The weekly ranking (tab and page) | Leaderboard | Classement | الترتيب |
+| A calendar week (Monday to Sunday) | week | semaine | السيمانة |
+| The player's place on it | rank | rang | الترتيب / المرتبة |
+| The ranking's tabs | Players · Cities | Joueurs · Villes | اللاعبين · الولايات |
+| The player's city (a governorate, or abroad) | city · Diaspora (abroad) | ville · Diaspora (à l’étranger) | الولاية · الجالية (برّا) |
+| The weekly badges | Champion of the week · Top 10 | Champion de la semaine · Top 10 | بطل السيمانة · أحسن 10 |
+| Profile switch | This week · All time | Cette semaine · Depuis toujours | هالسيمانة · من الأوّل |
 
 ## French typography and tone
 

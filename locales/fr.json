@@ -247,10 +247,10 @@
     "home_short": "Accueil",
     "tabs_label": "Rubriques",
     "tab_play": "Jouer",
-    "tab_tables": "Tables",
+    "tab_leaderboard": "Classement",
     "tab_goals": "Objectifs",
     "tab_profile": "Profil",
-    "tab_new": "Nouveau"
+    "tab_reward": "Récompense du jour à réclamer"
   },
   "language": {
     "choose": "Langue",

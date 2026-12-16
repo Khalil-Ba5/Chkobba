@@ -244,10 +244,10 @@
     "home_short": "Home",
     "tabs_label": "Sections",
     "tab_play": "Play",
-    "tab_tables": "Tables",
+    "tab_leaderboard": "Leaderboard",
     "tab_goals": "Goals",
     "tab_profile": "Profile",
-    "tab_new": "New"
+    "tab_reward": "Daily reward to claim"
   },
   "language": {
     "choose": "Language",

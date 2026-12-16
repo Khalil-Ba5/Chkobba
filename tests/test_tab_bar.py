@@ -7,7 +7,7 @@ from pathlib import Path
 from tests.test_web import Player, WebTestCase, app  # noqa: F401  (sets up the test DB)
 
 ROOT = Path(__file__).resolve().parent.parent
-TABS = (("play", "/"), ("tables", "/lobby"), ("goals", "/goals"), ("profile", "/profile"))
+TABS = (("play", "/"), ("leaderboard", "/leaderboard"), ("goals", "/goals"), ("profile", "/profile"))
 
 
 class TabBarTests(WebTestCase):
@@ -57,3 +57,28 @@ class TabBarTests(WebTestCase):
             self.assertIn(f'<h1 class="simple-title">{title}</h1>', html)
             self.assertEqual(len(re.findall(r'data-goal="(?:win|chkobba|haya)"', html)), 3)
             self.assertNotIn("goal-done", html)      # a new player has reached none
+
+
+class TabBarRetentionTests(WebTestCase):
+    def test_goals_dot_only_while_the_daily_reward_can_be_claimed(self):
+        p = Player()
+        p.post("/api/first_visit/dismiss")
+        for path in ("/", "/profile", "/leaderboard"):
+            bar = re.search(r'<nav class="tabbar".*?</nav>', p.http.get(path).get_data(as_text=True), re.S).group(0)
+            self.assertRegex(bar, r'(?s)data-tab="goals"[^>]*>.*?<i class="tab-dot">', path)
+        p.post("/api/daily/claim")
+        bar = re.search(r'<nav class="tabbar".*?</nav>', p.http.get("/").get_data(as_text=True), re.S).group(0)
+        self.assertIn('<i class="tab-dot" hidden>', bar)
+
+    def test_leaderboard_tab_and_tables_stay_on_play(self):
+        p = Player()
+        bar = re.search(r'<nav class="tabbar".*?</nav>', p.http.get("/lobby").get_data(as_text=True), re.S).group(0)
+        self.assertIn('data-tab="play" aria-current="page"', bar)
+        self.assertIn('href="/leaderboard" class="tab" data-tab="leaderboard"', bar)
+        self.assertNotIn('data-tab="tables"', bar)
+
+    def test_save_prompts_list_the_leaderboard(self):
+        from pathlib import Path as _P
+        html = (_P(__file__).resolve().parent.parent / "ui/templates/partials/account_benefits.html").read_text(encoding="utf-8")
+        self.assertIn("account.benefits.leaderboard", html)
+        self.assertNotIn("TODO", html)
