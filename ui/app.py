@@ -5029,8 +5029,9 @@ def leaderboard_page():
 def profile():
     """The player's own stats (overall, online, vs bots) and match history."""
     _ensure_guest_session()
-    from services.stats import feats_summary, get_pref, history as stats_history, summary
+    from services.stats import feats_summary, get_pref, history as stats_history, period_stats, summary
     guest_id = session.get("guest_id", "")
+    _st, _feats = summary(guest_id), feats_summary(guest_id)
     filt = request.args.get("filter", "all")
     if filt not in ("all", "online", "bot"):
         filt = "all"
@@ -5044,8 +5045,9 @@ def profile():
         "profile.html",
         public_number=player_numbers.fmt(player_numbers.for_guest(guest_id)),
         blocked=blocked,
-        st=summary(guest_id),
-        feats=feats_summary(guest_id),
+        st=_st,
+        feats=_feats,
+        periods=period_stats(guest_id, _st, _feats),
         games=games,
         filter=filt,
         score_help_pref=get_pref(guest_id, "score_help"),

@@ -606,7 +606,15 @@
     "level_line": "{{xp}} / {{next}} XP to Level {{level}}",
     "summary": "Your stats",
     "summary_for": "Show stats for",
-    "feats_title": "Chkobba stats"
+    "feats_title": "Chkobba stats",
+    "numbers": "Your numbers",
+    "period_for": "Period",
+    "this_week": "This week",
+    "all_time": "All time",
+    "tile_games": "Games played",
+    "tile_wins": "Wins",
+    "tile_haya": "7ayas captured",
+    "week_note": "Since Monday 00:00 (Tunis time). Starts again with the weekly leaderboard."
   },
   "stats": {
     "games": "Games",

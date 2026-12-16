@@ -618,7 +618,15 @@
     "level_line": "{{xp}} / {{next}} XP pour le niveau {{level}}",
     "summary": "Tes stats",
     "summary_for": "Voir les stats pour",
-    "feats_title": "Stats Chkobba"
+    "feats_title": "Stats Chkobba",
+    "numbers": "Tes chiffres",
+    "period_for": "Période",
+    "this_week": "Cette semaine",
+    "all_time": "Depuis toujours",
+    "tile_games": "Parties jouées",
+    "tile_wins": "Victoires",
+    "tile_haya": "7ayas capturées",
+    "week_note": "Depuis lundi 00 h 00 (heure de Tunis). Repart à zéro avec le classement de la semaine."
   },
   "stats": {
     "games": "Parties",

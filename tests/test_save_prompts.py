@@ -429,6 +429,6 @@ class BenefitsTests(WebTestCase):
         p.post("/api/profile/locale", locale="fr")
         html = p.http.get("/profile").get_data(as_text=True)
         self.assertIn("Ne perds jamais ta progression", html)
-        self.assertNotIn("classement de la semaine", html)
+        self.assertNotIn("Entre au classement de la semaine", html)   # the benefit line: with the tab (retention part 5)
         p.post("/api/profile/locale", locale="ar-TN")
         self.assertIn("عمرك ما تضيّع التقدّم متاعك", p.http.get("/profile").get_data(as_text=True))

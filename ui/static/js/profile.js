@@ -22,6 +22,19 @@
     });
   });
 
+  // ── This week / All time (the big tiles) ──
+  var perBtns = doc.querySelectorAll('[data-period]');
+  perBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var p = b.dataset.period;
+      perBtns.forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      doc.querySelectorAll('#profile-period dd[data-pkey]').forEach(function (dd) {
+        var s = dd.querySelector('span'); if (s) s.textContent = dd.getAttribute('data-' + p);
+      });
+      var note = doc.querySelector('[data-period-note]'); if (note) note.hidden = p !== 'week';
+    });
+  });
+
   // ── Player number: copy (digits only; the add field takes it with or without spaces) ──
   var numCopy = $('pf-number-copy'), numDone = $('pf-number-done');
   if (numCopy) numCopy.addEventListener('click', function () {

@@ -420,6 +420,48 @@ def feats_summary(guest_id: str) -> dict:
     return out
 
 
+def period_stats(guest_id: str, st: dict | None = None, feats: dict | None = None) -> dict:
+    """The profile's big tiles for "This week" and "All time":
+    {"week": {...}, "all": {...}} with games, wins, win_rate, best_streak,
+    chkobbas, haya. Nothing new is stored: "all" comes from summary() and
+    feats_summary(); "week" from the same player_matches rows (games that
+    count) since Monday 00:00 Tunis time, the leaderboard's week
+    (services/weeks.py), so it resets with the leaderboard."""
+    keys = ("games", "wins", "win_rate", "best_streak", "chkobbas", "haya")
+    st = st if st is not None else summary(guest_id)
+    feats = feats if feats is not None else feats_summary(guest_id)
+    out = {"all": {"games": st.get("games", 0), "wins": st.get("wins", 0), "win_rate": st.get("win_rate", 0),
+                   "best_streak": st.get("best_streak", 0), "chkobbas": feats.get("chkobbas", 0),
+                   "haya": feats.get("haya", 0)},
+           "week": {k: 0 for k in keys}}
+    if not guest_id:
+        return out
+    from services import weeks
+    start, end = weeks.week_bounds()
+    try:
+        from models.db import get_connection
+        conn = get_connection()
+        try:
+            rows = conn.execute(
+                "SELECT result, chkobbas, haya FROM player_matches WHERE guest_id = ? AND uncounted = 0 "
+                "AND ended_at >= ? AND ended_at < ? ORDER BY ended_at, id",
+                (guest_id, weeks.iso(start), weeks.iso(end))).fetchall()
+        finally:
+            conn.close()
+    except Exception:
+        logger.exception("[stats] period_stats failed")
+        return out
+    results = [r[0] for r in rows]
+    w = out["week"]
+    w["games"] = len(rows)
+    w["wins"] = results.count("W")
+    w["win_rate"] = win_rate(w["wins"], w["games"])
+    w["best_streak"] = streaks(results)[1]
+    w["chkobbas"] = sum(int(r[1] or 0) for r in rows)
+    w["haya"] = sum(int(r[2] or 0) for r in rows)
+    return out
+
+
 # ── First goals and per-player settings ─────────────────────────────────────
 
 def goals(guest_id: str) -> dict:

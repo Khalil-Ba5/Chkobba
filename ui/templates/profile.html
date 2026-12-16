@@ -81,6 +81,24 @@
         </div>
     </section>
 
+    {# The big tiles: this week (resets with the leaderboard, Monday 00:00 Tunis) or all time (js/profile.js). #}
+    <section class="panel profile-period" id="profile-period" aria-labelledby="period-title">
+        <div class="summary-bar">
+            <h2 class="panel-title" id="period-title">{{ _('profile.numbers') }}</h2>
+            <div class="seg seg-sm" role="group" aria-label="{{ _('profile.period_for') }}">
+                <button type="button" class="seg-btn on" data-period="week" aria-pressed="true">{{ _('profile.this_week') }}</button>
+                <button type="button" class="seg-btn" data-period="all" aria-pressed="false">{{ _('profile.all_time') }}</button>
+            </div>
+        </div>
+        <dl class="big-tiles">
+            {% for key, label, ic in [('games', 'profile.tile_games', 'games'), ('wins', 'profile.tile_wins', 'trophy'), ('win_rate', 'stats.win_rate', 'winrate'), ('best_streak', 'stats.best_streak_long', 'streak'), ('chkobbas', 'stats.total_chkobbas', 'chkobba'), ('haya', 'profile.tile_haya', 'haya')] %}
+            {% set pct = '%' if key == 'win_rate' else '' %}
+            <div>{{ ficon(ic, 28, 'stat-icon') }}<dt>{{ _(label) }}</dt><dd data-pkey="{{ key }}" data-week="{{ periods.week[key] }}{{ pct }}" data-all="{{ periods.all[key] }}{{ pct }}"><span dir="ltr">{{ periods.week[key] }}{{ pct }}</span></dd></div>
+            {% endfor %}
+        </dl>
+        <p class="goals-note period-note" data-period-note="week">{{ _('profile.week_note') }}</p>
+    </section>
+
     {# One summary; the toggle shows it for all games, online or vs bots (js/profile.js). #}
     <section class="panel profile-summary" id="profile-summary" aria-labelledby="summary-title">
         <div class="summary-bar">
