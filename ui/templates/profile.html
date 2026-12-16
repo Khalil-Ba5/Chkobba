@@ -70,8 +70,10 @@
             <ul class="badges" aria-label="{{ _('badges.title') }}">
                 {% for b in st.badges %}
                 <li class="badge" data-badge="{{ b }}" title="{{ _('badges.' ~ b ~ '_desc') }}">
-                    <span class="badge-icon" aria-hidden="true">{{ ficon('founder' if b == 'founder' else 'cafe', 20) }}</span>
+                    <span class="badge-icon" aria-hidden="true">{{ ficon({'founder': 'founder', 'frame_mint': 'streak', 'week_champion': 'trophy', 'week_top10': 'medal'}.get(b, 'cafe'), 20) }}</span>
                     <span class="badge-name">{{ _('badges.' ~ b) }}</span>
+                    {% set _times = st.awards.champion if b == 'week_champion' else (st.awards.top10 if b == 'week_top10' else 0) %}
+                    {% if _times > 1 %}<span class="badge-times" dir="ltr">×{{ _times }}</span>{% endif %}
                 </li>
                 {% endfor %}
             </ul>
@@ -79,31 +81,36 @@
         </div>
     </section>
 
-    {# One summary; the toggle shows it for all games, online or vs bots (js/profile.js). #}
-    <section class="panel profile-summary" id="profile-summary" aria-labelledby="summary-title">
+    {# The big tiles: this week (resets with the leaderboard, Monday 00:00 Tunis) or all time (js/profile.js).
+       The only stats card: the old all / online / vs-computer summary is gone (the history keeps that filter). #}
+    <section class="panel profile-period" id="profile-period" aria-labelledby="period-title">
         <div class="summary-bar">
-            <h2 class="panel-title" id="summary-title">{{ _('profile.summary') }}</h2>
-            <div class="seg seg-sm" role="group" aria-label="{{ _('profile.summary_for') }}">
-                {% for f in ['all', 'online', 'bot'] %}
-                <button type="button" class="seg-btn{% if f == 'all' %} on{% endif %}" data-sum="{{ f }}" aria-pressed="{{ 'true' if f == 'all' else 'false' }}">{{ _('stats.filter.' ~ f) }}</button>
-                {% endfor %}
+            <h2 class="panel-title" id="period-title">{{ _('profile.numbers') }}</h2>
+            <div class="seg seg-sm" role="group" aria-label="{{ _('profile.period_for') }}">
+                <button type="button" class="seg-btn on" data-period="week" aria-pressed="true">{{ _('profile.this_week') }}</button>
+                <button type="button" class="seg-btn" data-period="all" aria-pressed="false">{{ _('profile.all_time') }}</button>
             </div>
         </div>
-        {% set by = {'all': st, 'online': st.online, 'bot': st.bot} %}
-        <dl class="stat-grid profile-overall">
-            {% for key, label, ic in [('games', 'stats.games', 'games'), ('win_rate', 'stats.win_rate', 'winrate'), ('current_streak', 'stats.streak', 'streak'), ('best_streak', 'stats.best_streak_long', 'medal')] %}
-            <div>{{ ficon(ic, 24, 'stat-icon') }}<dt>{{ _(label) }}</dt><dd data-key="{{ key }}" data-countup="{{ st[key] }}"{% if key == 'win_rate' %} data-countup-suffix="%"{% endif %}{% for f in ['all', 'online', 'bot'] %} data-{{ f }}="{{ by[f][key] }}{% if key == 'win_rate' %}%{% endif %}"{% endfor %}>{{ st[key] }}{% if key == 'win_rate' %}%{% endif %}</dd></div>
+        <dl class="big-tiles">
+            {% for key, label, ic in [('games', 'profile.tile_games', 'games'), ('wins', 'profile.tile_wins', 'trophy'), ('win_rate', 'stats.win_rate', 'winrate'), ('best_streak', 'stats.best_streak_long', 'streak'), ('chkobbas', 'stats.total_chkobbas', 'chkobba'), ('haya', 'profile.tile_haya', 'haya')] %}
+            {% set pct = '%' if key == 'win_rate' else '' %}
+            <div>{{ ficon(ic, 28, 'stat-icon') }}<dt>{{ _(label) }}</dt><dd data-pkey="{{ key }}" data-week="{{ periods.week[key] }}{{ pct }}" data-all="{{ periods.all[key] }}{{ pct }}"><span dir="ltr">{{ periods.week[key] }}{{ pct }}</span></dd>
+                {% if key == 'best_streak' %}{# the current winning streak (it was on the old summary card) #}
+                {% for per in ('week', 'all') %}<small class="tile-sub" data-show-period="{{ per }}" data-current-streak="{{ periods[per].current_streak }}"{% if per != 'week' %} hidden{% endif %}>{{ _('profile.current_streak', n=periods[per].current_streak) }}</small>{% endfor %}
+                {% endif %}</div>
             {% endfor %}
         </dl>
+        <p class="goals-note period-note" data-period-note="week">{{ _('profile.week_note') }}</p>
     </section>
 
     <section class="panel profile-feats" aria-labelledby="feats-title">
         <h2 class="panel-title" id="feats-title">{{ _('profile.feats_title') }}</h2>
         <dl class="feats-grid">
-            <div>{{ ficon('chkobba', 24, 'stat-icon') }}<dt>{{ _('stats.total_chkobbas') }}</dt><dd data-countup="{{ feats.chkobbas }}">{{ feats.chkobbas }}</dd></div>
-            <div>{{ ficon('haya', 24, 'stat-icon') }}<dt>{{ _('stats.haya') }}</dt><dd data-countup="{{ feats.haya }}">{{ feats.haya }}</dd></div>
             <div>{{ ficon('bermila', 24, 'stat-icon') }}<dt>{{ _('stats.bermilas') }}</dt><dd data-countup="{{ feats.bermilas }}">{{ feats.bermilas }}</dd></div>
             <div>{{ ficon('trophy', 24, 'stat-icon') }}<dt>{{ _('stats.most_chkobbas') }}</dt><dd data-countup="{{ feats.most_chkobbas }}">{{ feats.most_chkobbas }}</dd></div>
+            {% set _d = daily_state() %}
+            <div>{{ ficon('streak', 24, 'stat-icon') }}<dt>{{ _('daily.streak') }}</dt><dd>{{ _d.streak }}</dd></div>
+            <div>{{ ficon('medal', 24, 'stat-icon') }}<dt>{{ _('daily.best') }}</dt><dd>{{ _d.best }}</dd></div>
             <div>{{ ficon('calendar', 24, 'stat-icon') }}<dt>{{ _('stats.member_since') }}</dt><dd><time class="js-date" datetime="{{ feats.member_since }}">{{ feats.member_since or '–' }}</time></dd></div>
         </dl>
     </section>
@@ -159,6 +166,7 @@
                 {% for code in LOCALES %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ LOCALE_NAMES[code] }}</option>{% endfor %}
             </select>
         </div>
+        <div class="set-row set-row-city">{% from 'partials/city_select.html' import city_select %}{{ city_select(city, city_keys) }}</div>
         <div class="set-row">
             <label class="set-label" for="set-score-help">{{ _('settings.score_help') }}<small class="dim">{{ _('settings.score_help_note') }}</small></label>
             <input type="checkbox" class="set-switch" id="set-score-help" role="switch"{% if score_help_open() %} checked{% endif %}>
@@ -267,6 +275,7 @@
     </form>
 </dialog>
 <script src="{{ static_url('js/profile.js') }}"></script>
+<script src="{{ static_url('js/city.js') }}" defer></script>
 {% include 'partials/site_footer.html' %}
 {% from 'partials/tab_bar.html' import tab_bar with context %}
 {{ tab_bar('profile') }}

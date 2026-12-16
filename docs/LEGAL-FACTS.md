@@ -26,6 +26,9 @@ someone removes it by hand.
 | Public player number: 8 random digits (not derived from the id), when given | `player_numbers` (`services/player_numbers.py`) | finding friends: exact lookup only (`/api/friends/lookup`, limited to 10 per 10 min per player and 30 per IP); shown on the profile and to admins | while the account exists. On account deletion it is **retired** (`retire`): the row is deleted and only the bare number goes to `retired_numbers` (no player id, no date), so it is never given again and nothing links it to the deleted account (migration 0024 did this for earlier deletions) |
 | Blocks: who blocked whom, when | `player_blocks` (`services/blocks.py`) | safety: the blocked player's friend requests, chat and emotes are dropped; no random match together | until unblocked; deleted on account deletion (both directions); moved to the kept account on a merge |
 | Settings: "How to score" panel, sound on/off, volume, turn vibration, countdown ticks; when the save card was shown and how often "Not now" | `player_prefs` (`services/stats.py` `PREFS`, `services/account_prompts.py`) | settings on every device; the save card's frequency | while the account exists; deleted on account deletion |
+| Daily reward: the days claimed (Tunis date), XP, time | `daily_claims` (`services/daily.py`) | the daily reward, its streak, the level | while the account exists; deleted on account deletion; moved to the kept account on a merge |
+| Weekly leaderboard: per online game, whether it scores (`ranked`) and the opponents' player ids (`opp_ids`); each closed week's top 10 (rank, points, games); admin exclusions (week, player, admin, reason) | `player_matches`, `weekly_awards`, `leaderboard_weeks`, `leaderboard_exclusions` (`services/leaderboard.py`) | the public weekly leaderboard (saved accounts with 5+ games: name, picture, level, points, games), its badges, anti-farming (3 games a week per opponent; "suspicious pairs" for the admins, worked out from results only, **no IP**) | game rows: as game results (**kept**, anonymous after deletion); awards and exclusions **kept** (after deletion the podium shows "Deleted player") |
+| City, **optional** (one of the 24 governorates or "diaspora"), time of the last change | `guests.city`, `guests.city_changed_at` (`services/cities.py`) | **shown publicly** on the weekly leaderboard (next to the name, and the Cities tab) | until the player removes it (Profile → Settings, one change a week); **cleared on account deletion** |
 | Days played (one row per player per day) | `player_activity` (`services/activity.py`) | admin dashboard (daily active players) | 35 days (`KEEP_DAYS`), deleted as new rows are written |
 | Play time per day (number of sessions, seconds; no time of day, no IP) | `player_sessions` (`services/sessions.py`) | admin dashboard (average session) | 35 days |
 | Reports: reporter, reported player, reason, the reporter's text, game id; **evidence** = the last 20 chat lines and the reported name at that time | `reports` (`services/reports.py`) | moderation | the report is **kept**; the evidence is emptied after 90 days (`EVIDENCE_DAYS`, `purge_evidence`) |
@@ -116,7 +119,7 @@ on request both call `services/moderation.py` `delete_account`.
   sign-in tokens (the cookie stops working), Google / Facebook links and
   e-mails, recovery code, stored photo, friends and friend requests (both
   directions), blocks (both directions: the player's and those set on
-  them), name history, days played, play time, settings, feedback
+  them), name history, city, days played, daily-reward days, play time, settings, feedback
   messages and e-mails, the player's chat lines in live tables and in report
   evidence, the texts of reports they wrote. The player's name is also
   replaced in other players' history. The public player number is
@@ -125,6 +128,7 @@ on request both call `services/moderation.py` `delete_account`.
   - the guest row (empty, `deleted_at`);
   - the player's own results and totals (anonymous);
   - first goals;
+  - weekly leaderboard awards (top 10 of past weeks) and admin exclusions;
   - mutes and bans;
   - reports (without their texts);
   - the retired player number alone (`retired_numbers`: no player id, no

@@ -55,6 +55,7 @@ MESSAGES = {
     "sentry_off": "Sentry is off (SENTRY_DSN is not set): nothing was sent.",
     "need_reason": "A reason is required.", "bad_input": "Check the form and try again.",
     "not_found": "Not found.", "gone": "That game has already ended.",
+    "lb_excluded": "Player excluded from this week's leaderboard.",
 }
 
 
@@ -639,6 +640,50 @@ def report_resolve(report_id: int):
                 logger.exception("[admin] rooms not updated after a name reset")
     R.close(report_id, action=action, note=note, admin=who, ip=ip)
     return redirect(url_for("admin.reports", msg="dismissed" if action == "dismiss" else "resolved"))
+
+
+# ── Weekly leaderboard ───────────────────────────────────────────────────────
+
+@bp.route("/leaderboard")
+@require("leaderboard.view")
+def leaderboard():
+    """This week's ranking, the suspicious pairs and the players excluded this week."""
+    from services import leaderboard as LB
+    from services import weeks
+    from ui.app import _lb_people
+    board = LB.standings()
+    ranked = board["ranked"][:200]
+    # Players with ranked games who are not in the ranking, and why (too few games / not eligible).
+    others = [{"guest_id": gid, **v, "why": "not eligible" if gid not in board["eligible"] else "fewer than 5 games"}
+              for gid, v in sorted(board["all"].items(), key=lambda t: -t[1]["points"])
+              if gid not in {r["guest_id"] for r in board["ranked"]}][:100]
+    pairs = LB.suspicious_pairs()
+    people = _lb_people([r["guest_id"] for r in ranked] + [o["guest_id"] for o in others])
+    return render("admin/leaderboard.html", week=board["week"], ranked=ranked, others=others, pairs=pairs,
+                  excluded=LB.excluded(), people=people, reset_s=weeks.seconds_to_reset(),
+                  min_games=LB.MIN_GAMES, cap=LB.CAP, pair_games=LB.PAIR_GAMES, pair_share=int(LB.PAIR_SHARE * 100))
+
+
+nav("admin.leaderboard", "Leaderboard", "leaderboard.view")
+
+
+@bp.route("/leaderboard/exclude", methods=["POST"])
+@require("leaderboard.exclude")
+def leaderboard_exclude():
+    """Take a player out of the current week's ranking (and its awards)."""
+    from models.guests import get_guest
+    from services import leaderboard as LB
+    from services import weeks
+    gid = (request.form.get("guest_id") or "").strip()[:64]
+    if not gid or not get_guest(gid):
+        return redirect(url_for("admin.leaderboard", msg="not_found"))
+    reason = reason_from(request.form)
+    if not reason:
+        return redirect(url_for("admin.leaderboard", msg="need_reason"))
+    week = weeks.week_key()
+    if LB.exclude(gid, admin=g.admin["username"], reason=reason, week=week):
+        audit("leaderboard.exclude", target_type="player", target_id=gid, reason=reason, detail={"week": week})
+    return redirect(url_for("admin.leaderboard", msg="lb_excluded"))
 
 
 # ── Announcements and maintenance ───────────────────────────────────────────

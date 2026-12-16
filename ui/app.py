@@ -861,8 +861,15 @@ def _inject_player_summary():
             g.running_game = _running_game(session.get("guest_id", ""))
         return g.running_game
 
+    def daily_state():
+        """The daily reward today (services/daily.py), once per request."""
+        if "daily_state" not in g:
+            from services.daily import state
+            g.daily_state = state(session.get("guest_id", ""))
+        return g.daily_state
+
     return {"me_stats": me_stats, "players_online": players_online, "show_online": show_online,
-            "running_game": running_game,
+            "running_game": running_game, "daily_state": daily_state,
             "player_notices": player_notices, "footer_info": footer_info,
             "score_help_open": score_help_open, "sound_pref": sound_pref,
             "my_player_number": my_player_number, "my_blocked_ids": my_blocked_ids,
@@ -1026,6 +1033,20 @@ def api_update_locale():
     resp = jsonify({"ok": True, "locale": lang})
     resp.set_cookie(i18n.COOKIE, lang, max_age=365 * 24 * 3600, samesite="Lax")
     return resp
+
+
+@app.route("/api/profile/city", methods=["POST"])
+def api_update_city():
+    """Choose, change or remove the player's city (services/cities.py): once a week."""
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    gid = _ensure_guest_session(create=True)
+    from services import cities
+    out = cities.set_city(gid, data.get("city") or None)
+    if out.get("error"):
+        return jsonify(out), 409 if out["error"] == "city_wait" else 400
+    return jsonify(out)
 
 
 @app.route("/api/online")
@@ -2760,6 +2781,12 @@ class GameManager:
         blob = self._store.get(self.room_id) if (self._store and self.room_id) else None
         return {int(p.get("seat", i)): p for i, p in enumerate((blob or {}).get("players", []))}
 
+    def _ranked(self) -> bool:
+        """The game scores on the weekly leaderboard: a 1v1 from "Find a game"
+        or an open lobby table, never a friends table (services/leaderboard.py)."""
+        blob = self._store.get(self.room_id) if (self._store and self.room_id) else None
+        return self.mode == "1v1" and (blob or {}).get("source") in ("matchmaking", "lobby")
+
     def _feats(self, seat: int) -> dict | None:
         return self.match_feats[seat] if 0 <= seat < len(self.match_feats) else None
 
@@ -2781,7 +2808,8 @@ class GameManager:
                     record_game(me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
                                 category="online", opponents=[opp.get("display_name") or "Opponent"], opponent_bots=[False],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
-                                result=self._result_for(seat), duration_s=dur, feats=self._feats(seat))
+                                result=self._result_for(seat), duration_s=dur, feats=self._feats(seat),
+                                ranked=self._ranked(), opp_ids=[opp.get("guest_id") or ""])
             elif self.mode == "solo" and self.bot_replacement_seat is None:
                 # (A game whose opponent left was already recorded when they left.)
                 gid, _name = self._guest_identity_for_persist()
@@ -2816,7 +2844,8 @@ class GameManager:
                                 category="online", opponents=[opp.get("display_name") or "Opponent"], opponent_bots=[False],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
                                 result="L" if left else "W", duration_s=dur,
-                                abandoned=left, forfeit_win=not left, feats=self._feats(seat))
+                                abandoned=left, forfeit_win=not left, feats=self._feats(seat),
+                                ranked=self._ranked(), opp_ids=[opp.get("guest_id") or ""])
             elif self.mode == "solo" and self.bot_replacement_seat is None and leaver_seat == self.human_id:
                 gid, _name = self._guest_identity_for_persist()
                 bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
@@ -3550,6 +3579,21 @@ def api_update_name():
         "avatar_initial": name[0].upper() if name else "G",
         "avatar_color": avatar_color(guest_id),
     })
+
+
+@app.route("/api/daily/claim", methods=["POST"])
+def api_daily_claim():
+    """Claim today's daily reward (services/daily.py): once per Tunis day."""
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    guest_id = _ensure_guest_session(create=True)
+    from services.daily import claim
+    out = claim(guest_id)
+    g.pop("me_stats", None)
+    if not out.get("ok"):
+        return jsonify({"ok": False, "error": "generic"}), 500
+    return jsonify({k: v for k, v in out.items() if k in ("ok", "already", "xp", "day", "streak", "best", "frame_new")})
 
 
 @app.route("/api/first_visit/dismiss", methods=["POST"])
@@ -4926,16 +4970,74 @@ def goals_page():
                            goal_xp=GOAL_XP, active_tab="goals", **_guest_profile_kwargs())
 
 
+def _lb_people(guest_ids: list[str]) -> dict:
+    """{guest_id: {name, avatar_url, level, founder}} for leaderboard rows."""
+    from services.stats import badges_for
+    ids = sorted({x for x in guest_ids if x})
+    if not ids:
+        return {}
+    from models.db import get_connection
+    conn = get_connection()
+    try:
+        marks = ",".join("?" * len(ids))
+        rows = {r["guest_id"]: dict(r) for r in conn.execute(
+            f"SELECT guest_id, display_name, avatar_key, city FROM guests WHERE guest_id IN ({marks})", ids)}
+    finally:
+        conn.close()
+    lv = badges_for(ids)
+    out = {}
+    for x in ids:
+        r = rows.get(x) or {}
+        key = r.get("avatar_key")
+        out[x] = {"name": r.get("display_name") or "Player", "city": r.get("city"),
+                  "avatar_url": _player_avatar_url(key if key and is_shown_avatar_key(key) else None, x),
+                  "level": lv.get(x, {}).get("level", 1), "founder": lv.get(x, {}).get("founder", False)}
+    return out
+
+
+def _leaderboard_data(guest_id: str) -> dict:
+    """What the leaderboard page shows (services/leaderboard.py)."""
+    from services import leaderboard as LB
+    from services import weeks
+    from ui.accounts import account_required
+    LB.close_week()                                    # the weekly reset: last week's awards, once
+    from services import cities
+    board = LB.standings()
+    top = board["ranked"][:LB.TOP]
+    podium = LB.podium()
+    gated = account_required(guest_id, "leaderboard") is not None
+    mine = None if gated else LB.me(board, guest_id)
+    people = _lb_people([r["guest_id"] for r in top] + [p["guest_id"] for p in podium] + [guest_id])
+    city = cities.get(guest_id)
+    return {"top": top, "podium": podium, "mine": mine, "gated": gated, "people": people,
+            "cities": cities.ranking(board["ranked"], board["city"]), "city": city, "city_keys": cities.CITIES,
+            "top_per_city": cities.TOP_PER_CITY,
+            "reset_s": weeks.seconds_to_reset(), "min_games": LB.MIN_GAMES, "cap": LB.CAP,
+            "in_top": bool(mine and mine.get("rank") and mine["rank"] <= LB.TOP)}
+
+
+@app.route("/leaderboard")
+def leaderboard_page():
+    """The weekly leaderboard: top 50, the player's own rank, last week's podium."""
+    _ensure_guest_session()
+    guest_id = session.get("guest_id", "")
+    return render_template("leaderboard.html", lb=_leaderboard_data(guest_id), active_tab="leaderboard",
+                           **_guest_profile_kwargs())
+
+
 @app.route("/profile")
 def profile():
     """The player's own stats (overall, online, vs bots) and match history."""
     _ensure_guest_session()
-    from services.stats import feats_summary, get_pref, history as stats_history, summary
+    from services.stats import feats_summary, get_pref, history as stats_history, period_stats, summary
     guest_id = session.get("guest_id", "")
+    _st, _feats = summary(guest_id), feats_summary(guest_id)
     filt = request.args.get("filter", "all")
     if filt not in ("all", "online", "bot"):
         filt = "all"
     games = stats_history(guest_id, limit=100, category=None if filt == "all" else filt)
+    from services import cities as _cities, leaderboard as _lb
+    _lb.close_week()                                   # the weekly reset's badges, if nobody opened the leaderboard yet
     from services import blocks, player_numbers
     blocked = [{**b, "display_name": b["display_name"] or "Player", "avatar_url": _player_avatar_url(b["avatar_key"], b["guest_id"]),
                 "avatar_color": avatar_color(b["guest_id"])} for b in blocks.listing(guest_id)]
@@ -4943,11 +5045,13 @@ def profile():
         "profile.html",
         public_number=player_numbers.fmt(player_numbers.for_guest(guest_id)),
         blocked=blocked,
-        st=summary(guest_id),
-        feats=feats_summary(guest_id),
+        st=_st,
+        feats=_feats,
+        periods=period_stats(guest_id, _st, _feats),
         games=games,
         filter=filt,
         score_help_pref=get_pref(guest_id, "score_help"),
+        city=_cities.get(guest_id), city_keys=_cities.CITIES,
         **_guest_profile_kwargs(),
     )
 

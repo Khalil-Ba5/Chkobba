@@ -757,6 +757,68 @@ def _m0028_transfer_codes(cur) -> None:
     cur.execute("CREATE INDEX IF NOT EXISTS idx_transfer_codes_guest ON transfer_codes(guest_id)")
 
 
+def _m0029_daily_rewards(cur) -> None:
+    """The daily reward (services/daily.py): one row per player per claimed
+    day (Tunis day). The streak is worked out from these rows."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS daily_claims (
+            guest_id   TEXT    NOT NULL,
+            day        TEXT    NOT NULL,         -- YYYY-MM-DD (Africa/Tunis)
+            xp         INTEGER NOT NULL,
+            claimed_at TEXT    NOT NULL,
+            PRIMARY KEY (guest_id, day)
+        )
+    """)
+
+
+def _m0030_weekly_leaderboard(cur) -> None:
+    """The weekly leaderboard (services/leaderboard.py).
+    - player_matches.ranked: 1 for a game that scores (online, real players,
+      not a friends table); opp_ids: the opponents' guest ids (JSON), for the
+      "3 games against the same opponent" rule. Older rows stay 0 / NULL.
+    - leaderboard_exclusions: a player an admin took out of one week.
+    - leaderboard_weeks: the weeks already closed (awards given once).
+    - weekly_awards: each closed week's top 10 (badges, last week's podium)."""
+    _add_column(cur, "player_matches", "ranked", "INTEGER NOT NULL DEFAULT 0")
+    _add_column(cur, "player_matches", "opp_ids", "TEXT")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_player_matches_ranked ON player_matches(ranked, ended_at)")
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS leaderboard_exclusions (
+            week       TEXT NOT NULL,             -- the Monday, YYYY-MM-DD
+            guest_id   TEXT NOT NULL,
+            admin      TEXT,
+            reason     TEXT,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (week, guest_id)
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS leaderboard_weeks (
+            week      TEXT PRIMARY KEY,
+            closed_at TEXT NOT NULL
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS weekly_awards (
+            week     TEXT    NOT NULL,
+            guest_id TEXT    NOT NULL,
+            rank     INTEGER NOT NULL,
+            points   INTEGER NOT NULL,
+            games    INTEGER NOT NULL,
+            PRIMARY KEY (week, guest_id)
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_weekly_awards_guest ON weekly_awards(guest_id)")
+
+
+def _m0031_player_city(cur) -> None:
+    """The city a player may choose (services/cities.py): one of the 24
+    governorates or "diaspora"; optional, shown on the leaderboard, cleared
+    when the account is deleted. city_changed_at: the last change (one a week)."""
+    _add_column(cur, "guests", "city", "TEXT")
+    _add_column(cur, "guests", "city_changed_at", "TEXT")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -786,6 +848,9 @@ MIGRATIONS = [
     ("0026_avatar_chosen", _m0026_avatar_chosen),
     ("0027_pwa_daily", _m0027_pwa_daily),
     ("0028_transfer_codes", _m0028_transfer_codes),
+    ("0029_daily_rewards", _m0029_daily_rewards),
+    ("0030_weekly_leaderboard", _m0030_weekly_leaderboard),
+    ("0031_player_city", _m0031_player_city),
 ]
 
 

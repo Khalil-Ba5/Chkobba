@@ -452,6 +452,9 @@ def merge(src: str, dst: str) -> dict:
         conn.execute("INSERT INTO player_goals (guest_id, goal, achieved_at) SELECT ?, goal, achieved_at "
                      "FROM player_goals WHERE guest_id = ? ON CONFLICT DO NOTHING", (dst, src))
         conn.execute("DELETE FROM player_goals WHERE guest_id = ?", (src,))
+        conn.execute("INSERT INTO daily_claims (guest_id, day, xp, claimed_at) SELECT ?, day, xp, claimed_at "
+                     "FROM daily_claims WHERE guest_id = ? ON CONFLICT DO NOTHING", (dst, src))
+        conn.execute("DELETE FROM daily_claims WHERE guest_id = ?", (src,))
         friends = [r[0] for r in conn.execute("SELECT friend_guest_id FROM guest_friends WHERE guest_id = ?", (src,))]
         for f in friends:
             if f in (src, dst):

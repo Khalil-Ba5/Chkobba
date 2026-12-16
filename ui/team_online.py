@@ -539,7 +539,9 @@ def _record(blob: dict, g: TeamGame, seat: int, guest_id: str, result: str, now:
                 my_score=g.match_scores[team], opp_score=g.match_scores[1 - team],
                 result=result, duration_s=int(now - g.started_at) if g.started_at else None,
                 abandoned=abandoned, partner_left=partner_left, forfeit_win=forfeit_win,
-                feats=g.match_feats[seat] if seat < len(g.match_feats) else None)
+                feats=g.match_feats[seat] if seat < len(g.match_feats) else None,
+                ranked=blob.get("kind") == "online" and counts_online(blob, seat),
+                opp_ids=[orig[o].get("guest_id") or "" for o in opp_seats])
 
 
 def _record_results(blob: dict, g: TeamGame, now: float) -> None:

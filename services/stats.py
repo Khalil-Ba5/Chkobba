@@ -128,10 +128,11 @@ def apply_result(totals: dict | None, result: str) -> dict:
     return t
 
 
-def level(games: int, wins: int, goals_done: int = 0, founder: bool = False) -> dict:
+def level(games: int, wins: int, goals_done: int = 0, founder: bool = False, bonus_xp: int = 0) -> dict:
     """Experience: 10 per game played, 20 more per win, GOAL_XP per first goal
-    reached, REWARD_XP for saving progress (*founder*). Level n needs 25·(n-1)² XP."""
-    xp = 10 * games + 20 * wins + GOAL_XP * goals_done + (REWARD_XP if founder else 0)
+    reached, REWARD_XP for saving progress (*founder*), plus *bonus_xp* (the
+    daily rewards, services/daily.py). Level n needs 25·(n-1)² XP."""
+    xp = 10 * games + 20 * wins + GOAL_XP * goals_done + (REWARD_XP if founder else 0) + int(bonus_xp or 0)
     lvl = int(math.sqrt(xp / 25)) + 1
     floor_xp, next_xp = 25 * (lvl - 1) ** 2, 25 * lvl ** 2
     return {"level": lvl, "xp": xp, "next_xp": next_xp,
@@ -156,7 +157,8 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
                 result: str, duration_s: int | None = None, abandoned: bool = False,
                 forfeit_win: bool = False, partner_left: bool = False,
                 feats: dict | None = None, uncounted: bool | None = None,
-                opponent_bots: list[bool] | None = None) -> bool:
+                opponent_bots: list[bool] | None = None, ranked: bool = False,
+                opp_ids: list[str] | None = None) -> bool:
     """Store one finished game for one player and update their totals.
 
     Both writes happen in one transaction. Returns False (and changes nothing)
@@ -167,6 +169,8 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
     *uncounted*: True forces "Abandoned" (history only), e.g. a stale game
     ended by the server (services/stale_games.py); None applies is_uncounted.
     *opponent_bots*: which of *opponents* were bots, in the same order.
+    *ranked*: the game scores on the weekly leaderboard (services/leaderboard.py);
+    *opp_ids*: the opponents' guest ids (the "same opponent" rule).
     """
     if not guest_id or guest_id in ("bot", "unknown") or category not in CATEGORIES:
         return False
@@ -181,13 +185,14 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
         cur = conn.execute(
             "INSERT INTO player_matches (guest_id, match_key, mode, category, opponents, "
             "my_score, opp_score, result, abandoned, forfeit_win, duration_s, ended_at, partner_left, "
-            "chkobbas, haya, bermilas, uncounted, opp_bots) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            "chkobbas, haya, bermilas, uncounted, opp_bots, ranked, opp_ids) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
             (guest_id, match_key, mode, category, json.dumps(opponents), my_score, opp_score,
              result, int(abandoned), int(forfeit_win),
              None if duration_s is None else max(0, int(duration_s)), now, int(partner_left),
              int(f.get("chk", 0)), int(f.get("haya", 0)), int(f.get("berm", 0)), int(uncounted),
-             None if opponent_bots is None else json.dumps([int(bool(b)) for b in opponent_bots])))
+             None if opponent_bots is None else json.dumps([int(bool(b)) for b in opponent_bots]),
+             int(bool(ranked) and category == "online"), None if opp_ids is None else json.dumps(list(opp_ids))))
         if cur.rowcount == 0:
             conn.rollback()
             return False
@@ -352,6 +357,10 @@ def summary(guest_id: str, recent: int = 5) -> dict:
                 "SELECT result FROM player_matches WHERE guest_id = ? AND uncounted = 0 "
                 "ORDER BY ended_at, id", (guest_id,))]
             done = {r[0] for r in conn.execute("SELECT goal FROM player_goals WHERE guest_id = ?", (guest_id,))}
+            from services.daily import bonus_xp
+            bonus = bonus_xp(conn, [guest_id]).get(guest_id, 0)
+            from services.leaderboard import awards
+            won = awards(conn, guest_id)
         finally:
             conn.close()
         for r in rows:
@@ -370,7 +379,17 @@ def summary(guest_id: str, recent: int = 5) -> dict:
         out["founder"] = FOUNDER in done
         if out["founder"]:
             out["badges"].append(FOUNDER)
-        out.update(level(out["games"], out["wins"], len(out["goals_done"]), out["founder"]))
+        from services.daily import FRAME
+        if FRAME in done:
+            out["badges"].append(FRAME)
+        # The weekly leaderboard's badges (services/leaderboard.py), with how many times.
+        out["awards"] = won
+        if won["champion"]:
+            out["badges"].append("week_champion")
+        if won["top10"]:
+            out["badges"].append("week_top10")
+        out["daily_xp"] = bonus
+        out.update(level(out["games"], out["wins"], len(out["goals_done"]), out["founder"], bonus))
     except Exception:
         logger.exception("[stats] summary failed")
     return out
@@ -398,6 +417,49 @@ def feats_summary(guest_id: str) -> dict:
         out["member_since"] = (g[0] or "")[:10] if g else ""
     except Exception:
         logger.exception("[stats] feats_summary failed")
+    return out
+
+
+def period_stats(guest_id: str, st: dict | None = None, feats: dict | None = None) -> dict:
+    """The profile's big tiles for "This week" and "All time":
+    {"week": {...}, "all": {...}} with games, wins, win_rate, best_streak,
+    current_streak, chkobbas, haya. Nothing new is stored: "all" comes from summary() and
+    feats_summary(); "week" from the same player_matches rows (games that
+    count) since Monday 00:00 Tunis time, the leaderboard's week
+    (services/weeks.py), so it resets with the leaderboard."""
+    keys = ("games", "wins", "win_rate", "best_streak", "current_streak", "chkobbas", "haya")
+    st = st if st is not None else summary(guest_id)
+    feats = feats if feats is not None else feats_summary(guest_id)
+    out = {"all": {"games": st.get("games", 0), "wins": st.get("wins", 0), "win_rate": st.get("win_rate", 0),
+                   "best_streak": st.get("best_streak", 0), "current_streak": st.get("current_streak", 0),
+                   "chkobbas": feats.get("chkobbas", 0),
+                   "haya": feats.get("haya", 0)},
+           "week": {k: 0 for k in keys}}
+    if not guest_id:
+        return out
+    from services import weeks
+    start, end = weeks.week_bounds()
+    try:
+        from models.db import get_connection
+        conn = get_connection()
+        try:
+            rows = conn.execute(
+                "SELECT result, chkobbas, haya FROM player_matches WHERE guest_id = ? AND uncounted = 0 "
+                "AND ended_at >= ? AND ended_at < ? ORDER BY ended_at, id",
+                (guest_id, weeks.iso(start), weeks.iso(end))).fetchall()
+        finally:
+            conn.close()
+    except Exception:
+        logger.exception("[stats] period_stats failed")
+        return out
+    results = [r[0] for r in rows]
+    w = out["week"]
+    w["games"] = len(rows)
+    w["wins"] = results.count("W")
+    w["win_rate"] = win_rate(w["wins"], w["games"])
+    w["current_streak"], w["best_streak"] = streaks(results)
+    w["chkobbas"] = sum(int(r[1] or 0) for r in rows)
+    w["haya"] = sum(int(r[2] or 0) for r in rows)
     return out
 
 
@@ -527,13 +589,14 @@ def badges_for(guest_ids: list[str]) -> dict:
             founders = {g[0] for g in conn.execute(
                 f"SELECT guest_id FROM player_goals WHERE guest_id IN ({marks}) AND goal = ?",
                 ids + [FOUNDER]).fetchall()}
+            from services.daily import bonus_xp
+            bonus = bonus_xp(conn, ids)
         finally:
             conn.close()
-        for r in rows:
-            out[r[0]]["level"] = level(int(r[1] or 0), int(r[2] or 0), int(goal_n.get(r[0], 0)),
-                                       r[0] in founders)["level"]
-        for gid in founders - {r[0] for r in rows}:        # saved before a first game
-            out[gid]["level"] = level(0, 0, 0, True)["level"]
+        played = {r[0]: (int(r[1] or 0), int(r[2] or 0)) for r in rows}
+        for gid in set(played) | founders | set(bonus) | set(goal_n):
+            games, wins = played.get(gid, (0, 0))
+            out[gid]["level"] = level(games, wins, int(goal_n.get(gid, 0)), gid in founders, bonus.get(gid, 0))["level"]
         for gid in founders:
             if gid in out:
                 out[gid]["founder"] = True

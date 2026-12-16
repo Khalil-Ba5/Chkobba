@@ -1,0 +1,12 @@
+{# The city picker (services/cities.py; js/city.js): the profile settings and
+   the leaderboard's Cities tab. *c* is cities.get(); *keys* cities.CITIES. #}
+{% macro city_select(c, keys, id='set-city') %}
+<div class="city-pick">
+    <label class="set-label" for="{{ id }}">{{ _('city.label') }}<small class="dim">{{ _('city.note') }}</small></label>
+    <select id="{{ id }}" class="set-select" data-city-select{% if not c.can_change %} disabled{% endif %}>
+        <option value="">{{ _('city.none') }}</option>
+        {% for k in keys %}<option value="{{ k }}"{% if k == c.city %} selected{% endif %}>{{ _('city.' ~ k) }}</option>{% endfor %}
+    </select>
+    <p class="city-status dim" data-city-status role="status">{% if not c.can_change %}{{ _('city.wait') }}{% endif %}</p>
+</div>
+{% endmacro %}

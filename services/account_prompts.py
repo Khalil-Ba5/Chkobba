@@ -17,7 +17,7 @@ EVENTS = ("prompt_shown", "prompt_dismissed", "linked")
 # Where a save can start (the card's moments, the friend gate, the profile);
 # anything else the browser sends is counted as "" (Other).
 TRACKED = ("games3", "level2", "first_win", "first_chkobba", "results",
-           "reminder_level3", "reminder_games10", "reminder_streak3", "friend", "profile", "signin")
+           "reminder_level3", "reminder_games10", "reminder_streak3", "friend", "profile", "signin", "leaderboard")
 
 
 def record(event: str, moment: str = "") -> None:
@@ -53,6 +53,7 @@ MOMENT_LABELS = {"games3": "After 3 games", "level2": "Level 2", "first_win": "F
                  "reminder_level3": "Loss reminder: Level 3", "reminder_games10": "Loss reminder: 10 games",
                  "reminder_streak3": "Loss reminder: 3-day streak",
                  "friend": "Adding a friend", "profile": "Profile", "signin": "Sign-in sheet",
+                 "leaderboard": "Weekly leaderboard",
                  "other": "Other"}
 
 

@@ -152,8 +152,10 @@ What enabling it will need:
   - The home card appears after the 3rd game, Level 2, the first win or the
     first Chkobba. Never before the first game or while a game is on. At most
     once every 3 days, and never again after 3 "Not now".
-  - Adding or accepting a friend needs a saved account. `account_required(gid,
-    moment)` is ready for the weekly leaderboard.
+  - Adding or accepting a friend needs a saved account, and so does a place
+    on the weekly leaderboard (`account_required(gid, "leaderboard")`,
+    services/leaderboard.py): guests see "Save your progress to enter the
+    leaderboard" with the save button (moment "leaderboard").
   - In Facebook, Messenger, Instagram and WhatsApp's own browsers, Google
     refuses to sign in: its button is disabled, with "Open in browser" and
     "Copy link".

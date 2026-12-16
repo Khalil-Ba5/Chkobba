@@ -1,0 +1,73 @@
+{% extends "admin/base.html" %}
+{% block title %}Leaderboard{% endblock %}
+{% block body %}
+{% macro who(gid) %}{% set p = people.get(gid, {}) %}<a href="{{ url_for('admin.player', guest_id=gid) }}">{{ p.name or gid[:8] }}</a>{% endmacro %}
+{% macro exclude_form(gid) %}{% if admin_can('leaderboard.exclude') %}
+<form method="post" action="{{ url_for('admin.leaderboard_exclude') }}" class="adm-inline"
+      data-confirm="Exclude this player from this week's leaderboard? Their games still count in their profile.">
+  <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="guest_id" value="{{ gid }}">
+  <input name="reason" required minlength="3" maxlength="300" placeholder="Reason" aria-label="Reason">
+  <button class="adm-btn danger">Exclude</button>
+</form>{% endif %}{% endmacro %}
+<h1>Weekly leaderboard</h1>
+<p class="adm-muted">Week of {{ week }} (Monday, Africa/Tunis). Resets in {{ reset_s // 3600 }} h {{ (reset_s % 3600) // 60 }} min.
+  Points: win 3, draw 2, loss 1, leaver 0 (the other player 3). Online games against people only, not friends tables;
+  at most {{ cap }} counted games a week against the same opponent; at least {{ min_games }} games and a saved account to be ranked.</p>
+
+<h2>Suspicious pairs ({{ pairs|length }})</h2>
+<p class="adm-muted">Two players who met at least {{ pair_games }} times this week in ranked 1v1 games, one of them winning at least {{ pair_share }} %.
+  For review only: nothing happens automatically. No IP address is used.</p>
+<table class="adm-table">
+  <thead><tr><th>Player A</th><th>Player B</th><th>Games</th><th>A won</th><th>B won</th><th>Winner's share</th><th></th></tr></thead>
+  <tbody>
+  {% for p in pairs %}
+  <tr>
+    <td data-label="Player A"><a href="{{ url_for('admin.player', guest_id=p.a) }}">{{ p.a_name }}</a></td>
+    <td data-label="Player B"><a href="{{ url_for('admin.player', guest_id=p.b) }}">{{ p.b_name }}</a></td>
+    <td data-label="Games">{{ p.games }}</td><td data-label="A won">{{ p.a_wins }}</td><td data-label="B won">{{ p.b_wins }}</td>
+    <td data-label="Winner's share">{{ p.share }} %</td>
+    <td>{{ exclude_form(p.winner) }}</td>
+  </tr>
+  {% else %}<tr><td>No suspicious pair this week.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Ranking ({{ ranked|length }})</h2>
+<table class="adm-table">
+  <thead><tr><th>#</th><th>Player</th><th>Level</th><th>Points</th><th>Games</th><th>Wins</th><th>Over the cap</th><th></th></tr></thead>
+  <tbody>
+  {% for r in ranked %}
+  <tr>
+    <td data-label="#">{{ r.rank }}</td><td data-label="Player">{{ who(r.guest_id) }}</td>
+    <td data-label="Level">{{ people.get(r.guest_id, {}).level }}</td>
+    <td data-label="Points">{{ r.points }}</td><td data-label="Games">{{ r.games }}</td><td data-label="Wins">{{ r.wins }}</td>
+    <td data-label="Over the cap">{{ r.capped }}</td>
+    <td>{{ exclude_form(r.guest_id) }}</td>
+  </tr>
+  {% else %}<tr><td>Nobody is ranked yet this week.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Not ranked ({{ others|length }})</h2>
+<table class="adm-table">
+  <thead><tr><th>Player</th><th>Points</th><th>Games</th><th>Why</th></tr></thead>
+  <tbody>
+  {% for r in others %}
+  <tr><td data-label="Player">{{ who(r.guest_id) }}</td><td data-label="Points">{{ r.points }}</td>
+      <td data-label="Games">{{ r.games }}</td><td data-label="Why">{{ r.why }}</td></tr>
+  {% else %}<tr><td>None.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Excluded this week ({{ excluded|length }})</h2>
+<table class="adm-table">
+  <thead><tr><th>Player</th><th>By</th><th>Reason</th><th>When</th></tr></thead>
+  <tbody>
+  {% for x in excluded %}
+  <tr><td data-label="Player"><a href="{{ url_for('admin.player', guest_id=x.guest_id) }}">{{ x.display_name or x.guest_id[:8] }}</a></td>
+      <td data-label="By">{{ x.admin }}</td><td data-label="Reason">{{ x.reason }}</td>
+      <td data-label="When">{{ x.created_at[:16]|replace('T', ' ') }}</td></tr>
+  {% else %}<tr><td>Nobody.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,49 @@
+{# The daily reward (services/daily.py): the streak chip (home), the 7-day
+   track, the card on the Goals page and the popup of the first home visit of
+   the day. *d* is daily_state(). The claim is js/daily.js. #}
+{% from 'partials/emoji.html' import ficon %}
+{% macro daily_chip(d, cls='') %}
+<a href="{{ url_for('goals_page') }}#daily" class="daily-chip{{ ' is-ready' if d.can_claim }}{% if cls %} {{ cls }}{% endif %}" data-daily-chip
+   {% if d.can_claim %}aria-label="{{ _('daily.chip_label', n=d.day, xp=d.xp) }}"{% endif %}>
+    {{ ficon('streak', 18) }}
+    <span class="daily-chip-text">{% if d.can_claim %}{{ _('daily.chip_ready', n=d.day, xp=d.xp) }}{% else %}{{ _('daily.chip_done', count=d.streak) }}{% endif %}</span>
+    {% if d.can_claim %}<span class="daily-chip-go" aria-hidden="true">{{ _('daily.claim') }}</span>{% endif %}
+</a>
+{% endmacro %}
+{% macro daily_track(d) %}
+<ol class="daily-track" aria-label="{{ _('daily.track_label') }}">
+    {% for s in d.track %}
+    <li class="daily-step{{ ' is-done' if s.done }}{{ ' is-next' if s.next }}" data-n="{{ s.n }}">
+        <b>{{ s.n }}</b><small dir="ltr">+{{ s.xp }}</small>
+        <span class="daily-sr">{{ _('daily.day', n=s.n) }}{{ ' ✓' if s.done }}</span>
+    </li>
+    {% endfor %}
+</ol>
+{% endmacro %}
+{% macro daily_actions(d) %}
+<p class="daily-result" data-daily-result role="status"{% if d.can_claim %} hidden{% endif %}>{% if not d.can_claim %}{{ _('daily.come_back', n=(d.day % 7) + 1) }}{% endif %}</p>
+{% if d.can_claim %}<button type="button" class="btn-gold daily-claim" data-daily-claim>{{ _('daily.claim') }} <span dir="ltr">+{{ d.xp }} XP</span></button>{% endif %}
+{% endmacro %}
+{% macro daily_card(d) %}
+<section class="panel daily-card" id="daily" aria-labelledby="daily-title" data-daily-day="{{ d.day }}">
+    <div class="goals-head">
+        <h2 class="panel-title" id="daily-title">{{ _('daily.title') }}</h2>
+        <span class="goals-count daily-streak-count" data-daily-chip><span class="daily-chip-text">{{ _('daily.chip_done', count=d.streak) if d.streak else '' }}</span></span>
+    </div>
+    {{ daily_track(d) }}
+    {{ daily_actions(d) }}
+    <p class="goals-note">{{ _('daily.rules') }}</p>
+</section>
+{% endmacro %}
+{% macro daily_popup(d) %}
+<div class="daily-pop" id="daily-pop" role="dialog" aria-modal="true" aria-labelledby="daily-pop-title" data-today="{{ d.today }}" hidden>
+    <div class="daily-pop-card" data-daily-day="{{ d.day }}">
+        <span class="daily-pop-icon" aria-hidden="true">{{ ficon('gift', 40) }}</span>
+        <h2 id="daily-pop-title">{{ _('daily.popup_title') }}</h2>
+        <p class="daily-pop-text">{{ _('daily.popup_text', n=d.day, xp=d.xp) }}</p>
+        {{ daily_track(d) }}
+        {{ daily_actions(d) }}
+        <button type="button" class="daily-later" data-daily-later>{{ _('daily.later') }}</button>
+    </div>
+</div>
+{% endmacro %}

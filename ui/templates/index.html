@@ -41,6 +41,7 @@
 {% from 'partials/opponents.html' import opponents with context %}
 {% from 'partials/goals_panel.html' import goals_panel with context %}
 {% from 'partials/tab_bar.html' import tab_bar with context %}
+{% from 'partials/daily_reward.html' import daily_chip, daily_popup %}
 <div id="syncing-dot" aria-hidden="true"></div>
 
 {% include 'partials/hud_index.html' %}
@@ -99,6 +100,7 @@
             <p class="eyebrow">{{ _('home.eyebrow') }}</p>
             <h1 class="home-title">{{ brand_name }}</h1>
             <p class="hero-lead">{{ _('home.lead') }}</p>
+            {{ daily_chip(daily_state(), 'daily-chip-desk') }}
             {% if has_saved_session %}
             <div class="hero-actions">
                 <form action="{{ url_for('resume') }}" method="post" class="inl">
@@ -130,8 +132,8 @@
             <span class="m-head-sep" aria-hidden="true">·</span>
             <span class="lvl-bar" role="progressbar" aria-label="{{ _('profile.progress_to', level=st.level + 1) }}" aria-valuetext="{{ _('home.xp', xp=st.xp, next=st.next_xp) }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100" title="{{ _('home.xp', xp=st.xp, next=st.next_xp) }}"><span style="width:{{ st.progress }}%"></span></span>
         </a>
-        {# Reserved: the daily reward chip (hidden until the feature exists). #}
-        <div class="m-slot m-daily" data-slot="daily-reward" hidden></div>
+        {# The daily reward: the streak chip (partials/daily_reward.html). #}
+        <div class="m-slot m-daily" data-slot="daily-reward">{{ daily_chip(daily_state()) }}</div>
         <div class="m-play">
             <button type="button" class="m-play-btn btn-gold" id="m-play-btn" aria-describedby="m-play-target">{{ ficon('zap', 30) }}<span>{{ _('home.m.play') }}</span></button>
             <div class="m-play-sub">
@@ -429,6 +431,9 @@
 </main>
 {% include 'partials/site_footer.html' %}
 {{ tab_bar('play', show_rules_banner) }}{# never on the first-visit screen #}
+{# The daily reward popup: the first home visit of the day; never on the first-visit screen or with a game on. #}
+{% if daily_state().can_claim and not show_rules_banner and not running_game() %}{{ daily_popup(daily_state()) }}{% endif %}
+<script src="{{ static_url('js/daily.js') }}" defer></script>
 
 {% else %}
 <!-- ════════════════ GAME BOARD ════════════════ -->

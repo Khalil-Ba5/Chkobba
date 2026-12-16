@@ -249,6 +249,7 @@ ar-TN writes them in Arabic script.
 | Nickname ideas (chips) | Ideas | Idées | أفكار |
 | Postpone (keep the #number) | Later | Plus tard | من بعد |
 | Best streak (stat tile, short) | Best | Record | أحسن سلسلة |
+| Current win streak (under the best streak) | Current: 2 | En cours : 2 | توّا: 2 |
 | Rules / How to play | Rules / How to play | Règles / Comment jouer | القواعد / كيفاش تلعب |
 | Nice game! (after a game) | Nice game! | Belle partie ! | طرح باهي! |
 
@@ -316,6 +317,22 @@ not translated.
 
 The app's name on the home screen comes from one setting (`services/brand.py`),
 not from the translations. Pages in Arabic write it "شكبّة".
+
+## Daily reward and ranking
+
+| Concept | en | fr | ar-TN |
+|---|---|---|---|
+| The once-a-day XP gift | Daily reward | Récompense du jour | هدية النهار |
+| To take it | Claim | Réclamer | خوذها |
+| Days claimed in a row | Days in a row | Jours d’affilée | أيام ورا بعضها |
+| The day-7 cosmetic | Mint frame | Cadre menthe | إطار النعناع |
+| The weekly ranking (tab and page) | Leaderboard | Classement | الترتيب |
+| A calendar week (Monday to Sunday) | week | semaine | السيمانة |
+| The player's place on it | rank | rang | الترتيب / المرتبة |
+| The ranking's tabs | Players · Cities | Joueurs · Villes | اللاعبين · الولايات |
+| The player's city (a governorate, or abroad) | city · Diaspora (abroad) | ville · Diaspora (à l’étranger) | الولاية · الجالية (برّا) |
+| The weekly badges | Champion of the week · Top 10 | Champion de la semaine · Top 10 | بطل السيمانة · أحسن 10 |
+| Profile switch | This week · All time | Cette semaine · Depuis toujours | هالسيمانة · من الأوّل |
 
 ## French typography and tone
 

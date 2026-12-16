@@ -1,0 +1,97 @@
+{% extends "page_base.html" %}
+{% block title %}{{ _('lb.page_title') }}{% endblock %}
+{% block body_class %}lb-page{% endblock %}
+{% block content %}
+{% from 'partials/emoji.html' import ficon %}
+{% from 'partials/player_avatar.html' import avatar_frame %}
+{% from 'partials/city_select.html' import city_select %}
+{# The weekly leaderboard (services/leaderboard.py, ui/app.py _leaderboard_data). #}
+{% macro countdown(s) %}{% set d = s // 86400 %}{% set h = (s % 86400) // 3600 %}{% set m = (s % 3600) // 60 %}{{ _('lb.left_dh', d=d, h=h) if d else _('lb.left_hm', h=h, m=m) }}{% endmacro %}
+{% macro lb_row(r, me=false) %}{% set p = lb.people.get(r.guest_id, {}) %}
+<li class="lb-row{{ ' is-me' if me }}"{% if me %} aria-current="true"{% endif %}>
+    <span class="lb-rank" dir="ltr">{{ r.rank }}</span>
+    {% call avatar_frame(p.level, p.founder, 'sm') %}<img class="avatar-img" src="{{ p.avatar_url }}" alt="" loading="lazy" decoding="async">{% endcall %}
+    <span class="lb-name"><bdi>{{ p.name }}</bdi>{% if me %} <small class="lb-you">{{ _('lb.you') }}</small>{% endif %}<small class="lb-lvl">{{ _('lb.level', n=p.level) }}{% if p.city %} · {{ _('city.' ~ p.city) }}{% endif %}</small></span>
+    <span class="lb-games" dir="ltr">{{ r.games }}</span>
+    <span class="lb-points" dir="ltr">{{ r.points }}</span>
+</li>
+{% endmacro %}
+<h1 class="simple-title">{{ _('lb.title') }}</h1>
+<p class="lb-reset">{{ ficon('calendar', 18) }} <span data-lb-countdown data-reset-s="{{ lb.reset_s }}">{{ _('lb.reset_in', time=countdown(lb.reset_s)) }}</span></p>
+
+<div class="seg lb-tabs" role="tablist" aria-label="{{ _('lb.title') }}">
+    <button type="button" class="seg-btn" role="tab" id="lb-tab-players" aria-controls="lb-players" aria-selected="true" data-lb-tab="players">{{ _('lb.tab_players') }}</button>
+    <button type="button" class="seg-btn" role="tab" id="lb-tab-cities" aria-controls="lb-cities" aria-selected="false" data-lb-tab="cities">{{ _('lb.tab_cities') }}</button>
+</div>
+
+<div id="lb-players" role="tabpanel" aria-labelledby="lb-tab-players" data-lb-panel="players" class="lb-panel">
+<section class="panel lb-me" aria-label="{{ _('lb.your_line') }}">
+    {% if lb.gated %}
+    <p class="lb-gate">{{ ficon('trophy', 22) }} <span>{{ _('lb.save_to_enter') }}</span></p>
+    <button type="button" class="lobby-btn lobby-btn-primary js-open-save" data-moment="leaderboard">{{ _('lb.save_btn') }}</button>
+    {% elif lb.mine.rank %}
+    <p class="lb-mine"><b>{{ _('lb.your_rank', rank=lb.mine.rank) }}</b> · {{ _('lb.points_n', count=lb.mine.points) }} · {{ _('lb.games_n', count=lb.mine.games) }}</p>
+    {% else %}
+    <p class="lb-mine">{{ _('lb.need', count=lb.mine.need) }}</p>
+    {% endif %}
+</section>
+
+{% if lb.podium %}
+<section class="panel lb-podium" aria-labelledby="lb-podium-title">
+    <h2 class="panel-title" id="lb-podium-title">{{ _('lb.last_week') }}</h2>
+    <ol class="lb-podium-list">
+        {% for r in lb.podium %}{% set p = lb.people.get(r.guest_id, {}) %}
+        <li class="lb-step lb-step-{{ r.rank }}">
+            <span class="lb-medal" dir="ltr">{{ r.rank }}</span>
+            {% call avatar_frame(p.level, p.founder) %}<img class="avatar-img" src="{{ p.avatar_url }}" alt="" loading="lazy" decoding="async">{% endcall %}
+            <bdi class="lb-step-name">{{ p.name }}</bdi>
+            <small>{{ _('lb.points_n', count=r.points) }}</small>
+        </li>
+        {% endfor %}
+    </ol>
+</section>
+{% endif %}
+
+<section class="panel lb-board" aria-labelledby="lb-board-title">
+    <h2 class="panel-title" id="lb-board-title">{{ _('lb.top', n=lb.top|length if lb.top|length < 50 else 50) }}</h2>
+    {% if lb.top %}
+    <div class="lb-head" aria-hidden="true"><span>#</span><span></span><span>{{ _('lb.player') }}</span><span>{{ _('lb.games') }}</span><span>{{ _('lb.points') }}</span></div>
+    <ol class="lb-list">
+        {% for r in lb.top %}{{ lb_row(r, lb.mine and r.guest_id == lb.mine.guest_id) }}{% endfor %}
+        {% if lb.mine and lb.mine.rank and not lb.in_top %}
+        <li class="lb-gap" aria-hidden="true">…</li>
+        {{ lb_row(lb.mine, true) }}
+        {% endif %}
+    </ol>
+    {% else %}
+    <p class="lb-empty">{{ _('lb.empty', n=lb.min_games) }}</p>
+    {% endif %}
+</section>
+<p class="goals-note">{{ _('lb.rules', n=lb.min_games, cap=lb.cap) }}</p>
+</div>
+
+<div id="lb-cities" role="tabpanel" aria-labelledby="lb-tab-cities" data-lb-panel="cities" class="lb-panel" hidden>
+<section class="panel lb-me lb-city-me">{{ city_select(lb.city, lb.city_keys, 'lb-city') }}</section>
+<section class="panel lb-board" aria-labelledby="lb-cities-title">
+    <h2 class="panel-title" id="lb-cities-title">{{ _('lb.cities_title') }}</h2>
+    {% if lb.cities %}
+    <div class="lb-head lb-city-row" aria-hidden="true"><span>#</span><span>{{ _('lb.city') }}</span><span>{{ _('lb.players') }}</span><span>{{ _('lb.points') }}</span></div>
+    <ol class="lb-list">
+        {% for c in lb.cities %}{% set mine = c.city == lb.city.city %}
+        <li class="lb-row lb-city-row{{ ' is-me' if mine }}"{% if mine %} aria-current="true"{% endif %}>
+            <span class="lb-rank" dir="ltr">{{ c.rank }}</span>
+            <span class="lb-name"><bdi>{{ _('city.' ~ c.city) }}</bdi>{% if mine %}<small class="lb-you lb-you-city">{{ _('lb.your_city') }}</small>{% endif %}</span>
+            <span class="lb-games" dir="ltr">{{ c.players }}</span>
+            <span class="lb-points" dir="ltr">{{ c.points }}</span>
+        </li>
+        {% endfor %}
+    </ol>
+    {% else %}
+    <p class="lb-empty">{{ _('lb.cities_empty') }}</p>
+    {% endif %}
+</section>
+<p class="goals-note">{{ _('lb.cities_rules', n=lb.top_per_city) }}</p>
+</div>
+<script src="{{ static_url('js/leaderboard.js') }}" defer></script>
+<script src="{{ static_url('js/city.js') }}" defer></script>
+{% endblock %}
