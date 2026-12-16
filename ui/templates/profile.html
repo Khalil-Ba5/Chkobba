@@ -70,7 +70,7 @@
             <ul class="badges" aria-label="{{ _('badges.title') }}">
                 {% for b in st.badges %}
                 <li class="badge" data-badge="{{ b }}" title="{{ _('badges.' ~ b ~ '_desc') }}">
-                    <span class="badge-icon" aria-hidden="true">{{ ficon('founder' if b == 'founder' else 'cafe', 20) }}</span>
+                    <span class="badge-icon" aria-hidden="true">{{ ficon({'founder': 'founder', 'frame_mint': 'streak'}.get(b, 'cafe'), 20) }}</span>
                     <span class="badge-name">{{ _('badges.' ~ b) }}</span>
                 </li>
                 {% endfor %}
@@ -104,6 +104,9 @@
             <div>{{ ficon('haya', 24, 'stat-icon') }}<dt>{{ _('stats.haya') }}</dt><dd data-countup="{{ feats.haya }}">{{ feats.haya }}</dd></div>
             <div>{{ ficon('bermila', 24, 'stat-icon') }}<dt>{{ _('stats.bermilas') }}</dt><dd data-countup="{{ feats.bermilas }}">{{ feats.bermilas }}</dd></div>
             <div>{{ ficon('trophy', 24, 'stat-icon') }}<dt>{{ _('stats.most_chkobbas') }}</dt><dd data-countup="{{ feats.most_chkobbas }}">{{ feats.most_chkobbas }}</dd></div>
+            {% set _d = daily_state() %}
+            <div>{{ ficon('streak', 24, 'stat-icon') }}<dt>{{ _('daily.streak') }}</dt><dd>{{ _d.streak }}</dd></div>
+            <div>{{ ficon('medal', 24, 'stat-icon') }}<dt>{{ _('daily.best') }}</dt><dd>{{ _d.best }}</dd></div>
             <div>{{ ficon('calendar', 24, 'stat-icon') }}<dt>{{ _('stats.member_since') }}</dt><dd><time class="js-date" datetime="{{ feats.member_since }}">{{ feats.member_since or '–' }}</time></dd></div>
         </dl>
     </section>

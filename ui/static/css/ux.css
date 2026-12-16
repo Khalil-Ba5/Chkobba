@@ -653,3 +653,40 @@ main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn w
 @media (max-width: 370px) {
     .m-tile .mode-icon { display: none; }
 }
+
+/* ── The daily reward (partials/daily_reward.html, js/daily.js) */
+.daily-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 0 14px 0 12px;
+              border-radius: var(--radius-pill); background: var(--color-surface); border: 1px solid var(--color-border-strong);
+              color: var(--color-text); text-decoration: none; font: 700 var(--text-sm) var(--font-display); }
+.daily-chip .uic { flex: none; color: var(--color-reward); }
+.daily-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.daily-chip.is-ready { padding-inline-end: 5px; border-color: rgba(var(--reward-rgb), .5); background: var(--color-reward-soft); }
+.daily-chip-go { flex: none; padding: 6px 12px; border-radius: var(--radius-pill); background: var(--color-reward); color: var(--color-on-reward); }
+.m-daily { display: flex; }
+.hero-copy .daily-chip-desk { margin-top: var(--space-4); }
+@media (max-width: 820px) { .hero-copy .daily-chip-desk { display: none; } }
+.daily-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.daily-track { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.daily-step { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 6px; border-radius: 12px;
+              background: rgba(255, 255, 255, .05); border: 1px solid var(--color-border); color: var(--color-text-muted); }
+.daily-step b { font: 800 var(--text-md) var(--font-display); color: var(--color-text); }
+.daily-step small { font-size: var(--text-2xs); font-weight: 700; }
+.daily-step.is-done { background: var(--color-reward-soft); border-color: rgba(var(--reward-rgb), .5); color: var(--color-reward); }
+.daily-step.is-next { border: 2px solid var(--color-gold); color: var(--color-gold-light); }
+.daily-step[data-n="7"]:not(.is-done) { background: linear-gradient(160deg, rgba(var(--gold-rgb), .18), rgba(255, 255, 255, .04)); }
+.daily-card { display: flex; flex-direction: column; gap: var(--space-3); scroll-margin-top: 80px; }
+.daily-claim { min-height: 48px; border: 0; border-radius: var(--radius-md); font: 800 var(--text-lg) var(--font-display); cursor: pointer; }
+.daily-result { margin: 0; color: var(--color-text); font-weight: 600; }
+.daily-result[hidden], .daily-pop[hidden] { display: none; }
+.daily-pop { position: fixed; inset: 0; z-index: 9500; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .62); }
+.daily-pop-card { width: min(100%, 380px); display: flex; flex-direction: column; align-items: center; gap: var(--space-3); text-align: center;
+                  padding: var(--space-6) var(--space-5) var(--space-3); border-radius: 20px; background: var(--color-surface-solid);
+                  border: 1px solid var(--color-border-gold); box-shadow: 0 20px 50px rgba(0, 0, 0, .5); }
+.daily-pop-card .daily-track, .daily-pop-card .daily-claim { align-self: stretch; }
+.daily-pop-icon { color: var(--color-reward); line-height: 0; }
+.daily-pop-card h2 { margin: 0; font: 800 var(--text-xl) var(--font-display); color: var(--color-gold-light); }
+.daily-pop-text { margin: 0; color: var(--color-text); }
+.daily-later { min-height: 44px; padding: 0 18px; border: 0; background: none; color: var(--color-text-muted); font: 600 var(--text-md) var(--font-display); cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+    .daily-pop:not([hidden]) { animation: m-fade 180ms ease-out both; }
+}

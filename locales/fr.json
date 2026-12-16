@@ -1092,7 +1092,9 @@
     "cafe_regular": "Habitué du café",
     "cafe_regular_desc": "Tu as atteint tes trois premiers objectifs.",
     "founder": "Fondateur",
-    "founder_desc": "Tu as sauvegardé ta progression : le cadre Fondateur est à toi."
+    "founder_desc": "Tu as sauvegardé ta progression : le cadre Fondateur est à toi.",
+    "frame_mint": "Cadre menthe",
+    "frame_mint_desc": "Sept jours d’affilée de récompenses du jour."
   },
   "player_number": {
     "label": "Numéro de joueur :",
@@ -1178,5 +1180,25 @@
       "submit": "Valider",
       "skip": "Non, je débute"
     }
+  },
+  "daily": {
+    "title": "Récompense du jour",
+    "claim": "Réclamer",
+    "later": "Plus tard",
+    "day": "Jour {{n}}",
+    "chip_ready": "Jour {{n}}/7 · +{{xp}} XP",
+    "chip_label": "Récompense du jour : jour {{n}} sur 7, +{{xp}} XP à réclamer",
+    "chip_done_one": "Série de {{count}} jour ✓",
+    "chip_done_many": "Série de {{count}} jours ✓",
+    "chip_done_other": "Série de {{count}} jours ✓",
+    "popup_title": "Ta récompense du jour",
+    "popup_text": "Jour {{n}} sur 7 : +{{xp}} XP.",
+    "claimed": "+{{xp}} XP récupérés",
+    "come_back": "Reviens demain pour le jour {{n}}.",
+    "streak": "Jours d’affilée",
+    "best": "Meilleure série de jours",
+    "rules": "Tu peux rater un jour par semaine sans perdre ta série. Le jour 7 débloque le cadre menthe pour ton avatar.",
+    "frame_won": "Cadre menthe débloqué !",
+    "track_label": "Les 7 jours du cycle"
   }
 }

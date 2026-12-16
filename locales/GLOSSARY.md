@@ -317,6 +317,15 @@ not translated.
 The app's name on the home screen comes from one setting (`services/brand.py`),
 not from the translations. Pages in Arabic write it "شكبّة".
 
+## Daily reward and ranking
+
+| Concept | en | fr | ar-TN |
+|---|---|---|---|
+| The once-a-day XP gift | Daily reward | Récompense du jour | هدية النهار |
+| To take it | Claim | Réclamer | خوذها |
+| Days claimed in a row | Days in a row | Jours d’affilée | أيام ورا بعضها |
+| The day-7 cosmetic | Mint frame | Cadre menthe | إطار النعناع |
+
 ## French typography and tone
 
 - French uses **tu** everywhere (casual), with **toi** as a label ("Toi 3 – 1").

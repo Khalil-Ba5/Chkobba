@@ -757,6 +757,20 @@ def _m0028_transfer_codes(cur) -> None:
     cur.execute("CREATE INDEX IF NOT EXISTS idx_transfer_codes_guest ON transfer_codes(guest_id)")
 
 
+def _m0029_daily_rewards(cur) -> None:
+    """The daily reward (services/daily.py): one row per player per claimed
+    day (Tunis day). The streak is worked out from these rows."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS daily_claims (
+            guest_id   TEXT    NOT NULL,
+            day        TEXT    NOT NULL,         -- YYYY-MM-DD (Africa/Tunis)
+            xp         INTEGER NOT NULL,
+            claimed_at TEXT    NOT NULL,
+            PRIMARY KEY (guest_id, day)
+        )
+    """)
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -786,6 +800,7 @@ MIGRATIONS = [
     ("0026_avatar_chosen", _m0026_avatar_chosen),
     ("0027_pwa_daily", _m0027_pwa_daily),
     ("0028_transfer_codes", _m0028_transfer_codes),
+    ("0029_daily_rewards", _m0029_daily_rewards),
 ]
 
 

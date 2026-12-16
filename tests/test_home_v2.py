@@ -162,7 +162,7 @@ class PhoneHomeTests(WebTestCase):
 
     def test_reserved_slots_are_hidden(self):
         html = Player().http.get("/").get_data(as_text=True)
-        self.assertRegex(html, r'class="m-slot m-daily" data-slot="daily-reward" hidden')
+        self.assertRegex(html, r'class="m-slot m-daily" data-slot="daily-reward">\s*<a href="/goals#daily" class="daily-chip')
         self.assertRegex(html, r'class="m-slot m-weekly" data-slot="weekly-top" hidden')
 
     def test_play_starts_matchmaking_in_the_last_size(self):

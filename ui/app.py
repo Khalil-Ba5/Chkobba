@@ -861,8 +861,15 @@ def _inject_player_summary():
             g.running_game = _running_game(session.get("guest_id", ""))
         return g.running_game
 
+    def daily_state():
+        """The daily reward today (services/daily.py), once per request."""
+        if "daily_state" not in g:
+            from services.daily import state
+            g.daily_state = state(session.get("guest_id", ""))
+        return g.daily_state
+
     return {"me_stats": me_stats, "players_online": players_online, "show_online": show_online,
-            "running_game": running_game,
+            "running_game": running_game, "daily_state": daily_state,
             "player_notices": player_notices, "footer_info": footer_info,
             "score_help_open": score_help_open, "sound_pref": sound_pref,
             "my_player_number": my_player_number, "my_blocked_ids": my_blocked_ids,
@@ -3550,6 +3557,21 @@ def api_update_name():
         "avatar_initial": name[0].upper() if name else "G",
         "avatar_color": avatar_color(guest_id),
     })
+
+
+@app.route("/api/daily/claim", methods=["POST"])
+def api_daily_claim():
+    """Claim today's daily reward (services/daily.py): once per Tunis day."""
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    guest_id = _ensure_guest_session(create=True)
+    from services.daily import claim
+    out = claim(guest_id)
+    g.pop("me_stats", None)
+    if not out.get("ok"):
+        return jsonify({"ok": False, "error": "generic"}), 500
+    return jsonify({k: v for k, v in out.items() if k in ("ok", "already", "xp", "day", "streak", "best", "frame_new")})
 
 
 @app.route("/api/first_visit/dismiss", methods=["POST"])

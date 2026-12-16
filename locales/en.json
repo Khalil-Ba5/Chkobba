@@ -1075,7 +1075,9 @@
     "cafe_regular": "Café regular",
     "cafe_regular_desc": "You reached your three first goals.",
     "founder": "Founder",
-    "founder_desc": "You saved your progress: the Founder frame is yours."
+    "founder_desc": "You saved your progress: the Founder frame is yours.",
+    "frame_mint": "Mint frame",
+    "frame_mint_desc": "Seven days in a row of daily rewards."
   },
   "player_number": {
     "label": "Player number:",
@@ -1159,5 +1161,24 @@
       "submit": "Continue",
       "skip": "No, I’m new"
     }
+  },
+  "daily": {
+    "title": "Daily reward",
+    "claim": "Claim",
+    "later": "Later",
+    "day": "Day {{n}}",
+    "chip_ready": "Day {{n}}/7 · +{{xp}} XP",
+    "chip_label": "Daily reward: day {{n}} of 7, +{{xp}} XP to claim",
+    "chip_done_one": "{{count}}-day streak ✓",
+    "chip_done_other": "{{count}}-day streak ✓",
+    "popup_title": "Your daily reward",
+    "popup_text": "Day {{n}} of 7: +{{xp}} XP.",
+    "claimed": "+{{xp}} XP claimed",
+    "come_back": "Come back tomorrow for day {{n}}.",
+    "streak": "Days in a row",
+    "best": "Best run of days",
+    "rules": "Miss one day a week and your streak still holds. Day 7 unlocks the mint avatar frame.",
+    "frame_won": "Mint frame unlocked!",
+    "track_label": "The 7 days of the cycle"
   }
 }

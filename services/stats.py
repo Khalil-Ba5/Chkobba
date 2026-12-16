@@ -128,10 +128,11 @@ def apply_result(totals: dict | None, result: str) -> dict:
     return t
 
 
-def level(games: int, wins: int, goals_done: int = 0, founder: bool = False) -> dict:
+def level(games: int, wins: int, goals_done: int = 0, founder: bool = False, bonus_xp: int = 0) -> dict:
     """Experience: 10 per game played, 20 more per win, GOAL_XP per first goal
-    reached, REWARD_XP for saving progress (*founder*). Level n needs 25·(n-1)² XP."""
-    xp = 10 * games + 20 * wins + GOAL_XP * goals_done + (REWARD_XP if founder else 0)
+    reached, REWARD_XP for saving progress (*founder*), plus *bonus_xp* (the
+    daily rewards, services/daily.py). Level n needs 25·(n-1)² XP."""
+    xp = 10 * games + 20 * wins + GOAL_XP * goals_done + (REWARD_XP if founder else 0) + int(bonus_xp or 0)
     lvl = int(math.sqrt(xp / 25)) + 1
     floor_xp, next_xp = 25 * (lvl - 1) ** 2, 25 * lvl ** 2
     return {"level": lvl, "xp": xp, "next_xp": next_xp,
@@ -352,6 +353,8 @@ def summary(guest_id: str, recent: int = 5) -> dict:
                 "SELECT result FROM player_matches WHERE guest_id = ? AND uncounted = 0 "
                 "ORDER BY ended_at, id", (guest_id,))]
             done = {r[0] for r in conn.execute("SELECT goal FROM player_goals WHERE guest_id = ?", (guest_id,))}
+            from services.daily import bonus_xp
+            bonus = bonus_xp(conn, [guest_id]).get(guest_id, 0)
         finally:
             conn.close()
         for r in rows:
@@ -370,7 +373,11 @@ def summary(guest_id: str, recent: int = 5) -> dict:
         out["founder"] = FOUNDER in done
         if out["founder"]:
             out["badges"].append(FOUNDER)
-        out.update(level(out["games"], out["wins"], len(out["goals_done"]), out["founder"]))
+        from services.daily import FRAME
+        if FRAME in done:
+            out["badges"].append(FRAME)
+        out["daily_xp"] = bonus
+        out.update(level(out["games"], out["wins"], len(out["goals_done"]), out["founder"], bonus))
     except Exception:
         logger.exception("[stats] summary failed")
     return out
@@ -527,13 +534,14 @@ def badges_for(guest_ids: list[str]) -> dict:
             founders = {g[0] for g in conn.execute(
                 f"SELECT guest_id FROM player_goals WHERE guest_id IN ({marks}) AND goal = ?",
                 ids + [FOUNDER]).fetchall()}
+            from services.daily import bonus_xp
+            bonus = bonus_xp(conn, ids)
         finally:
             conn.close()
-        for r in rows:
-            out[r[0]]["level"] = level(int(r[1] or 0), int(r[2] or 0), int(goal_n.get(r[0], 0)),
-                                       r[0] in founders)["level"]
-        for gid in founders - {r[0] for r in rows}:        # saved before a first game
-            out[gid]["level"] = level(0, 0, 0, True)["level"]
+        played = {r[0]: (int(r[1] or 0), int(r[2] or 0)) for r in rows}
+        for gid in set(played) | founders | set(bonus) | set(goal_n):
+            games, wins = played.get(gid, (0, 0))
+            out[gid]["level"] = level(games, wins, int(goal_n.get(gid, 0)), gid in founders, bonus.get(gid, 0))["level"]
         for gid in founders:
             if gid in out:
                 out[gid]["founder"] = True
