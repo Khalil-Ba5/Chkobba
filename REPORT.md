@@ -3051,3 +3051,68 @@ Written for: the project owner. Five commits, one per part, plus a last one with
 | Leaderboard, Cities | ![](docs/media/retention/leaderboard_cities_fr_390x844.webp) | ![](docs/media/retention/leaderboard_cities_ar-TN_390x844.webp) | ![](docs/media/retention/leaderboard_cities_fr_1920x1080.webp) | ![](docs/media/retention/leaderboard_cities_ar-TN_1920x1080.webp) |
 | Profile, This week | ![](docs/media/retention/profile_week_fr_390x844.webp) | ![](docs/media/retention/profile_week_ar-TN_390x844.webp) | ![](docs/media/retention/profile_week_fr_1920x1080.webp) | ![](docs/media/retention/profile_week_ar-TN_1920x1080.webp) |
 | Profile, All time | ![](docs/media/retention/profile_alltime_fr_390x844.webp) | ![](docs/media/retention/profile_alltime_ar-TN_390x844.webp) | ![](docs/media/retention/profile_alltime_fr_1920x1080.webp) | ![](docs/media/retention/profile_alltime_ar-TN_1920x1080.webp) |
+
+# Connection hardening (branch `connection-hardening`)
+
+Goal: games that hold up on real phones (weak signal, network switches, the app put away, deploys, a slow database), measured before and after.
+
+## Part 1 – Instrumentation
+
+What is now measured, without any player id or IP (`services/conn_health.py`, migration `0032_connection_health`, kept 8 days):
+
+- **Server, counted per hour:**
+  - socket connects;
+  - disconnects by reason: page closed, ping timeout, transport error, server shutdown, closed by the server; also split "in a game";
+  - in-game reconnects, with the time each player was away;
+  - moves refused, by reason: late, not playable, not their turn, not in the room, moved to another tab, too fast;
+  - finished games: kind, disconnects, reconnects, whether a bot took a seat.
+- **Server, sampled once a minute:**
+  - event-loop lag: a background task sleeps 0.5 s and records how late it wakes; the largest value and the 95th percentile of each minute are kept;
+  - open sockets, memory (RSS), rooms waiting to be saved.
+- **Pages** (`js/conn-stats.js`): every 3 minutes, and when the page is put away, the median round trip, socket reconnects, taps refused while offline, installed app or browser, and transport. Sent to `POST /api/conn/summary`, which is rate-limited per IP in memory only.
+- **Admin → Connection health** (24 h / 7 days):
+  - disconnects and reconnects per game;
+  - median and p95 reconnect time;
+  - share of games with a disconnect;
+  - games where a bot took a seat;
+  - disconnects by reason and moves refused;
+  - what the pages report;
+  - a per-day table, and an hourly lag / memory / sockets / write-queue trend.
+- **Sentry breadcrumbs:**
+  - Server: "socket connected", "socket disconnected: <reason>", "player reconnected to a game".
+  - Browser: "socket disconnected: <reason>", "socket reconnected after N s".
+  - The browser keeps only these fixed-text breadcrumbs; all others are still dropped.
+- Nothing is written to the database on the game path: counts stay in memory and a background task writes them once a minute. If the database is down, they wait for the next write.
+- The privacy page (en, fr, ar) and docs/LEGAL-FACTS.md list the new figures.
+- Measured locally on Windows, the lag probe has a floor of about 16 ms (the Windows timer). Linux (Render) has no such floor.
+
+## Part 2 – Audit (before any fix)
+
+Measured on this branch at part 1. "Fix" points to part 3.
+
+| # | Area | What happens today | Evidence | Status |
+|---|---|---|---|---|
+| 1a | Transport fallback | The client asks for WebSocket first (`transports: ['websocket', 'polling']`). Socket.IO 4.7.5 has no fallback: if WebSocket is blocked (some hotel and office Wi-Fi, some carrier proxies), it retries WebSocket forever. | WebSocket made to fail in Chrome: **never connected** in 20 s. | **To fix:** after 2 failed WebSocket attempts, switch to long-polling and remember it for the session. |
+| 1b | Ping | The server pings every 5 s with a 5 s timeout, so a dead link is noticed in about 10 s. The page shows its banner after 6.5 s of silence. | `ui/app.py`. | OK; measured again at 300 ms + 5 % loss in part 4. |
+| 2a | Back in front / bfcache | The page reconnects on `visibilitychange` and `online`, but only if Socket.IO already knows the socket is dead. It does nothing on `pageshow` (bfcache), `resume` (frozen page) or a network change. After a phone sleeps, Socket.IO still says "connected" for up to 10 s, and a tap made then goes into a dead socket. | Chrome restored the game page from bfcache (`pageshow` persisted) and the socket happened to come back on its own; iOS Safari and the installed app are not covered. | **To fix:** on `pageshow`, `resume`, visible, `online` and a network change, check the link with a 1.5 s ping; if there is no answer, reconnect at once. Taps wait until the check passes; the full state is always re-sent. |
+| 2b | iOS installed app | iOS suspends a backgrounded web app within seconds, and the socket dies without a close. The page only finds out from its own timers when it resumes. | Same code path as 2a. | **To fix** (2a); manual check on your iPhone. |
+| 3 | Network switch, airplane mode | A Wi-Fi ↔ mobile switch gives a new IP: the old TCP link dies silently. The page notices only by ping timeout (~10 s); `online` does nothing while Socket.IO still thinks it is connected. Airplane mode turns the dot red, but taps are still accepted. | Code reading; chaos tests 2 and 4. | **To fix** (2a, plus taps blocked while offline). |
+| 4a | Tap while disconnected | `playCard` draws the move locally and **sends nothing**: the card sits on the table until a resync puts it back in the hand, with no message. | `play.html` `playCard` "Fallback (disconnected)". | **To fix:** taps are disabled with "Reconnexion…"; the page counts refused taps. |
+| 4b | Tap into a dead link | The move goes into Socket.IO's buffer and is lost when the link closes; there is no acknowledgement. | Code reading. | **To fix:** `play_card` is acknowledged. Until the answer, the card waits on its way to the table and further taps are blocked. A refused move flies back with a message. Without an answer, the same move (same action id, so it counts once) is sent again after the reconnect. |
+| 4c | Double taps | Blocked by `_busy` and by the action id on the server. | Existing tests. | OK |
+| 5a | **Moves wait for the database** | Every room change saves the whole room to Postgres synchronously, inside the room's lock (`PersistentGameStore.set`), and the action ids save it once more. A slow database slows **that game**; other games go on. | Database at **2 s per round trip**: move delivery **p50 32 s, p95 41 s** (normally 80 / 137 ms); 12 moves in 60 s over 10 games. | **To fix:** write-behind queue (below). |
+| 5b | Does a slow database freeze the whole server? | **No.** The driver is pg8000 (pure Python), so under eventlet its socket waits yield to other players. | A ping touching no database, every 100 ms, at 2 s per database round trip: **p95 5.7 ms, max 63 ms** (normal: 6 / 14 ms). | OK; kept that way (below). |
+| 5c | Database unreachable for 10 s | Saves wait for the link: moves in the games that saved during the outage stall. | Outage 10 s: move delivery **max 12.1 s**; the ping stays fine (max 180 ms). | **To fix:** write-behind. |
+| 5d | Reconnecting while the database is down | Every socket connect reads the identity cookie from the database; on an error the connection is **refused**. While the database is down, nobody can reconnect to a game that is still in memory. | `models/identity.lookup`. | **To fix:** identity lookups cached in memory (cookie hash → player) for 2 minutes, and up to 1 hour while the database fails. |
+| 5e | Other database reads on the move path | Bans are cached for a while, but when the cache runs out and the database is down, the read raises, and the move fails with a server error. Game-end stats are written on the handler of the last move. | `services/moderation.active`, `GameManager._record_stats_match_over`. | **To fix:** a database error keeps the last known answer; game-end writes leave the move path. |
+| 5f | Stale connections (Neon suspends idle computes) | The pool checks a connection idle for 30 s or more before reuse; a broken one is dropped. The connect timeout is 30 s. | `models/dbapi.py`. | OK; the write-behind queue retries with backoff. |
+| 6a | Restart / deploy (SIGTERM) | No handler: the process dies, pages see the socket close and reconnect. Rooms are reloaded from `game_rooms` at start. | `serve.py`, part 4 chaos test 6. | **To fix:** graceful shutdown (below). |
+| 6b | **Two instances overlap** (Render zero-downtime deploys) | The new instance loads every room **at boot**, while the old one keeps playing and saving. When the old one stops, its last moves are on a copy the new instance no longer reads, and the new instance's next save **overwrites newer state**. | Code reading; chaos test with two instances in part 4. | **To fix:** per-game version, checked by every save (a stale save is refused and the room reloaded); rooms loaded **lazily** on first access, and re-read on the first socket join; the old instance stops accepting moves on SIGTERM and flushes first. |
+| 6c | Matchmaking queue | Only in memory: lost at restart, and the player waits forever. | `services/matchmaking.py`. | **To fix:** rebuilt from the saved waiting rooms, waiting time kept, blocked pairs still excluded. |
+| 6d | Waiting tables after a restart | A restored waiting table's host counts as "away since the table was created", so the lobby sweep **closes it** once the short grace has passed. | `waiting_close_reason`. | **To fix:** the grace counts from the restart. |
+| 7a | Reconnect storm | Socket.IO's backoff is 0.5 s, then up to 2 s, with ±50 % jitter (its default `randomizationFactor`), so 150 pages come back over about 1 s. Every connect reads the database (5d). | Chaos test 8. | **To fix:** after a server restart, the page waits a random 0.3–3 s before reconnecting; then the cached identity lookups. |
+| 7b | Rate limits vs reconnects | Connect and `game_join` are not rate-limited; the "game" bucket (40 per 10 s per player) covers moves only. | `services/rate_limit.py`. | OK |
+| 8a | Message size per move | Each player gets a full view (2.1–2.3 KB of JSON; 0.9 KB gzipped) plus small events: about **4.5 KB per move** for both. Both sizes fit in one TCP window, so compression would not shorten a move even at 300 ms; deltas would add a desync risk for no measurable gain. | 12 moves measured with two clients. | **Not changed** (decision). |
+| 8b | Lobby | The lobby polls `/api/lobby/tables` every 5 s, and the home page every 8 s. `lobby_update` only makes every open lobby fetch the list again. | `lobby.html`, `home-tables.js`. | **To fix:** the list itself is pushed over the socket; the poll slows to 30 s as a fallback. |
+| 9 | Service worker | It never touches `/socket.io`, `/api` or `/auth` (bypass list). The offline page only answers a page navigation that failed twice, never an in-game reconnect. The update bar shows only between games. | `templates/pwa/sw.js`, `js/pwa.js`. | OK; covered by the bfcache and hidden-page chaos tests. |
+| 10 | Counting twice | Game results: `player_matches` has one row per player and match (`ON CONFLICT DO NOTHING`), and the stats, goals, XP and leaderboard points come from that row. Daily claim: one per Tunis day (unique key, tested). Moves and cut choices carry action ids. | `services/stats.record_game`, `services/daily.py`. | OK; chaos test 10 sends them twice. |
