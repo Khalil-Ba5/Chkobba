@@ -758,6 +758,8 @@ main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn w
 .big-tiles dt { font-size: var(--text-sm); color: var(--color-text-muted); }
 .big-tiles dd { margin: 0; font: 800 2rem/1.1 var(--font-display); color: var(--color-text); }
 .period-note { margin: var(--space-2) 0 0; }
+.big-tiles .tile-sub { color: var(--color-text-muted); font-size: var(--text-sm); }
+.big-tiles .tile-sub[hidden] { display: none; }
 .period-note[hidden] { display: none; }
 @media (max-width: 520px) {
     .big-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }

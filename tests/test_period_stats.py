@@ -40,8 +40,8 @@ class PeriodStatsTests(WebTestCase):
         play(gid, "W", haya=2)
         play(gid, "L", left_early=True)                  # left before the end of round 1: not counted
         p = period_stats(gid)
-        self.assertEqual(p["week"], {"games": 4, "wins": 3, "win_rate": 75, "best_streak": 2, "chkobbas": 3, "haya": 3})
-        self.assertEqual(p["all"], {"games": 7, "wins": 6, "win_rate": 86, "best_streak": 4, "chkobbas": 6, "haya": 3})
+        self.assertEqual(p["week"], {"games": 4, "wins": 3, "win_rate": 75, "best_streak": 2, "current_streak": 2, "chkobbas": 3, "haya": 3})
+        self.assertEqual(p["all"], {"games": 7, "wins": 6, "win_rate": 86, "best_streak": 4, "current_streak": 2, "chkobbas": 6, "haya": 3})
 
     def test_week_resets_on_monday_tunis_time(self):
         gid = Player().guest_id
@@ -51,7 +51,7 @@ class PeriodStatsTests(WebTestCase):
             self.assertEqual(period_stats(gid)["week"]["games"], 1)
         with mock.patch.object(weeks, "now", return_value=nxt + timedelta(minutes=1)):
             p = period_stats(gid)
-        self.assertEqual(p["week"], {"games": 0, "wins": 0, "win_rate": 0, "best_streak": 0, "chkobbas": 0, "haya": 0})
+        self.assertEqual(p["week"], {"games": 0, "wins": 0, "win_rate": 0, "best_streak": 0, "current_streak": 0, "chkobbas": 0, "haya": 0})
         self.assertEqual(p["all"]["games"], 1)
 
     def test_profile_switch(self):

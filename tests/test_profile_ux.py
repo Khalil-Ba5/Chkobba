@@ -105,20 +105,26 @@ class MigrationTests(unittest.TestCase):
 
 
 class ProfilePageTests(WebTestCase):
-    def test_one_summary_with_a_toggle_and_no_unlabeled_bars(self):
+    def test_one_stats_card_week_and_all_time(self):
+        """retention: the week / all-time tiles are the only stats card (the old
+        all / online / vs-computer summary is gone); its current streak lives on
+        in the best-streak tile."""
         p = Player()
         _rec(p.guest_id, 1, "W", scores=(11, 3))
-        _rec(p.guest_id, 2, "L", category="online", mode="1v1")
+        _rec(p.guest_id, 2, "W", category="online", mode="1v1")
         html = _profile(p)
         self.assertNotIn("wr-bar", html)
         self.assertNotIn("profile-split", html)
-        for f in ("all", "online", "bot"):
-            self.assertIn(f'data-sum="{f}"', html)
-        games = re.search(r'<dd data-key="games"([^>]*)>', html).group(1)
+        self.assertNotIn("data-sum=", html)
+        self.assertNotIn('id="profile-summary"', html)
+        games = re.search(r'<dd data-pkey="games"([^>]*)>', html).group(1)
         self.assertIn('data-all="2"', games)
-        self.assertIn('data-online="1"', games)
-        self.assertIn('data-bot="1"', games)
-        self.assertIn('data-all="50%"', re.search(r'<dd data-key="win_rate"([^>]*)>', html).group(1))
+        self.assertIn('data-all="100%"', re.search(r'<dd data-pkey="win_rate"([^>]*)>', html).group(1))
+        self.assertIn('data-show-period="all" data-current-streak="2" hidden>Current: 2</small>', html)
+        # Chkobbas and 7aya: once, in the tiles (not again in the Chkobba stats card).
+        feats = html.split('class="panel profile-feats"')[1].split("</section>")[0]
+        self.assertNotIn("uic-chkobba", feats)
+        self.assertNotIn("uic-haya", feats)
 
     def test_chkobba_stats(self):
         p = Player()
@@ -128,7 +134,7 @@ class ProfilePageTests(WebTestCase):
         self.assertEqual((f["chkobbas"], f["haya"], f["bermilas"], f["most_chkobbas"]), (4, 2, 1, 3))
         self.assertRegex(f["member_since"], r"^\d{4}-\d{2}-\d{2}$")
         html = _profile(p)
-        for s in ("Chkobba stats", "7aya captured", "Bermilas won", "Most Chkobbas in one game", "Member since"):
+        for s in ("Chkobba stats", "7ayas captured", "Bermilas won", "Most Chkobbas in one game", "Member since"):
             self.assertIn(s, html)
 
     def test_level_line_uses_the_real_thresholds(self):

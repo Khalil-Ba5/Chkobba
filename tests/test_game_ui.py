@@ -212,7 +212,7 @@ class JuiceTests(WebTestCase):
 
     def test_counts_up_and_vibrations_setting(self):
         html = Player().http.get("/profile").get_data(as_text=True)
-        self.assertIn('data-key="games" data-countup="0"', html)
+        self.assertIn('<dd data-countup="0">0</dd>', html)            # the Chkobba stats card (bermilas…)
         self.assertIn('data-pref="turn_vibrate"', html)
 
     def test_a_reward_waiting_shows_on_the_hud(self):

@@ -249,6 +249,7 @@ ar-TN writes them in Arabic script.
 | Nickname ideas (chips) | Ideas | Idées | أفكار |
 | Postpone (keep the #number) | Later | Plus tard | من بعد |
 | Best streak (stat tile, short) | Best | Record | أحسن سلسلة |
+| Current win streak (under the best streak) | Current: 2 | En cours : 2 | توّا: 2 |
 | Rules / How to play | Rules / How to play | Règles / Comment jouer | القواعد / كيفاش تلعب |
 | Nice game! (after a game) | Nice game! | Belle partie ! | طرح باهي! |
 

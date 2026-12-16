@@ -604,8 +604,6 @@
     "history": "Match history",
     "filter": "Filter",
     "level_line": "{{xp}} / {{next}} XP to Level {{level}}",
-    "summary": "Your stats",
-    "summary_for": "Show stats for",
     "feats_title": "Chkobba stats",
     "numbers": "Your numbers",
     "period_for": "Period",
@@ -614,7 +612,8 @@
     "tile_games": "Games played",
     "tile_wins": "Wins",
     "tile_haya": "7ayas captured",
-    "week_note": "Since Monday 00:00 (Tunis time). Starts again with the weekly leaderboard."
+    "week_note": "Since Monday 00:00 (Tunis time). Starts again with the weekly leaderboard.",
+    "current_streak": "Current: {{n}}"
   },
   "stats": {
     "games": "Games",
@@ -628,7 +627,6 @@
     },
     "best_streak_long": "Best streak",
     "total_chkobbas": "Chkobbas",
-    "haya": "7aya captured",
     "bermilas": "Bermilas won",
     "most_chkobbas": "Most Chkobbas in one game",
     "member_since": "Member since"

@@ -12,16 +12,6 @@
       body: JSON.stringify(body) }).then(function (r) { return r.json().then(function (d) { d._status = r.status; return d; }); });
   }
 
-  // ── Summary toggle ──
-  var sumBtns = doc.querySelectorAll('[data-sum]');
-  sumBtns.forEach(function (b) {
-    b.addEventListener('click', function () {
-      var f = b.dataset.sum;
-      sumBtns.forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-      doc.querySelectorAll('#profile-summary dd[data-key]').forEach(function (dd) { dd.textContent = dd.getAttribute('data-' + f); });
-    });
-  });
-
   // ── This week / All time (the big tiles) ──
   var perBtns = doc.querySelectorAll('[data-period]');
   perBtns.forEach(function (b) {
@@ -32,6 +22,7 @@
         var s = dd.querySelector('span'); if (s) s.textContent = dd.getAttribute('data-' + p);
       });
       var note = doc.querySelector('[data-period-note]'); if (note) note.hidden = p !== 'week';
+      doc.querySelectorAll('#profile-period [data-show-period]').forEach(function (el) { el.hidden = el.getAttribute('data-show-period') !== p; });
     });
   });
 

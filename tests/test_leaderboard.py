@@ -229,6 +229,64 @@ class WeeklyResetTests(WebTestCase):
         self.assertIn('data-badge="week_champion"', html)
         self.assertIn("Champion of the week", html)
 
+    def test_concurrent_first_visitors_close_the_week_once(self):
+        """Eight visitors after the reset at the same moment: the week is closed
+        and each badge stored exactly once (one transaction claims the week's
+        row; the others wait for it, find the row and stop).
+
+        Postgres (production) runs them as the server does: eventlet green
+        threads, pg8000's socket waits yield. SQLite (local only) runs them on
+        real threads: its lock wait is in C and would hold a green thread's hub."""
+        from eventlet import patcher
+        from models import dbapi
+        th = __import__("threading") if dbapi.is_postgres() else patcher.original("threading")
+        sleep = __import__("time").sleep if dbapi.is_postgres() else patcher.original("time").sleep
+        clock = patcher.original("time").monotonic
+        week = "2020-02-03"
+        start, _end = weeks.week_bounds(week)
+        players = [saved_player() for _ in range(3)]
+        for i, p in enumerate(players):
+            for _ in range(5 + 3 - i):
+                game(p.guest_id, Player().guest_id, "W", when=start + timedelta(hours=1))
+        real = LB.standings
+        calls = []
+
+        def slow(*a, **kw):                      # keep the window open: all visitors pass the first check
+            calls.append(1)
+            sleep(0.3)
+            return real(*a, **kw)
+
+        gate = th.Barrier(8)
+        results = []
+
+        def visit():
+            gate.wait()
+            results.append(LB.close_week(week))
+
+        t0 = clock()
+        with mock.patch.object(LB, "standings", side_effect=slow), \
+                self.assertNoLogs(LB.logger, level="ERROR"):   # no visitor failed ("database is locked"…)
+            threads = [th.Thread(target=visit) for _ in range(8)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(60)
+        self.assertEqual(len(results), 8)
+        self.assertLess(clock() - t0, 10)                    # the others waited for the close, not a timeout
+        self.assertEqual(results.count(True), 1)
+        self.assertEqual(len(calls), 1)                      # the awards were worked out once
+        conn = get_connection()
+        try:
+            closed = conn.execute("SELECT COUNT(*) FROM leaderboard_weeks WHERE week = ?", (week,)).fetchone()[0]
+            awards = conn.execute("SELECT guest_id, rank FROM weekly_awards WHERE week = ? ORDER BY rank",
+                                  (week,)).fetchall()
+        finally:
+            conn.close()
+        self.assertEqual(closed, 1)
+        self.assertEqual([(a[0], a[1]) for a in awards], [(p.guest_id, i + 1) for i, p in enumerate(players)])
+        self.assertEqual(summary(players[0].guest_id)["awards"], {"champion": 1, "top10": 1})
+        self.assertFalse(LB.close_week(week))                # and never again
+
     def test_reset_happens_at_the_first_read(self):
         with mock.patch.object(LB, "close_week") as close:
             Player().http.get("/leaderboard")
