@@ -31,6 +31,7 @@ LIMITS: dict[str, tuple[int, float]] = {
     "recovery_all": (60, 600.0),   # recovery codes typed, everyone together (key "all")
     "recovery_new": (5, 3600.0),
     "pwa_event": (40, 600.0),      # install prompt / app session counts, per IP
+    "conn_summary": (30, 600.0),   # connection summaries from the pages, per IP (one every ~3 min per page)
     "transfer_new": (6, 3600.0),   # transfer codes made (iPhone guide), per player
     "transfer_ip": (5, 900.0),     # transfer codes typed, per IP
     "transfer_all": (60, 600.0),   # transfer codes typed, everyone together (key "all")   # new recovery codes made / shown again, per player

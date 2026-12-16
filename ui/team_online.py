@@ -426,6 +426,8 @@ def _apply(blob: dict, g: TeamGame, move, now: float, *, timed_out: bool = False
         blob["status"] = "match_over"
         blob.pop("clock", None)
         _record_results(blob, g, now)
+        from services import conn_health
+        conn_health.game_over(blob)
         blob["rematch"] = {"answers": {}, "deadline": ready + REMATCH_SECONDS}
     elif g.round_over:
         blob["status"] = "round_over"
@@ -568,6 +570,9 @@ def replace_with_bot(blob: dict, seat: int, now: float, reason: str) -> None:
     if s.get("sid"):
         _sid_room.pop(s["sid"], None)
     blob["seats"][seat] = _bot_seat(blob, REPLACEMENT_DIFFICULTY, replaced=s["guest_id"])
+    if blob.get("status") in ("active", "round_over"):
+        from services import conn_health
+        conn_health.bot_took_seat(blob)
     clock = blob.get("clock")
     if clock and clock["seat"] == seat:
         clock["ready_at"] = max(clock["ready_at"], now)
@@ -613,6 +618,11 @@ def close_room(blob: dict, reason: str) -> None:
     _store().delete(blob["room_id"])
 
 
+def room_of_sid(sid: str) -> str | None:
+    """The 2v2 room this socket joined, if any."""
+    return _sid_room.get(sid)
+
+
 def socket_gone(sid: str) -> None:
     """Called by ui/sockets.py when any socket disconnects."""
     room_id = _sid_room.pop(sid, None)
@@ -629,6 +639,9 @@ def socket_gone(sid: str) -> None:
         s["connected"] = False
         s["sid"] = None
         s["disc_at"] = _now()
+        if blob["status"] in ("active", "round_over"):
+            from services import conn_health
+            conn_health.seat_gone(blob)
         if blob["status"] in ("active", "round_over", "match_over"):
             s["disc_announced"] = False
             _save(blob)
@@ -1160,6 +1173,9 @@ def on_t_join(data):
             away = game_restore.resume_2v2(blob, now, seat, DISCONNECT_NOTICE_AFTER)
             logger.info("[restore] 2v2 room %.8s resumed  seat=%s  away=%s", room_id, seat, away)
         was_announced = bool(s.get("disc_announced"))
+        if s.get("disc_at") and blob["status"] in ("active", "round_over") and not game_restore.is_restored(blob):
+            from services import conn_health
+            conn_health.seat_back(blob, now - float(s["disc_at"]))
         s.update(connected=True, sid=request.sid)
         s.pop("disc_at", None)
         s.pop("disc_announced", None)
@@ -1218,6 +1234,9 @@ def on_t_play(data):
             blob["actions"] = (seen + [action_id])[-32:]
         err = play(blob, seat, hand_index, table_indices, key, _now())
         if err:
+            from services import conn_health
+            conn_health.move_rejected({"illegal_move": "not_possible", "invalid_hand_selection": "not_possible",
+                                       "invalid_table_selection": "not_possible"}.get(err, err))
             if blob.get("actions"):
                 _save(blob)
             emit("t_error", {"code": err})

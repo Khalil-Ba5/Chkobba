@@ -151,6 +151,25 @@ def pwa_event():
     return jsonify({"ok": True})
 
 
+@bp.route("/api/conn/summary", methods=["POST"])
+def conn_summary():
+    """A page's connection summary, every few minutes (js/conn-stats.js):
+    median round trip, reconnects, installed app or browser. No player id is
+    kept (services/conn_health.py)."""
+    from flask import jsonify
+    from services import conn_health, rate_limit
+    from ui.accounts import client_ip
+    A = _app()
+    data = request.get_json(force=True, silent=True) or {}
+    if not A._json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    if not rate_limit.hit("conn_summary", client_ip()):
+        return jsonify({"error": "rate_limited"}), 429
+    if not conn_health.client_summary(data):
+        return jsonify({"error": "missing_data"}), 400
+    return jsonify({"ok": True})
+
+
 # --- Part 5: transfer code, Safari → the iPhone home-screen app ------------
 
 def pwa_page_info() -> dict:

@@ -1,0 +1,105 @@
+{% extends "admin/base.html" %}
+{% block title %}Connection health{% endblock %}
+{% block body %}
+{% macro ms(v) %}{% if v is none %}–{% elif v >= 1000 %}{{ '%.1f'|format(v / 1000) }} s{% else %}{{ v|round|int }} ms{% endif %}{% endmacro %}
+{% macro num(v) %}{{ '–' if v is none else v }}{% endmacro %}
+<h1>Connection health</h1>
+<p class="adm-muted">
+  <a href="{{ url_for('admin.connection', h=24) }}"{% if p.hours == 24 %} aria-current="page"{% endif %}>Last 24 hours</a> ·
+  <a href="{{ url_for('admin.connection', h=168) }}"{% if p.hours == 168 %} aria-current="page"{% endif %}>Last 7 days</a>.
+  Counts and timings only, no player. Written to the database once a minute; kept 8 days.
+</p>
+
+<div class="adm-stats">
+  <div class="adm-stat"><b>{{ num(p.total.disc_per_game) }}</b><span>disconnects per game</span></div>
+  <div class="adm-stat"><b>{{ num(p.total.reco_per_game) }}</b><span>reconnects per game</span></div>
+  <div class="adm-stat"><b>{{ ms(p.reconnect.median_ms) }}</b><span>median time to reconnect (p95 {{ ms(p.reconnect.p95_ms) }})</span></div>
+  <div class="adm-stat"><b>{{ num(p.total.pct_disc) }}{% if p.total.pct_disc is not none %} %{% endif %}</b><span>games with a disconnect</span></div>
+  <div class="adm-stat"><b>{{ p.total.bot }}</b><span>games where a bot took a seat</span></div>
+  <div class="adm-stat"><b>{{ ms(p.lag.worst_ms) }}</b><span>worst event-loop lag (typical minute p95 {{ ms(p.lag.p95_median_ms) }})</span></div>
+  <div class="adm-stat"><b>{{ num(p.rss.last) }}{% if p.rss.last is not none %} MB{% endif %}</b><span>memory (first {{ num(p.rss.first) }}, highest {{ num(p.rss.max) }} MB)</span></div>
+  <div class="adm-stat"><b>{{ p.live.sockets }}</b><span>sockets open now (most: {{ num(p.sockets_max) }})</span></div>
+</div>
+
+<div class="adm-grid2">
+  <section class="adm-panel">
+    <h2>Finished games, by kind</h2>
+    <table class="adm-table">
+      <thead><tr><th>Kind</th><th>Games</th><th>Disconnects / game</th><th>Reconnects / game</th><th>With a disconnect</th><th>Bot took a seat</th></tr></thead>
+      <tbody>
+      {% for kind, k in p.kinds.items() %}
+      <tr><td data-label="Kind">{{ kind_labels.get(kind, kind) }}</td><td data-label="Games">{{ k.games }}</td>
+        <td data-label="Disconnects / game">{{ num(k.disc_per_game) }}</td><td data-label="Reconnects / game">{{ num(k.reco_per_game) }}</td>
+        <td data-label="With a disconnect">{{ num(k.pct_disc) }} %</td><td data-label="Bot took a seat">{{ k.bot }}</td></tr>
+      {% else %}<tr><td>No finished game in this period.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="adm-panel">
+    <h2>Disconnects, by reason</h2>
+    <table class="adm-table">
+      <thead><tr><th>Reason</th><th>All sockets</th><th>In a game</th></tr></thead>
+      <tbody>
+      {% for k in p.disc_keys %}
+      <tr><td data-label="Reason">{{ reason_labels[k] }}</td><td data-label="All sockets">{{ p.counts.get('disc.' ~ k, 0)|int }}</td>
+        <td data-label="In a game">{{ p.counts.get('disc_in_game.' ~ k, 0)|int }}</td></tr>
+      {% endfor %}
+      <tr><td data-label="Reason"><b>Connects</b></td><td data-label="All sockets">{{ p.counts.get('connect', 0)|int }}</td><td></td></tr>
+      <tr><td data-label="Reason"><b>Reconnects to a game</b></td><td data-label="All sockets">{{ p.counts.get('reconnect', 0)|int }}</td><td></td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="adm-panel">
+    <h2>Moves refused</h2>
+    <table class="adm-table">
+      <thead><tr><th>Why</th><th>Moves</th></tr></thead>
+      <tbody>
+      {% for k in p.reject_keys %}<tr><td data-label="Why">{{ reject_labels.get(k, k) }}</td><td data-label="Moves">{{ p.counts.get('reject.' ~ k, 0)|int }}</td></tr>{% endfor %}
+      <tr><td data-label="Why">Taps refused on the page while offline</td><td data-label="Moves">{{ p.clients.taps_blocked }}</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="adm-panel">
+    <h2>What the pages report</h2>
+    <dl class="adm-dl">
+      <dt>Summaries</dt><dd>{{ p.clients.n }}</dd>
+      <dt>Median round trip</dt><dd>{{ ms(p.clients.rtt_median) }}</dd>
+      <dt>Installed app</dt><dd>{{ num(p.clients.standalone_pct) }} %</dd>
+      <dt>Long-polling (no WebSocket)</dt><dd>{{ num(p.clients.polling_pct) }} %</dd>
+      <dt>Socket reconnects</dt><dd>{{ p.clients.reconnects }}</dd>
+    </dl>
+  </section>
+</div>
+
+<section class="adm-panel">
+  <h2>Per day</h2>
+  <table class="adm-table">
+    <thead><tr><th>Day (UTC)</th><th>Connects</th>{% for k in p.disc_keys %}<th>{{ reason_labels[k] }}</th>{% endfor %}<th>Reconnects</th><th>Games</th><th>Bot took a seat</th></tr></thead>
+    <tbody>
+    {% for d in p.days|reverse %}
+    <tr><td data-label="Day">{{ d.day }}</td><td data-label="Connects">{{ d.get('connect', 0) }}</td>
+      {% for k in p.disc_keys %}<td data-label="{{ reason_labels[k] }}">{{ d.get('disc.' ~ k, 0) }}</td>{% endfor %}
+      <td data-label="Reconnects">{{ d.get('reconnect', 0) }}</td><td data-label="Games">{{ d.get('game_over', 0) }}</td>
+      <td data-label="Bot took a seat">{{ d.get('bot_took_seat', 0) }}</td></tr>
+    {% else %}<tr><td>Nothing counted yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="adm-panel">
+  <h2>Server, per hour</h2>
+  <p class="adm-muted">The largest value of each hour. Event-loop lag: how late the server woke a task that slept 0.5 s; above 100 ms players feel it.
+    Write queue: rooms waiting to be saved to the database.</p>
+  <div class="adm-scroll">
+  <table class="adm-table">
+    <thead><tr><th>Hour (UTC)</th><th>Event-loop lag</th><th>Memory</th><th>Sockets</th><th>Write queue</th></tr></thead>
+    <tbody>
+    {% for t in p.trend|reverse %}
+    <tr><td data-label="Hour">{{ t.hour[5:].replace('T', ' ') }}:00</td><td data-label="Event-loop lag">{{ ms(t.lag_max) }}</td>
+      <td data-label="Memory">{{ t.rss_max }} MB</td><td data-label="Sockets">{{ t.sockets_max }}</td><td data-label="Write queue">{{ t.queue_max }}</td></tr>
+    {% else %}<tr><td>No sample yet (one a minute).</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

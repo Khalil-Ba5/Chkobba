@@ -64,7 +64,7 @@ from ui.app import (
 )
 from engine.utils import card_to_str
 from models.db import record_match
-from services import presence
+from services import conn_health, presence
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +118,7 @@ def _too_fast(error_event: str = "error") -> bool:
     from services import rate_limit
     if rate_limit.hit("game", session.get("guest_id")):
         return False
+    conn_health.move_rejected("rate_limited")
     emit(error_event, {"code": "rate_limited"})
     return True
 
@@ -163,11 +164,13 @@ def _authorize(room_id: str | None) -> tuple[dict | None, int | None]:
     blob = app.game_store.get(room_id) if room_id else None
     seat = _room_seat(blob, room_id) if blob else None
     if seat is None:
+        conn_health.move_rejected("not_in_room")
         emit("error", {"code": "not_in_room"})
         return None, None
     if blob.get("mode") == "1v1":
         me = next((p for p in blob.get("players", []) if p.get("seat") == seat), None)
         if me and me.get("sid") and me["sid"] != request.sid:
+            conn_health.move_rejected("session_moved")
             emit("session_moved", {"room_id": room_id})
             return None, None
     return blob, seat
@@ -295,6 +298,7 @@ def on_connect(_auth=None):                # Flask-SocketIO passes the auth data
         sessions.connected(guest_id)
         from services import activity
         activity.seen(guest_id)
+    conn_health.socket_opened()
     logger.info("[socket] connect  sid=%.8s  guest=%s", request.sid, guest_id)
 
 
@@ -310,6 +314,9 @@ def on_clock_sync(_data=None):
 def on_disconnect(_reason=None):          # Flask-SocketIO 5.5 passes the reason
     sid     = request.sid
     guest_id = session.get("guest_id", "")
+    if sid in _sid_to_room:                    # an accepted socket (refused ones were never counted)
+        from ui import team_online
+        conn_health.socket_closed(_reason, bool(_sid_to_room.get(sid) or team_online.room_of_sid(sid)))
     if guest_id and _guest_to_sid.get(guest_id) == sid:
         _guest_to_sid.pop(guest_id, None)
     if guest_id and guest_id not in ("unknown", "bot"):
@@ -350,6 +357,9 @@ def _start_away(room_id: str, seat: int, match) -> None:
             return
         player["connected"] = False
         player["sid"] = None
+        if blob.get("status") in ("active", "round_over") and not player.get("gone_at"):
+            player["gone_at"] = time.time()
+            conn_health.seat_gone(blob)
         in_match = blob.get("mode") == "1v1" and blob.get("status") in ("active", "round_over")
         if blob.get("status") == "waiting":
             # Left the waiting screen: the table closes after a short grace
@@ -602,6 +612,13 @@ def _resume_if_restored(room_id: str, blob: dict, my_seat: int) -> list[int]:
     return away
 
 
+def _came_back(blob: dict, player: dict) -> None:
+    """The player's page rejoined: if it had dropped mid-game, count the reconnect."""
+    gone = player.pop("gone_at", None)
+    if gone and blob.get("status") in ("active", "round_over"):
+        conn_health.seat_back(blob, time.time() - float(gone))
+
+
 @socketio.on("game_join")
 def on_game_join(data: dict):
     data = data if isinstance(data, dict) else {}
@@ -661,6 +678,7 @@ def on_game_join(data: dict):
                     p["connected"] = True
                     p["sid"] = request.sid
                     p.pop("disc_at", None)          # back within the grace: the table stays open
+                    _came_back(latest_blob, p)
                     break
             away = _resume_if_restored(room_id, latest_blob, my_seat)
             app.game_store.set(room_id, latest_blob)
@@ -782,6 +800,7 @@ def on_game_join(data: dict):
             if p.get("seat") == my_seat and not p.get("is_bot"):
                 p["connected"] = True
                 p["sid"] = request.sid
+                _came_back(blob, p)
                 break
         _resume_if_restored(room_id, blob, my_seat)
         app.game_store.set(room_id, blob)
@@ -849,6 +868,7 @@ def _play_card_locked(room_id: str, acting_seat: int, played_raw, captures_raw,
         return
 
     if _stale_turn(manager, data or {}):
+        conn_health.move_rejected("stale_turn")
         logger.info("[socket] stale play ignored  room=%.8s  seat=%s", room_id, acting_seat)
         _resync(manager, room_id, acting_seat)
         return
@@ -874,11 +894,14 @@ def _play_card_locked(room_id: str, acting_seat: int, played_raw, captures_raw,
         # Usually a card that already left the hand (a repeat or late tap):
         # say so plainly and show the real state.  Details stay in the log.
         logger.info("[socket] play rejected  room=%.8s  seat=%s  %s", room_id, acting_seat, exc)
+        conn_health.move_rejected("not_possible")
         emit("error", {"code": "move_not_possible"})
         _resync(manager, room_id, acting_seat)
         return
 
     if not _perform_play(manager, room_id, acting_seat, hand_index, table_indices):
+        conn_health.move_rejected("not_your_turn" if manager.state and manager.state.current_player != acting_seat
+                                  else "not_possible")
         _resync(manager, room_id, acting_seat)
 
 
@@ -1679,6 +1702,7 @@ def _reconnect_timeout(room_id: str, seat: int, guest_id: str, store) -> None:
         # Clear the disconnect record BEFORE loading the manager so save()
         # doesn't re-copy it via the "preserve extra keys" logic.
         blob.pop("disconnect", None)
+        conn_health.bot_took_seat(blob)
         store.set(room_id, blob)
         _disconnect_tasks.pop(room_id, None)
 

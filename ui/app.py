@@ -430,7 +430,8 @@ def _request_csrf_ok() -> bool:
         return False
     sent = request.form.get("_csrf_token", "") if request.form else ""
     if not sent and request.is_json:
-        sent = str((request.get_json(silent=True) or {}).get("_csrf_token", ""))
+        body = request.get_json(silent=True)
+        sent = str(body.get("_csrf_token", "")) if isinstance(body, dict) else ""
     return bool(sent) and hmac.compare_digest(token, sent)
 
 
@@ -670,7 +671,7 @@ def rate_limited(bucket: str):
 
 def _json_csrf_ok(data: dict) -> bool:
     token = session.get("_csrf_token")
-    return bool(token) and hmac.compare_digest(token, str(data.get("_csrf_token", "")))
+    return bool(token) and isinstance(data, dict) and hmac.compare_digest(token, str(data.get("_csrf_token", "")))
 
 
 def _safe_int(value: object, default: int) -> int:
@@ -2004,7 +2005,7 @@ class GameManager:
             blob["bot_replacement_seat"] = self.bot_replacement_seat
 
         # Preserve extra blob fields that game logic doesn't manage directly.
-        for _key in ("chat", "disconnect", "actions", "source", "turn_held", "_restored"):
+        for _key in ("chat", "disconnect", "actions", "source", "turn_held", "_restored", "conn"):
             _val = (existing or {}).get(_key)
             if _val is not None:
                 blob[_key] = _val
@@ -2746,6 +2747,7 @@ class GameManager:
             # Save match to database
             self._persist_match()
             self._record_stats_match_over()
+            self._conn_game_over()
             # Persist final state so the user sees the match-over screen
             # after a page reload; admin cleanup removes it after TTL.
             self.save()
@@ -2820,6 +2822,17 @@ class GameManager:
                             feats=self._feats(self.human_id))
         except Exception:
             logger.exception("stats: match-over record failed  room=%.8s", self.room_id)
+
+    def _conn_game_over(self) -> None:
+        """Connection health: this match's disconnects and reconnects (services/conn_health.py)."""
+        try:
+            from services import conn_health
+            blob = self._store.get(self.room_id) if (self._store and self.room_id) else None
+            if blob:
+                conn_health.game_over(blob)
+                self._store.set(self.room_id, blob)
+        except Exception:
+            logger.exception("conn_health: game over not counted  room=%.8s", self.room_id)
 
     def in_progress(self) -> bool:
         return (self.state is not None and self.match_start_time is not None
@@ -5714,6 +5727,11 @@ app.register_blueprint(_pwa_bp)
 # Games nobody has been at for 15 minutes end on their own (services/stale_games.py):
 # the restored rooms now, then a background sweep.
 stale_games.start()
+
+# Connection health (services/conn_health.py): event-loop lag probe, one
+# server sample a minute, counts written to the database every minute.
+from services import conn_health as _conn_health  # noqa: E402
+_conn_health.start(socketio, getattr(app.game_store, "pending", None))
 
 # ---------------------------------------------------------------------------
 # Entry point

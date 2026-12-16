@@ -22,7 +22,9 @@
       if(e.request){ e.request={ url: clean(String(e.request.url||'').split('?')[0].split('#')[0]),
         headers: e.request.headers&&e.request.headers['User-Agent'] ? {'User-Agent':e.request.headers['User-Agent']} : {} }; }
       ['message','exception','extra','contexts','tags','transaction'].forEach(function(k){ if(e[k]) e[k]=deep(e[k]); });
-      delete e.breadcrumbs;
+      // Only the page's own socket breadcrumbs (fixed texts: js/conn-stats.js).
+      e.breadcrumbs=(e.breadcrumbs||[]).filter(function(b){ return b&&b.category==='socket'; })
+        .map(function(b){ return {category:'socket', level:b.level, timestamp:b.timestamp, message:clean(String(b.message||'')).slice(0,80)}; });
       return e;
     }
   });

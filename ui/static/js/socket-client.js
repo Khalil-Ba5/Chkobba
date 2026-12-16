@@ -51,6 +51,7 @@
       // Retry quickly after a drop (default backoff grows to 5 s).
       this.socket  = io({ transports: ['websocket', 'polling'],
                           reconnectionDelay: 500, reconnectionDelayMax: 2000 });
+      if (window.ChkConnStats) window.ChkConnStats.attach(this.socket);   // admin "Connection health"
       this._wireUp();
     },
 
