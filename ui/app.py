@@ -1035,6 +1035,20 @@ def api_update_locale():
     return resp
 
 
+@app.route("/api/profile/city", methods=["POST"])
+def api_update_city():
+    """Choose, change or remove the player's city (services/cities.py): once a week."""
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    gid = _ensure_guest_session(create=True)
+    from services import cities
+    out = cities.set_city(gid, data.get("city") or None)
+    if out.get("error"):
+        return jsonify(out), 409 if out["error"] == "city_wait" else 400
+    return jsonify(out)
+
+
 @app.route("/api/online")
 def api_online():
     from services.presence import online_count
@@ -4967,7 +4981,7 @@ def _lb_people(guest_ids: list[str]) -> dict:
     try:
         marks = ",".join("?" * len(ids))
         rows = {r["guest_id"]: dict(r) for r in conn.execute(
-            f"SELECT guest_id, display_name, avatar_key FROM guests WHERE guest_id IN ({marks})", ids)}
+            f"SELECT guest_id, display_name, avatar_key, city FROM guests WHERE guest_id IN ({marks})", ids)}
     finally:
         conn.close()
     lv = badges_for(ids)
@@ -4975,7 +4989,7 @@ def _lb_people(guest_ids: list[str]) -> dict:
     for x in ids:
         r = rows.get(x) or {}
         key = r.get("avatar_key")
-        out[x] = {"name": r.get("display_name") or "Player",
+        out[x] = {"name": r.get("display_name") or "Player", "city": r.get("city"),
                   "avatar_url": _player_avatar_url(key if key and is_shown_avatar_key(key) else None, x),
                   "level": lv.get(x, {}).get("level", 1), "founder": lv.get(x, {}).get("founder", False)}
     return out
@@ -4987,13 +5001,17 @@ def _leaderboard_data(guest_id: str) -> dict:
     from services import weeks
     from ui.accounts import account_required
     LB.close_week()                                    # the weekly reset: last week's awards, once
+    from services import cities
     board = LB.standings()
     top = board["ranked"][:LB.TOP]
     podium = LB.podium()
     gated = account_required(guest_id, "leaderboard") is not None
     mine = None if gated else LB.me(board, guest_id)
     people = _lb_people([r["guest_id"] for r in top] + [p["guest_id"] for p in podium] + [guest_id])
+    city = cities.get(guest_id)
     return {"top": top, "podium": podium, "mine": mine, "gated": gated, "people": people,
+            "cities": cities.ranking(board["ranked"], board["city"]), "city": city, "city_keys": cities.CITIES,
+            "top_per_city": cities.TOP_PER_CITY,
             "reset_s": weeks.seconds_to_reset(), "min_games": LB.MIN_GAMES, "cap": LB.CAP,
             "in_top": bool(mine and mine.get("rank") and mine["rank"] <= LB.TOP)}
 
@@ -5017,7 +5035,7 @@ def profile():
     if filt not in ("all", "online", "bot"):
         filt = "all"
     games = stats_history(guest_id, limit=100, category=None if filt == "all" else filt)
-    from services import leaderboard as _lb
+    from services import cities as _cities, leaderboard as _lb
     _lb.close_week()                                   # the weekly reset's badges, if nobody opened the leaderboard yet
     from services import blocks, player_numbers
     blocked = [{**b, "display_name": b["display_name"] or "Player", "avatar_url": _player_avatar_url(b["avatar_key"], b["guest_id"]),
@@ -5031,6 +5049,7 @@ def profile():
         games=games,
         filter=filt,
         score_help_pref=get_pref(guest_id, "score_help"),
+        city=_cities.get(guest_id), city_keys=_cities.CITIES,
         **_guest_profile_kwargs(),
     )
 

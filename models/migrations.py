@@ -811,6 +811,14 @@ def _m0030_weekly_leaderboard(cur) -> None:
     cur.execute("CREATE INDEX IF NOT EXISTS idx_weekly_awards_guest ON weekly_awards(guest_id)")
 
 
+def _m0031_player_city(cur) -> None:
+    """The city a player may choose (services/cities.py): one of the 24
+    governorates or "diaspora"; optional, shown on the leaderboard, cleared
+    when the account is deleted. city_changed_at: the last change (one a week)."""
+    _add_column(cur, "guests", "city", "TEXT")
+    _add_column(cur, "guests", "city_changed_at", "TEXT")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -842,6 +850,7 @@ MIGRATIONS = [
     ("0028_transfer_codes", _m0028_transfer_codes),
     ("0029_daily_rewards", _m0029_daily_rewards),
     ("0030_weekly_leaderboard", _m0030_weekly_leaderboard),
+    ("0031_player_city", _m0031_player_city),
 ]
 
 

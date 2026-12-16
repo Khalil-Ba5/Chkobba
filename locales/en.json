@@ -95,7 +95,9 @@
     "you_blocked": "You blocked this player. Unblock them first (Profile → Settings).",
     "cannot_block_self": "You can’t block yourself.",
     "too_many_blocks": "You’ve blocked too many players. Unblock some first.",
-    "transfer_wrong": "This code doesn’t work. Check it, or make a new one in Safari."
+    "transfer_wrong": "This code doesn’t work. Check it, or make a new one in Safari.",
+    "city_wait": "You can change your city once a week.",
+    "bad_city": "Choose a city from the list."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -1210,6 +1212,46 @@
     "level": "Level {{n}}",
     "you": "You",
     "empty": "Nobody is ranked yet this week. Play {{n}} online games to be the first!",
-    "rules": "Win 3 points, draw 2, loss 1, leaving a game 0. Only online games against real players count (not friends tables or games against the computer), at most {{cap}} a week against the same opponent. At least {{n}} games and a saved account to appear."
+    "rules": "Win 3 points, draw 2, loss 1, leaving a game 0. Only online games against real players count (not friends tables or games against the computer), at most {{cap}} a week against the same opponent. At least {{n}} games and a saved account to appear.",
+    "tab_players": "Players",
+    "tab_cities": "Cities",
+    "cities_title": "Cities this week",
+    "city": "City",
+    "players": "Players",
+    "your_city": "Your city",
+    "cities_empty": "No city has ranked players yet this week. Choose yours and play!",
+    "cities_rules": "A city's points are the total of its {{n}} best ranked players this week, so small cities can win too."
+  },
+  "city": {
+    "tunis": "Tunis",
+    "ariana": "Ariana",
+    "ben_arous": "Ben Arous",
+    "manouba": "Manouba",
+    "nabeul": "Nabeul",
+    "zaghouan": "Zaghouan",
+    "bizerte": "Bizerte",
+    "beja": "Béja",
+    "jendouba": "Jendouba",
+    "kef": "Le Kef",
+    "siliana": "Siliana",
+    "sousse": "Sousse",
+    "monastir": "Monastir",
+    "mahdia": "Mahdia",
+    "sfax": "Sfax",
+    "kairouan": "Kairouan",
+    "kasserine": "Kasserine",
+    "sidi_bouzid": "Sidi Bouzid",
+    "gabes": "Gabès",
+    "medenine": "Medenine",
+    "tataouine": "Tataouine",
+    "gafsa": "Gafsa",
+    "tozeur": "Tozeur",
+    "kebili": "Kebili",
+    "diaspora": "Diaspora (abroad)",
+    "label": "My city",
+    "note": "Optional. Shown on the leaderboard. One change a week.",
+    "none": "Not shown",
+    "saved": "Saved.",
+    "wait": "You already changed your city this week. You can change it again on Monday."
   }
 }

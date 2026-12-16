@@ -167,7 +167,7 @@ class PageTests(WebTestCase):
         board = {"ranked": [{"guest_id": f"x{i}", "rank": i + 1, "points": 100, "games": 5, "wins": 5}
                             for i in range(60)] + [{"guest_id": p.guest_id, "rank": 61, "points": 1, "games": 5,
                                                     "wins": 0}],
-                 "all": {}, "eligible": set(), "week": weeks.week_key()}
+                 "all": {}, "eligible": set(), "city": {}, "week": weeks.week_key()}
         with mock.patch.object(LB, "standings", return_value=board):
             html = p.http.get("/leaderboard").get_data(as_text=True)
         self.assertEqual(html.count('class="lb-row'), 51)

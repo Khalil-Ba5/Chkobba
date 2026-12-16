@@ -164,6 +164,7 @@
                 {% for code in LOCALES %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ LOCALE_NAMES[code] }}</option>{% endfor %}
             </select>
         </div>
+        <div class="set-row set-row-city">{% from 'partials/city_select.html' import city_select %}{{ city_select(city, city_keys) }}</div>
         <div class="set-row">
             <label class="set-label" for="set-score-help">{{ _('settings.score_help') }}<small class="dim">{{ _('settings.score_help_note') }}</small></label>
             <input type="checkbox" class="set-switch" id="set-score-help" role="switch"{% if score_help_open() %} checked{% endif %}>
@@ -272,6 +273,7 @@
     </form>
 </dialog>
 <script src="{{ static_url('js/profile.js') }}"></script>
+<script src="{{ static_url('js/city.js') }}" defer></script>
 {% include 'partials/site_footer.html' %}
 {% from 'partials/tab_bar.html' import tab_bar with context %}
 {{ tab_bar('profile') }}

@@ -95,7 +95,9 @@
     "you_blocked": "Tu as bloqué ce joueur. Débloque-le d’abord (Profil → Réglages).",
     "cannot_block_self": "Tu ne peux pas te bloquer toi-même.",
     "too_many_blocks": "Tu as bloqué trop de joueurs. Débloques-en d’abord.",
-    "transfer_wrong": "Ce code ne marche pas. Vérifie-le, ou crée un nouveau code dans Safari."
+    "transfer_wrong": "Ce code ne marche pas. Vérifie-le, ou crée un nouveau code dans Safari.",
+    "city_wait": "Tu peux changer de ville une fois par semaine.",
+    "bad_city": "Choisis une ville dans la liste."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -1233,6 +1235,46 @@
     "level": "Niveau {{n}}",
     "you": "Toi",
     "empty": "Personne n’est encore classé cette semaine. Joue {{n}} parties en ligne pour être le premier !",
-    "rules": "Victoire 3 points, nul 2, défaite 1, abandon 0. Seules les parties en ligne contre de vrais joueurs comptent (pas les tables entre amis ni les parties contre l’ordi), {{cap}} max par semaine contre le même adversaire. Il faut au moins {{n}} parties et un compte sauvegardé pour apparaître."
+    "rules": "Victoire 3 points, nul 2, défaite 1, abandon 0. Seules les parties en ligne contre de vrais joueurs comptent (pas les tables entre amis ni les parties contre l’ordi), {{cap}} max par semaine contre le même adversaire. Il faut au moins {{n}} parties et un compte sauvegardé pour apparaître.",
+    "tab_players": "Joueurs",
+    "tab_cities": "Villes",
+    "cities_title": "Les villes cette semaine",
+    "city": "Ville",
+    "players": "Joueurs",
+    "your_city": "Ta ville",
+    "cities_empty": "Aucune ville n’a encore de joueur classé cette semaine. Choisis la tienne et joue !",
+    "cities_rules": "Les points d’une ville sont le total de ses {{n}} meilleurs joueurs classés cette semaine : les petites villes ont aussi leur chance."
+  },
+  "city": {
+    "tunis": "Tunis",
+    "ariana": "Ariana",
+    "ben_arous": "Ben Arous",
+    "manouba": "La Manouba",
+    "nabeul": "Nabeul",
+    "zaghouan": "Zaghouan",
+    "bizerte": "Bizerte",
+    "beja": "Béja",
+    "jendouba": "Jendouba",
+    "kef": "Le Kef",
+    "siliana": "Siliana",
+    "sousse": "Sousse",
+    "monastir": "Monastir",
+    "mahdia": "Mahdia",
+    "sfax": "Sfax",
+    "kairouan": "Kairouan",
+    "kasserine": "Kasserine",
+    "sidi_bouzid": "Sidi Bouzid",
+    "gabes": "Gabès",
+    "medenine": "Médenine",
+    "tataouine": "Tataouine",
+    "gafsa": "Gafsa",
+    "tozeur": "Tozeur",
+    "kebili": "Kébili",
+    "diaspora": "Diaspora (à l’étranger)",
+    "label": "Ma ville",
+    "note": "Facultatif. Visible au classement. Un changement par semaine.",
+    "none": "Non indiquée",
+    "saved": "Enregistré.",
+    "wait": "Tu as déjà changé de ville cette semaine. Tu pourras la changer à nouveau lundi."
   }
 }

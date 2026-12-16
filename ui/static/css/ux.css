@@ -733,3 +733,20 @@ main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn w
     .lb-row { padding: 6px 8px; }
 }
 
+/* ── The leaderboard tabs and the city picker (city_select.html) */
+.lb-tabs { display: flex; align-self: stretch; }
+.lb-tabs .seg-btn { flex: 1; min-height: 44px; border: 0; background: none; cursor: pointer; font: inherit; font-size: var(--text-md); font-weight: var(--weight-bold); color: var(--color-text-muted); }
+.lb-tabs .seg-btn[aria-selected="true"] { background: var(--color-gold); color: var(--color-on-gold); }
+.lb-panel { display: flex; flex-direction: column; gap: var(--space-4); }
+.lb-panel[hidden] { display: none; }
+.lb-head.lb-city-row, .lb-row.lb-city-row { grid-template-columns: 2.2em minmax(0, 1fr) 4.6em 4.2em; }
+.lb-you-city { display: inline; }
+.city-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px var(--space-4); width: 100%; }
+.city-pick .set-label { display: flex; flex-direction: column; }
+.city-pick .city-status { grid-column: 1 / -1; margin: 0; font-size: var(--text-sm); }
+.city-pick .city-status:empty { display: none; }
+.lb-city-me .city-pick .set-label { font-weight: 700; }
+@media (max-width: 420px) {
+    .lb-head.lb-city-row, .lb-row.lb-city-row { grid-template-columns: 1.8em minmax(0, 1fr) 3.6em 3.4em; }
+}
+

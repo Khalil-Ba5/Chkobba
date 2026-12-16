@@ -261,6 +261,7 @@ def delete_account(guest_id: str, *, reason: str, admin: str, ip: str) -> bool:
             "SELECT old_name FROM name_history WHERE guest_id = ? AND old_name IS NOT NULL", (guest_id,))} | {
             r[0] for r in conn.execute("SELECT new_name FROM name_history WHERE guest_id = ?", (guest_id,))}
         conn.execute("UPDATE guests SET display_name = ?, avatar_key = NULL, locale = NULL, gender = 'neutral', "
+                     "city = NULL, city_changed_at = NULL, "
                      "deleted_at = ?, last_seen_at = NULL WHERE guest_id = ?", (DELETED_NAME, _now(), guest_id))
         conn.execute("DELETE FROM guest_tokens WHERE guest_id = ?", (guest_id,))
         from services.player_numbers import retire

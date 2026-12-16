@@ -135,6 +135,8 @@ def standings(week: str | None = None, conn=None) -> dict:
     try:
         t = tally(_rows(conn, week))
         ok = _eligible(conn, list(t), week)
+        from services.cities import of
+        city = of(conn, [g for g in t if g in ok])
     finally:
         if own:
             conn.close()
@@ -142,7 +144,7 @@ def standings(week: str | None = None, conn=None) -> dict:
               if g in ok and v["games"] >= MIN_GAMES]
     for i, r in enumerate(ranked):
         r["rank"] = i + 1
-    return {"week": week, "ranked": ranked, "all": t, "eligible": ok}
+    return {"week": week, "ranked": ranked, "all": t, "eligible": ok, "city": city}
 
 
 def me(board: dict, guest_id: str) -> dict:
