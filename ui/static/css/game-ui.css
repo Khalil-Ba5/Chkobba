@@ -218,6 +218,9 @@ button, .lobby-btn, .seg-btn { font-weight: 700; }
 .phud-level { position: absolute; bottom: -5px; inset-inline-end: -7px; min-width: 20px; height: 20px; padding: 0 5px;
               border-radius: 10px; background: var(--color-gold); color: var(--color-on-gold);
               font: 800 12px/20px var(--font-display); text-align: center; box-shadow: 0 0 0 2px var(--color-bg); }
+.phud-id { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.phud-name { max-width: min(34vw, 160px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+             font: 700 var(--text-md) / 1.2 var(--font-display); color: var(--color-text); text-align: start; }
 .phud-xp { width: 64px; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
 .phud-xp > span { display: block; height: 100%; border-radius: 4px; background: var(--color-gold); }
 /* A count on an icon (friends requests, rewards): red, dark digits (AA). */

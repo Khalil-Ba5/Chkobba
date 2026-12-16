@@ -925,6 +925,10 @@ def player_photo(photo_id):
     if not found:
         abort(404)
     data, shown = found
+    if accounts.is_initials_picture(data):          # a letter, not a photo: a drawn picture instead
+        resp = redirect(_avatar_fallback_url(photo_id))
+        resp.headers["Cache-Control"] = "public, max-age=600" if shown else "private, no-store"
+        return resp
     resp = app.response_class(data, mimetype="image/webp")
     resp.headers["Cache-Control"] = "public, max-age=600" if shown else "private, no-store"
     resp.headers["X-Content-Type-Options"] = "nosniff"
