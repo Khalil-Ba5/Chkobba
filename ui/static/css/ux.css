@@ -764,3 +764,12 @@ main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn w
     .big-tiles dd { font-size: 1.7rem; }
 }
 
+/* ── Leaderboard fixes after the screenshots: headers that fit at 375 px, the city picker stacked */
+.lb-head { text-transform: none; letter-spacing: 0; font-size: var(--text-xs, .78rem); }
+.lb-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-city-me .city-pick { grid-template-columns: minmax(0, 1fr); }
+.lb-city-me .city-pick .set-select { width: 100%; min-height: 44px; }
+@media (max-width: 420px) {
+    .lb-head, .lb-row { grid-template-columns: 1.8em 36px minmax(0, 1fr) 3.9em 3.6em; }
+    .lb-head.lb-city-row, .lb-row.lb-city-row { grid-template-columns: 1.8em minmax(0, 1fr) 3.9em 3.6em; }
+}

@@ -154,6 +154,10 @@ class PageTests(WebTestCase):
         self.assertIn('data-moment="leaderboard"', html)
         self.assertIn("data-lb-countdown", html)
 
+    def test_desktop_menu_links_the_leaderboard(self):
+        html = Player().http.get("/profile").get_data(as_text=True)
+        self.assertIn('href="/leaderboard" class="hud-user-menu-item" id="hud-menu-leaderboard"', html)
+
     def test_ranked_player_is_highlighted(self):
         p = saved_player()
         for _ in range(5):

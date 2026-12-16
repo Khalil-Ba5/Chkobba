@@ -3001,3 +3001,52 @@ Written for: the project owner. **Not seen on a screen** (no runs or screenshots
 1. **Your avatar:** it should be a drawn picture, not "K" (allow up to 10 minutes for the old one to leave the phone's cache). If a letter remains, send a screenshot.
 2. **Name in the top bar:** readable, and not crowding the friends and sound buttons, in French and Arabic.
 3. **Cards:** distinct but not heavy, with the two icons still centred.
+
+# Retention (branch `retention`)
+
+Written for: the project owner. Five commits, one per part, plus a last one with the fixes found in the screenshots, the screenshot tool and this report. Tests pass on SQLite and Postgres at each commit, plus lint and the translation check. No real money, coin purchases or prizes anywhere.
+
+## What changed
+- **Daily reward:** one claim per Tunis day, 7-day cycle 20/30/40/50/60/80/120 XP, then it starts again. Day 7 unlocks a "mint frame" badge (a placeholder, not Founder). One missed day per week is forgiven. Home: the reserved slot holds the streak chip (desktop: under the title). A popup appears on the first home visit of the day with "Réclamer", never on the first-visit screen or during a game. Goals page: the 7-day track. Profile: current and best run of days.
+- **Weekly leaderboard** (`/leaderboard`): win 3, draw 2, loss 1; leaver 0, the other player 3. Only online games against people count ("Find a game", open lobby tables, online 2v2), never friends tables or games against the computer. Shows the top 50, your rank even below 50, last week's podium and the countdown to Monday 00:00 (Tunis time). Badges "Champion de la semaine" and "Top 10" on the profile. Admin → Leaderboard lists the ranking, suspicious pairs and an "Exclude" button.
+- **Cities:** optional (24 governorates + Diaspora), from the profile settings or the "Villes" tab. A city scores the points of its 10 best players this week. Privacy pages and LEGAL-FACTS updated.
+- **Profile:** "Cette semaine / Depuis toujours" with six big tiles. The week resets with the leaderboard.
+- **Navigation:** the "Tables" tab is now "Classement" (open tables stay on Jouer; the lobby highlights Jouer). The dot on "Objectifs" shows only while the daily reward can be claimed. The save prompts list "Entre au classement de la semaine" again. Desktop has no tab bar, so the leaderboard is also in the avatar menu.
+
+## Decisions
+- **No play-streak counter existed** (the `player_stats` streaks are winning streaks), so the daily reward has its own table, `daily_claims`, with one row per claimed day. The streak is worked out from those days, not stored, so it cannot drift and survives an account merge.
+- **Grace day:** one missed day per Monday–Sunday week, the week of the missed day. Two missed days in a row always reset the streak.
+- **The daily XP counts toward the level**, like goal XP. The day-7 frame is a badge in the list for now: there is no frame picker yet.
+- **No new counters for the leaderboard or weekly stats:** both are worked out from `player_matches`, which gains `ranked` and the opponents' ids. Games played before this branch never score.
+- **Cap and minimum:** "same opponent" means the same person in 1v1, the same pair in 2v2. Forfeits count as games, so a leaver's games count toward the 5 but give 0 points. A player banned now is left out of the current week.
+- **Weekly reset:** nothing runs at midnight. The first visit to the leaderboard or a profile after Monday 00:00 closes the past week once and stores its top 10 (badges and podium). If nobody visits for a whole week, that week gets no awards.
+- **Ties** go to more wins, then fewer games. Ranks are 1, 2, 3… with no shared places.
+- **Suspicious pairs:** 6 or more ranked 1v1 games between the same two players in a week, with one side winning at least 85 %. They are only listed for the admins; nothing happens automatically. "Exclude" removes the player from the current week only.
+- **City:** the first choice is free, then one change per leaderboard week (removing it counts). Only players already in the ranking count for their city.
+- **Profile:** the existing "Tes stats" card (all / online / vs computer) stays under the new tiles, so games and win % appear twice. Say if one should go.
+
+## Checks
+- New tests: daily rules and grace across days, the Tunis midnight boundary, idempotent claims, the device clock, day 7 and the cycle, merge; point rules and forfeits; ranked tables (1v1 sources and 2v2); the 3-per-opponent cap and the 5-game minimum; saved-account, test, ban and admin exclusion; weekly reset and awards (once only, never the running week), badges; suspicious pairs; the city list, once-a-week change, top-10-per-city rule and deletion; weekly stats and their Monday reset; the tab bar dot and the benefit line.
+- `tools/perf/retention_shots.py`: no sideways scroll in any of the 24 shots below. Fixed after looking at them:
+  - the column headers overlapped at phone width;
+  - the daily popup could open on top of a "goal reached" screen (it now waits until that screen is closed);
+  - "+50 XP" was reordered in Arabic;
+  - desktop had no way to reach the leaderboard.
+
+## Check on your phone (6 things)
+1. **Claim on two devices** signed in to the same account, close together: only one claim, and the second device shows it as done after a refresh.
+2. **The popup** shows once a day: not again after "Plus tard", and never during a game. Check it after Tunis midnight.
+3. **A real online game** ("Jouer en ligne") against another account: both appear on the leaderboard after 5 games. A friends-table game must not change the points.
+4. **Monday after 00:00 Tunis time:** the first person to open the leaderboard triggers last week's podium and badges. Check that "Champion de la semaine" appears on the winner's profile.
+5. **Admin → Leaderboard:** "Exclude" removes the player right away and the audit log records it.
+6. **Arabic (RTL):** the Players and Villes tabs, the point columns and the countdown read in the right order.
+
+## Screenshots
+| Screen | fr 390×844 | ar-TN 390×844 | fr 1920×1080 | ar-TN 1920×1080 |
+|---|---|---|---|---|
+| Home with the reward chip | ![](docs/media/retention/home_chip_fr_390x844.webp) | ![](docs/media/retention/home_chip_ar-TN_390x844.webp) | ![](docs/media/retention/home_chip_fr_1920x1080.webp) | ![](docs/media/retention/home_chip_ar-TN_1920x1080.webp) |
+| Daily reward popup | ![](docs/media/retention/daily_popup_fr_390x844.webp) | ![](docs/media/retention/daily_popup_ar-TN_390x844.webp) | ![](docs/media/retention/daily_popup_fr_1920x1080.webp) | ![](docs/media/retention/daily_popup_ar-TN_1920x1080.webp) |
+| Leaderboard, Players | ![](docs/media/retention/leaderboard_players_fr_390x844.webp) | ![](docs/media/retention/leaderboard_players_ar-TN_390x844.webp) | ![](docs/media/retention/leaderboard_players_fr_1920x1080.webp) | ![](docs/media/retention/leaderboard_players_ar-TN_1920x1080.webp) |
+| Leaderboard, Cities | ![](docs/media/retention/leaderboard_cities_fr_390x844.webp) | ![](docs/media/retention/leaderboard_cities_ar-TN_390x844.webp) | ![](docs/media/retention/leaderboard_cities_fr_1920x1080.webp) | ![](docs/media/retention/leaderboard_cities_ar-TN_1920x1080.webp) |
+| Profile, This week | ![](docs/media/retention/profile_week_fr_390x844.webp) | ![](docs/media/retention/profile_week_ar-TN_390x844.webp) | ![](docs/media/retention/profile_week_fr_1920x1080.webp) | ![](docs/media/retention/profile_week_ar-TN_1920x1080.webp) |
+| Profile, All time | ![](docs/media/retention/profile_alltime_fr_390x844.webp) | ![](docs/media/retention/profile_alltime_ar-TN_390x844.webp) | ![](docs/media/retention/profile_alltime_fr_1920x1080.webp) | ![](docs/media/retention/profile_alltime_ar-TN_1920x1080.webp) |

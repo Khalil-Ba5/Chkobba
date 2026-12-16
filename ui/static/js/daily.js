@@ -45,9 +45,12 @@
   if (pop) {
     var key = 'chk_daily_pop', day = pop.getAttribute('data-today'), seen = null;
     try { seen = localStorage.getItem(key); localStorage.setItem(key, day); } catch (_e) {}
-    if (seen !== day) {
+    // After any reward moment (a goal, a level: js/game-juice.js) has been closed: one thing at a time.
+    var show = function () {
+      if (document.querySelector('.reward-moment')) { setTimeout(show, 600); return; }
       pop.hidden = false;
       var go = pop.querySelector('[data-daily-claim]'); if (go) go.focus({ preventScroll: true });
-    }
+    };
+    if (seen !== day) setTimeout(show, 700);
   }
 })();

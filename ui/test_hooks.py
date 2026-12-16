@@ -164,7 +164,7 @@ def register(app, game_manager_cls, store_getter) -> None:
         match would (for the post-game name popup), without playing one.
         Optional JSON (screenshots of a returning player): mode, category,
         opponents, bots, my, opp, result, forfeit, left, chk, haya, ranked,
-        opp_ids (the weekly leaderboard)."""
+        opp_ids (the weekly leaderboard), days_ago (the game ended that many days ago)."""
         import secrets
         from flask import request, session
         from services.stats import record_game
@@ -173,11 +173,45 @@ def register(app, game_manager_cls, store_getter) -> None:
             return jsonify({"ok": False, "error": "no guest"}), 400
         b = request.get_json(silent=True) or {}
         opps = b.get("opponents") or ["Sahbi"]
-        record_game(gid, match_key="test:" + secrets.token_hex(4), mode=b.get("mode", "solo"),
+        key = "test:" + secrets.token_hex(4)
+        record_game(gid, match_key=key, mode=b.get("mode", "solo"),
                     category=b.get("category", "bot"), opponents=opps,
                     opponent_bots=b.get("bots", [True] * len(opps)),
                     my_score=b.get("my", 11), opp_score=b.get("opp", 7), result=b.get("result", "W"),
                     forfeit_win=bool(b.get("forfeit")), abandoned=bool(b.get("left")),
                     feats={"chk": int(b.get("chk", 0)), "haya": int(b.get("haya", 0))},
                     ranked=bool(b.get("ranked")), opp_ids=b.get("opp_ids"))
+        if b.get("days_ago"):
+            from datetime import timedelta
+            from models.db import get_connection
+            from services import weeks
+            conn = get_connection()
+            try:
+                conn.execute("UPDATE player_matches SET ended_at = ? WHERE match_key = ? AND guest_id = ?",
+                             (weeks.iso(weeks.now() - timedelta(days=float(b["days_ago"]))), key, gid))
+                conn.commit()
+            finally:
+                conn.close()
+        return jsonify({"ok": True})
+
+    @app.post("/__test/daily_days")
+    def _test_daily_days():
+        """Screenshots: this guest claimed the daily reward on each of the
+        *days* days before today (a streak in progress)."""
+        from datetime import timedelta
+        from flask import request, session
+        from models.db import get_connection
+        from services import daily, weeks
+        gid = session.get("guest_id")
+        n = int((request.get_json(silent=True) or {}).get("days", 0))
+        today = weeks.local_day()
+        conn = get_connection()
+        try:
+            for i in range(n, 0, -1):
+                conn.execute("INSERT INTO daily_claims (guest_id, day, xp, claimed_at) VALUES (?, ?, ?, ?) "
+                             "ON CONFLICT DO NOTHING", (gid, (today - timedelta(days=i)).isoformat(),
+                                                        daily.XP[(n - i) % daily.CYCLE], weeks.iso(weeks.now())))
+            conn.commit()
+        finally:
+            conn.close()
         return jsonify({"ok": True})
