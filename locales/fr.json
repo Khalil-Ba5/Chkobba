@@ -394,7 +394,8 @@
     "benefits": {
       "devices": "Joue sur ton téléphone et ton ordinateur",
       "friends": "Retrouve tes amis",
-      "never_lose": "Ne perds jamais ta progression"
+      "never_lose": "Ne perds jamais ta progression",
+      "leaderboard": "Entre au classement de la semaine"
     }
   },
   "chat": {
@@ -1094,7 +1095,11 @@
     "founder": "Fondateur",
     "founder_desc": "Tu as sauvegardé ta progression : le cadre Fondateur est à toi.",
     "frame_mint": "Cadre menthe",
-    "frame_mint_desc": "Sept jours d’affilée de récompenses du jour."
+    "frame_mint_desc": "Sept jours d’affilée de récompenses du jour.",
+    "week_champion": "Champion de la semaine",
+    "week_champion_desc": "Premier au classement de la semaine",
+    "week_top10": "Top 10",
+    "week_top10_desc": "Dans le top 10 d’un classement de la semaine"
   },
   "player_number": {
     "label": "Numéro de joueur :",
@@ -1200,5 +1205,34 @@
     "rules": "Tu peux rater un jour par semaine sans perdre ta série. Le jour 7 débloque le cadre menthe pour ton avatar.",
     "frame_won": "Cadre menthe débloqué !",
     "track_label": "Les 7 jours du cycle"
+  },
+  "lb": {
+    "page_title": "Classement de la semaine",
+    "title": "Classement de la semaine",
+    "reset_in": "Nouveau classement dans {{time}}",
+    "left_dh": "{{d}} j {{h}} h",
+    "left_hm": "{{h}} h {{m}} min",
+    "your_line": "Ta place",
+    "save_to_enter": "Sauvegarde ta progression pour entrer au classement",
+    "save_btn": "Sauvegarder ma progression",
+    "your_rank": "Ton rang : {{rank}}",
+    "points_n_one": "{{count}} point",
+    "points_n_many": "{{count}} points",
+    "points_n_other": "{{count}} points",
+    "games_n_one": "{{count}} partie",
+    "games_n_many": "{{count}} parties",
+    "games_n_other": "{{count}} parties",
+    "need_one": "Encore {{count}} partie en ligne pour entrer au classement",
+    "need_many": "Encore {{count}} parties en ligne pour entrer au classement",
+    "need_other": "Encore {{count}} parties en ligne pour entrer au classement",
+    "last_week": "Podium de la semaine dernière",
+    "top": "Top {{n}}",
+    "player": "Joueur",
+    "games": "Parties",
+    "points": "Points",
+    "level": "Niveau {{n}}",
+    "you": "Toi",
+    "empty": "Personne n’est encore classé cette semaine. Joue {{n}} parties en ligne pour être le premier !",
+    "rules": "Victoire 3 points, nul 2, défaite 1, abandon 0. Seules les parties en ligne contre de vrais joueurs comptent (pas les tables entre amis ni les parties contre l’ordi), {{cap}} max par semaine contre le même adversaire. Il faut au moins {{n}} parties et un compte sauvegardé pour apparaître."
   }
 }

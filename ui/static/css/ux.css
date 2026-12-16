@@ -690,3 +690,46 @@ main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn w
 @media (prefers-reduced-motion: no-preference) {
     .daily-pop:not([hidden]) { animation: m-fade 180ms ease-out both; }
 }
+
+/* ── The weekly leaderboard (leaderboard.html) */
+.lb-page .simple-page { display: flex; flex-direction: column; gap: var(--space-4); }
+.lb-page .simple-title { margin-bottom: 0; }
+.lb-reset { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-text-muted); font-weight: 600; }
+.lb-reset .uic { color: var(--color-gold); }
+.lb-me { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.lb-me p { margin: 0; }
+.lb-gate { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--color-text); }
+.lb-gate .uic { flex: none; color: var(--color-gold); }
+.lb-mine b { color: var(--color-gold-light); }
+.lb-head, .lb-row { display: grid; grid-template-columns: 2.2em 40px minmax(0, 1fr) 4.2em 4.2em; align-items: center; gap: 10px; }
+.lb-head { padding: 0 10px 6px; color: var(--color-text-muted); font-size: var(--text-xs, .78rem); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.lb-head span:nth-child(n+4), .lb-games, .lb-points { text-align: end; }
+.lb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lb-row { min-height: 54px; padding: 6px 10px; border-radius: 12px; background: rgba(255, 255, 255, .035); }
+.lb-row .avatar-img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: block; }
+.lb-rank { font: 800 var(--text-md) var(--font-display); color: var(--color-text-muted); text-align: center; }
+.lb-list .lb-row:nth-child(-n+3) .lb-rank { color: var(--color-gold-light); }
+.lb-name { min-width: 0; display: flex; flex-direction: column; }
+.lb-name bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: var(--color-text); }
+.lb-lvl, .lb-you { color: var(--color-text-muted); font-size: var(--text-xs, .78rem); }
+.lb-you { color: var(--color-gold-light); font-weight: 700; }
+.lb-name > .lb-you { display: none; }
+.lb-points { font: 800 var(--text-lg) var(--font-display); color: var(--color-text); }
+.lb-games { color: var(--color-text-muted); font-weight: 600; }
+.lb-row.is-me { background: var(--color-gold-soft); outline: 2px solid var(--color-gold); outline-offset: -2px; }
+.lb-gap { text-align: center; color: var(--color-text-muted); letter-spacing: .3em; }
+.lb-empty { margin: 0; color: var(--color-text-muted); }
+.lb-podium-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.lb-step { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; background: rgba(255, 255, 255, .04); text-align: center; min-width: 0; }
+.lb-step .avatar-img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; display: block; }
+.lb-step-1 { order: 2; padding-top: 18px; background: var(--color-gold-soft); border: 1px solid var(--color-border-gold); }
+.lb-step-2 { order: 1; } .lb-step-3 { order: 3; }
+.lb-step-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.lb-step small { color: var(--color-text-muted); }
+.lb-medal { font: 800 var(--text-md) var(--font-display); color: var(--color-gold-light); }
+.badge-times { margin-inline-start: 4px; color: var(--color-gold-light); font-weight: 800; }
+@media (max-width: 420px) {
+    .lb-head, .lb-row { grid-template-columns: 1.8em 36px minmax(0, 1fr) 3em 3.4em; gap: 8px; }
+    .lb-row { padding: 6px 8px; }
+}
+

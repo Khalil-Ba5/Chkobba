@@ -2767,6 +2767,12 @@ class GameManager:
         blob = self._store.get(self.room_id) if (self._store and self.room_id) else None
         return {int(p.get("seat", i)): p for i, p in enumerate((blob or {}).get("players", []))}
 
+    def _ranked(self) -> bool:
+        """The game scores on the weekly leaderboard: a 1v1 from "Find a game"
+        or an open lobby table, never a friends table (services/leaderboard.py)."""
+        blob = self._store.get(self.room_id) if (self._store and self.room_id) else None
+        return self.mode == "1v1" and (blob or {}).get("source") in ("matchmaking", "lobby")
+
     def _feats(self, seat: int) -> dict | None:
         return self.match_feats[seat] if 0 <= seat < len(self.match_feats) else None
 
@@ -2788,7 +2794,8 @@ class GameManager:
                     record_game(me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
                                 category="online", opponents=[opp.get("display_name") or "Opponent"], opponent_bots=[False],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
-                                result=self._result_for(seat), duration_s=dur, feats=self._feats(seat))
+                                result=self._result_for(seat), duration_s=dur, feats=self._feats(seat),
+                                ranked=self._ranked(), opp_ids=[opp.get("guest_id") or ""])
             elif self.mode == "solo" and self.bot_replacement_seat is None:
                 # (A game whose opponent left was already recorded when they left.)
                 gid, _name = self._guest_identity_for_persist()
@@ -2823,7 +2830,8 @@ class GameManager:
                                 category="online", opponents=[opp.get("display_name") or "Opponent"], opponent_bots=[False],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
                                 result="L" if left else "W", duration_s=dur,
-                                abandoned=left, forfeit_win=not left, feats=self._feats(seat))
+                                abandoned=left, forfeit_win=not left, feats=self._feats(seat),
+                                ranked=self._ranked(), opp_ids=[opp.get("guest_id") or ""])
             elif self.mode == "solo" and self.bot_replacement_seat is None and leaver_seat == self.human_id:
                 gid, _name = self._guest_identity_for_persist()
                 bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
@@ -4948,6 +4956,57 @@ def goals_page():
                            goal_xp=GOAL_XP, active_tab="goals", **_guest_profile_kwargs())
 
 
+def _lb_people(guest_ids: list[str]) -> dict:
+    """{guest_id: {name, avatar_url, level, founder}} for leaderboard rows."""
+    from services.stats import badges_for
+    ids = sorted({x for x in guest_ids if x})
+    if not ids:
+        return {}
+    from models.db import get_connection
+    conn = get_connection()
+    try:
+        marks = ",".join("?" * len(ids))
+        rows = {r["guest_id"]: dict(r) for r in conn.execute(
+            f"SELECT guest_id, display_name, avatar_key FROM guests WHERE guest_id IN ({marks})", ids)}
+    finally:
+        conn.close()
+    lv = badges_for(ids)
+    out = {}
+    for x in ids:
+        r = rows.get(x) or {}
+        key = r.get("avatar_key")
+        out[x] = {"name": r.get("display_name") or "Player",
+                  "avatar_url": _player_avatar_url(key if key and is_shown_avatar_key(key) else None, x),
+                  "level": lv.get(x, {}).get("level", 1), "founder": lv.get(x, {}).get("founder", False)}
+    return out
+
+
+def _leaderboard_data(guest_id: str) -> dict:
+    """What the leaderboard page shows (services/leaderboard.py)."""
+    from services import leaderboard as LB
+    from services import weeks
+    from ui.accounts import account_required
+    LB.close_week()                                    # the weekly reset: last week's awards, once
+    board = LB.standings()
+    top = board["ranked"][:LB.TOP]
+    podium = LB.podium()
+    gated = account_required(guest_id, "leaderboard") is not None
+    mine = None if gated else LB.me(board, guest_id)
+    people = _lb_people([r["guest_id"] for r in top] + [p["guest_id"] for p in podium] + [guest_id])
+    return {"top": top, "podium": podium, "mine": mine, "gated": gated, "people": people,
+            "reset_s": weeks.seconds_to_reset(), "min_games": LB.MIN_GAMES, "cap": LB.CAP,
+            "in_top": bool(mine and mine.get("rank") and mine["rank"] <= LB.TOP)}
+
+
+@app.route("/leaderboard")
+def leaderboard_page():
+    """The weekly leaderboard: top 50, the player's own rank, last week's podium."""
+    _ensure_guest_session()
+    guest_id = session.get("guest_id", "")
+    return render_template("leaderboard.html", lb=_leaderboard_data(guest_id), active_tab="leaderboard",
+                           **_guest_profile_kwargs())
+
+
 @app.route("/profile")
 def profile():
     """The player's own stats (overall, online, vs bots) and match history."""
@@ -4958,6 +5017,8 @@ def profile():
     if filt not in ("all", "online", "bot"):
         filt = "all"
     games = stats_history(guest_id, limit=100, category=None if filt == "all" else filt)
+    from services import leaderboard as _lb
+    _lb.close_week()                                   # the weekly reset's badges, if nobody opened the leaderboard yet
     from services import blocks, player_numbers
     blocked = [{**b, "display_name": b["display_name"] or "Player", "avatar_url": _player_avatar_url(b["avatar_key"], b["guest_id"]),
                 "avatar_color": avatar_color(b["guest_id"])} for b in blocks.listing(guest_id)]

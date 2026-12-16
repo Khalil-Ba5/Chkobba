@@ -157,7 +157,8 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
                 result: str, duration_s: int | None = None, abandoned: bool = False,
                 forfeit_win: bool = False, partner_left: bool = False,
                 feats: dict | None = None, uncounted: bool | None = None,
-                opponent_bots: list[bool] | None = None) -> bool:
+                opponent_bots: list[bool] | None = None, ranked: bool = False,
+                opp_ids: list[str] | None = None) -> bool:
     """Store one finished game for one player and update their totals.
 
     Both writes happen in one transaction. Returns False (and changes nothing)
@@ -168,6 +169,8 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
     *uncounted*: True forces "Abandoned" (history only), e.g. a stale game
     ended by the server (services/stale_games.py); None applies is_uncounted.
     *opponent_bots*: which of *opponents* were bots, in the same order.
+    *ranked*: the game scores on the weekly leaderboard (services/leaderboard.py);
+    *opp_ids*: the opponents' guest ids (the "same opponent" rule).
     """
     if not guest_id or guest_id in ("bot", "unknown") or category not in CATEGORIES:
         return False
@@ -182,13 +185,14 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
         cur = conn.execute(
             "INSERT INTO player_matches (guest_id, match_key, mode, category, opponents, "
             "my_score, opp_score, result, abandoned, forfeit_win, duration_s, ended_at, partner_left, "
-            "chkobbas, haya, bermilas, uncounted, opp_bots) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            "chkobbas, haya, bermilas, uncounted, opp_bots, ranked, opp_ids) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
             (guest_id, match_key, mode, category, json.dumps(opponents), my_score, opp_score,
              result, int(abandoned), int(forfeit_win),
              None if duration_s is None else max(0, int(duration_s)), now, int(partner_left),
              int(f.get("chk", 0)), int(f.get("haya", 0)), int(f.get("berm", 0)), int(uncounted),
-             None if opponent_bots is None else json.dumps([int(bool(b)) for b in opponent_bots])))
+             None if opponent_bots is None else json.dumps([int(bool(b)) for b in opponent_bots]),
+             int(bool(ranked) and category == "online"), None if opp_ids is None else json.dumps(list(opp_ids))))
         if cur.rowcount == 0:
             conn.rollback()
             return False
@@ -355,6 +359,8 @@ def summary(guest_id: str, recent: int = 5) -> dict:
             done = {r[0] for r in conn.execute("SELECT goal FROM player_goals WHERE guest_id = ?", (guest_id,))}
             from services.daily import bonus_xp
             bonus = bonus_xp(conn, [guest_id]).get(guest_id, 0)
+            from services.leaderboard import awards
+            won = awards(conn, guest_id)
         finally:
             conn.close()
         for r in rows:
@@ -376,6 +382,12 @@ def summary(guest_id: str, recent: int = 5) -> dict:
         from services.daily import FRAME
         if FRAME in done:
             out["badges"].append(FRAME)
+        # The weekly leaderboard's badges (services/leaderboard.py), with how many times.
+        out["awards"] = won
+        if won["champion"]:
+            out["badges"].append("week_champion")
+        if won["top10"]:
+            out["badges"].append("week_top10")
         out["daily_xp"] = bonus
         out.update(level(out["games"], out["wins"], len(out["goals_done"]), out["founder"], bonus))
     except Exception:

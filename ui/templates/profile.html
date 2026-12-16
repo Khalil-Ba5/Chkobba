@@ -70,8 +70,10 @@
             <ul class="badges" aria-label="{{ _('badges.title') }}">
                 {% for b in st.badges %}
                 <li class="badge" data-badge="{{ b }}" title="{{ _('badges.' ~ b ~ '_desc') }}">
-                    <span class="badge-icon" aria-hidden="true">{{ ficon({'founder': 'founder', 'frame_mint': 'streak'}.get(b, 'cafe'), 20) }}</span>
+                    <span class="badge-icon" aria-hidden="true">{{ ficon({'founder': 'founder', 'frame_mint': 'streak', 'week_champion': 'trophy', 'week_top10': 'medal'}.get(b, 'cafe'), 20) }}</span>
                     <span class="badge-name">{{ _('badges.' ~ b) }}</span>
+                    {% set _times = st.awards.champion if b == 'week_champion' else (st.awards.top10 if b == 'week_top10' else 0) %}
+                    {% if _times > 1 %}<span class="badge-times" dir="ltr">×{{ _times }}</span>{% endif %}
                 </li>
                 {% endfor %}
             </ul>

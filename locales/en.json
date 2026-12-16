@@ -388,7 +388,8 @@
     "benefits": {
       "devices": "Play on your phone and your computer",
       "friends": "Find your friends",
-      "never_lose": "Never lose your progress"
+      "never_lose": "Never lose your progress",
+      "leaderboard": "Enter the weekly leaderboard"
     }
   },
   "chat": {
@@ -1077,7 +1078,11 @@
     "founder": "Founder",
     "founder_desc": "You saved your progress: the Founder frame is yours.",
     "frame_mint": "Mint frame",
-    "frame_mint_desc": "Seven days in a row of daily rewards."
+    "frame_mint_desc": "Seven days in a row of daily rewards.",
+    "week_champion": "Champion of the week",
+    "week_champion_desc": "First on the weekly leaderboard",
+    "week_top10": "Top 10",
+    "week_top10_desc": "In the top 10 of a weekly leaderboard"
   },
   "player_number": {
     "label": "Player number:",
@@ -1180,5 +1185,31 @@
     "rules": "Miss one day a week and your streak still holds. Day 7 unlocks the mint avatar frame.",
     "frame_won": "Mint frame unlocked!",
     "track_label": "The 7 days of the cycle"
+  },
+  "lb": {
+    "page_title": "Weekly leaderboard",
+    "title": "This week's leaderboard",
+    "reset_in": "New leaderboard in {{time}}",
+    "left_dh": "{{d}}d {{h}}h",
+    "left_hm": "{{h}}h {{m}}min",
+    "your_line": "Your place",
+    "save_to_enter": "Save your progress to enter the leaderboard",
+    "save_btn": "Save my progress",
+    "your_rank": "Your rank: #{{rank}}",
+    "points_n_one": "{{count}} point",
+    "points_n_other": "{{count}} points",
+    "games_n_one": "{{count}} game",
+    "games_n_other": "{{count}} games",
+    "need_one": "Play {{count}} more online game to enter the leaderboard",
+    "need_other": "Play {{count}} more online games to enter the leaderboard",
+    "last_week": "Last week's podium",
+    "top": "Top {{n}}",
+    "player": "Player",
+    "games": "Games",
+    "points": "Points",
+    "level": "Level {{n}}",
+    "you": "You",
+    "empty": "Nobody is ranked yet this week. Play {{n}} online games to be the first!",
+    "rules": "Win 3 points, draw 2, loss 1, leaving a game 0. Only online games against real players count (not friends tables or games against the computer), at most {{cap}} a week against the same opponent. At least {{n}} games and a saved account to appear."
   }
 }

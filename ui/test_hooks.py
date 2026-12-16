@@ -163,7 +163,8 @@ def register(app, game_manager_cls, store_getter) -> None:
         """Record a finished game for this browser's guest, as the end of a
         match would (for the post-game name popup), without playing one.
         Optional JSON (screenshots of a returning player): mode, category,
-        opponents, bots, my, opp, result, forfeit, left, chk, haya."""
+        opponents, bots, my, opp, result, forfeit, left, chk, haya, ranked,
+        opp_ids (the weekly leaderboard)."""
         import secrets
         from flask import request, session
         from services.stats import record_game
@@ -177,5 +178,6 @@ def register(app, game_manager_cls, store_getter) -> None:
                     opponent_bots=b.get("bots", [True] * len(opps)),
                     my_score=b.get("my", 11), opp_score=b.get("opp", 7), result=b.get("result", "W"),
                     forfeit_win=bool(b.get("forfeit")), abandoned=bool(b.get("left")),
-                    feats={"chk": int(b.get("chk", 0)), "haya": int(b.get("haya", 0))})
+                    feats={"chk": int(b.get("chk", 0)), "haya": int(b.get("haya", 0))},
+                    ranked=bool(b.get("ranked")), opp_ids=b.get("opp_ids"))
         return jsonify({"ok": True})
