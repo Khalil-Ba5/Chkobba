@@ -271,6 +271,38 @@ def make_webp(raw: bytes) -> bytes | None:
         return None
 
 
+def is_initials_picture(data: bytes) -> bool:
+    """A provider's own "no photo" picture: a letter in white on a flat colour
+    (Google gives one to every account without a photo). Such a picture is
+    never shown: a drawn one takes its place (ui/app.py player_photo). True
+    only when nearly every pixel lies between one flat colour and white, the
+    colour fills most of it and the white a small part: a real photo does not."""
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(data)) as im:
+            px = list(im.convert("RGB").resize((64, 64), Image.NEAREST).getdata())
+        buckets: dict = {}
+        for p in px:
+            buckets.setdefault((p[0] >> 4, p[1] >> 4, p[2] >> 4), []).append(p)
+        main = max(buckets.values(), key=len)
+        bg = [sum(c) / len(main) for c in zip(*main)]
+        to_white = [255 - c for c in bg]
+        length = sum(d * d for d in to_white)
+        if length < 60 ** 2:                              # the flat colour is nearly white
+            return False
+        flat = white = between = 0
+        for p in px:
+            t = max(0.0, min(1.0, sum((v - b) * d for v, b, d in zip(p, bg, to_white)) / length))
+            if sum((v - b - t * d) ** 2 for v, b, d in zip(p, bg, to_white)) <= 30 ** 2:
+                between += 1
+                flat += t < .1
+                white += t > .85
+        n = len(px)
+        return between >= .98 * n and flat >= .55 * n and .03 * n <= white <= .35 * n
+    except Exception:
+        return False
+
+
 def save_photo(guest_id: str, provider: str, webp: bytes) -> str:
     """Store the photo and show it (the current picture is kept to go back to)."""
     photo_id = secrets.token_hex(8)

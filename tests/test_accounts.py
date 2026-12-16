@@ -272,3 +272,32 @@ class AdminMethodsTests(WebTestCase):
         self.assertEqual([m["method"] for m in prof["methods"]], ["google"])
         tpl = open("ui/templates/admin/player.html", encoding="utf-8").read()
         self.assertTrue(re.search(r'id="account-methods"', tpl))
+
+
+class NoInitialsAvatarTests(WebTestCase):
+    def test_no_initials_style_avatar_is_rendered(self):
+        import io as _io
+        from pathlib import Path
+        from PIL import Image, ImageDraw, ImageFont
+        from services import accounts
+        from ui.app import app as flask_app
+        # 1. No page or script draws a letter as a picture.
+        ui = Path(__file__).resolve().parent.parent / "ui"
+        bad = re.compile(r"\{\{[^}]*avatar_initial[^}]*\}\}(?![^<]*\|\s*tojson)|charAt\(0\)|"
+                         r"(display_name|name)\[0\]\s*(\||\}\})")
+        for f in [*ui.glob("templates/**/*.html"), *ui.glob("static/js/*.js")]:
+            for line in f.read_text(encoding="utf-8").splitlines():
+                if "tojson" not in line and "player_avatar(" not in line:
+                    self.assertIsNone(bad.search(line), f"{f.name}: {line.strip()}")
+        # 2. A provider's letter picture is swapped for a drawn one.
+        im = Image.new("RGB", (128, 128), (81, 45, 168))
+        d = ImageDraw.Draw(im)
+        d.text((64, 64), "K", fill="white", anchor="mm", font=ImageFont.load_default(size=72))
+        buf = _io.BytesIO()
+        im.save(buf, "PNG")
+        p = Player()
+        key = accounts.save_photo(p.guest_id, "google", accounts.make_webp(buf.getvalue()))
+        with flask_app.test_request_context():
+            r = p.http.get(f"/avatar/p/{key.split(':')[1]}.webp")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("/static/avatar/", r.headers["Location"])

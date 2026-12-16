@@ -17,7 +17,10 @@
         <span class="phud-level" aria-hidden="true">{{ _s.level }}</span>
         {% if _unclaimed %}<span class="count-badge phud-reward-badge" aria-hidden="true">1</span>{% endif %}
     </span>
-    <span class="phud-xp" aria-hidden="true"><span style="width: {{ _s.progress }}%"></span></span>
+    <span class="phud-id" aria-hidden="true">
+        <span class="phud-name landing-player-name" dir="auto">{{ display_name }}</span>
+        <span class="phud-xp"><span style="width: {{ _s.progress }}%"></span></span>
+    </span>
 </a>
 {% endmacro %}
 {% macro phone_right() %}

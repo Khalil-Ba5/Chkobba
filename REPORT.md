@@ -2987,3 +2987,17 @@ The "breathing" of the home art is replaced by: a slow zoom and pan (18 s, at mo
 1. **Steam:** it should start at the rim of the glass, not beside it. The "Live" badge sits just below that spot, so the wisps may seem to come from behind it.
 2. **Zoom:** Sidi's face, his fez and the cards stay in the frame, the fade into the page stays smooth and nothing scrolls sideways.
 3. **Strength:** the light and steam should be noticeable but calm, and scrolling should stay smooth.
+
+# Home polish 2 (branch `home-polish-2`)
+
+Written for: the project owner. **Not seen on a screen** (no runs or screenshots, as requested).
+
+- **The "K" avatar:** the app never drew it; every avatar already uses the shared picture. The likely source is a chosen Google photo: Google gives an account without a photo a white letter on a colour. Such pictures are now recognised where photos are served and replaced by a drawn avatar on every screen. Nothing is deleted. This is an inference (production was not queried).
+- **Top bar (phones):** your name next to the avatar and level, above the XP bar, cut with "…" if long.
+- **Cards and tables:** a finer border and a raised bottom edge.
+- **Mode icons:** the same gold icons on a round plate.
+
+## Check on your phone (3 things)
+1. **Your avatar:** it should be a drawn picture, not "K" (allow up to 10 minutes for the old one to leave the phone's cache). If a letter remains, send a screenshot.
+2. **Name in the top bar:** readable, and not crowding the friends and sound buttons, in French and Arabic.
+3. **Cards:** distinct but not heavy, with the two icons still centred.
