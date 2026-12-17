@@ -3405,3 +3405,89 @@ What I see in them (not changed, your call):
   "Reconnexion…" and red only for "Pas de connexion". An orange banner for
   reconnecting would match.
 - The banner covers the score bar (TOI / YASMINE) while it shows.
+
+## Part 5 – Capacity (measured, nothing changed)
+
+**How.** `tools/perf/capacity.py`:
+- The app runs in Docker exactly as Render starts it (`python serve.py`,
+  one process; image `tools/perf/capacity.Dockerfile`), limited to
+  `--cpus 0.5 --memory 512m` (Render Starter), on Postgres.
+- Scripted 1v1 games are added step by step. Each player moves 3 s (±30%)
+  after its turn comes, so it is faster than people play.
+- Each step is measured for 120 s:
+  - move latency (one player's tap until the opponent receives it);
+  - the server's own event-loop lag probe (`conn_samples`);
+  - the container's CPU and memory.
+- The load clients run outside the container and do not use its CPU.
+
+**1v1 only:**
+
+| Games | Players | Moves/s | Move p50 / p95 | Worst event-loop lag | CPU (limit 50%) | Memory |
+|---|---|---|---|---|---|---|
+| 10 | 20 | 3 | 5 / 8 ms | 2 ms | 5% | 65 MB |
+| 50 | 100 | 15 | 7 / 14 ms | 9 ms | 20% | 75 MB |
+| 100 | 200 | 25 | 6 / 14 ms | 40 ms | 28% | 87 MB |
+| 150 | 300 | 33 | 7 / 31 ms | 76 ms | 36% | 97 MB |
+| 150 (all starting at once) | 300 | 45 | 15 / 156 ms | **108 ms** | 49% (full) | 98 MB |
+| 200 | 400 | 52 | 64 / **404 ms** | 164 ms | 50% (full) | 111 MB |
+
+**Where it tips: about 40 moves per second.** That is where the 0.5 CPU is
+full: about 11 ms of CPU per move, including sending the new state to both
+players. Lag passes 100 ms at about 45 moves/s, and move p95 passes 300 ms
+at about 50 moves/s. Memory is never the limit (111 MB of 512 MB at 400
+players).
+
+**Games against the computer: the real limit.** The computer's search
+("hard", the default) is pure Python. It runs in a background task that is a
+green thread under eventlet, so while it thinks nothing else on the server
+runs. CPU time per computer move, measured in the same container at 0.5 CPU:
+
+| Level | Median | p95 | Max |
+|---|---|---|---|
+| easy | 1 ms | 17 ms | 69 ms |
+| medium | 6 ms | 87 ms | 111 ms |
+| hard (default) | 11 ms | **178 ms** | **357 ms** |
+
+How late a 50 ms timer wakes while "hard" moves are computed, as every
+other player on the instance feels it:
+
+| | Event-loop lag p95 / max |
+|---|---|
+| Computer on the event loop (as now) | **165 / 186 ms** |
+| Computer in a real thread (`eventlet.tpool.execute`) | 51 / 55 ms |
+
+So **one game against the computer is enough to pass the 100 ms lag line**
+for everyone, at any load. The 1v1 table above is the best case.
+
+**What it means for ~1,000 daily players.** Assumptions (no production data
+was queried):
+- 30% play in the busiest hour (Ramadan evenings after iftar);
+- sessions of about 25 minutes;
+- people play slower than the test, about 1 move every 5 s per game.
+
+That gives about 1,000 × 0.3 × 25/60 ≈ **125 players at once**:
+- About 15 moves/s, if half of them play the computer: 35–40% of what 0.5
+  CPU can do.
+- Of those moves, about 4 per second are computer moves at about 41 ms each.
+  The event loop is then blocked about 16% of the time, in pauses of 0.1 to
+  0.35 s.
+- Capacity holds. Smoothness does not: online players would feel frequent
+  short freezes (a card that waits, a late clock).
+- 1,000 daily players is far from the 1v1 limit. Twice that, or a sharper
+  peak, gets close to it on 0.5 CPU.
+
+**Upgrade before Ramadan?** Yes. The plan matters less than the computer
+fix, so do that first:
+1. **First, a small code change (not done: this part only measures):** run
+   the computer's move with `eventlet.tpool.execute` in a real thread. The
+   lag it causes drops from 165–357 ms to about 50 ms, and nothing else
+   changes. Say if you want it; it needs its own test pass.
+2. **Then Standard (1 CPU, 2 GB) instead of Starter (0.5 CPU).** It doubles
+   the CPU, so a computer move takes half as long, and the 1v1 limit goes to
+   about 80 moves/s. Compare the price on Render's pricing page.
+3. **Not Pro (2 CPU):** the app is one Python process, which uses one core.
+   A second core only helps once the app runs several processes, which needs
+   Redis (render.yaml says so).
+
+Raw results: `tools/perf/out/capacity_run1.json` and `capacity_run2.json`
+(not committed).

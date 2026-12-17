@@ -1,0 +1,10 @@
+*
+!requirements.txt
+!serve.py
+!ui
+!engine
+!models
+!services
+!locales
+!assets
+**/__pycache__
