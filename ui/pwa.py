@@ -233,5 +233,5 @@ def transfer_use():
         return jsonify({"error": "transfer_wrong"}), 400
     status = sign_in(target, "transfer")
     if status == "choose":
-        return jsonify({"ok": True, "status": status, "redirect": "/profile?account=choose#account"})
+        return jsonify({"ok": True, "status": status, "redirect": "/settings?account=choose#account"})
     return jsonify({"ok": True, "status": status, "redirect": "/?account=signed_in"})

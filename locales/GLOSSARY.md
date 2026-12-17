@@ -202,8 +202,13 @@ A game against bots left before the end of its first round is **Abandoned**
 | Recent games: a game ended by someone leaving | Won by forfeit / Lost by forfeit | Gagnée par forfait / Perdue par forfait | ربحت بالفورفي / خسرت بالفورفي |
 | A bot's name | the name and 🤖, in every language | | |
 | Level line | 10 / 25 XP to Level 2 | 10 / 25 XP pour le niveau 2 | 10 / 25 XP للّيفال 2 |
-| Settings (profile section) | Settings | Réglages | الإعدادات |
-| Account (profile section) | Account | Compte | الكونت |
+| Settings (its own page, the ⚙️ on the profile) | Settings | Réglages | الإعدادات |
+| Account (settings section) | Account | Compte | الكونت |
+| About (settings section: rules, legal pages, contact, version, credits) | About | À propos | على شكبّة |
+| Open-source credits | Open-source credits | Crédits open source | شكرًا للمشاريع المفتوحة |
+| Back to profile (settings, history) | Back to profile | Retour au profil | ارجع للبروفيل |
+| Profile: the last games | Last games | Dernières parties | آخر الماتشات |
+| Link to the full history | See all | Tout voir | شوف الكل |
 | Save my progress (placeholder) | Save my progress | Sauvegarder ma progression | سجّل التقدّم متاعي |
 | Delete my account | Delete my account | Supprimer mon compte | فسّخ الكونت متاعي |
 | Confirmation word, never translated | DELETE | DELETE | DELETE |

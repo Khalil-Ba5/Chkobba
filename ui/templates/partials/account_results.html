@@ -11,7 +11,7 @@
     </div>
     <div class="acct-prompt-actions">
         {{ provider_buttons('link', '/', 'results') }}
-        <a class="lobby-btn lobby-btn-ghost acct-recovery-btn" href="{{ url_for('profile') }}?save=results#account">{{ _('account.recovery.create') }}</a>
+        <a class="lobby-btn lobby-btn-ghost acct-recovery-btn" href="{{ url_for('settings_page') }}?save=results#account">{{ _('account.recovery.create') }}</a>
         <button type="button" class="acct-prompt-later" id="acct-results-later">{{ _('account.prompt.not_now') }}</button>
     </div>
 </section>

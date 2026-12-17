@@ -26,7 +26,7 @@ class FacebookFlowTests(WebTestCase):
         p = Player()
         with fake_facebook() as fb:
             r = fb_sign_in(p, fb)
-        self.assertEqual(r.headers["Location"], "/profile?account=linked#account")
+        self.assertEqual(r.headers["Location"], "/settings?account=linked#account")
         self.assertEqual(accounts.find("facebook", fb.user_id), p.guest_id)
         self.assertEqual(accounts.methods(p.guest_id)[0]["email"], "amel@example.com")
         me = next(u for u in fb.calls if urlsplit(u).path.endswith("/me"))

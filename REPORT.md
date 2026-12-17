@@ -3775,3 +3775,46 @@ and ar-TN, 1v1 and 2v2:
   card, and never makes the page taller.
 - Found on the way, not changed here: the 2v2 page at 390×844 and 375×667 is ~43 px taller than
   the screen even when connected (this is for the next work on the compact in-game header).
+
+# App feel (branch `app-feel`)
+
+## Part 1 – Settings page
+
+**What changed**
+- **Profile** is about the player now: identity (avatar, name, level, player number, badges,
+  the save button while not saved), the stat tiles, the Chkobba stats and the **last 5 games**
+  with **"Tout voir"**.
+- **"Tout voir"** opens `/history`: the full list (100 most recent, as before) with the
+  all / online / vs-the-computer filter.
+- **Settings** (`/settings`) opens from the ⚙️ at the top of the profile card, and on desktop
+  from "Réglages" in the avatar menu. It holds:
+  - sound, volume, language, city, scoring panel, vibrations, countdown tick and blocked
+    players, plus the install-the-app card;
+  - the **Account** section, unchanged: sign-in methods, recovery code, "I already have an
+    account", picture, delete account;
+  - **À propos**: Rules, Impressum, Privacy, Terms, Contact, Feedback, the app version and the
+    open-source credits (folded).
+- The Profile tab stays highlighted on Settings and History, and both pages have
+  "Retour au profil".
+
+**Decisions**
+- **Sign-in and account links:**
+  - the returns from Google / Facebook / Apple, the recovery code and the
+    "I already have an account" links now land on `/settings#account`;
+  - older links (`/profile?account=…`, `?signin=1`, `?save=…`) redirect there, and
+    `/profile?filter=…` redirects to `/history`, so nothing in flight breaks.
+- **Credits:**
+  - Code: Flask, Babel, pg8000 (BSD-3-Clause); Flask-SocketIO, python-socketio, eventlet,
+    Socket.IO, i18next, Sentry, redis-py, argon2-cffi (MIT); Pillow (MIT-CMU).
+  - Fonts: SIL OFL 1.1, linking to `static/fonts/LICENSES.md`.
+  - Sounds: "Pixabay (Pixabay Content License)" and "Saliha – Bakhnoug".
+  - **Please confirm** the sound sources: I took Pixabay from the file names, and I don't
+    know the rights to the Saliha excerpt.
+
+| | fr | ar-TN |
+|---|---|---|
+| Profile | ![](docs/media/app-feel/profile_fr.png) | ![](docs/media/app-feel/profile_ar-TN.png) |
+| Profile, last games | ![](docs/media/app-feel/profile_fr_last_games.png) | ![](docs/media/app-feel/profile_ar-TN_last_games.png) |
+| Settings | ![](docs/media/app-feel/settings_fr.png) | ![](docs/media/app-feel/settings_ar-TN.png) |
+| Settings, About | ![](docs/media/app-feel/settings_fr_about.png) | ![](docs/media/app-feel/settings_ar-TN_about.png) |
+| Full history | ![](docs/media/app-feel/history_fr.png) | ![](docs/media/app-feel/history_ar-TN.png) |

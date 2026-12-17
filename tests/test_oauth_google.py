@@ -40,7 +40,7 @@ class StartTests(WebTestCase):
         p = Player()
         with fake_google():
             r = p.http.post("/auth/google/start", data={"intent": "link", "next": "/profile"})
-        self.assertEqual(r.headers["Location"], "/profile?account=failed#account")
+        self.assertEqual(r.headers["Location"], "/settings?account=failed#account")
         with p.http.session_transaction() as s:
             self.assertNotIn("oauth", s)
 
@@ -65,7 +65,7 @@ class CallbackTests(WebTestCase):
         p = Player()
         with fake_google() as fg:
             r = sign_in(p, fg)
-        self.assertEqual(r.headers["Location"], "/profile?account=linked#account")
+        self.assertEqual(r.headers["Location"], "/settings?account=linked#account")
         self.assertEqual(accounts.find("google", fg.sub), p.guest_id)
         self.assertEqual(accounts.methods(p.guest_id)[0]["email"], "khalil@gmail.com")
         req = fg.token_requests[0]
@@ -88,15 +88,15 @@ class CallbackTests(WebTestCase):
         with fake_google() as fg:
             sign_in(p, fg)
             p.post("/api/account/photo", choice="keep")
-            html = p.http.get("/profile").get_data(as_text=True)
+            html = p.http.get("/settings").get_data(as_text=True)
             self.assertIn('id="acct-photo-again"', html)
             self.assertIn('name="intent" value="photo"', html)
             r = sign_in(p, fg, intent="photo")
-            self.assertEqual(r.headers["Location"], "/profile?account=photo#account")     # no "already linked"
-            self.assertIn('id="photo-choice"', p.http.get("/profile").get_data(as_text=True))
+            self.assertEqual(r.headers["Location"], "/settings?account=photo#account")     # no "already linked"
+            self.assertIn('id="photo-choice"', p.http.get("/settings").get_data(as_text=True))
         with fake_google(picture=None, sub=fg.sub) as fg:                   # same Google account, no photo
             r = sign_in(p, fg, intent="photo")
-            self.assertEqual(r.headers["Location"], "/profile?account=no_photo#account")
+            self.assertEqual(r.headers["Location"], "/settings?account=no_photo#account")
 
     def test_unverified_email_is_not_kept(self):
         p = Player()

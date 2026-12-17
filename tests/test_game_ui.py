@@ -211,9 +211,9 @@ class JuiceTests(WebTestCase):
         self.assertNotIn("window.CHK_ME=", first)
 
     def test_counts_up_and_vibrations_setting(self):
-        html = Player().http.get("/profile").get_data(as_text=True)
-        self.assertIn('<dd data-countup="0">0</dd>', html)            # the Chkobba stats card (bermilas…)
-        self.assertIn('data-pref="turn_vibrate"', html)
+        p = Player()
+        self.assertIn('<dd data-countup="0">0</dd>', p.http.get("/profile").get_data(as_text=True))   # the Chkobba stats card (bermilas…)
+        self.assertIn('data-pref="turn_vibrate"', p.http.get("/settings").get_data(as_text=True))
 
     def test_a_reward_waiting_shows_on_the_hud(self):
         from tests.test_blocks import save
@@ -261,6 +261,6 @@ class PhoneTopBarTests(WebTestCase):
         for part in ('class="phud-me"', 'class="phud-ring"', 'class="phud-xp"', 'class="phud-level"',
                      'id="phud-friends"', 'id="phud-friends-count"', 'id="sound-btn"', 'id="conn-dot"'):
             self.assertIn(part, head, part)
-        self.assertIn('id="set-lang"', p.http.get("/profile").get_data(as_text=True))
+        self.assertIn('id="set-lang"', p.http.get("/settings").get_data(as_text=True))
         css = open(os.path.join(STATIC, "css", "game-ui.css"), encoding="utf-8").read()
         self.assertIn(".has-phud :is(.hud-brand, .lang-wrap, .hud-btn, .hud-user-wrap) { display: none !important; }", css)

@@ -48,7 +48,7 @@ class RewardTests(WebTestCase):
         p = Player()
         with fake_google() as fg:
             r = sign_in(p, fg)
-        self.assertEqual(r.headers["Location"], "/profile?account=linked#account")
+        self.assertEqual(r.headers["Location"], "/settings?account=linked#account")
         self.assertTrue(stats.summary(p.guest_id)["founder"])
         html = p.http.get("/profile").get_data(as_text=True)
         self.assertIn('id="acct-reward-new"', html)                  # the toast, once
@@ -123,7 +123,7 @@ class ResultsCardTests(WebTestCase):
         self.assertIn('id="acct-results"', d["html"])
         self.assertIn("You won!", d["html"])
         self.assertIn("+100 XP and the Founder frame", d["html"])
-        self.assertIn('href="/profile?save=results#account"', d["html"])     # the recovery code
+        self.assertIn('href="/settings?save=results#account"', d["html"])     # the recovery code
         self.assertIsNone(self.ask(p)["html"])                               # once every 3 days...
         now = datetime.now(timezone.utc)
         self.assertIsNone(AP.pick(p.guest_id, now + timedelta(days=2)))      # ...the home card too

@@ -5077,10 +5077,43 @@ def api_create_bot_room():
     return jsonify({"room_id": room_id})
 
 
+HISTORY_FILTERS = ("all", "online", "bot")
+PROFILE_LAST_GAMES = 5          # the profile shows these; "See all" opens /history
+
+
+def _history_filter() -> str:
+    f = request.args.get("filter", "all")
+    return f if f in HISTORY_FILTERS else "all"
+
+
 @app.route("/history")
 def history():
-    """The match history now lives on the profile page."""
-    return redirect(url_for("profile") + "#history")
+    """The full match history (the profile shows the last few), with the
+    all / online / vs-computer filter."""
+    _ensure_guest_session()
+    from services.stats import history as stats_history
+    guest_id = session.get("guest_id", "")
+    filt = _history_filter()
+    games = stats_history(guest_id, limit=100, category=None if filt == "all" else filt)
+    return render_template("history.html", games=games, filter=filt, active_tab="profile",
+                           **_guest_profile_kwargs())
+
+
+@app.route("/settings")
+def settings_page():
+    """Settings (from the gear on the profile, and the desktop avatar menu):
+    sound, language, city, cues, blocked players, the account, and About
+    (rules, legal pages, contact, feedback, version, credits)."""
+    _ensure_guest_session()
+    from services import blocks, cities as _cities
+    from services.stats import get_pref
+    guest_id = session.get("guest_id", "")
+    blocked = [{**b, "display_name": b["display_name"] or "Player", "avatar_url": _player_avatar_url(b["avatar_key"], b["guest_id"]),
+                "avatar_color": avatar_color(b["guest_id"])} for b in blocks.listing(guest_id)]
+    return render_template("settings.html", blocked=blocked, active_tab="profile",
+                           score_help_pref=get_pref(guest_id, "score_help"),
+                           city=_cities.get(guest_id), city_keys=_cities.CITIES,
+                           **_guest_profile_kwargs())
 
 
 @app.route("/goals")
@@ -5150,31 +5183,30 @@ def leaderboard_page():
 
 @app.route("/profile")
 def profile():
-    """The player's own stats (overall, online, vs bots) and match history."""
+    """The player: identity, the stat tiles, the Chkobba stats and the last
+    games. Settings and the account are on /settings, the full history on /history."""
+    # Older links: the account flows (?account=, ?signin=1, ?save=) moved to
+    # Settings, the history filter to /history.
+    if any(k in request.args for k in ("account", "signin", "save")):
+        return redirect(url_for("settings_page", **request.args) + "#account")
+    if "filter" in request.args:
+        return redirect(url_for("history", filter=_history_filter()))
     _ensure_guest_session()
-    from services.stats import feats_summary, get_pref, history as stats_history, period_stats, summary
+    from services.stats import feats_summary, history as stats_history, period_stats, summary
     guest_id = session.get("guest_id", "")
     _st, _feats = summary(guest_id), feats_summary(guest_id)
-    filt = request.args.get("filter", "all")
-    if filt not in ("all", "online", "bot"):
-        filt = "all"
-    games = stats_history(guest_id, limit=100, category=None if filt == "all" else filt)
-    from services import cities as _cities, leaderboard as _lb
+    games = stats_history(guest_id, limit=PROFILE_LAST_GAMES + 1)
+    from services import leaderboard as _lb
     _lb.close_week()                                   # the weekly reset's badges, if nobody opened the leaderboard yet
-    from services import blocks, player_numbers
-    blocked = [{**b, "display_name": b["display_name"] or "Player", "avatar_url": _player_avatar_url(b["avatar_key"], b["guest_id"]),
-                "avatar_color": avatar_color(b["guest_id"])} for b in blocks.listing(guest_id)]
+    from services import player_numbers
     return render_template(
         "profile.html",
         public_number=player_numbers.fmt(player_numbers.for_guest(guest_id)),
-        blocked=blocked,
         st=_st,
         feats=_feats,
         periods=period_stats(guest_id, _st, _feats),
-        games=games,
-        filter=filt,
-        score_help_pref=get_pref(guest_id, "score_help"),
-        city=_cities.get(guest_id), city_keys=_cities.CITIES,
+        games=games[:PROFILE_LAST_GAMES],
+        more_games=len(games) > PROFILE_LAST_GAMES,
         **_guest_profile_kwargs(),
     )
 

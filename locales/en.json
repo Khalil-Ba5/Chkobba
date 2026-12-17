@@ -656,7 +656,9 @@
     "yesterday": "Yesterday",
     "abandoned_note": "Abandoned: a game against the computer left before the end of the first round. It does not count in your stats.",
     "won_forfeit": "Won by forfeit",
-    "lost_forfeit": "Lost by forfeit"
+    "lost_forfeit": "Lost by forfeit",
+    "last_games": "Last games",
+    "see_all": "See all"
   },
   "team": {
     "page_title": "Chkobba · 2v2",
@@ -1065,7 +1067,14 @@
     "turn_vibrate_note": "Buttons, cards, Chkobba and your turn, on phones that allow it",
     "turn_ticks": "Countdown ticks",
     "turn_ticks_note": "A soft tick in my last 3 seconds",
-    "version": "App version"
+    "version": "App version",
+    "back": "Back to profile",
+    "about": "About",
+    "credits": "Open-source credits",
+    "credits_note": "Chkobba is made with these free tools. Thank you!",
+    "credits_code": "Code",
+    "credits_fonts": "Fonts",
+    "credits_sounds": "Music and sounds"
   },
   "feedback": {
     "open": "Feedback / Report a bug",

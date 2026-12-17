@@ -62,7 +62,7 @@ class CsrfTests(WebTestCase):
                 self.assertEqual((r.status_code, r.get_json()["error"]), (403, "invalid_csrf"), url)
         with fake_google():
             r = p.http.post("/auth/google/start", data={"intent": "link", "next": "/profile"})
-        self.assertEqual(r.headers["Location"], "/profile?account=failed#account")  # never to Google
+        self.assertEqual(r.headers["Location"], "/settings?account=failed#account")  # never to Google
         with p.http.session_transaction() as s:
             self.assertNotIn("oauth", s)
         self.assertFalse(audit_rows("recovery_code_new", target_id=p.guest_id))
@@ -93,7 +93,7 @@ class LimitTests(WebTestCase):
                 r, q = start(p)
                 self.assertIn("state", q)
             r, q = start(p)
-        self.assertEqual(r.headers["Location"], "/profile?account=rate_limited#account")
+        self.assertEqual(r.headers["Location"], "/settings?account=rate_limited#account")
 
 
 class AuditTests(WebTestCase):

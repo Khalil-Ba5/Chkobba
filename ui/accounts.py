@@ -51,7 +51,7 @@ def offer_photo(guest_id: str, provider: str, url: str | None) -> None:
 
 
 # Where a sign-in may send the player back: these paths only (no open redirects).
-NEXT_PATHS = ("/", "/profile", "/friends", "/lobby")
+NEXT_PATHS = ("/", "/profile", "/settings", "/friends", "/lobby")
 INTENTS = ("link", "signin", "photo")
 
 
@@ -61,7 +61,9 @@ def safe_next(path: str | None) -> str:
 
 def _back(flow_or_next, status: str):
     nxt = safe_next(flow_or_next.get("next") if isinstance(flow_or_next, dict) else flow_or_next)
-    anchor = "#account" if nxt == "/profile" else ""
+    if nxt == "/profile":           # the account section moved to Settings
+        nxt = "/settings"
+    anchor = "#account" if nxt == "/settings" else ""
     return redirect(f"{nxt}?account={status}{anchor}")
 
 
@@ -441,7 +443,7 @@ def api_choose():
     choice = str(data.get("choice", ""))
     if choice == "cancel":
         session.pop("pending_signin", None)
-        return jsonify({"ok": True, "redirect": "/profile#account"})
+        return jsonify({"ok": True, "redirect": "/settings#account"})
     if choice not in ("keep", "merge"):
         return jsonify({"error": "missing_data"}), 400
     if _app()._running_game(p["from"]):
@@ -511,5 +513,5 @@ def api_recovery_use():
         return jsonify({"error": "recovery_wrong"}), 400
     status = sign_in(target, "recovery")
     if status == "choose":
-        return jsonify({"ok": True, "status": status, "redirect": "/profile?account=choose#account"})
+        return jsonify({"ok": True, "status": status, "redirect": "/settings?account=choose#account"})
     return jsonify({"ok": True, "status": status, "redirect": "/?account=signed_in"})

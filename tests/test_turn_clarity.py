@@ -57,7 +57,7 @@ class TurnSettingsTests(WebTestCase):
         self.assertEqual(p.post("/api/prefs", prefs={"turn_vibrate": "off", "turn_ticks": "off"}).status_code, 200)
         sp = stats.sound_pref(p.guest_id)
         self.assertEqual((sp["vibrate"], sp["ticks"]), (False, False))
-        html = p.http.get("/profile").get_data(as_text=True)
+        html = p.http.get("/settings").get_data(as_text=True)
         self.assertIn('id="set-turn-vibrate"', html)
         self.assertNotRegex(html, r'id="set-turn-vibrate"[^>]*checked')
         self.assertIn(">Vibrations<small", html)                # one switch: buttons, cards, Chkobba, my turn

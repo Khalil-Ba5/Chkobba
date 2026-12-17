@@ -59,11 +59,11 @@ class CodeTests(WebTestCase):
 
     def test_profile_rows(self):
         p = Player()
-        html = p.http.get("/profile").get_data(as_text=True)
+        html = p.http.get("/settings").get_data(as_text=True)
         self.assertIn('data-action="create"', html)
         self.assertIn('id="recovery-use"', html)
         p.post("/api/account/recovery", action="create")
-        html = p.http.get("/profile").get_data(as_text=True)
+        html = p.http.get("/settings").get_data(as_text=True)
         self.assertIn('data-action="show"', html)
         self.assertIn('data-action="renew"', html)
 

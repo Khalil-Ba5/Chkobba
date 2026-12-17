@@ -252,10 +252,10 @@ class NicknameTests(WebTestCase):
 class ProfileAccountTests(WebTestCase):
     def test_guest_then_saved(self):
         p = Player()
-        html = p.http.get("/profile").get_data(as_text=True)
+        html = p.http.get("/settings").get_data(as_text=True)
         self.assertIn("Not saved yet", html)
         accounts.link(p.guest_id, "google", "g-prof", "khalil@gmail.com")
-        html = p.http.get("/profile").get_data(as_text=True)
+        html = p.http.get("/settings").get_data(as_text=True)
         self.assertIn("Your progress is saved", html)
         self.assertIn("k•••@gmail.com", html)
         self.assertNotIn("khalil@gmail.com", html)

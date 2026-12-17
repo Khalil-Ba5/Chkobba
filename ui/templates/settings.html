@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}" dir="{{ text_dir }}">
+<head>
+    <meta charset="UTF-8">
+    {% include 'partials/i18n_head.html' %}
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>{{ _('settings.title') }} · Chkobba</title>
+    {% include 'partials/app_icons.html' %}
+    <link rel="stylesheet" href="{{ static_url('css/fonts.css') }}">{# self-hosted: no request to Google #}
+    <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ static_url('style.css') }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
+    {% include 'partials/sound_urls.html' %}
+    {% include 'partials/game_ui_head.html' %}
+</head>
+<body data-music="menu">
+{% from 'partials/icons.html' import icon %}
+{% from 'partials/emoji.html' import ficon %}
+{% from 'partials/player_avatar.html' import player_avatar %}
+{% from 'partials/opponents.html' import opponents with context %}
+{% from 'partials/account_buttons.html' import provider_buttons with context %}
+{% from 'partials/hud_phone.html' import phone_left, phone_right with context %}
+<header class="hud hud-contained has-phud">
+    {{ phone_left() }}
+    {% include 'partials/hud_brand.html' %}
+    <div class="hud-spacer"></div>
+    <nav class="hud-nav">
+        {# Phones only: the connection (js/game-ui.js: the browser's online state on pages without a game socket). #}
+        <span class="conn-dot phud-dot" role="img" aria-label="{{ _('connection.status') }}" title="{{ _('connection.status') }}"></span>
+        <button class="hud-icon-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{% include 'partials/sound_icons.html' %}</button>
+        {{ phone_right() }}
+        <a href="{{ url_for('lobby') }}" class="hud-btn">{{ _('nav.lobby') }}</a>
+        {% include 'partials/hud_user_menu.html' %}
+    </nav>
+</header>
+
+<main class="profile settings-page">
+    <a class="page-back" href="{{ url_for('profile') }}">{{ icon('back', 18, 'flip-rtl') }}<span>{{ _('settings.back') }}</span></a>
+    <h1 class="page-title" id="settings-title">{{ _('settings.title') }}</h1>
+
+    <section class="panel profile-settings" id="settings" aria-labelledby="settings-title">
+        <div class="set-row">
+            <label class="set-label" for="set-sound">{{ _('sound.label') }}</label>
+            <input type="checkbox" class="set-switch" id="set-sound" role="switch" checked>
+        </div>
+        <div class="set-row">
+            <label class="set-label" for="set-volume">{{ _('sound.volume') }}</label>
+            <input type="range" id="set-volume" min="0" max="1" step="0.05" value="0.8" class="sound-slider">
+        </div>
+        <div class="set-row">
+            <label class="set-label" for="set-lang">{{ _('settings.language') }}</label>
+            <select id="set-lang" class="set-select">
+                {% for code in LOCALES %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ LOCALE_NAMES[code] }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="set-row set-row-city">{% from 'partials/city_select.html' import city_select %}{{ city_select(city, city_keys) }}</div>
+        <div class="set-row">
+            <label class="set-label" for="set-score-help">{{ _('settings.score_help') }}<small class="dim">{{ _('settings.score_help_note') }}</small></label>
+            <input type="checkbox" class="set-switch" id="set-score-help" role="switch"{% if score_help_open() %} checked{% endif %}>
+        </div>
+        {% set tp = sound_pref() %}
+        <div class="set-row">
+            <label class="set-label" for="set-turn-vibrate">{{ _('settings.turn_vibrate') }}<small class="dim">{{ _('settings.turn_vibrate_note') }}</small></label>
+            <input type="checkbox" class="set-switch" id="set-turn-vibrate" role="switch" data-pref="turn_vibrate"{% if tp.vibrate %} checked{% endif %}>
+        </div>
+        <div class="set-row">
+            <label class="set-label" for="set-turn-ticks">{{ _('settings.turn_ticks') }}<small class="dim">{{ _('settings.turn_ticks_note') }}</small></label>
+            <input type="checkbox" class="set-switch" id="set-turn-ticks" role="switch" data-pref="turn_ticks"{% if tp.ticks %} checked{% endif %}>
+        </div>
+        {# Blocked players (services/blocks.py): guests too. #}
+        <div class="set-row set-blocked" id="set-blocked">
+            <span class="set-label" id="blocked-title">{{ _('block.settings_title') }}<small class="dim">{{ _('block.settings_note') }}</small></span>
+            <ul class="blocked-list" id="blocked-list" aria-labelledby="blocked-title">
+                {% for b in blocked %}
+                <li class="blocked-row" data-guest-id="{{ b.guest_id }}">
+                    <span class="blocked-who">
+                        {% if b.avatar_url %}<img class="avatar-img avatar-sm" src="{{ b.avatar_url }}" alt="">{% else %}<img class="avatar-img avatar-sm" src="{{ avatar_fallback_url(b.guest_id) }}" alt="">{% endif %}
+                        <b dir="auto">{{ b.display_name }}</b>
+                    </span>
+                    <button type="button" class="lobby-btn lobby-btn-ghost js-unblock" data-guest-id="{{ b.guest_id }}"
+                            aria-label="{{ _('block.unblock_name', name=b.display_name) }}">{{ _('block.unblock') }}</button>
+                </li>
+                {% endfor %}
+            </ul>
+            <p class="blocked-empty" id="blocked-empty"{% if blocked %} hidden{% endif %}>{{ _('block.none') }}</p>
+        </div>
+        {% from 'partials/pwa_install.html' import pwa_install with context %}{{ pwa_install('profile') }}
+    </section>
+
+
+    {% set ai = account_info() %}
+    <section class="panel profile-account" id="account" aria-labelledby="account-title">
+        <h2 class="panel-title" id="account-title">{{ _('account.section') }}</h2>
+        <div class="set-row acct-status{% if ai.saved %} is-saved{% endif %}" id="acct-status">
+            <div class="set-label">{% if ai.saved %}{{ _('account.status_saved') }}{% else %}{{ _('account.status_guest') }}{% endif %}
+                <small class="dim">{% if ai.saved %}{{ _('account.status_saved_note') }}{% else %}{{ _('account.status_guest_note') }}{% endif %}</small>
+                {% if not ai.saved %}<small class="acct-reward-line">{{ _('account.reward.line') }}</small>{% endif %}</div>
+        </div>
+        {% for m in ai.methods %}
+        <div class="set-row acct-method" data-method="{{ m.method }}">
+            <div class="set-label">{{ _('account.method.' ~ m.method) }}{% if m.email %}<small class="dim" dir="ltr">{{ m.email }}</small>{% endif %}</div>
+            <button type="button" class="lobby-btn lobby-btn-ghost js-unlink" data-method="{{ m.method }}"{% if not ai.can_unlink %} disabled aria-disabled="true" title="{{ _('account.unlink_last') }}"{% endif %}>{{ _('account.unlink') }}</button>
+        </div>
+        {% endfor %}
+        {% if ai.methods and not ai.can_unlink %}<p class="dim acct-hint">{{ _('account.unlink_last') }}</p>{% endif %}
+        {% set _missing = ai.providers|reject('in', ai.names)|list %}
+        {% if _missing %}
+        <div class="set-row acct-link" id="acct-link">
+            <div class="set-label">{{ _('account.save_progress') if not ai.saved else _('account.add_method') }}<small class="dim">{{ _('account.save_progress_note') if not ai.saved else _('account.add_method_note') }}</small></div>
+            {{ provider_buttons('link', '/settings', 'profile', ai.names) }}
+        </div>
+        {% endif %}
+        <div class="set-row acct-recovery" id="acct-recovery">
+            <div class="set-label">{{ _('account.recovery.title') }}<small class="dim">{{ _('account.recovery.note') }}</small></div>
+            <div class="acct-recovery-actions">
+            {% if ai.has_code %}
+                <button type="button" class="lobby-btn lobby-btn-ghost js-recovery" data-action="show">{{ _('account.recovery.show') }}</button>
+                <button type="button" class="lobby-btn lobby-btn-ghost js-recovery" data-action="renew">{{ _('account.recovery.renew') }}</button>
+            {% else %}
+                <button type="button" class="lobby-btn lobby-btn-ghost js-recovery" data-action="create" data-moment="profile">{{ _('account.recovery.create') }}</button>
+            {% endif %}
+            </div>
+        </div>
+        <div class="set-row acct-have">
+            <div class="set-label">{{ _('account.have_account') }}<small class="dim">{{ _('account.have_account_note') }}</small></div>
+            <button type="button" class="lobby-btn lobby-btn-ghost js-open-signin">{{ _('account.sign_in') }}</button>
+        </div>
+        {% if ai.photo %}
+        <div class="set-row acct-photo">
+            <div class="set-label">{{ _('account.picture') }}<small class="dim">{{ _('account.picture_note', provider=_('account.method.' ~ ai.photo.provider)) }}</small></div>
+            <button type="button" class="lobby-btn lobby-btn-ghost js-photo-toggle" data-choice="{{ 'off' if ai.photo.in_use else 'on' }}">{{ _('account.use_picture') if ai.photo.in_use else _('account.use_photo') }}</button>
+        </div>
+        {% else %}
+        {# Turning the photo off deleted it: signing in with the provider again offers it again. #}
+        {% set _photo_from = ai.names|select('in', ai.providers)|select('in', ('google', 'facebook'))|list %}
+        {% if _photo_from %}
+        <div class="set-row acct-photo" id="acct-photo-again">
+            <div class="set-label">{{ _('account.picture') }}<small class="dim">{{ _('account.photo_again_note') }}</small></div>
+            {{ provider_buttons('photo', '/settings', '', ai.providers|reject('in', _photo_from)|list) }}
+        </div>
+        {% endif %}
+        {% endif %}
+        <p class="form-error" id="acct-error" role="alert" hidden></p>
+        <div class="set-row">
+            <div class="set-label">{{ _('account.delete') }}<small class="dim">{{ _('account.delete_note') }}</small></div>
+            <button type="button" class="lobby-btn pf-danger" id="delete-account-btn">{{ _('account.delete') }}</button>
+        </div>
+    </section>
+
+    {# About: what the phone footer had (rules, legal pages, contact, feedback), the version and the credits. #}
+    {% set fi = footer_info() %}
+    <section class="panel settings-about" id="about" aria-labelledby="about-title">
+        <h2 class="panel-title" id="about-title">{{ _('settings.about') }}</h2>
+        <nav class="about-links" aria-label="{{ _('settings.about') }}">
+            <a class="about-row" href="{{ url_for('rules_page') }}">{{ _('footer.rules') }}</a>
+            {% for kind in ('impressum', 'privacy', 'terms') %}
+            <a class="about-row" href="{{ url_for('legal_page', kind=kind) }}">{{ _('footer.' ~ kind) }}</a>
+            {% endfor %}
+            <a class="about-row" href="mailto:{{ fi.contact }}">{{ _('footer.contact') }}</a>
+            <button type="button" class="about-row" data-feedback-open>{{ _('feedback.open') }}</button>
+        </nav>
+        {# The app version, for bug reports (services/version.py). #}
+        <p class="set-version" id="app-version">{{ _('settings.version') }} <span dir="ltr">{{ app_version() }}</span></p>
+        <details class="about-credits" id="about-credits">
+            <summary>{{ _('settings.credits') }}</summary>
+            <p class="dim">{{ _('settings.credits_note') }}</p>
+            <dl>
+                <dt>{{ _('settings.credits_code') }}</dt>
+                <dd dir="ltr">Flask, Babel, pg8000 (BSD-3-Clause) · Flask-SocketIO, python-socketio, eventlet, Socket.IO, i18next, Sentry, redis-py, argon2-cffi (MIT) · Pillow (MIT-CMU)</dd>
+                <dt>{{ _('settings.credits_fonts') }}</dt>
+                <dd dir="ltr">Cinzel, Cairo, Caveat, IBM Plex Sans Arabic, Inter (<a href="{{ static_url('fonts/LICENSES.md') }}">SIL Open Font License 1.1</a>)</dd>
+                <dt>{{ _('settings.credits_sounds') }}</dt>
+                <dd dir="ltr">Pixabay (Pixabay Content License) · Saliha – Bakhnoug</dd>
+            </dl>
+        </details>
+    </section>
+</main>
+<dialog id="delete-dialog" class="ux-dialog" aria-labelledby="delete-title">
+    <form method="dialog" id="delete-form">
+        <h2 id="delete-title">{{ _('account.delete_title') }}</h2>
+        <p>{{ _('account.delete_note') }}</p>
+        <label for="delete-word">{{ _('account.delete_type', word='DELETE') }}</label>
+        <input id="delete-word" autocomplete="off" autocapitalize="characters" spellcheck="false" dir="ltr">
+        <p class="form-error" id="delete-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+            <button type="button" class="lobby-btn lobby-btn-ghost" id="delete-cancel">{{ _('common.cancel') }}</button>
+            <button type="button" class="lobby-btn pf-danger" id="delete-go" disabled>{{ _('account.delete_go') }}</button>
+        </div>
+    </form>
+</dialog>
+<script src="{{ static_url('js/profile.js') }}"></script>
+<script src="{{ static_url('js/city.js') }}" defer></script>
+{% include 'partials/site_footer.html' %}
+{% from 'partials/tab_bar.html' import tab_bar with context %}
+{{ tab_bar('profile') }}
+{% include 'partials/name_modal.html' %}
+{% include 'partials/friends_hub_modal.html' %}
+{% if guest_id %}{% include 'partials/friend_social.html' %}{% endif %}
+{% include 'partials/guest_persist.html' %}
+{% include 'partials/account.html' %}
+</body>
+</html>

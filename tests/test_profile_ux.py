@@ -161,13 +161,18 @@ class ProfilePageTests(WebTestCase):
 
     def test_settings_and_account(self):
         p = Player()
-        html = _profile(p)
+        html = p.http.get("/settings").get_data(as_text=True)
         for s in ('id="set-sound"', 'id="set-volume"', 'id="set-lang"', 'id="set-score-help"',
                   'id="acct-status"', "Not saved yet", 'id="delete-account-btn"', 'id="delete-dialog"'):
             self.assertIn(s, html)
         self.assertRegex(html, r'id="set-score-help" role="switch" checked')
         p.post("/api/prefs", key="score_help", value="off")
-        self.assertNotRegex(_profile(p), r'id="set-score-help" role="switch" checked')
+        self.assertNotRegex(p.http.get("/settings").get_data(as_text=True), r'id="set-score-help" role="switch" checked')
+        # The profile links to it (the gear) and no longer has the settings or the account.
+        prof = _profile(p)
+        self.assertIn('id="pf-settings-btn" href="/settings"', prof)
+        for s in ('id="set-sound"', 'id="acct-status"', 'id="delete-dialog"'):
+            self.assertNotIn(s, prof)
 
     def test_ar_tn_profile_is_rtl(self):
         p = Player()
@@ -213,3 +218,57 @@ class DeleteAccountTests(WebTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SettingsPageTests(WebTestCase):
+    """app-feel Part 1: Profile = who you are; Settings = how the app works;
+    the full history on its own page."""
+
+    def test_profile_has_the_last_five_games_and_see_all(self):
+        p = Player()
+        for n in range(7):
+            _rec(p.guest_id, n, "W" if n % 2 else "L", scores=(11, n))
+        html = _profile(p)
+        body = html[html.index('id="history"'):html.index("</section>", html.index('id="history"'))]
+        self.assertEqual(body.count("<tr"), 5 + 1)                      # five games and the header row
+        self.assertIn('id="history-all" href="/history"', body)
+        full = p.http.get("/history").get_data(as_text=True)
+        self.assertEqual(full.count('class="res res-'), 7)
+        self.assertIn('href="/history?filter=online"', full)            # the filter is kept there
+
+    def test_no_see_all_without_games(self):
+        self.assertNotIn('id="history-all"', _profile(Player()))
+
+    def test_settings_has_everything_and_about(self):
+        p = Player()
+        html = p.http.get("/settings").get_data(as_text=True)
+        for s in ('id="set-sound"', 'id="set-volume"', 'id="set-lang"', 'data-city-select', 'id="set-turn-vibrate"',
+                  'id="set-turn-ticks"', 'id="set-score-help"', 'id="blocked-list"', 'id="acct-status"',
+                  'id="acct-recovery"', "js-open-signin", 'id="delete-account-btn"', 'id="delete-dialog"',
+                  'id="about"', 'href="/rules"', 'href="/impressum"', 'href="/privacy"',
+                  'href="/terms"', 'href="mailto:', "data-feedback-open", 'id="app-version"',
+                  'id="about-credits"', "SIL Open Font License", 'class="page-back" href="/profile"'):
+            self.assertIn(s, html, s)
+        self.assertIn('data-tab="profile" aria-current="page"', html)   # still the Profile tab
+
+    def test_settings_in_french_and_arabic(self):
+        p = Player()
+        p.post("/api/profile/locale", locale="fr")
+        html = p.http.get("/settings").get_data(as_text=True)
+        self.assertIn("À propos", html)
+        self.assertIn("Crédits open source", html)
+        p.post("/api/profile/locale", locale="ar-TN")
+        html = p.http.get("/settings").get_data(as_text=True)
+        self.assertIn('dir="rtl"', html)
+        self.assertIn("على شكبّة", html)
+
+    def test_older_account_links_go_to_settings(self):
+        p = Player()
+        for q in ("signin=1", "account=linked", "save=results"):
+            r = p.http.get("/profile?" + q)
+            self.assertEqual(r.status_code, 302, q)
+            self.assertEqual(r.headers["Location"], f"/settings?{q}#account", q)
+
+    def test_desktop_menu_has_settings(self):
+        html = Player().http.get("/").get_data(as_text=True)
+        self.assertIn('href="/settings" class="hud-user-menu-item" id="hud-menu-settings"', html)
