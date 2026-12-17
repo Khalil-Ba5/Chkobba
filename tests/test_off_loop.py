@@ -4,7 +4,6 @@ import subprocess
 import sys
 import textwrap
 import unittest
-from unittest import mock
 
 from services import off_loop
 
@@ -81,21 +80,6 @@ class OffLoopTests(unittest.TestCase):
         on_loop, off = map(int, r.stdout.split())
         self.assertEqual(on_loop, 0)        # the loop was stopped for the whole 0.4 s
         self.assertGreaterEqual(off, 5)     # it kept running (about 40 ticks)
-
-    def test_the_search_gets_a_private_copy_of_the_game(self):
-        from engine.game_state import create_initial_state
-        from ui import app as appmod
-        state = create_initial_state(seed=3)
-        seen = []
-
-        def fake_run(fn, st, **kw):
-            seen.append(st)
-            return fn(st, **kw)
-
-        with mock.patch.object(appmod.off_loop, "run", side_effect=fake_run):
-            move = appmod._choose_bot_move(state, "easy")
-        self.assertIsNot(seen[0], state)
-        self.assertIn(move, state.legal_moves())   # the copy's move plays on the real game
 
 
 if __name__ == "__main__":

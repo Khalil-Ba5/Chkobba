@@ -60,8 +60,8 @@ _lags: list[float] = []
 _sockets = 0
 _shutting_down = False
 _started = False
-_last_flush = 0.0
-_last_prune = 0.0
+_last_flush = float("-inf")   # monotonic: intervals only
+_last_prune = float("-inf")
 _pending_writes = None          # callable -> int: rooms waiting to be saved (services/game_store)
 
 
@@ -267,7 +267,7 @@ def _probe(sleep) -> None:
         if time.monotonic() - minute >= 60:
             minute = time.monotonic()
             _take_sample()
-        if time.time() - _last_flush >= FLUSH_EVERY:
+        if time.monotonic() - _last_flush >= FLUSH_EVERY:
             flush()
 
 
@@ -279,7 +279,7 @@ def start(socketio, pending_writes=None) -> None:
     if _started or os.environ.get("CHKOBBA_CONN_HEALTH", "1") == "0":
         return
     _started = True
-    _last_flush = time.time()
+    _last_flush = time.monotonic()
     socketio.start_background_task(_probe, socketio.sleep)
 
 
@@ -297,7 +297,7 @@ def shutting_down() -> None:
 def flush() -> bool:
     """Write what was gathered since the last flush. Never raises."""
     global _last_flush, _last_prune
-    _last_flush = time.time()
+    _last_flush = time.monotonic()
     with _lock:
         counts = dict(_counts)
         _counts.clear()
@@ -329,8 +329,8 @@ def flush() -> bool:
         for r in samples:
             conn.execute("INSERT INTO conn_samples (ts, lag_max_ms, lag_p95_ms, sockets, rss_mb, write_queue) "
                          "VALUES (?, ?, ?, ?, ?, ?)", r)
-        if time.time() - _last_prune >= 3600:
-            _last_prune = time.time()
+        if time.monotonic() - _last_prune >= 3600:
+            _last_prune = time.monotonic()
             cut = time.time() - KEEP_DAYS * 86400
             for t in ("conn_reconnects", "conn_games", "conn_clients", "conn_samples"):
                 conn.execute(f"DELETE FROM {t} WHERE ts < ?", (cut,))

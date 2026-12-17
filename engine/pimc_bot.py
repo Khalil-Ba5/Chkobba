@@ -25,7 +25,7 @@ from __future__ import annotations
 import itertools
 import math
 import random
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 from engine.game_state import GameState, Move, Card, Suit, Rank, full_deck
 from engine.heuristic_bot import get_hidden_card_pool
@@ -268,6 +268,10 @@ def _enumerate_worlds(state: GameState, bot_seat: int, rng: random.Random,
     return worlds
 
 
+class SearchStopped(Exception):
+    """get_pimc_move gave up because ``should_stop()`` said so."""
+
+
 def get_pimc_move(
     state: GameState,
     *,
@@ -277,11 +281,16 @@ def get_pimc_move(
     exact_limit: Optional[int] = None,
     seed: Optional[int] = None,
     verbose: bool = False,
+    should_stop: Optional[Callable[[], bool]] = None,
 ) -> Move:
     """Choose a move by averaging depth-limited search over sampled worlds.
 
     ``exact_limit`` overrides the exact-enumeration threshold (0 disables exact
     mode, forcing pure sampling — handy for A/B comparison).
+
+    ``should_stop``, if given, is asked after each (world, move) search; when
+    it answers True the search raises ``SearchStopped`` (the server's time
+    cap, services/computer_move.py). It never changes a finished result.
     """
     moves = state.legal_moves()
     if not moves:
@@ -317,6 +326,8 @@ def get_pimc_move(
     for world in worlds:
         for m in moves:
             totals[m] += _search(_after(world, m), bot, eff_depth - 1, -_INF, _INF)
+            if should_stop is not None and should_stop():
+                raise SearchStopped()
 
     denom = len(worlds)
     scored = sorted(((totals[m] / denom, m) for m in moves), key=lambda x: x[0], reverse=True)

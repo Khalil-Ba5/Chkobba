@@ -74,8 +74,8 @@ def pending() -> int:
 
 
 def flush(timeout: float = 10.0) -> bool:
-    end = time.time() + timeout
-    while pending() and time.time() < end:
+    end = time.monotonic() + timeout
+    while pending() and time.monotonic() < end:
         time.sleep(0.05)
     return pending() == 0
 
@@ -87,7 +87,7 @@ def drain(socketio, store, *, exit_process: bool = True, reason: str = "deploy")
         return {"already": True}
     _drain_started = True
     draining = True
-    t0 = time.time()
+    t0 = time.monotonic()
     from services import conn_health
     conn_health.shutting_down()
     logger.warning("[lifecycle] stopping (%s): no new games or moves; saving %d room(s)",
@@ -101,7 +101,7 @@ def drain(socketio, store, *, exit_process: bool = True, reason: str = "deploy")
     later_done = flush(5.0)
     conn_health.flush()
     out = {"saved": saved, "background_done": later_done, "left": getattr(store, "pending", lambda: 0)(),
-           "seconds": round(time.time() - t0, 2)}
+           "seconds": round(time.monotonic() - t0, 2)}
     logger.warning("[lifecycle] stopped: %s", out)
     try:
         srv = getattr(socketio, "server", None)

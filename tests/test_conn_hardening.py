@@ -324,7 +324,7 @@ class IdleTests(unittest.TestCase):
         s.list_active()                                    # the first list is read once
         s.busy = lambda: False
         s._renewed = s._polled = 0.0
-        s._db_ids = (0.0, {rid})                           # the cached list is old
+        s._db_ids = (float("-inf"), {rid})                           # the cached list is old
         with self._no_db():
             s._renew_leases()
             s._serve_handoffs()
@@ -344,7 +344,7 @@ class IdleTests(unittest.TestCase):
             conn_health._lags[:] = [1.0, 2.0]
         conn_health._take_sample()
         self.assertEqual(conn_health._samples, [], "no socket, no lag, no queue: no sample")
-        with mock.patch.object(conn_health, "_last_prune", 0.0), self._no_db():
+        with mock.patch.object(conn_health, "_last_prune", float("-inf")), self._no_db():
             self.assertTrue(conn_health.flush(), "and nothing to write, not even a prune")
         with conn_health._lock:
             conn_health._lags[:] = [250.0]

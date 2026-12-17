@@ -133,6 +133,22 @@ class SentryTestError(RuntimeError):
     """The server exception of the test (nothing is broken)."""
 
 
+def warn(message: str, context: dict) -> bool:
+    """Send a warning (not an error) with *context* (no names or ids: ``scrub``
+    runs on it like on every event). False when Sentry is off or it failed."""
+    if not enabled():
+        return False
+    try:
+        import sentry_sdk
+        with sentry_sdk.new_scope() as scope:
+            scope.set_context("details", context)
+            sentry_sdk.capture_message(message, level="warning")
+        return True
+    except Exception:
+        logger.exception("[errors] could not send a warning")
+        return False
+
+
 def send_server_test(test_id: str) -> bool:
     """Raise one exception and report it to Sentry. False when Sentry is off."""
     if not enabled():

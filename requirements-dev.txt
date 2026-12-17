@@ -2,6 +2,8 @@
 #   pip install -r requirements-dev.txt      (includes requirements.txt)
 -r requirements.txt
 pytest==9.0.3
+# A stuck test fails with stack dumps instead of hanging (pytest.ini: timeout).
+pytest-timeout==2.4.0
 ruff==0.17.6
 # Real-browser checks (tools/perf/browser_resend.py). They drive the installed
 # Google Chrome (channel="chrome"), so `playwright install` is not needed.

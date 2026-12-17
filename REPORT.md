@@ -3569,6 +3569,66 @@ Your call (no upgrade made): 0.5 CPU should hold if the estimate is right;
 Raw results: `tools/perf/out/capacity_mix_before_05.json`,
 `capacity_mix2_after_05.json` and `capacity_mix2_after_10.json`.
 
+### Safety: a time cap on the computer's search, and the clocks
+
+**Time cap** (`services/computer_move.py`, all three places the computer
+plays):
+- The search may take at most `CHKOBBA_COMPUTER_MAX_S` seconds (default 2),
+  counted from when the move is asked for. Waiting behind another search
+  counts too, so a player never waits much longer than the cap.
+- Past it, the search stops and a simple legal move is played instead: the
+  heuristic player in 1v1, the greedy one in 2v2, as on any search error.
+  The heuristic move takes 0.6 ms median, 56 ms worst, at 0.5 CPU.
+- A Sentry warning ("Computer search hit its time cap", level warning) is
+  sent with the game state: hands, table, cards left, moves played, level,
+  time taken. It has no names and no ids, and `scrub` runs on it as on every
+  event.
+- **The abandoned search really stops.** The search asks "stop?" after each
+  (world, move) it scores, about 50 ms apart at most at 0.5 CPU. The answer
+  is yes once the deadline has passed, which the search thread checks
+  itself, or once the caller has gone (a cancel flag, set in a `finally`).
+  So it cannot keep burning the CPU in the background.
+- The engine has an optional `should_stop` argument. Without it, the search
+  is unchanged.
+- Normal moves are far below the cap ("hard" p95 178 ms, worst 357 ms at 0.5
+  CPU), so the cap is only a backstop.
+
+Tests (`tests/test_computer_move.py`):
+- a search that never ends is stopped at the cap, a legal move is played and
+  the warning carries the state;
+- the real search stops when asked, and answers under a tiny cap;
+- a normal move is untouched, and the search works on a copy of the game;
+- the cap setting;
+- under eventlet, a search whose player went away stops within 500 ms and
+  burns nothing after. With the cancel flag removed, this test fails.
+
+The 39-minute test hang during the previous commit was your PC going to
+sleep mid-run, not a bug. As a safety net anyway, `pytest.ini` now stops any
+test stuck for 300 s with a stack dump of every thread (pytest-timeout, added
+to `requirements-dev.txt`), so a real hang fails instead of spinning.
+
+**Clocks.** Server waits and ages that live only inside one process now use
+a monotonic clock, so a jump of the system clock cannot shorten or stretch
+them:
+- the room store: the "not in the database" memo, the wait on another
+  instance's room, the hold on a given room and the 5 s "nobody claimed it"
+  limit, the age of unsaved changes (the "saving is behind" alert), the
+  flush timeout, the handoff poll and lease renewal intervals, and the cache
+  age of the room list;
+- the drain timeout on SIGTERM;
+- the health sampler's flush and prune intervals;
+- the age of the OAuth key cache.
+
+These stay on wall-clock time on purpose, because they are saved and read
+again by another process (a restart, the other instance during a deploy),
+where a monotonic value means nothing:
+- the turn clock, the reconnect window and the round wait (game deadlines);
+- leases, `wanted_at`, `saved_at`, `expires_at`;
+- the place in the matchmaking queue, sample timestamps and the prune
+  cutoff.
+
+Render keeps server clocks in sync (NTP), so jumps there are rare and small.
+
 ## Part 6 – Production check (no code changes)
 
 **Move latency on https://chkobba-hyk3.onrender.com** (`tools/perf/online.py

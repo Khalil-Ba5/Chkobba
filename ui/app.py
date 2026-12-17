@@ -53,7 +53,6 @@ from engine.game_state import (
     OPENING_CUT_MARGIN,
 )
 from engine.heuristic_bot import get_heuristic_move, get_greedy_move
-from engine.pimc_bot import get_pimc_move
 
 
 BOT_DIFFICULTIES = ("easy", "medium", "hard")
@@ -104,15 +103,15 @@ def _choose_bot_move(state, difficulty: str | None = None):
         if difficulty not in BOT_DIFFICULTIES:
             difficulty = "hard"
     try:
-        # Off the event loop: a "hard" search would stop every socket (services/off_loop.py).
-        return off_loop.run(get_pimc_move, state.clone(), difficulty=difficulty)
+        # Off the event loop, with a time cap (services/computer_move.py).
+        return computer_move.choose(state, difficulty, where="solo")
     except Exception:
         logger.exception("PIMC bot failed; falling back to heuristic")
         return get_heuristic_move(state)
 from engine.utils import card_to_str
 
 from services.game_store import GameStore, get_game_store
-from services import off_loop
+from services import computer_move
 from services.names import ensure_default_display_name, avatar_color, is_clean, is_reserved
 from services.avatars import (
     avatar_for_name,
@@ -5522,7 +5521,7 @@ class TeamGame:
     # ── play ─────────────────────────────────────────────────────────────
     def _bot_move(self) -> Move:
         try:
-            return off_loop.run(get_pimc_move, self.state.clone(), difficulty=self.difficulty)
+            return computer_move.choose(self.state, self.difficulty, where="2v2", fallback=get_greedy_move)
         except Exception:
             logger.exception("Team PIMC failed; greedy fallback")
             return get_greedy_move(self.state)

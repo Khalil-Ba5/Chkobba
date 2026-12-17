@@ -232,7 +232,7 @@ class PersistentGameStore(MemoryGameStore):
             miss = self._misses.get(room_id)
         if room_id not in self._stale and miss is not None:
             import time as _time
-            if _time.time() - miss < self.MISS_TTL_S:
+            if _time.monotonic() - miss < self.MISS_TTL_S:
                 return None
         return self._load(room_id)
 
@@ -250,21 +250,21 @@ class PersistentGameStore(MemoryGameStore):
         # The database is asked only while it can tell something new: at
         # first, while someone is connected, or while it has rooms memory
         # does not. An idle instance sends it nothing (Neon scale to zero).
-        due = cached is None or (now - cached[0] >= self.LIST_TTL_S
+        due = cached is None or (_time.monotonic() - cached[0] >= self.LIST_TTL_S
                                  and (bool(cached[1] - set(mem)) or self._busy_now()))
         if due:
             try:
                 from models.db import get_connection
                 conn = get_connection()
                 try:
-                    cached = (now, {r[0] for r in conn.execute(
+                    cached = (_time.monotonic(), {r[0] for r in conn.execute(
                         "SELECT room_id FROM game_rooms WHERE expires_at >= ?", (now,))})
                 finally:
                     conn.close()
                 self._db_ids = cached
             except Exception:
                 logger.warning("[game_store] could not list the saved rooms; memory only")
-                cached = cached or (now, set())
+                cached = cached or (_time.monotonic(), set())
         # Memory's rooms in their order (oldest first, as before), then the
         # ones only the database has.
         extra = sorted(cached[1] - set(mem))
@@ -296,7 +296,7 @@ class PersistentGameStore(MemoryGameStore):
         with self._lock:
             if row is None:
                 self._stale.discard(room_id)
-                self._misses[room_id] = _time.time()
+                self._misses[room_id] = _time.monotonic()
                 if len(self._misses) > 10_000:
                     self._misses.clear()
                 return self._store.get(room_id) if only_if_newer else None
@@ -342,7 +342,7 @@ class PersistentGameStore(MemoryGameStore):
             last = self._held.get(room_id)
         if last is None:
             return False
-        if _time.time() - last < self.HELD_CHECK_S:
+        if _time.monotonic() - last < self.HELD_CHECK_S:
             return True
         try:
             conn = get_connection()
@@ -355,15 +355,15 @@ class PersistentGameStore(MemoryGameStore):
                 conn.close()
         except Exception:
             with self._lock:
-                self._held[room_id] = _time.time()
+                self._held[room_id] = _time.monotonic()
             return True                           # cannot tell: keep waiting
         if row is not None and self._foreign(row[0], row[1]):
             with self._lock:
-                self._held[room_id] = _time.time()
+                self._held[room_id] = _time.monotonic()
             return True
         if not self.claim(room_id):
             with self._lock:
-                self._held[room_id] = _time.time()
+                self._held[room_id] = _time.monotonic()
             return True                           # a third instance was faster
         with self._lock:
             self._held.pop(room_id, None)
@@ -378,7 +378,7 @@ class PersistentGameStore(MemoryGameStore):
             at = self._given.get(room_id)
             if at is None:
                 return False
-            if _time.time() - at < self.GIVEN_HOLD_S:
+            if _time.monotonic() - at < self.GIVEN_HOLD_S:
                 return True
             self._given.pop(room_id, None)
             return False
@@ -389,8 +389,8 @@ class PersistentGameStore(MemoryGameStore):
         import time as _time
         from models.db import get_connection
         with self._lock:
-            at = self._given.get(room_id, 0.0)
-        if _time.time() - at < self.UNCLAIMED_S:
+            at = self._given.get(room_id, float("-inf"))
+        if _time.monotonic() - at < self.UNCLAIMED_S:
             return False
         try:
             conn = get_connection()
@@ -446,7 +446,7 @@ class PersistentGameStore(MemoryGameStore):
         from models.db import get_connection
         with self.room_lock(room_id):
             with self._lock:
-                self._given[room_id] = _time.time()
+                self._given[room_id] = _time.monotonic()
             ok = False
             for _ in range(3):
                 if self._save(room_id) and room_id not in self._dirty:
@@ -485,8 +485,8 @@ class PersistentGameStore(MemoryGameStore):
         """The old instance: give every room another instance asked for."""
         import time as _time
         from models.db import get_connection
-        now = _time.time()
-        if not self.lease or self.released or now - getattr(self, "_polled", 0.0) < self.HANDOFF_POLL_S:
+        now = _time.monotonic()                 # only for the poll interval
+        if not self.lease or self.released or now - getattr(self, "_polled", float("-inf")) < self.HANDOFF_POLL_S:
             return
         self._polled = now
         if not self._active():
@@ -582,7 +582,7 @@ class PersistentGameStore(MemoryGameStore):
             self._ttls[room_id] = ttl_seconds
             self._deleted.discard(room_id)
             self._misses.pop(room_id, None)
-            self._dirty.setdefault(room_id, _time.time())
+            self._dirty.setdefault(room_id, _time.monotonic())
         self._queued(room_id)
 
     def delete(self, room_id: str) -> None:
@@ -594,7 +594,7 @@ class PersistentGameStore(MemoryGameStore):
             self._versions[room_id] = self._versions.get(room_id, 0) + 1
             self._deleted.add(room_id)
             self._stale.discard(room_id)
-            self._dirty.setdefault(room_id, _time.time())
+            self._dirty.setdefault(room_id, _time.monotonic())
         self._queued(room_id)
 
     def _queued(self, room_id: str) -> None:
@@ -613,13 +613,13 @@ class PersistentGameStore(MemoryGameStore):
         """Age of the oldest unsaved change (0: none)."""
         import time as _time
         with self._lock:
-            return (_time.time() - min(self._dirty.values())) if self._dirty else 0.0
+            return (_time.monotonic() - min(self._dirty.values())) if self._dirty else 0.0
 
     def flush(self, timeout: float = 20.0) -> bool:
         """Save every pending room now. True when nothing is left."""
         import time as _time
-        end = _time.time() + timeout
-        while _time.time() < end:
+        end = _time.monotonic() + timeout
+        while _time.monotonic() < end:
             with self._lock:
                 todo = list(self._dirty)
             if not todo:
@@ -658,9 +658,9 @@ class PersistentGameStore(MemoryGameStore):
         import time as _time
         from models.db import get_connection
         now = _time.time()
-        if not self.lease or self.released or now - getattr(self, "_renewed", 0.0) < self.LEASE_S / 3:
+        if not self.lease or self.released or _time.monotonic() - getattr(self, "_renewed", float("-inf")) < self.LEASE_S / 3:
             return
-        self._renewed = now
+        self._renewed = _time.monotonic()      # interval only; now (wall clock) goes in the row
         if not self._active():
             return
         try:
