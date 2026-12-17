@@ -237,5 +237,8 @@ class TopBarTests(WebTestCase):
         self.assertIn("dot.setAttribute('aria-label', text)", js)
         self.assertIn("reconnect_failed", js)
         css = _src("static", "style.css")
-        self.assertIn(".conn-dot.reconnecting {\n    background: #ffa726;", css)
+        # Reconnecting: full-strength amber with a spreading ring, never faded.
+        self.assertIn(".conn-dot.reconnecting {\n    background: #ffb22e;", css)
+        self.assertIn("animation: connRing", css)
+        self.assertNotIn("connPulse", css)
         self.assertIn(".conn-dot.disconnected {\n    background: #e53935;", css)

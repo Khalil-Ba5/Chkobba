@@ -487,14 +487,20 @@ body:not(.session-game) {
 .conn-banner:not(.show) .tea *, .wait-matched .tea * { animation: none; }
 /* The reconnect banner: tea loader, then the status and what is happening
    under it (js/conn-life.js). */
-.conn-banner { display: flex; align-items: center; gap: 10px; text-align: start; }
-.conn-banner .tea { flex: none; margin: 0; }
-.conn-banner-text { display: flex; flex-direction: column; line-height: 1.25; }
-.conn-banner-main { font-weight: 700; }
-.conn-banner-sub { font-weight: 500; font-size: .86em; opacity: .9; }
-.conn-banner-restart { background: var(--color-surface-solid, #1d2a23); border: 1px solid var(--color-border-gold, #c9a227); }
+.conn-banner { display: flex; align-items: center; gap: 6px; text-align: start; border: 1px solid transparent; }
+.conn-banner .tea { --u: .2px; flex: none; margin: 0; }
+.conn-banner-text { display: flex; align-items: baseline; gap: 6px; min-width: 0; line-height: 1.2; }
+.conn-banner-main { font-weight: 700; flex: none; }
+.conn-banner-sub { font-weight: 500; font-size: .92em; opacity: .9; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.conn-banner-sub::before { content: "·"; margin-inline-end: 6px; opacity: .7; }
+.conn-banner-sub[hidden] { display: none; }
+/* Calm amber while it reconnects (or the server updates); red only offline
+   or after reconnecting failed for a long time (js/conn-life.js LONG_MS). */
+.conn-banner-amber { background: #2e2408; border-color: #e9a23b; color: #ffd27a; }
+.conn-banner-amber .conn-banner-sub { color: #f6e7c6; }
+.conn-banner-red { background: var(--color-danger-bg, #b3261e); border-color: rgba(255,255,255,.22); color: #fff; }
 .conn-banner-nudge { animation: connNudge .4s ease-in-out; }
-@keyframes connNudge { 0%, 100% { transform: translate(-50%, 0); } 25% { transform: translate(calc(-50% - 6px), 0); } 75% { transform: translate(calc(-50% + 6px), 0); } }
+@keyframes connNudge { 0%, 100% { transform: translate(-50%, var(--cb-y)); } 25% { transform: translate(calc(-50% - 6px), var(--cb-y)); } 75% { transform: translate(calc(-50% + 6px), var(--cb-y)); } }
 /* While not connected the hand is dimmed: a tap there is refused out loud. */
 body.chk-offline #hand-cards .hand-card, body.chk-offline .t-hand .card { filter: saturate(.4) brightness(.8); }
 /* A played card waiting for the server's answer; one coming back. */
