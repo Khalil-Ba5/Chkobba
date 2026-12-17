@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import time
+from datetime import datetime
 import unittest
 from unittest import mock
 
@@ -56,7 +57,11 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(new.stale_refused, 1)
         self.assertEqual(told, [rid])
         self.assertEqual(new.get(rid)["n"], 2, "the newer copy is loaded at the next read")
-        new.set(rid, {"n": 3})                             # and from there on it saves normally
+        self.assertTrue(new.held(rid), "and the old instance still holds the room")
+        old.release()                                      # the old one stops (SIGTERM)
+        new._held[rid] = 0.0                               # next check reads the row now
+        self.assertFalse(new.held(rid))
+        new.set(rid, {"n": 3})                             # from there on the new one saves normally
         self.assertEqual(_row(rid), ({"n": 3}, 3))
 
     def test_a_stale_delete_keeps_the_newer_row(self):
@@ -87,6 +92,179 @@ class VersionTests(unittest.TestCase):
         self.assertNotIn(rid, fresh._store, "nothing is loaded at start")
         self.assertIn(rid, fresh.list_active())
         self.assertEqual(fresh.get(rid)["status"], "active")
+
+
+class HandoffTests(unittest.TestCase):
+    """The per-room lease: during a deploy overlap a room is played on one
+    instance at a time, so a move is never undone."""
+
+    def test_the_new_instance_waits_for_the_old_one_to_release(self):
+        rid = _rid()
+        old, new = PersistentGameStore(write_behind=False), PersistentGameStore(write_behind=False)
+        old.set(rid, {"n": 1})
+        self.assertEqual(new.get(rid)["n"], 1)
+        self.assertTrue(new.held(rid), "held by the old instance: not joined, not played")
+        old.set(rid, {"n": 2})                             # the old one's last move
+        new.set(rid, {"n": "would undo"})                  # anything the new one tries is not saved
+        self.assertEqual(_row(rid)[0], {"n": 2})
+        self.assertEqual(old.release(), 1)
+        new._held[rid] = 0.0                               # next check reads the row now
+        self.assertFalse(new.held(rid))
+        self.assertEqual(new.get(rid)["n"], 2, "takes the old one's last state")
+        new.set(rid, {"n": 3})
+        self.assertEqual(_row(rid)[0], {"n": 3})
+        old.set(rid, {"n": "late"})                        # a released instance writes nothing more
+        self.assertEqual(_row(rid)[0], {"n": 3})
+
+    def test_a_lease_that_ran_out_is_taken(self):
+        rid = _rid()
+        dead, new = PersistentGameStore(write_behind=False), PersistentGameStore(write_behind=False)
+        dead.set(rid, {"n": 1})                            # then the process died without releasing
+        conn = get_connection()
+        conn.execute("UPDATE game_rooms SET lease_until = ? WHERE room_id = ?", (time.time() - 1, rid))
+        conn.commit()
+        conn.close()
+        self.assertEqual(new.get(rid)["n"], 1)
+        self.assertFalse(new.held(rid))
+        new.set(rid, {"n": 2})
+        self.assertEqual(_row(rid)[0], {"n": 2})
+
+    def test_a_room_taken_after_a_crash_is_never_given_to_nobody(self):
+        rid = _rid()
+        dead, new = PersistentGameStore(write_behind=False), PersistentGameStore(write_behind=False)
+        dead.set(rid, {"n": 1})                            # then it died, holding the room
+        new.get(rid)
+        self.assertTrue(new.held(rid))                     # a page waits; the new one asks the dead one
+        conn = get_connection()
+        conn.execute("UPDATE game_rooms SET lease_until = ? WHERE room_id = ?", (time.time() - 1, rid))
+        conn.commit()
+        conn.close()
+        other = PersistentGameStore(write_behind=False)    # whoever saves it next owns it...
+        other.get(rid)
+        other.set(rid, {"n": 2})
+        conn = get_connection()
+        row = conn.execute("SELECT owner, wanted_at, wanted_by FROM game_rooms WHERE room_id = ?", (rid,)).fetchone()
+        conn.close()
+        self.assertEqual((row[0], float(row[1]), row[2]), (other.instance, 0.0, None), "...and the old ask is gone")
+        given = []
+        for s in (new, other):
+            s.on_given = given.append
+            s._polled = 0.0
+            s._serve_handoffs()
+        self.assertEqual(given, [], "nobody gives a room to itself")
+
+    def test_a_room_nobody_took_comes_back(self):
+        rid = _rid()
+        old, new = PersistentGameStore(write_behind=False), PersistentGameStore(write_behind=False)
+        old.set(rid, {"n": 1})
+        new.get(rid)
+        new.held(rid)                                      # asks, then goes away
+        old.on_given = lambda r: None
+        old._polled = 0.0
+        old._serve_handoffs()
+        self.assertTrue(old.held(rid), "given: not played here")
+        old._given[rid] -= old.UNCLAIMED_S + 1             # nobody claimed it in time
+        old._held.pop(rid, None)
+        self.assertFalse(old.held(rid), "taken back")
+        old.set(rid, {"n": 2})
+        self.assertEqual(_row(rid)[0], {"n": 2})
+
+    def test_a_join_during_the_handoff_shows_reconnecting(self):
+        a, b = Player(), Player()
+        room_id = a.post("/api/rooms/invite").get_json()["room_id"]
+        b.post(f"/api/rooms/{room_id}/join")
+        web.GameManager.create_mp(room_id, 11, app.game_store, 0).commit_opening_cut_choice(True, 0)
+        new = PersistentGameStore(write_behind=False)      # the new instance; app.game_store holds the room
+        old = app.game_store
+        app.game_store = new
+        self.addCleanup(setattr, app, "game_store", old)
+        with mock.patch.object(web.socketio, "start_background_task"):
+            s = a.socket()
+            s.emit("game_join", {"room_id": room_id})
+            got = [e["name"] for e in s.get_received()]
+            self.assertIn("room_handoff", got)
+            self.assertNotIn("state_snapshot", got)
+            ack = s.emit("play_card", {"room_id": room_id, "card": {"suit": "CUPS", "rank": 1}}, callback=True)
+            self.assertEqual(ack, {"ok": False, "code": "server_restarting", "retry": True})
+            from test_restart import _released
+            _released()                                    # the old instance let go
+            new._held[room_id] = 0.0
+            s.emit("game_join", {"room_id": room_id})
+            self.assertIn("state_snapshot", [e["name"] for e in s.get_received()])
+
+
+class HandoffOnDemandTests(WebTestCase):
+    """The old instance, still healthy during the overlap, gives a room as
+    soon as the new one asks; the wait is never counted against a player."""
+
+    def setUp(self):
+        super().setUp()
+        self.old = app.game_store
+        self.addCleanup(setattr, self.old, "on_given", self.old.on_given)
+        self.addCleanup(setattr, app, "game_store", self.old)
+        self.given = []
+        self.old.on_given = self.given.append
+        self.new = PersistentGameStore(write_behind=False)
+
+    def _owner(self, room_id):
+        conn = get_connection()
+        try:
+            return conn.execute("SELECT owner, wanted_at FROM game_rooms WHERE room_id = ?", (room_id,)).fetchone()
+        finally:
+            conn.close()
+
+    def test_the_old_instance_gives_a_wanted_room_at_once(self):
+        _a, _b, room_id, _m = self.room_1v1()
+        self.assertEqual(self._owner(room_id)[0], self.old.instance)
+        self.new.get(room_id)
+        self.assertTrue(self.new.held(room_id), "held: the new instance asks for it")
+        self.assertGreater(float(self._owner(room_id)[1]), 0)
+        self.old._polled = 0.0
+        self.old._serve_handoffs()                         # the old one's next look (every 0.5 s)
+        self.assertEqual(self.given, [room_id], "its pages are told to reconnect")
+        self.new._held[room_id] = 0.0
+        self.assertFalse(self.new.held(room_id), "taken at once, no lease to wait for")
+        self.assertEqual(tuple(self._owner(room_id)), (self.new.instance, 0))
+        before = _row(room_id)
+        self.old.set(room_id, {"late": True})              # the old one writes nothing more...
+        self.assertEqual(_row(room_id), before)
+        self.assertTrue(self.old.held(room_id), "...and plays nothing more")
+
+    def test_waiting_on_a_handoff_is_never_a_forfeit(self):
+        from services.stats import summary
+        a, b, room_id, _m = self.room_1v1()
+        sa, sb = a.socket(), b.socket()
+        sa.emit("game_join", {"room_id": room_id})
+        sb.emit("game_join", {"room_id": room_id})
+        sa.disconnect()                                    # A's page left the old instance...
+        self.new.get(room_id)
+        self.assertTrue(self.new.held(room_id))            # ...reached the new one, which asked
+        # The old instance's reconnect window for A runs out before it gives
+        # the room: no forfeit (the wait is the server's fault).
+        with mock.patch.object(web.socketio, "sleep"), \
+                mock.patch.object(reconnect, "window", return_value=0):
+            sockets._reconnect_timeout(room_id, 0, a.guest_id, self.old)
+        self.assertFalse(self.old.get(room_id)["players"][0].get("is_bot"))
+        self.old._polled = 0.0
+        self.old._serve_handoffs()
+        # A long wait on the new instance's side, longer than the window.
+        conn = get_connection()
+        conn.execute("UPDATE game_rooms SET saved_at = saved_at - 120 WHERE room_id = ?", (room_id,))
+        conn.commit()
+        conn.close()
+        app.game_store = self.new
+        self.new._held[room_id] = 0.0
+        sa2 = a.socket()
+        sa2.emit("game_join", {"room_id": room_id})
+        self.assertIn("state_snapshot", [e["name"] for e in sa2.get_received()])
+        blob = self.new.get(room_id)
+        self.assertEqual(blob["mode"], "1v1")
+        self.assertFalse(any(p.get("is_bot") for p in blob["players"]))
+        # B (told to reconnect) gets the whole window, from the handoff on.
+        left = datetime.fromisoformat(blob["disconnect"]["deadline"]).timestamp() - time.time()
+        self.assertGreater(left, reconnect.window(blob) - 3)
+        self.assertEqual(summary(a.guest_id)["online"]["losses"], 0)
+        self.assertEqual(summary(b.guest_id)["online"]["losses"], 0)
 
 
 class WriteBehindTests(unittest.TestCase):
@@ -132,6 +310,63 @@ class WriteBehindTests(unittest.TestCase):
         self.assertEqual(_row(rid), ({"n": 2}, 2))
 
 
+class IdleTests(unittest.TestCase):
+    """Nobody connected: the app sends the database nothing on its own, so a
+    Neon compute can scale to zero (docs/OPERATIONS.md)."""
+
+    def _no_db(self):
+        return mock.patch("models.db.get_connection", side_effect=AssertionError("the database was asked"))
+
+    def test_an_idle_store_does_not_watch_leases_or_list_rooms(self):
+        rid = _rid()
+        s = PersistentGameStore(write_behind=False)
+        s.set(rid, {"n": 1})                               # a room in memory, nobody connected
+        s.list_active()                                    # the first list is read once
+        s.busy = lambda: False
+        s._renewed = s._polled = 0.0
+        s._db_ids = (0.0, {rid})                           # the cached list is old
+        with self._no_db():
+            s._renew_leases()
+            s._serve_handoffs()
+            self.assertIn(rid, s.list_active())
+        s.busy = lambda: True                              # someone connects: watched again
+        s._renewed = s._polled = 0.0
+        with mock.patch("models.db.get_connection", wraps=get_connection) as asked:
+            s._renew_leases()
+            s._serve_handoffs()
+        self.assertEqual(asked.call_count, 2)
+
+    def test_an_idle_minute_writes_nothing(self):
+        from services import conn_health
+        conn_health.reset()
+        self.addCleanup(conn_health.reset)
+        with conn_health._lock:
+            conn_health._lags[:] = [1.0, 2.0]
+        conn_health._take_sample()
+        self.assertEqual(conn_health._samples, [], "no socket, no lag, no queue: no sample")
+        with mock.patch.object(conn_health, "_last_prune", 0.0), self._no_db():
+            self.assertTrue(conn_health.flush(), "and nothing to write, not even a prune")
+        with conn_health._lock:
+            conn_health._lags[:] = [250.0]
+        conn_health._take_sample()
+        self.assertEqual(len(conn_health._samples), 1, "a slow event loop is always kept")
+
+    def test_idle_pooled_connections_are_closed(self):
+        from models import dbapi
+        closed = []
+        fake = mock.Mock(close=lambda: closed.append(1))
+        with dbapi._pool_lock:
+            saved = list(dbapi._pool)
+            dbapi._pool[:] = [(fake, time.monotonic() - 120), (mock.Mock(), time.monotonic())]
+        try:
+            self.assertEqual(dbapi.close_idle(60), 1)
+            self.assertEqual(closed, [1])
+            self.assertEqual(len(dbapi._pool), 1)
+        finally:
+            with dbapi._pool_lock:
+                dbapi._pool[:] = saved
+
+
 class IdentityCacheTests(unittest.TestCase):
     def test_reconnect_works_while_the_database_is_down(self):
         raw = identity.issue("g-cache")
@@ -163,9 +398,12 @@ class DrainTests(WebTestCase):
         sa.emit("game_join", {"room_id": room_id})
         sb.emit("game_join", {"room_id": room_id})
         sa.get_received(), sb.get_received()
-        with mock.patch.object(web.socketio, "sleep"):
+        # The shared test store keeps saving for the other tests: release() is only checked.
+        with mock.patch.object(web.socketio, "sleep"), \
+                mock.patch.object(app.game_store, "release") as release:
             out = lifecycle.drain(web.socketio, app.game_store, exit_process=False, reason="test")
         self.assertTrue(out["saved"])
+        release.assert_called_once()
         self.assertTrue(lifecycle.draining)
         self.assertIn("server_restart", [e["name"] for e in sb.get_received()])
         seat = manager.state.current_player
@@ -225,6 +463,8 @@ class MatchmakingRestartTests(WebTestCase):
 
     def restart(self):
         old_q, old_store = app.matchmaking_queue, app.game_store
+        from test_restart import _released
+        _released()
         app.matchmaking_queue = MatchmakingQueue()
         app.game_store = PersistentGameStore(write_behind=False)
 

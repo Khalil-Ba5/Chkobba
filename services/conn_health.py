@@ -33,7 +33,9 @@ from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
-FLUSH_EVERY = 60.0          # seconds between two writes to the database
+FLUSH_EVERY = 60.0          # seconds between two writes to the database (only when there is something)
+QUIET_LAG_MS = 100.0        # an idle minute's sample is kept only if the event loop lagged this much
+IDLE_CLOSE_S = 60.0         # a pooled database connection unused this long is closed
 LAG_EVERY = 0.5             # the lag probe's sleep
 KEEP_DAYS = 8
 
@@ -240,7 +242,15 @@ def _take_sample() -> None:
         queue = int(_pending_writes()) if _pending_writes else 0
     except Exception:
         queue = 0
-    row = (time.time(), round(max(lags), 1) if lags else None, _pct(lags, 95), sockets, rss_mb(), queue)
+    try:
+        from models.dbapi import close_idle
+        close_idle(IDLE_CLOSE_S)             # pooled connections nobody used for a while
+    except Exception:
+        pass
+    worst = max(lags) if lags else 0.0
+    if not sockets and not queue and worst < QUIET_LAG_MS:
+        return                               # nobody here, nothing slow: nothing worth a database write
+    row = (time.time(), round(worst, 1) if lags else None, _pct(lags, 95), sockets, rss_mb(), queue)
     with _lock:
         _samples.append(row)
 
@@ -273,6 +283,11 @@ def start(socketio, pending_writes=None) -> None:
     socketio.start_background_task(_probe, socketio.sleep)
 
 
+def sockets() -> int:
+    """Sockets connected to this instance now."""
+    return _sockets
+
+
 def shutting_down() -> None:
     """From now on, closed sockets count as "server shutdown"."""
     global _shutting_down
@@ -290,8 +305,8 @@ def flush() -> bool:
         games, _games[:] = list(_games), []
         clients, _clients[:] = list(_clients), []
         samples, _samples[:] = list(_samples), []
-    if not (counts or rec or games or clients or samples) and time.time() - _last_prune < 3600:
-        return True
+    if not (counts or rec or games or clients or samples):
+        return True                          # nothing to write (old rows are pruned with the next write)
     from models.db import get_connection
     try:
         conn = get_connection()

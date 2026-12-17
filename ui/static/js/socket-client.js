@@ -76,6 +76,16 @@
         this.socket.on('disconnect', function () { self._setStatus('reconnecting'); });
       }
       this.socket.io.on('reconnect_failed', function () { self._setStatus('disconnected'); });
+      // A deploy: the previous server still holds the game for a moment.
+      // "Reconnexion…" (taps refused, a waiting move kept), then join again.
+      this.socket.on('room_handoff', function (d) {
+        if (window.ChkConn) window.ChkConn.setState('reconnecting');
+        if (self._pending) self._pending.resend = true;
+        clearTimeout(self._handoffT);
+        self._handoffT = setTimeout(function () {
+          if (self.socket.connected && !self._moved) { self.lastSeq = 0; self.socket.emit('game_join', { room_id: self.roomId }); }
+        }, (d && d.retry_ms) || 500);
+      });
       // Another instance saved a newer copy of the room (a deploy): join again.
       this.socket.on('resync_needed', function () {
         self.lastSeq = 0;
@@ -98,6 +108,8 @@
       this.socket.on('state_snapshot', function (data) {
         var eng = window._gameEngine;
         if (!eng) return;
+        if (window.ChkConn && window.ChkConn.state !== 'connected' && self.socket.connected)
+          window.ChkConn.setState('connected');            // joined: the game is ours again
         self._maybeResend(data);
         // An older snapshot arriving after newer events would roll the table back.
         if (data && data.seq && data.seq < self.lastSeq) return;
@@ -307,13 +319,14 @@
           return;
         }
         res = res || {};
-        var eng0 = window._gameEngine;
-        if (eng0 && eng0.onMoveSettled && !res.retry) eng0.onMoveSettled();
-        if (res.ok) { self._pending = null; return; }
+        var eng = window._gameEngine;
         if (res.retry) { p.resend = true; return; }      // the server is restarting: after the reconnect
         self._pending = null;
-        var eng = window._gameEngine;
-        if (eng && eng.onMoveRefused) eng.onMoveRefused(p.cardStr, res.code);
+        // Refused: the card flies back first (it needs where it waited),
+        // then the waiting look is cleared.
+        if (!res.ok && eng && eng.onMoveRefused) eng.onMoveRefused(p.cardStr, res.code);
+        if (eng && eng.onMoveSettled) eng.onMoveSettled();
+        if (res.ok) return;
         if (res.code !== 'rate_limited' && res.code !== 'not_in_room')
           self._note(t('connection.move_back'));
       });

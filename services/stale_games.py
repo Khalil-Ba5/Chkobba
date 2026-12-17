@@ -161,6 +161,9 @@ def sweep(now: float | None = None, *, startup: bool = False) -> int:
     ended = 0
     for room_id in list(store.list_active()):
         try:
+            busy = getattr(store, "busy_elsewhere", None)
+            if busy and busy(room_id):
+                continue                                   # another instance runs it (a deploy)
             with store.room_lock(room_id):
                 blob = store.get(room_id)
                 s = summary(blob)

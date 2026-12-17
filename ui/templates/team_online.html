@@ -269,6 +269,12 @@ function rejoin(){
 }
 if(window.ChkConn) ChkConn.attach(socket, { rejoin: rejoin });
 else socket.on('connect', rejoin);
+// A deploy: the previous server still holds the table for a moment.
+socket.on('room_handoff', function(d){
+    if(window.ChkConn) ChkConn.setState('reconnecting');
+    if(pendingPlay) pendingPlay.resend = true;
+    setTimeout(function(){ if(socket.connected){ lastSeq = 0; socket.emit('t_join', { room_id: ROOM }); } }, (d && d.retry_ms) || 500);
+});
 // Another instance saved a newer copy of the table (a deploy): join again.
 socket.on('resync_needed', function(){ lastSeq = 0; socket.emit('t_join', { room_id: ROOM }); });
 socket.on('t_closed', function(d){ closed(d && d.reason); });
@@ -495,6 +501,7 @@ function fresh(d){ if(!d || d.seq < lastSeq) return false; lastSeq = d.seq; retu
 socket.on('t_event', function(d){ if(fresh(d)) table.run([d.event], d.view); });
 socket.on('t_state', function(d){
     if(!fresh(d)) return;
+    if(window.ChkConn && ChkConn.state !== 'connected' && socket.connected) ChkConn.setState('connected');
     renderHeads(d.view);                       // who is away shows at once
     if(!d.view.active){ location.reload(); return; }
     table.setView(d.view);

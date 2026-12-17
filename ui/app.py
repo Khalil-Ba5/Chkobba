@@ -5859,6 +5859,38 @@ def _on_stale_room(room_id: str) -> None:
 if hasattr(app.game_store, "on_stale"):
     app.game_store.on_stale = _on_stale_room
 
+
+def _on_given_room(room_id: str) -> None:
+    """This (old) instance handed the room to the new one (a deploy overlap,
+    services/game_store "Handoff on demand"): its pages still connected here
+    are told the server is updating and are closed, so they reconnect at once
+    (a short random 0.1-0.6 s), now to the new instance, where the game is."""
+    from ui.sockets import _room_to_sids
+    peek = getattr(app.game_store, "peek", None)
+    old = peek(room_id) if peek else None
+    people = (old or {}).get("seats") or (old or {}).get("players") or []
+    sids = {p["sid"] for p in people if p and p.get("sid")} | set((_room_to_sids.get(room_id) or {}).values())
+    for sid in sids:
+        socketio.emit("server_restart", {"reason": "handoff", "retry_min_ms": 100, "retry_max_ms": 600}, to=sid)
+
+    def close():
+        socketio.sleep(0.3)                   # let the message leave first
+        for sid in sids:
+            try:
+                socketio.server.disconnect(sid, namespace="/")
+            except Exception:
+                pass
+    if sids:
+        socketio.start_background_task(close)
+
+
+if hasattr(app.game_store, "on_given"):
+    app.game_store.on_given = _on_given_room
+if hasattr(app.game_store, "busy"):
+    # Somebody is connected here: only then does the store watch leases and
+    # handoff requests, or list the saved rooms (Neon scale to zero).
+    app.game_store.busy = lambda: _conn_health.sockets() > 0
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------

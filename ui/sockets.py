@@ -134,6 +134,34 @@ def _draining(error_event: str = "error") -> bool:
     return True
 
 
+HANDOFF_RETRY_MS = 500
+
+
+def _held(room_id: str | None, event: str = "room_handoff") -> bool:
+    """Another instance still holds the room (a deploy: services/game_store
+    "Handoff"): this one neither joins nor plays it until it is released.
+    The page is told to show "Reconnexion…" and to ask again."""
+    held = getattr(app.game_store, "held", None)
+    if not room_id or held is None or not held(room_id):
+        return False
+    emit(event, {"room_id": room_id, "retry_ms": HANDOFF_RETRY_MS})
+    return True
+
+
+def _given_away(room_id: str) -> bool:
+    """Checked again under the room lock: the room was handed to the new
+    instance while this move waited for the lock (it is not played here)."""
+    busy = getattr(app.game_store, "busy_elsewhere", None)
+    return bool(busy and busy(room_id))
+
+
+def _may_forfeit(room_id: str, store=None) -> bool:
+    """A reconnect window ran out: not while the room is being handed over
+    (the player may be waiting on the new instance; the server's fault)."""
+    may = getattr(store or app.game_store, "may_forfeit", None)
+    return may(room_id) if may else True
+
+
 def _maintenance() -> bool:
     """Maintenance is on: a new game (a rematch) cannot start; the player is told."""
     if _draining():
@@ -199,23 +227,38 @@ def _resync(manager: GameManager, room_id: str, seat: int) -> None:
 ACTION_MEMORY = 32
 
 
-def _seen_action(room_id: str, blob: dict, data: dict) -> bool:
-    """True if this action id was already handled in this room (a resent move).
+def _action_id(data: dict) -> str | None:
+    a = data.get("action_id")
+    return a if isinstance(a, str) and 0 < len(a) <= 64 else None
 
-    Each page action carries a random ``action_id``.  The room keeps the last
-    few ids in its blob, so a repeat is ignored even after a reconnect or on
-    another worker.  Call inside the room lock.  Actions without an id pass.
+
+def _seen_action(room_id: str, blob: dict, data: dict) -> bool:
+    """True if this action id was already applied in this room (a resent move).
+
+    Each page action carries a random ``action_id``, kept when the page sends
+    it again after a reconnect.  The room keeps the ids of the last applied
+    actions in its blob (saved with it, so a repeat is recognised after a
+    restart or on another instance): a move whose answer was lost is never
+    played twice.  A refused action is not remembered, so its resend gets
+    the real answer again.  Call inside the room lock.  No id: never a repeat.
     """
-    action_id = data.get("action_id")
-    if not isinstance(action_id, str) or not 0 < len(action_id) <= 64:
-        return False
-    seen = blob.get("actions") or []
-    if action_id in seen:
+    action_id = _action_id(data)
+    if action_id and action_id in (blob.get("actions") or []):
         logger.info("[socket] repeated action ignored  room=%.8s", room_id)
         return True
-    blob["actions"] = (seen + [action_id])[-ACTION_MEMORY:]
-    app.game_store.set(room_id, blob)
     return False
+
+
+def _remember_action(room_id: str, data: dict) -> None:
+    """The action was applied: remember its id (inside the room lock)."""
+    action_id = _action_id(data)
+    if not action_id:
+        return
+    blob = app.game_store.get(room_id)
+    if blob is None:
+        return
+    blob["actions"] = ((blob.get("actions") or []) + [action_id])[-ACTION_MEMORY:]
+    app.game_store.set(room_id, blob)
 
 
 def _stale_turn(manager: GameManager, data: dict) -> bool:
@@ -651,6 +694,8 @@ def on_game_join(data: dict):
     refresh = getattr(app.game_store, "refresh", None)
     # A newer copy saved by another instance (a deploy) wins over memory's.
     blob = refresh(room_id) if refresh else app.game_store.get(room_id)
+    if _held(room_id):
+        return
     if blob is None:
         emit("error", {"code": "start_new_game"})
         return
@@ -871,10 +916,16 @@ def on_play_card(data: dict):
         emit("error", {"code": "room_not_found"})
         return {"ok": False, "code": "room_not_found"}
 
+    if _held(room_id):
+        return {"ok": False, "code": "server_restarting", "retry": True}
+
     played_raw   = data.get("card")
     captures_raw = data.get("captures") or []
 
     with app.game_store.room_lock(room_id):
+        if _given_away(room_id):
+            emit("room_handoff", {"room_id": room_id, "retry_ms": HANDOFF_RETRY_MS})
+            return {"ok": False, "code": "server_restarting", "retry": True}
         blob, acting_seat = _authorize(room_id)
         if acting_seat is None:
             return {"ok": False, "code": "not_in_room"}
@@ -883,6 +934,8 @@ def on_play_card(data: dict):
         if _seen_action(room_id, blob, data):
             return {"ok": True, "repeat": True}
         code = _play_card_locked(room_id, acting_seat, played_raw, captures_raw, data)
+        if code is None:
+            _remember_action(room_id, data)
     return {"ok": code is None, "code": code} if code else {"ok": True}
 
 
@@ -1165,6 +1218,9 @@ def on_cut_choice(data: dict):
         emit("error", {"code": "room_not_found"})
         return
 
+    if _held(room_id):
+        return
+
     keep_raw = str(data.get("keep", "")).strip().lower()
     if keep_raw in ("1", "true", "yes", "keep"):
         keep_cut = True
@@ -1194,6 +1250,7 @@ def on_cut_choice(data: dict):
             emit("state_snapshot", vd)
             emit("error", {"code": "invalid_cut_choice"})
             return
+        _remember_action(room_id, data)
 
     if manager.mode == "1v1":
         vd0 = manager.view_data(viewer_seat=0)
@@ -1235,7 +1292,7 @@ def on_request_next_round(data: dict):
     if _too_fast() or _draining():
         return
     room_id = _rid(data.get("room_id")) or _sid_to_room.get(request.sid)
-    if not room_id:
+    if not room_id or _held(room_id):
         return
 
     with app.game_store.room_lock(room_id):
@@ -1734,6 +1791,12 @@ def _reconnect_timeout(room_id: str, seat: int, guest_id: str, store) -> None:
         if disc.get("guest_id") != guest_id or disc.get("seat") != seat:
             # Disconnect record was already cleared (reconnect happened between checks).
             _disconnect_tasks.pop(room_id, None)
+            return
+        if not _may_forfeit(room_id, store):
+            # Handed (or being handed) to another instance: the player may be
+            # waiting there; the new owner's clocks run from the handoff.
+            _disconnect_tasks.pop(room_id, None)
+            logger.info("[disc] room %.8s is being handed over: no forfeit here", room_id)
             return
 
         # ── Replace the disconnected seat with the bot engine ──────────────

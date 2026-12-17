@@ -3162,11 +3162,246 @@ Event loop at 2 s per query, before and after: never blocked (pg8000 is
 green), p95 under 6 ms both times; the difference is that moves no longer
 wait for the database at all.
 
-**Remaining risk (two instances).** If a page reaches the new instance and
+**Remaining risk (two instances).** *Closed in Part 4 by the room handoff,
+see below.* If a page reaches the new instance and
 plays before the old one has flushed its last move (a few hundred ms), the
 new move is made on the older copy; the version check refuses whichever save
 comes second, so newer state is never overwritten, but that one move can be
 undone (the page is told to resync and shows the real state). Chaos test 6
 and the two-instance test measure it.
 
-Tests: `tests/test_conn_hardening.py` (21).
+Tests: `tests/test_conn_hardening.py`.
+
+## Part 4 – Chaos tests
+
+### First: a resent move is played once, and a deploy never undoes a move
+
+**Resend is idempotent.** Every move carries a client action id (1v1 and
+2v2, also the cut choice). The server remembers the ids it has *applied*
+(per room, saved with the game, so a restart keeps them). The same id again
+gets the first answer, `{ok: true, repeat: true}`, and nothing is played. A
+refused move is not remembered, so the same refusal comes back. The page
+also re-checks before resending: the card must still be in its hand and the
+turn its own. Tests in `tests/test_resend.py`:
+- 1v1 and 2v2: the move arrived, the answer was lost, the page resends from
+  a new connection: played once;
+- the same after a server restart;
+- a refused move resent: refused again.
+
+**Deploy overlap, measured** (`tools/perf/overlap.py`). Two instances on
+one Postgres behind a switchable router, as in a Render deploy:
+- 10 games of 1v1 play on A;
+- B starts and new connections go to B;
+- one player of each game loses its connection and comes back on B, while
+  the opponent stays on A;
+- 8 s later A gets SIGTERM;
+- the games continue on B for 20 s.
+
+Four versions, same script:
+- **none:** no handoff (`CHKOBBA_ROOM_LEASE=0`);
+- **lease:** the lease only, so B waits until A stops;
+- **on demand:** the final version, where A gives a game as soon as B asks;
+- **crash:** on demand, but A crashes instead of getting SIGTERM and no page
+  changed instance before, so every game waits for the 15 s lease to run
+  out.
+
+| | none | lease | on demand | crash |
+|---|---|---|---|---|
+| Moves undone (a card back in the hand after "played") | **1** | 0 | 0 | 0 |
+| Saves refused, the other instance had a newer copy | **10** | 0 | 0 | 0 |
+| Pages shown "Reconnexion…" while A still held the game | 0 | 10 | 10 | 20 |
+| Their wait, median / max | – | 7.5 / 8.3 s | **0.53 / 0.62 s** | 12.3 / 14.5 s |
+| Games A gave on request | – | – | 10 | 0 (dead) |
+| Moves during the 8 s overlap (10 games) | 15 | 10 | 34 | 55 |
+| Moves after A stopped | 104 (20 s) | 122 (20 s) | 133 (20 s) | 114 (30 s) |
+| Games still playing | 10/10 | 10/10 | 10/10 | 10/10 |
+| Move p95 (opponent sees it) | 10 ms | 9 ms | 9 ms | 9 ms |
+
+Without the handoff a move *was* undone. Each instance had its own copy of
+a game during the overlap, and the save that came second was refused. So
+the handoff was added (a lease per room):
+- The instance that runs a game owns its row (`owner`, `lease_until`,
+  migration 0034) and renews the lease every 5 s.
+- Another instance does not take moves for that game. It answers
+  `room_handoff`, and the page shows "Reconnexion…" and asks again every
+  0.5 s.
+- **On demand:** the new instance asks for the game (`wanted_at`,
+  `wanted_by`, migration 0035). The old one, still healthy, looks every
+  0.5 s. For each wanted game it takes the room lock, saves the game,
+  releases it, and tells that game's pages still connected to it to
+  reconnect, now to the new instance (`server_restart`, 0.1–0.6 s). The new
+  instance claims the row as it takes the game, so the old one can never
+  write it again.
+- On SIGTERM the old instance saves everything and releases the games
+  nobody asked for yet.
+- Only if the old instance crashed does the new one wait for the 15 s lease
+  (`CHKOBBA_ROOM_LEASE_S`).
+
+The overlap test found one more bug, now fixed:
+- A page reached the new instance while a dead instance's lease was still
+  valid, so the new instance asked for the game.
+- Another page arrived after the lease had expired. The new instance then
+  took the game through its normal save, and the request stayed on the row.
+- The new instance then "gave" its own game to nobody, and play stalled
+  (26 moves in 30 s instead of about 114).
+
+The fixes:
+- The request records who asked, and no instance serves its own request.
+- A save that changes the owner clears the request.
+- A game given away but not claimed within 5 s comes back.
+
+**The wait never costs a player the game.** Waiting on a handoff is the
+server's fault:
+- **Old instance:** an instance never forfeits a seat in a game it is
+  giving away, or that another instance asked for (`may_forfeit`). This
+  applies to the 1v1 reconnect timer and the 2v2 clock. The stale-game
+  sweeper also skips games run elsewhere.
+- **New instance:** a game loaded from the database is "restored". Its
+  clocks (turn, reconnect deadline, 2v2 `disc_at`) move on by the time since
+  the last save, so the wait is given back.
+- **Tests:** `HandoffOnDemandTests`. In one, the window runs out on the old
+  instance while the player waits on the new one, and the wait is longer
+  than the window. There is no forfeit, and the opponent gets the whole
+  window from the handoff on. With the guard switched off, the test fails.
+
+A move that was waiting for the room lock while its game was given away is
+not played on the old instance. It gets "retry", and the page sends it to
+the new instance with the same action id.
+
+**Real browser** (`tools/perf/browser_resend.py`, Playwright with the
+installed Chrome, 390×844, fr; Playwright is in the dev-only
+`requirements-dev.txt`, which Render does not install). All four checks
+pass, also after the on-demand handoff:
+1. Refused move (stale turn): the card flies back to the hand and "Coup
+   refusé : la carte revient dans ta main." shows. *This check found a bug:*
+   the "move settled" step ran first and cleared where the card had waited,
+   so the card never flew back (only the message showed). Fixed in
+   `socket-client.js`: the fly-back runs first.
+2. The move arrived, the answer was lost, the connection dropped: after the
+   reconnect the card is not sent again. Hand −1, and the opponent's page
+   received the card exactly once.
+3. The send was lost, the connection dropped: after the reconnect the page
+   sent it again with the same action id. Hand −1, and the opponent received
+   it exactly once.
+4. The move from 2 sent again by hand: `{ok: true, repeat: true}`, hand
+   unchanged, the opponent still saw it once.
+
+**Neon cost: nothing runs when nobody plays.** Neon (Free plan) stops the
+compute after 5 minutes without activity. Every statement the database
+received while nobody played (`tools/perf/idle_db.py`, 6 minutes each):
+
+| | before | after |
+|---|---|---|
+| Fresh start, nobody there | 66 per 5 min (room list every 5 s, health sample every minute, hourly prune) | **0** |
+| After the last game | 688 per 5 min (handoff poll every 0.5 s, lease renewal every 5 s, room list) | the game's end (counts, forfeit at +90 s), then **0** from +2.5 min |
+
+Both "before" rows kept Neon awake 24/7. Now the store watches leases and
+handoff requests, and lists saved rooms, only while it holds a game and
+someone is connected (`busy`). An idle minute writes no health sample, and
+pooled connections unused for 60 s are closed. Neon can stop about 20
+minutes after the last player (the stale-game sweeper writes once at 15
+minutes).
+
+LISTEN/NOTIFY was not used. It needs a connection held open all the time,
+and Neon's docs do not say whether that keeps the compute awake.
+
+One remaining source is outside the app: an uptime monitor calling
+`/health` (which queries the database) every 5 minutes keeps Neon awake.
+docs/OPERATIONS.md has the trade-off (every 10 minutes or more lets it
+stop). Tests: `IdleTests`.
+
+**Deploy-safe migrations.** Migrations 0032–0035 only add tables, or
+columns with a default; main's code names its columns, so the old instance
+keeps working during the overlap. docs/OPERATIONS.md now has the rule: add
+first, remove only in a later deploy. One caveat: the deploy that first
+brings these migrations still runs main's code as the old instance, which
+knows nothing of versions or leases. That single deploy has the old
+overlap risk; every deploy after it has the handoff.
+
+### Chaos tests 1–10
+
+Tools: `tools/perf/chaos.py` (real Chrome pages, 390×844, fr, each page
+behind its own network proxy from the harness), `tools/perf/chaos_load.py`
+(test 8) and `tests/test_chaos_once.py` (test 10). Results go to
+`tools/perf/out/chaos_*.json`. Every page also runs the screen check
+(`[chk-check]`: when nothing moves, the cards on screen must be the ones in
+the state).
+
+| # | Test | Result |
+|---|---|---|
+| 1 | 1v1, 300 ms RTT + 5% loss, a full match | ✅ 433 moves to the end, no screen difference, one tap refused (`move_not_possible`, a tap on a turn already gone) |
+| 1 | 2v2, same network on all 4 pages | ✅ 144 moves, the match ends 12:5 on all four pages |
+| 2 | Network switch 0 / 20 / 60 / 150 / 400 ms after a tap (10 taps) | ✅ every card seen exactly once by the opponent; back in 0.3–0.8 s |
+| 3 | Page hidden 30 s / 90 s / 3 min × random 1v1, friends table, vs computer × browser, installed app (18 runs) | ✅ 18/18 (one failed first, fixed, see below). What happens is what the rules say: random 1v1 keeps the seat 30 s, a friends table 90 s, then the computer takes it; vs the computer always continues. Back in 0.3–0.8 s |
+| 4 | Airplane mode 10 s, on my turn | ✅ red dot and banner; a tap is refused with "Pas encore reconnecté : cette carte n'est pas partie. Rejoue-la dans un instant."; back 37 ms after the network; play goes on |
+| 4 | Airplane mode 10 s, on the opponent's turn | ✅ back 29 ms after the network; play goes on |
+| 5 | bfcache (leave, come back with "back") | ✅ restored from bfcache, the state back in 0.6 s, same room, play goes on |
+| 6 | SIGTERM + restart during a 1v1 | ✅ drain 0.4 s, down 4.7 s, banner shown, back 47 ms after the server, play goes on |
+| 6 | … a waiting friends table | ✅ the friend joins after the restart and the game starts |
+| 6 | … the matchmaking queue | ✅ the queued player is matched after the restart, both in the same room |
+| 6 | … a 2v2 | ✅ restart 0.45 / 4.75 s, 8 moves after it, all four pages agree |
+| 7 | Database slow (2 s per query) 30 s, then unreachable 10 s, mid-game (Postgres) | ✅ 82 moves/min while slow, 84 while down (play runs from memory), 54 the 15 s after; 5 saves retried, "saving games caught up" once, no move lost |
+| 8 | 150 clients (75 games) lose the connection at once, come back within 2 s | ✅ 150/150 back within 10 s, 4 runs (below) |
+| 9 | Polling only, a full 1v1 | ✅ 190 moves to the end, polling throughout. Also with WebSocket blocked by the network: falls back to polling, 195 moves to the end. *This test found a bug, fixed (below).* |
+| 10 | Game end and daily claim sent twice | ✅ counted once: 1v1 and 2v2 last move resent (one result per player), daily claim twice in a row and twice at the same moment from two threads (one row) |
+
+**Test 8 in detail** (one server, one machine; the 150 clients are threads
+in one Python process on the same laptop, so part of the time is theirs).
+Time measured per client from the lost socket to the game state again,
+including its own random wait of 0–2 s:
+
+| Run | DB | Back within 10 s | p50 | p95 | max | Moves/min before → after |
+|---|---|---|---|---|---|---|
+| 1 | Postgres | 150/150 | 1.2 s | 5.9 s | 6.9 s | 2928 → 2800 |
+| 2 | Postgres | 150/150 | 1.1 s | 6.3 s | 7.0 s | 2960 → 2840 |
+| 3 | SQLite | 150/150 | 2.3 s | 3.1 s | 6.9 s | 3032 → 2572 |
+| 4 | SQLite | 150/150 | 2.2 s | 3.0 s | 6.6 s | 3004 → 2712 |
+
+Every client got in on its first attempt (counted), so the tail is the 150
+joins waiting their turn on the server. One early run counted an "undone"
+move: a tool error (a client offline during a round's end kept its list of
+played cards, and the new deal gave one back). The tool now ignores cards
+from an earlier round, and 4 runs after it saw none.
+
+**Bugs the chaos tests found (fixed):**
+- **Polling: the screen stopped following the game** (test 9). Over
+  polling, the opponent's first move of each new hand arrives just as this
+  page finishes dealing. After the deal, the flag that lets the page redraw
+  the cards stayed off (only the vs-computer path turned it back on). So the
+  opponent's card back stayed on screen (3 instead of 2). Once a deal was
+  cut short, the hand stayed invisible: the player could not tap, and the
+  turn clock played for them every 15 s. Fixed in `play.html`: the flag is
+  set again when the deal ends, and the full redraw (`_snapToState`) sets it
+  too. Before: the safety net below had to redraw 36 times in one match, and the
+  hand still stayed invisible. After: 0 in 3 full
+  matches (polling, WebSocket blocked, 300 ms + loss), and the safety net
+  below never had to act.
+- **Safety net for the screen.** The screen check only logged before. Now a
+  difference that stays triggers a full redraw from the state (at most every
+  5 s; `chk-anim-flush` with reason `mismatch`, 1v1 and 2v2).
+- **A stuck computer capture left the table wrong** (test 3, a page coming
+  back to find the computer in its seat). The capture animation never
+  started; the recovery released it but did not redraw the table (one card
+  missing). The recovery now redraws everything. 3 more runs: the stuck
+  capture happened again in one, and the table was right.
+
+**Tool fixes, not app bugs:** the 2v2 probe read a variable the page does
+not have; the score check compared both pages' scores without turning one
+round (each page shows its own score first).
+
+### Screenshots (390×844, fr)
+
+| | |
+|---|---|
+| Connected | ![](docs/media/connection/dot_connected.png) |
+| Reconnecting | ![](docs/media/connection/dot_reconnecting.png) |
+| No connection | ![](docs/media/connection/dot_offline.png) |
+| Banner, reconnecting | ![](docs/media/connection/banner_reconnecting.png) |
+| Banner, no connection | ![](docs/media/connection/banner_offline.png) |
+
+What I see in them (not changed, your call):
+- The reconnecting dot (dim orange) is hard to see on the dark top bar.
+- The banner is red for both states, while the dot is orange for
+  "Reconnexion…" and red only for "Pas de connexion". An orange banner for
+  reconnecting would match.
+- The banner covers the score bar (TOI / YASMINE) while it shows.

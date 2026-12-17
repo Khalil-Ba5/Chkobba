@@ -22,6 +22,7 @@
                         state again (never trusts what it had).
        hooks.status(s)  optional, s in connected / reconnecting / restarting /
                         offline.
+   ChkConn.setState(s)          the game itself is not reachable yet (handoff)
    ChkConn.blocked()            true while a tap cannot reach the server
    ChkConn.tapBlocked()         a tap was refused here: says so, counts it
    ChkConn.state                current status string */
@@ -98,6 +99,9 @@
   }
 
   api.render = render;
+  // The socket is up but the game is not ours yet (a deploy handoff): show
+  // "Reconnexion…" and refuse taps until the page joined it again.
+  api.setState = function (s) { api.state = s; render(s); };
 
   api.blocked = function () { return api.state !== 'connected'; };
 

@@ -372,6 +372,18 @@ def _close_quietly(raw) -> None:
         pass
 
 
+def close_idle(max_idle_s: float) -> int:
+    """Close pooled connections nobody used for *max_idle_s*: an idle server
+    keeps no connection open to the database. Returns how many."""
+    now = time.monotonic()
+    with _pool_lock:
+        old = [(r, t) for r, t in _pool if now - t >= max_idle_s]
+        _pool[:] = [(r, t) for r, t in _pool if now - t < max_idle_s]
+    for raw, _t in old:
+        _close_quietly(raw)
+    return len(old)
+
+
 def reset_pool() -> None:
     """Close every pooled connection (tests, shutdown)."""
     with _pool_lock:

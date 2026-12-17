@@ -1,0 +1,8 @@
+# Development and test tools only. Production (Render) installs requirements.txt.
+#   pip install -r requirements-dev.txt      (includes requirements.txt)
+-r requirements.txt
+pytest==9.0.3
+ruff==0.17.6
+# Real-browser checks (tools/perf/browser_resend.py). They drive the installed
+# Google Chrome (channel="chrome"), so `playwright install` is not needed.
+playwright==1.66.0

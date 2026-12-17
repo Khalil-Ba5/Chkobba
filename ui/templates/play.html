@@ -824,7 +824,7 @@ function _botCaptureFlyWatchdogCheck(){
     if(_botCaptureFlyStarted||_botCaptureFlyDone){
         _botCaptureFlyWatchdog=setTimeout(function(){
             _botCaptureFlyWatchdog=null;
-            if(_botCaptureFlyPending) _finishBotCaptureSync(true);
+            if(_botCaptureFlyPending){ _resetDomFp(); _finishBotCaptureSync(true); }
         },4000);
         return;
     }
@@ -837,6 +837,8 @@ function _botCaptureFlyWatchdogCheck(){
         deferredSocketCapture:!!_deferredSocketCapture,
         bc:(function(){var b=document.querySelector('.bot-capture-card');return b?{vis:b.style.visibility,rev:b.dataset.revealed}:'(missing)';})()
     });
+    // The screen stopped part-way through the move: redraw all of it.
+    _resetDomFp();
     _finishBotCaptureSync(true);
 }
 var _botCaptureTableStash=null;
@@ -1617,11 +1619,20 @@ function resumeBotPendingAfterZoneAnim(fallbackSt, opts){
 
 function _onDealAnimationDone(fallbackSt, scheduleBotAjax){
     _isDealing = false;
+    // No opponent move is waiting to be shown (online games always end here):
+    // let applyState draw the cards again, or the first opponent move of the
+    // new hand leaves its card back on screen.
+    if(_state && !_state.has_pending_bot && !_pendingPlayStash) _botMoveCommitted = true;
     document.documentElement.classList.remove('chk-opp-first-boot');
     if(!_playStateForBotAnim(fallbackSt)) return;
     var pauseMs=(_pendingPlayStash||(fallbackSt&&fallbackSt.has_pending_bot))?280:120;
     setTimeout(function(){
         resumeBotPendingAfterZoneAnim(fallbackSt, { allowSyncFinish: true });
+        // An opponent move that landed while the cards were being dealt has
+        // nothing left to animate: draw the state as it is now.
+        if(_state && !_state.has_pending_bot && !_isDealing && !_botAnimating && !_oppMove &&
+           !_oppRevealInFlight() && !_pendingPlayStash && !_botCaptureIntentStash &&
+           !_deferredSocketCapture) _finishBotCaptureSync(true);
     }, pauseMs);
 }
 
@@ -2908,7 +2919,9 @@ function _snapToState(){
     clearTimeout(_botCaptureFlyWatchdog); _botCaptureFlyWatchdog=null;
     _botRevealToken++;
     _oppGen++; _oppMove=false;
-    _isDealing=false; _botAnimating=false;
+    // A deal cut short (e.g. by an opponent move landing mid-deal) leaves
+    // _botMoveCommitted false, and applyState then never redraws the cards.
+    _isDealing=false; _botAnimating=false; _botMoveCommitted=true;
     _botRevealPipelineActive=false; _botCaptureFlyPending=false;
     _botCaptureFlyStarted=false; _botCaptureFlyDone=false;
     _deferredSocketCapture=null; _pendingPlayStash=null; _botCaptureTableStash=null;
@@ -2924,7 +2937,7 @@ function _snapToState(){
 }
 window.addEventListener('chk-anim-flush', function(e){
     var why=e.detail && e.detail.reason;
-    if(why==='visible' || why==='resize' || why==='rotate') _snapToState();
+    if(why==='visible' || why==='resize' || why==='rotate' || why==='mismatch') _snapToState();
 });
 /* Debug check (chkobba-anim.js): when nothing moves, the cards on screen must
    be the ones in the state; differences are logged as [chk-check]. */

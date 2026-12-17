@@ -717,6 +717,9 @@ def _resolve_rematch(blob: dict, now: float, *, final: bool = True) -> None:
 def tick(room_id: str, now: float | None = None) -> bool:
     """Do whatever is due in this room. False when nothing will ever be due again."""
     now = now or _now()
+    from ui.sockets import _given_away, _may_forfeit
+    if _given_away(room_id):
+        return True                    # another instance runs it (a deploy): nothing is due here
     with _store().room_lock(room_id):
         blob = load_room(room_id)
         if not blob:
@@ -759,7 +762,8 @@ def tick(room_id: str, now: float | None = None) -> bool:
                 _save(blob)
                 _notice(blob, "disconnected", i, s.get("name", ""), secs=reconnect_window(blob))
                 push_state(blob, now)
-            elif now - s["disc_at"] >= reconnect_window(blob) and status != "match_over":
+            elif (now - s["disc_at"] >= reconnect_window(blob) and status != "match_over"
+                  and _may_forfeit(room_id, _store())):
                 replace_with_bot(blob, i, now, "disconnected")
                 blob = load_room(room_id)
                 if not blob:
@@ -1155,6 +1159,9 @@ def on_t_join(data):
     rid = (data or {}).get("room_id") if isinstance(data, dict) else None
     if isinstance(rid, str) and 0 < len(rid) <= 64 and hasattr(_store(), "refresh"):
         _store().refresh(rid)        # a newer copy saved by another instance (a deploy)
+        from ui.sockets import _held
+        if _held(rid):
+            return                   # still held by the old instance: the page asks again
     blob, seat, room_id = _socket_seat(data)
     if not room_id:
         return
@@ -1224,6 +1231,9 @@ def on_t_play(data):
     if _draining("t_error"):
         return {"ok": False, "code": "server_restarting", "retry": True}
     data = data if isinstance(data, dict) else {}
+    from ui.sockets import _held
+    if _held(data.get("room_id") if isinstance(data.get("room_id"), str) else None):
+        return {"ok": False, "code": "server_restarting", "retry": True}
     blob, seat, room_id = _socket_seat(data)
     if seat is None:
         emit("t_error", {"code": "not_in_room"})
@@ -1240,22 +1250,28 @@ def on_t_play(data):
     key = data.get("key") if isinstance(data.get("key"), str) else None
     err = None
     with _store().room_lock(room_id):
+        from ui.sockets import HANDOFF_RETRY_MS, _given_away
+        if _given_away(room_id):
+            emit("room_handoff", {"room_id": room_id, "retry_ms": HANDOFF_RETRY_MS})
+            return {"ok": False, "code": "server_restarting", "retry": True}
         blob = load_room(room_id)
         if not blob or seat_of(blob, session.get("guest_id")) != seat:
             return {"ok": False, "code": "not_in_room"}
+        # A resent move (its answer was lost) is never played twice; only
+        # applied moves are remembered, so a refused one gets its answer again.
         action_id = data.get("action_id")
-        if isinstance(action_id, str) and 0 < len(action_id) <= 64:
-            seen = blob.get("actions") or []
-            if action_id in seen:
-                return {"ok": True, "repeat": True}      # a resent move
-            blob["actions"] = (seen + [action_id])[-32:]
+        action_id = action_id if isinstance(action_id, str) and 0 < len(action_id) <= 64 else None
+        seen = blob.get("actions") or []
+        if action_id and action_id in seen:
+            return {"ok": True, "repeat": True}
+        if action_id:
+            blob["actions"] = (seen + [action_id])[-32:]     # saved with the move
         err = play(blob, seat, hand_index, table_indices, key, _now())
         if err:
             from services import conn_health
             conn_health.move_rejected({"illegal_move": "not_possible", "invalid_hand_selection": "not_possible",
                                        "invalid_table_selection": "not_possible"}.get(err, err))
-            if blob.get("actions"):
-                _save(blob)
+            blob["actions"] = seen                           # not applied: not remembered
             emit("t_error", {"code": err})
             emit("t_state", {"view": view_for(blob, seat), "seq": blob.get("seq", 0)})
     ensure_driver(room_id)

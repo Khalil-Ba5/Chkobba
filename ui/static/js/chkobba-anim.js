@@ -1719,8 +1719,13 @@
      A page registers what its state says (watchState(fn); fn returns null
      while the page is busy). When nothing moves, the visible hand, table and
      opponent cards are compared with it; a difference seen twice in a row is
-     logged (console.warn '[chk-check] …') and kept in ChkAnim.mismatches. */
-  var _expect = null, _strike = 0, _lastBad = '';
+     logged (console.warn '[chk-check] …') and kept in ChkAnim.mismatches.
+     It is also repaired: 'chk-anim-flush' (reason 'mismatch') makes the page
+     redraw from its state and ask the server for it again (at most every 5 s).
+     A race the pipelines miss (an opponent's move arriving in the middle of
+     this page's deal, e.g. on a slow network) then costs a second, not a
+     hand the player cannot tap. */
+  var _expect = null, _strike = 0, _lastBad = '', _healedAt = 0;
   var mismatches = [];
   function _runningFinite() {
     if (!document.getAnimations) return 0;
@@ -1773,6 +1778,11 @@
     if (_strike === 2) {
       mismatches.push({ t: Date.now(), what: bad });
       try { console.warn('[chk-check] screen differs from the game state: ' + key); } catch (e) {}
+      if (Date.now() - _healedAt > 5000) {
+        _healedAt = Date.now();
+        if (window.ChkAnim) window.ChkAnim.healed = (window.ChkAnim.healed || 0) + 1;
+        try { window.dispatchEvent(new CustomEvent('chk-anim-flush', { detail: { reason: 'mismatch' } })); } catch (e) {}
+      }
     }
   }, 600);
 

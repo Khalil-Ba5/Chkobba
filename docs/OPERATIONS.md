@@ -1,7 +1,36 @@
 # Operations
 
 How to watch the live game: error tracking (Sentry), uptime alerts (`/health`),
-player metrics and feedback (admin area).
+player metrics and feedback (admin area). Also: the rule for database
+migrations during a deploy, and what keeps the Neon database awake.
+
+## Database migrations during a deploy
+
+A Render deploy starts the new version, switches traffic to it, then stops
+the old one. During that overlap, a few seconds long, **both versions run on
+the same database**, and the new one has already run its migrations
+(`models/migrations.py`, at start). So every migration must leave the
+database usable by the version before it:
+
+- **Add, never change.** New tables, and new columns that are nullable or
+  have a default, are fine. The old code names its columns, so it ignores
+  them. Use `_add_column` and `IF NOT EXISTS`.
+- **Remove only in a later deploy.** To rename or drop a column or table,
+  or to make a column `NOT NULL` without a default:
+  1. deploy code that no longer reads or writes it;
+  2. drop it in a later deploy, once no running version uses it.
+- **Never change what an existing column means.** If its meaning changes,
+  add a new column instead.
+- **Keep it quick.** A migration runs while players are playing. Adding a
+  column with a constant default is instant on Postgres 11+; a backfill of
+  a large table is not. Do big backfills in small batches, in the
+  background.
+
+The migrations for the deploy handoff (0033 `version`, 0034 `owner` and
+`lease_until`, 0035 `wanted_at` and `wanted_by` on `game_rooms`) only add
+columns. The version before them keeps working. That old version does not
+take part in the handoff, though, so the deploy that first brings them in
+gets no protection from it. Every deploy after that does.
 
 ## Error tracking (Sentry)
 
@@ -46,6 +75,48 @@ To turn it off, delete `SENTRY_DSN` and redeploy.
 
 The release is the deployed commit (`RENDER_GIT_COMMIT`, first 12 characters),
 so each error shows which deploy it came from.
+
+## What keeps the Neon database awake
+
+Neon (Free plan) stops the database compute after 5 minutes without
+activity, and you pay compute hours only while it runs. Neon's docs (Dec
+2026) say that new connections and periodic background jobs keep it from
+stopping. They do not say whether an idle open connection or a `LISTEN`
+session does, so the app avoids both.
+
+**Measured** (`tools/perf/idle_db.py`, every statement the database got
+while nobody played):
+
+| | before | after |
+|---|---|---|
+| Fresh start, nobody there, statements per 5 min | 66 | **0** |
+| After the last game, statements per 5 min | 688 | burst, then 0 |
+
+The "burst" is the game ending: counts at +30 s, the forfeit at the end of
+the reconnect window (+30 s or +90 s), the last counts a minute later. One
+more write comes when the stale-game sweeper ends the abandoned game, 15
+minutes after the last activity. **Neon can stop about 20 minutes after the
+last player leaves.** Before, it never stopped.
+
+What the app does when nobody is connected:
+- **Room store:** it renews no lease, looks for no handoff request and
+  lists no saved rooms. It does these only while it holds a game and
+  someone is connected (`PersistentGameStore.busy`). While players play,
+  the compute is awake anyway.
+- **Connection health:** it writes a minute only if someone was connected,
+  saves were waiting, or the event loop lagged 100 ms or more. Old rows are
+  pruned with the next real write, not on a timer.
+- **Connection pool:** a pooled connection unused for 60 s is closed.
+
+**Watch out: the uptime check.** `/health` runs a database query. A
+monitor that calls it every 5 minutes (below) keeps Neon awake 24/7, or
+nearly so. Choose:
+- keep it, if knowing that the database is down is worth the compute hours;
+- or check every 10 minutes or more, so Neon can stop between checks.
+
+To see it yourself: in the Neon console, the project's **Branches** page
+shows the compute's state. It turns **Idle** about 5 minutes after the last
+statement.
 
 ## Uptime: `/health`
 

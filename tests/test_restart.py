@@ -35,6 +35,17 @@ def _age_saved_rooms(seconds: float, at: float | None = None) -> None:
         conn.close()
 
 
+def _released() -> None:
+    """What the old process's release() does (the test keeps using it, so it
+    cannot really release): no room is held any more."""
+    conn = get_connection()
+    try:
+        conn.execute("UPDATE game_rooms SET owner = NULL, lease_until = 0")
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def _restart(test: unittest.TestCase) -> PersistentGameStore:
     """A new process: empty socket maps, the rooms only from the database."""
     for m in (sockets._sid_to_room, sockets._sid_to_seat, sockets._room_to_sids, sockets._room_seqs,
@@ -43,6 +54,7 @@ def _restart(test: unittest.TestCase) -> PersistentGameStore:
     for s in (sockets._turn_watchers, sockets._round_watchers, T._drivers):
         s.clear()
     old = app.game_store
+    _released()                      # the old process let go of its rooms (SIGTERM: store.release)
     new = PersistentGameStore()
     new.restore()
     app.game_store = new

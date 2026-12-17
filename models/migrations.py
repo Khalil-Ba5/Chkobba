@@ -879,6 +879,21 @@ def _m0033_room_versions(cur) -> None:
     _add_column(cur, "game_rooms", "version", "BIGINT NOT NULL DEFAULT 0")
 
 
+def _m0034_room_lease(cur) -> None:
+    """Which instance holds a saved room, and until when (the deploy handoff,
+    services/game_store.PersistentGameStore): a new instance takes a room
+    only once the old one released it or its lease ran out."""
+    _add_column(cur, "game_rooms", "owner", "TEXT")
+    _add_column(cur, "game_rooms", "lease_until", "DOUBLE PRECISION NOT NULL DEFAULT 0")
+
+
+def _m0035_room_handoff(cur) -> None:
+    """A new instance asks the old one for a room (the handoff on demand,
+    services/game_store.PersistentGameStore): when it asked (0: nobody) and who."""
+    _add_column(cur, "game_rooms", "wanted_at", "DOUBLE PRECISION NOT NULL DEFAULT 0")
+    _add_column(cur, "game_rooms", "wanted_by", "TEXT")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -913,6 +928,8 @@ MIGRATIONS = [
     ("0031_player_city", _m0031_player_city),
     ("0032_connection_health", _m0032_connection_health),
     ("0033_room_versions", _m0033_room_versions),
+    ("0034_room_lease", _m0034_room_lease),
+    ("0035_room_handoff", _m0035_room_handoff),
 ]
 
 

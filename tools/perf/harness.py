@@ -180,7 +180,7 @@ class Proxy:
     def __init__(self, listen, target, lat_ms=0, jitter_ms=0, loss=0.0):
         self.listen, self.target = listen, target
         self.lat, self.jit, self.loss = lat_ms / 2000.0, jitter_ms / 1000.0, loss
-        self.down_until = 0.0; self.conns = set()
+        self.down_until = 0.0; self.conns = set(); self.block_ws = False
         self.loop = asyncio.new_event_loop()
         threading.Thread(target=self.loop.run_forever, daemon=True).start()
         asyncio.run_coroutine_threadsafe(self._serve(), self.loop).result()
@@ -190,6 +190,16 @@ class Proxy:
         RST; bytes are delivered when it comes back, as TCP resends them) and
         new connections are refused."""
         self.down_until = time.time() + secs
+
+    def cut(self):
+        """A network switch (Wi-Fi to 4G): every open connection dies at once
+        (RST); the page must open new ones."""
+        def _abort():
+            for w in list(self.conns):
+                try: w.transport.abort()
+                except Exception: pass
+            self.conns.clear()
+        self.loop.call_soon_threadsafe(_abort)
 
     def is_down(self):
         return time.time() < self.down_until
@@ -240,11 +250,23 @@ class Proxy:
     async def _conn(self, cr, cw):
         if self.is_down():
             cw.close(); return
+        first = b""
+        if self.block_ws:                       # a network that lets no WebSocket through
+            try: first = await cr.read(65536)
+            except Exception: first = b""
+            if b"transport=websocket" in first.split(b"\r\n", 1)[0]:
+                cw.transport.abort(); return
         try:
             sr, sw = await asyncio.open_connection("127.0.0.1", self.target)
         except Exception:
             cw.close(); return
-        await asyncio.gather(self._pipe(cr, sw), self._pipe(sr, cw), return_exceptions=True)
+        if first:
+            sw.write(first)
+        self.conns.add(cw); self.conns.add(sw)
+        try:
+            await asyncio.gather(self._pipe(cr, sw), self._pipe(sr, cw), return_exceptions=True)
+        finally:
+            self.conns.discard(cw); self.conns.discard(sw)
 
 
 def pct(xs, p):

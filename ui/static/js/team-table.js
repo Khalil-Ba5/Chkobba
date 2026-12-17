@@ -508,11 +508,12 @@
       }
     });
 
-    /* Back from a hidden tab, or a resize mid-animation: drop the running
-       animations and show the state they were leading to. */
+    /* Back from a hidden tab, a resize mid-animation, or the screen found
+       different from the state while still (chkobba-anim.js check): drop the
+       running animations and show the state they were leading to. */
     window.addEventListener('chk-anim-flush', function (e) {
       var why = e.detail && e.detail.reason;
-      if (why !== 'visible' && why !== 'resize' && why !== 'rotate') return;
+      if (why !== 'visible' && why !== 'resize' && why !== 'rotate' && why !== 'mismatch') return;
       if (!busy && !_target) { render(); return; }
       _gen++;
       queue = Promise.resolve();

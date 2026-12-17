@@ -118,6 +118,9 @@ def drain(socketio, store, *, exit_process: bool = True, reason: str = "deploy")
     if hasattr(store, "flush"):
         store.flush(3.0)
     flush(2.0)
+    # Hand the rooms over: the new instance takes them at once (no lease to wait out).
+    if hasattr(store, "release"):
+        store.release()
     if exit_process:
         for h in logging.getLogger().handlers:
             try:

@@ -2931,7 +2931,7 @@ function _snapToState(){
 }
 window.addEventListener('chk-anim-flush', function(e){
     var why=e.detail && e.detail.reason;
-    if(why==='visible' || why==='resize' || why==='rotate') _snapToState();
+    if(why==='visible' || why==='resize' || why==='rotate' || why==='mismatch') _snapToState();
 });
 /* Debug check (chkobba-anim.js): when nothing moves, the cards on screen must
    be the ones in the state; differences are logged as [chk-check]. */
