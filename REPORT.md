@@ -3646,3 +3646,105 @@ Most of it is the network round trip to Frankfurt; the server's part is a
 few ms (Part 5). The two players are **TestPerf7466A** and
 **TestPerf7466B**. They must be marked as test and deleted in /admin (see
 below).
+
+**Deploy during a scripted 1v1 on production: not run** (you decided to skip
+it). The handoff was measured locally instead (Part 4, `overlap.py`).
+
+## Final summary – connection hardening
+
+Branch `connection-hardening`, one commit per part:
+- Part 1 instrumentation: 63eae99
+- Part 2 audit: 08f69b8
+- Part 3 fixes: e4c79ff
+- Part 4 chaos tests: ca0428f
+- Part 5 capacity: ef3c90f
+- the computer off the event loop: 11313ed
+- the search time cap and monotonic timers: 703386d
+
+Every commit passed the SQLite and Postgres suites, lint and the
+translation check.
+
+### Before / after
+
+"Before" is the audit (Part 2) or the code before the change, measured with
+the same tool. Local measurements: Postgres in Docker, the app as Render runs
+it (`serve.py`), Chrome or scripted clients.
+
+| | Before | After | How measured |
+|---|---|---|---|
+| **Reconnect time**, network switch right after a tap | ~10 s (code reading: only the ping timeout noticed the dead link) | **0.3–0.8 s**, every card seen once by the opponent | chaos test 2 |
+| … back from airplane mode (10 s) | not measured; a tap meanwhile was drawn but never sent | **29–37 ms** after the network returns; a tap meanwhile is refused with a message | chaos test 4 |
+| … server restart | not measured; the matchmaking queue was lost and waiting tables closed | **47 ms** after the server is back; queue and waiting tables kept | chaos test 6 |
+| … WebSocket blocked by the network | never connected | falls back to polling, full match played | chaos test 9 |
+| … 150 pages at once | – | 150/150 within 10 s (p50 1.1–2.3 s, worst 7.0 s) | chaos test 8 |
+| … deploy (two instances overlap) | 1 move undone, 10 saves refused (10 games) | **0 undone**; pages wait 0.53 s median (0.62 s worst) | `overlap.py`; on production: **not run** |
+| **Disconnects per game** | not measured | not measured | not a lab figure: it depends on real phones and networks. It is now counted on live traffic: Admin → Connection health shows disconnects and reconnects per game, reconnect p50/p95 and the share of games with a disconnect. Look after a week of play |
+| **Move p95** (tap until the opponent has it), normal database | 137 ms | **7 ms** | `slowdb.py`, 10 games |
+| … database at 2 s per query | 40.7 s | **18 ms** | `slowdb.py` |
+| … database unreachable 10 s | 229 ms (worst 12.1 s) | **23 ms** (worst 73 ms) | `slowdb.py` |
+| … production (2 clients, from here to Frankfurt) | – | **68 ms** (p50 61 ms) | `online.py` remote |
+| **Worst event-loop lag**, database at 2 s per query | 63 ms | 20 ms | `slowdb.py` ping |
+| … 0.5 CPU, 4 games vs the computer ("hard") | **463 ms** | **46 ms** | Part 5, variants |
+| … 0.5 CPU, 50 games, half vs the computer | **493 ms** (move p95 162 ms) | **79 ms** (move p95 148 ms) | `capacity.py` |
+
+**Capacity** (Part 5, half the games against the computer on "hard",
+players faster than people):
+
+| Plan | Limit (move p95 under 300 ms, lag under ~100 ms) |
+|---|---|
+| 0.5 CPU (Render Starter, now) | about 75 games, **~110 players at once** |
+| 1 CPU (Render Standard) | about 125 games, **~190 players at once** |
+
+The expected Ramadan peak for ~1,000 daily players is about 125 players at
+once. That is about 75% of the 0.5 CPU limit, and about half the 1 CPU
+limit. The plan is your call.
+
+### Still open
+
+- **Delete the two production test players**, TestPerf7466A and
+  TestPerf7466B, in /admin.
+- **The production deploy test was not run.** The first deploy of this
+  branch still has the old overlap risk (the old instance runs main's code,
+  without the handoff), so deploy it at a quiet hour. Every deploy after
+  that has the handoff.
+- **Connection banner (screenshots in Part 4):** left as it is, your call.
+  - The reconnecting dot is dim.
+  - The banner is red for both states, while the dot is orange for
+    reconnecting.
+  - The banner covers the score bar.
+
+## Check on your iPhone (Safari and the installed app)
+
+Do each in **Safari** and again in the **app installed on the home screen**.
+For an online game, use a second device or a friend as the opponent. Watch
+the dot next to the sound button (green, orange or red) and the banner.
+
+1. **Lock the phone for 20 s** during an online game, then unlock. The game
+   is back within about a second, the same cards on both screens, and you
+   can play.
+2. **Home screen for 1 minute** (app in the background) in a **friends**
+   game, then come back. You are still in the game (the window with friends
+   is 90 s). In a **random** game, past 30 s, the computer has taken your
+   seat (after about 40 s: the 30 s window plus about 10 s to notice) and
+   the page says so.
+3. **Airplane mode on for 10 s, on your turn.** The dot turns red, then the
+   "Pas de connexion" banner shows. Tap a card: it stays in your hand with
+   "Pas encore reconnecté : cette carte n'est pas partie…". Airplane mode
+   off: back at once, and the card plays normally.
+4. **Wi-Fi off right after a tap** (switch to mobile data). The card still
+   arrives once: on the other screen it appears exactly one time, and
+   nothing is lost from your hand.
+5. **Opponent's turn, airplane mode 10 s.** Their move shows when you are
+   back, and the game goes on.
+6. **Close the installed app from the app switcher** in a friends game, then
+   open it again within 90 s. It opens on the game, and you can play.
+7. **Back and forward in Safari:** open your profile from the game, then go
+   back. The game shows at once with the right cards.
+8. **A tap refused by the server** (rare): tap a card just as your turn
+   clock runs out. If the server already played for you, the card flies
+   back to your hand with "Coup refusé : la carte revient dans ta main."
+9. **Against the computer, level "Difficile":** the computer answers within
+   a second or two, and an online game on another phone stays smooth at the
+   same time.
+10. **Arabic (RTL):** switch the language to العربية. The connection banner
+    reads right to left and does not hide the cards.
