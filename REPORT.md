@@ -3051,3 +3051,700 @@ Written for: the project owner. Five commits, one per part, plus a last one with
 | Leaderboard, Cities | ![](docs/media/retention/leaderboard_cities_fr_390x844.webp) | ![](docs/media/retention/leaderboard_cities_ar-TN_390x844.webp) | ![](docs/media/retention/leaderboard_cities_fr_1920x1080.webp) | ![](docs/media/retention/leaderboard_cities_ar-TN_1920x1080.webp) |
 | Profile, This week | ![](docs/media/retention/profile_week_fr_390x844.webp) | ![](docs/media/retention/profile_week_ar-TN_390x844.webp) | ![](docs/media/retention/profile_week_fr_1920x1080.webp) | ![](docs/media/retention/profile_week_ar-TN_1920x1080.webp) |
 | Profile, All time | ![](docs/media/retention/profile_alltime_fr_390x844.webp) | ![](docs/media/retention/profile_alltime_ar-TN_390x844.webp) | ![](docs/media/retention/profile_alltime_fr_1920x1080.webp) | ![](docs/media/retention/profile_alltime_ar-TN_1920x1080.webp) |
+
+# Connection hardening (branch `connection-hardening`)
+
+Goal: games that hold up on real phones (weak signal, network switches, the app put away, deploys, a slow database), measured before and after.
+
+## Part 1 – Instrumentation
+
+What is now measured, without any player id or IP (`services/conn_health.py`, migration `0032_connection_health`, kept 8 days):
+
+- **Server, counted per hour:**
+  - socket connects;
+  - disconnects by reason: page closed, ping timeout, transport error, server shutdown, closed by the server; also split "in a game";
+  - in-game reconnects, with the time each player was away;
+  - moves refused, by reason: late, not playable, not their turn, not in the room, moved to another tab, too fast;
+  - finished games: kind, disconnects, reconnects, whether a bot took a seat.
+- **Server, sampled once a minute:**
+  - event-loop lag: a background task sleeps 0.5 s and records how late it wakes; the largest value and the 95th percentile of each minute are kept;
+  - open sockets, memory (RSS), rooms waiting to be saved.
+- **Pages** (`js/conn-stats.js`): every 3 minutes, and when the page is put away, the median round trip, socket reconnects, taps refused while offline, installed app or browser, and transport. Sent to `POST /api/conn/summary`, which is rate-limited per IP in memory only.
+- **Admin → Connection health** (24 h / 7 days):
+  - disconnects and reconnects per game;
+  - median and p95 reconnect time;
+  - share of games with a disconnect;
+  - games where a bot took a seat;
+  - disconnects by reason and moves refused;
+  - what the pages report;
+  - a per-day table, and an hourly lag / memory / sockets / write-queue trend.
+- **Sentry breadcrumbs:**
+  - Server: "socket connected", "socket disconnected: <reason>", "player reconnected to a game".
+  - Browser: "socket disconnected: <reason>", "socket reconnected after N s".
+  - The browser keeps only these fixed-text breadcrumbs; all others are still dropped.
+- Nothing is written to the database on the game path: counts stay in memory and a background task writes them once a minute. If the database is down, they wait for the next write.
+- The privacy page (en, fr, ar) and docs/LEGAL-FACTS.md list the new figures.
+- Measured locally on Windows, the lag probe has a floor of about 16 ms (the Windows timer). Linux (Render) has no such floor.
+
+## Part 2 – Audit (before any fix)
+
+Measured on this branch at part 1. "Fix" points to part 3.
+
+| # | Area | What happens today | Evidence | Status |
+|---|---|---|---|---|
+| 1a | Transport fallback | The client asks for WebSocket first (`transports: ['websocket', 'polling']`). Socket.IO 4.7.5 has no fallback: if WebSocket is blocked (some hotel and office Wi-Fi, some carrier proxies), it retries WebSocket forever. | WebSocket made to fail in Chrome: **never connected** in 20 s. | **To fix:** after 2 failed WebSocket attempts, switch to long-polling and remember it for the session. |
+| 1b | Ping | The server pings every 5 s with a 5 s timeout, so a dead link is noticed in about 10 s. The page shows its banner after 6.5 s of silence. | `ui/app.py`. | OK; measured again at 300 ms + 5 % loss in part 4. |
+| 2a | Back in front / bfcache | The page reconnects on `visibilitychange` and `online`, but only if Socket.IO already knows the socket is dead. It does nothing on `pageshow` (bfcache), `resume` (frozen page) or a network change. After a phone sleeps, Socket.IO still says "connected" for up to 10 s, and a tap made then goes into a dead socket. | Chrome restored the game page from bfcache (`pageshow` persisted) and the socket happened to come back on its own; iOS Safari and the installed app are not covered. | **To fix:** on `pageshow`, `resume`, visible, `online` and a network change, check the link with a 1.5 s ping; if there is no answer, reconnect at once. Taps wait until the check passes; the full state is always re-sent. |
+| 2b | iOS installed app | iOS suspends a backgrounded web app within seconds, and the socket dies without a close. The page only finds out from its own timers when it resumes. | Same code path as 2a. | **To fix** (2a); manual check on your iPhone. |
+| 3 | Network switch, airplane mode | A Wi-Fi ↔ mobile switch gives a new IP: the old TCP link dies silently. The page notices only by ping timeout (~10 s); `online` does nothing while Socket.IO still thinks it is connected. Airplane mode turns the dot red, but taps are still accepted. | Code reading; chaos tests 2 and 4. | **To fix** (2a, plus taps blocked while offline). |
+| 4a | Tap while disconnected | `playCard` draws the move locally and **sends nothing**: the card sits on the table until a resync puts it back in the hand, with no message. | `play.html` `playCard` "Fallback (disconnected)". | **To fix:** taps are disabled with "Reconnexion…"; the page counts refused taps. |
+| 4b | Tap into a dead link | The move goes into Socket.IO's buffer and is lost when the link closes; there is no acknowledgement. | Code reading. | **To fix:** `play_card` is acknowledged. Until the answer, the card waits on its way to the table and further taps are blocked. A refused move flies back with a message. Without an answer, the same move (same action id, so it counts once) is sent again after the reconnect. |
+| 4c | Double taps | Blocked by `_busy` and by the action id on the server. | Existing tests. | OK |
+| 5a | **Moves wait for the database** | Every room change saves the whole room to Postgres synchronously, inside the room's lock (`PersistentGameStore.set`), and the action ids save it once more. A slow database slows **that game**; other games go on. | Database at **2 s per round trip**: move delivery **p50 32 s, p95 41 s** (normally 80 / 137 ms); 12 moves in 60 s over 10 games. | **To fix:** write-behind queue (below). |
+| 5b | Does a slow database freeze the whole server? | **No.** The driver is pg8000 (pure Python), so under eventlet its socket waits yield to other players. | A ping touching no database, every 100 ms, at 2 s per database round trip: **p95 5.7 ms, max 63 ms** (normal: 6 / 14 ms). | OK; kept that way (below). |
+| 5c | Database unreachable for 10 s | Saves wait for the link: moves in the games that saved during the outage stall. | Outage 10 s: move delivery **max 12.1 s**; the ping stays fine (max 180 ms). | **To fix:** write-behind. |
+| 5d | Reconnecting while the database is down | Every socket connect reads the identity cookie from the database; on an error the connection is **refused**. While the database is down, nobody can reconnect to a game that is still in memory. | `models/identity.lookup`. | **To fix:** identity lookups cached in memory (cookie hash → player) for 2 minutes, and up to 1 hour while the database fails. |
+| 5e | Other database reads on the move path | Bans are cached for a while, but when the cache runs out and the database is down, the read raises, and the move fails with a server error. Game-end stats are written on the handler of the last move. | `services/moderation.active`, `GameManager._record_stats_match_over`. | **To fix:** a database error keeps the last known answer; game-end writes leave the move path. |
+| 5f | Stale connections (Neon suspends idle computes) | The pool checks a connection idle for 30 s or more before reuse; a broken one is dropped. The connect timeout is 30 s. | `models/dbapi.py`. | OK; the write-behind queue retries with backoff. |
+| 6a | Restart / deploy (SIGTERM) | No handler: the process dies, pages see the socket close and reconnect. Rooms are reloaded from `game_rooms` at start. | `serve.py`, part 4 chaos test 6. | **To fix:** graceful shutdown (below). |
+| 6b | **Two instances overlap** (Render zero-downtime deploys) | The new instance loads every room **at boot**, while the old one keeps playing and saving. When the old one stops, its last moves are on a copy the new instance no longer reads, and the new instance's next save **overwrites newer state**. | Code reading; chaos test with two instances in part 4. | **To fix:** per-game version, checked by every save (a stale save is refused and the room reloaded); rooms loaded **lazily** on first access, and re-read on the first socket join; the old instance stops accepting moves on SIGTERM and flushes first. |
+| 6c | Matchmaking queue | Only in memory: lost at restart, and the player waits forever. | `services/matchmaking.py`. | **To fix:** rebuilt from the saved waiting rooms, waiting time kept, blocked pairs still excluded. |
+| 6d | Waiting tables after a restart | A restored waiting table's host counts as "away since the table was created", so the lobby sweep **closes it** once the short grace has passed. | `waiting_close_reason`. | **To fix:** the grace counts from the restart. |
+| 7a | Reconnect storm | Socket.IO's backoff is 0.5 s, then up to 2 s, with ±50 % jitter (its default `randomizationFactor`), so 150 pages come back over about 1 s. Every connect reads the database (5d). | Chaos test 8. | **To fix:** after a server restart, the page waits a random 0.3–3 s before reconnecting; then the cached identity lookups. |
+| 7b | Rate limits vs reconnects | Connect and `game_join` are not rate-limited; the "game" bucket (40 per 10 s per player) covers moves only. | `services/rate_limit.py`. | OK |
+| 8a | Message size per move | Each player gets a full view (2.1–2.3 KB of JSON; 0.9 KB gzipped) plus small events: about **4.5 KB per move** for both. Both sizes fit in one TCP window, so compression would not shorten a move even at 300 ms; deltas would add a desync risk for no measurable gain. | 12 moves measured with two clients. | **Not changed** (decision). |
+| 8b | Lobby | The lobby polls `/api/lobby/tables` every 5 s, and the home page every 8 s. `lobby_update` only makes every open lobby fetch the list again. | `lobby.html`, `home-tables.js`. | **To fix:** the list itself is pushed over the socket; the poll slows to 30 s as a fallback. |
+| 9 | Service worker | It never touches `/socket.io`, `/api` or `/auth` (bypass list). The offline page only answers a page navigation that failed twice, never an in-game reconnect. The update bar shows only between games. | `templates/pwa/sw.js`, `js/pwa.js`. | OK; covered by the bfcache and hidden-page chaos tests. |
+| 10 | Counting twice | Game results: `player_matches` has one row per player and match (`ON CONFLICT DO NOTHING`), and the stats, goals, XP and leaderboard points come from that row. Daily claim: one per Tunis day (unique key, tested). Moves and cut choices carry action ids. | `services/stats.record_game`, `services/daily.py`. | OK; chaos test 10 sends them twice. |
+
+## Part 3 – Fixes
+
+Every "To fix" row of the audit, in order. Measurements: tools/perf/slowdb.py
+(10 scripted 1v1 games plus a pinger that touches no database).
+
+| # | What changed | Where |
+|---|---|---|
+| 1a | After 2 failed WebSocket attempts before any connection, the page switches to long-polling and keeps it for the visit (sessionStorage). | `js/conn-life.js` |
+| 2a, 2b, 3 | On `pageshow` (bfcache), visible, `focus`, `resume`, `online` and a network change (`navigator.connection`), the page reconnects at once (cancelling the backoff wait) or, if the socket looks open, checks it with a 1.5 s `clock_sync`; no answer drops it, so the usual reconnect and full resync follow. Backoff: 0.5 s doubling to 5 s, ±50 % jitter. Every (re)connect joins again and gets the whole state. | `js/conn-life.js`, `js/socket-client.js`, `team_online.html` |
+| 4a | No connection: the hand is dimmed, a tap is refused with "Pas encore reconnecté : cette carte n’est pas partie…", counted (`taps_blocked`), and the card stays in the hand. The banner shows the tea loader and the real status under it: "Reconnexion… / Tentative 3, ta partie t’attend", "Pas de connexion / On reprend dès que la connexion revient", "Mise à jour du serveur, reconnexion… / Ta partie est sauvegardée". | `conn-life.js`, `play.html`, `index.html`, `team-table.js`, `game-ui.css` |
+| 4b | `play_card` and `t_play` are acknowledged: `{ok}` or `{ok: false, code}`. Until then the card waits on the table (dimmed, pulsing) and taps are blocked; after 1.5 s "Envoi de ton coup…". A refused card flies back to the hand with "Coup refusé : la carte revient dans ta main." No answer and the socket dropped: the same move (same action id: counted once) is sent again after the reconnect, if the card is still in the hand and it is still that turn. | `ui/sockets.py`, `ui/team_online.py`, `socket-client.js`, `play.html` |
+| 5a, 5c | **Write-behind.** `PersistentGameStore.set()` only updates memory and marks the room dirty; one writer saves the rooms in order, retrying 0.5/1/2/5/10 s. When the oldest unsaved change is 15 s old an error is logged (Sentry). The admin panel's `write_queue` sample shows the queue. Game-end stats and forfeits go to an ordered background worker (`services/lifecycle.later`), off the move path. | `services/game_store.py`, `services/lifecycle.py`, `ui/app.py` |
+| 5b | Checked again, with numbers below: the driver is pg8000 (pure Python, green under eventlet), so database waits never block the event loop; no `tpool` needed. The writer and the background worker are green threads too. | — |
+| 5d | Identity lookups (cookie hash → player) cached 2 min, and up to 1 h while the database fails; forgotten on renewal, revocation, merge and account deletion. | `models/identity.py`, `services/accounts.py`, `services/moderation.py` |
+| 5e | The ban check on every move never waits for the database once the player has an answer: an answer older than 5 s is used and read again in the background (an admin sanction clears the cache, so it still applies at once); a failed read keeps the last answer. Found by the measurement below: with the old 5 s cache, every move after the first 5 s read the sanctions inside the room lock. | `services/moderation.py` |
+| 6a | **SIGTERM** (and SIGBREAK on Windows): no new game (HTTP 503 `server_restarting`), no move (`{ok:false, retry:true}`: the page keeps it), every page told `server_restart`, rooms and background writes flushed, sockets closed, exit. Pages come back after a random 0.3–3 s. | `services/lifecycle.py`, `serve.py`, `ui/app.py`, `ui/test_hooks.py` (`/__test/drain`) |
+| 6b | **Room versions.** Migration 0033 adds `game_rooms.version`. Every change bumps it; a save is `INSERT … ON CONFLICT DO UPDATE … WHERE version < new`, a delete `WHERE version < new`. A refused save marks the room stale: it is re-read at its next use, and its pages are told `resync_needed` (they join again). Rooms are loaded lazily on first access, and re-read on every `game_join` / `t_join` if the database has a newer version, so a new instance takes what the old one flushed. | `services/game_store.py`, `models/migrations.py`, `ui/sockets.py`, `ui/team_online.py` |
+| 6c | **Matchmaking after a restart.** The waiting room keeps `queued_at`; the queue is rebuilt from the saved waiting matchmaking rooms (at most every 3 s, on the next search or cancel), at their old place in line, the TTL renewed; blocked pairs are still skipped; a cancelled search is never put back. | `services/matchmaking.py`, `ui/app.py` |
+| 6d | A waiting table loaded after a restart gives its host the usual grace from the restart (1v1) or from the save, moved on by the downtime (2v2). | `services/game_restore.py` |
+| 7a | Restart storm: random 0.3–3 s before reconnecting; reconnects read the identity cache. | above |
+| — | **Reconnect window, one setting:** 30 s with strangers (random 1v1, public table, online 2v2), 90 s with friends (invite, friends 2v2). The others see the real seconds left; the "Quitter" confirmation reads `{{s}}` from the page (no number in any text). The 1v1 timer follows the room's deadline (moved on by a restart). | `services/reconnect.py`, `ui/sockets.py`, `ui/team_online.py`, `services/stale_games.py`, `leave_game_modal.html`, locales |
+| — | **Forfeit only on expiry:** nothing is recorded while a player is away; only when the window runs out and the computer takes the seat is it a loss for the leaver and a win for the other (leaderboard: leaver 0, other 3). Tested: back in time → no record. | tests |
+| — | Connection dot: green / orange / red from the socket's real state (and red at once on `offline`), on the 1v1, solo and 2v2 pages. | `conn-life.js` |
+| 8b | The lobby list is pushed over the socket (`lobby_tables`, one push per burst of changes, per viewer so "your table" stays right, no guest id sent); `/lobby` and the phone home poll only while their socket is down, every 30 s. | `ui/app.py`, `lobby.html`, `home-tables.js` |
+| 8a | Messages: unchanged (decision in the audit). | — |
+
+Also fixed on the way: the "saving is behind" alert was only checked once
+the queue had emptied, so it could never fire during an outage.
+
+### Measured after (same harness as the audit)
+
+`tools/perf/slowdb.py`, 10 scripted 1v1 games for 60 s, local Postgres
+through the proxy. "Ping" is a socket event that touches no database,
+every 100 ms: the event-loop lag every player feels.
+
+| Database | Moves in 60 s (before → after) | Move latency p50 / p95 / max (before → after) | Ping p95 / max (before → after) |
+|---|---|---|---|
+| Normal | 283 → 364 | 80 / 137 / 158 ms → **4 / 7 / 13 ms** | 6.1 / 13.5 ms → 2.6 / 5 ms |
+| **2 s per round trip** | 66 (12 delivered) → **365** | 32.4 s / 40.7 s / 40.8 s → **3.7 / 18 / 41 ms** | 5.7 / 63 ms → 2.8 / 20 ms |
+| Unreachable 10 s | 213 → 361 | 94 / 229 ms / 12.1 s → **5 / 23 / 73 ms** | 6.3 / 180 ms → 3.4 / 70 ms |
+
+Event loop at 2 s per query, before and after: never blocked (pg8000 is
+green), p95 under 6 ms both times; the difference is that moves no longer
+wait for the database at all.
+
+**Remaining risk (two instances).** *Closed in Part 4 by the room handoff,
+see below.* If a page reaches the new instance and
+plays before the old one has flushed its last move (a few hundred ms), the
+new move is made on the older copy; the version check refuses whichever save
+comes second, so newer state is never overwritten, but that one move can be
+undone (the page is told to resync and shows the real state). Chaos test 6
+and the two-instance test measure it.
+
+Tests: `tests/test_conn_hardening.py`.
+
+## Part 4 – Chaos tests
+
+### First: a resent move is played once, and a deploy never undoes a move
+
+**Resend is idempotent.** Every move carries a client action id (1v1 and
+2v2, also the cut choice). The server remembers the ids it has *applied*
+(per room, saved with the game, so a restart keeps them). The same id again
+gets the first answer, `{ok: true, repeat: true}`, and nothing is played. A
+refused move is not remembered, so the same refusal comes back. The page
+also re-checks before resending: the card must still be in its hand and the
+turn its own. Tests in `tests/test_resend.py`:
+- 1v1 and 2v2: the move arrived, the answer was lost, the page resends from
+  a new connection: played once;
+- the same after a server restart;
+- a refused move resent: refused again.
+
+**Deploy overlap, measured** (`tools/perf/overlap.py`). Two instances on
+one Postgres behind a switchable router, as in a Render deploy:
+- 10 games of 1v1 play on A;
+- B starts and new connections go to B;
+- one player of each game loses its connection and comes back on B, while
+  the opponent stays on A;
+- 8 s later A gets SIGTERM;
+- the games continue on B for 20 s.
+
+Four versions, same script:
+- **none:** no handoff (`CHKOBBA_ROOM_LEASE=0`);
+- **lease:** the lease only, so B waits until A stops;
+- **on demand:** the final version, where A gives a game as soon as B asks;
+- **crash:** on demand, but A crashes instead of getting SIGTERM and no page
+  changed instance before, so every game waits for the 15 s lease to run
+  out.
+
+| | none | lease | on demand | crash |
+|---|---|---|---|---|
+| Moves undone (a card back in the hand after "played") | **1** | 0 | 0 | 0 |
+| Saves refused, the other instance had a newer copy | **10** | 0 | 0 | 0 |
+| Pages shown "Reconnexion…" while A still held the game | 0 | 10 | 10 | 20 |
+| Their wait, median / max | – | 7.5 / 8.3 s | **0.53 / 0.62 s** | 12.3 / 14.5 s |
+| Games A gave on request | – | – | 10 | 0 (dead) |
+| Moves during the 8 s overlap (10 games) | 15 | 10 | 34 | 55 |
+| Moves after A stopped | 104 (20 s) | 122 (20 s) | 133 (20 s) | 114 (30 s) |
+| Games still playing | 10/10 | 10/10 | 10/10 | 10/10 |
+| Move p95 (opponent sees it) | 10 ms | 9 ms | 9 ms | 9 ms |
+
+Without the handoff a move *was* undone. Each instance had its own copy of
+a game during the overlap, and the save that came second was refused. So
+the handoff was added (a lease per room):
+- The instance that runs a game owns its row (`owner`, `lease_until`,
+  migration 0034) and renews the lease every 5 s.
+- Another instance does not take moves for that game. It answers
+  `room_handoff`, and the page shows "Reconnexion…" and asks again every
+  0.5 s.
+- **On demand:** the new instance asks for the game (`wanted_at`,
+  `wanted_by`, migration 0035). The old one, still healthy, looks every
+  0.5 s. For each wanted game it takes the room lock, saves the game,
+  releases it, and tells that game's pages still connected to it to
+  reconnect, now to the new instance (`server_restart`, 0.1–0.6 s). The new
+  instance claims the row as it takes the game, so the old one can never
+  write it again.
+- On SIGTERM the old instance saves everything and releases the games
+  nobody asked for yet.
+- Only if the old instance crashed does the new one wait for the 15 s lease
+  (`CHKOBBA_ROOM_LEASE_S`).
+
+The overlap test found one more bug, now fixed:
+- A page reached the new instance while a dead instance's lease was still
+  valid, so the new instance asked for the game.
+- Another page arrived after the lease had expired. The new instance then
+  took the game through its normal save, and the request stayed on the row.
+- The new instance then "gave" its own game to nobody, and play stalled
+  (26 moves in 30 s instead of about 114).
+
+The fixes:
+- The request records who asked, and no instance serves its own request.
+- A save that changes the owner clears the request.
+- A game given away but not claimed within 5 s comes back.
+
+**The wait never costs a player the game.** Waiting on a handoff is the
+server's fault:
+- **Old instance:** an instance never forfeits a seat in a game it is
+  giving away, or that another instance asked for (`may_forfeit`). This
+  applies to the 1v1 reconnect timer and the 2v2 clock. The stale-game
+  sweeper also skips games run elsewhere.
+- **New instance:** a game loaded from the database is "restored". Its
+  clocks (turn, reconnect deadline, 2v2 `disc_at`) move on by the time since
+  the last save, so the wait is given back.
+- **Tests:** `HandoffOnDemandTests`. In one, the window runs out on the old
+  instance while the player waits on the new one, and the wait is longer
+  than the window. There is no forfeit, and the opponent gets the whole
+  window from the handoff on. With the guard switched off, the test fails.
+
+A move that was waiting for the room lock while its game was given away is
+not played on the old instance. It gets "retry", and the page sends it to
+the new instance with the same action id.
+
+**Real browser** (`tools/perf/browser_resend.py`, Playwright with the
+installed Chrome, 390×844, fr; Playwright is in the dev-only
+`requirements-dev.txt`, which Render does not install). All four checks
+pass, also after the on-demand handoff:
+1. Refused move (stale turn): the card flies back to the hand and "Coup
+   refusé : la carte revient dans ta main." shows. *This check found a bug:*
+   the "move settled" step ran first and cleared where the card had waited,
+   so the card never flew back (only the message showed). Fixed in
+   `socket-client.js`: the fly-back runs first.
+2. The move arrived, the answer was lost, the connection dropped: after the
+   reconnect the card is not sent again. Hand −1, and the opponent's page
+   received the card exactly once.
+3. The send was lost, the connection dropped: after the reconnect the page
+   sent it again with the same action id. Hand −1, and the opponent received
+   it exactly once.
+4. The move from 2 sent again by hand: `{ok: true, repeat: true}`, hand
+   unchanged, the opponent still saw it once.
+
+**Neon cost: nothing runs when nobody plays.** Neon (Free plan) stops the
+compute after 5 minutes without activity. Every statement the database
+received while nobody played (`tools/perf/idle_db.py`, 6 minutes each):
+
+| | before | after |
+|---|---|---|
+| Fresh start, nobody there | 66 per 5 min (room list every 5 s, health sample every minute, hourly prune) | **0** |
+| After the last game | 688 per 5 min (handoff poll every 0.5 s, lease renewal every 5 s, room list) | the game's end (counts, forfeit at +90 s), then **0** from +2.5 min |
+
+Both "before" rows kept Neon awake 24/7. Now the store watches leases and
+handoff requests, and lists saved rooms, only while it holds a game and
+someone is connected (`busy`). An idle minute writes no health sample, and
+pooled connections unused for 60 s are closed. Neon can stop about 20
+minutes after the last player (the stale-game sweeper writes once at 15
+minutes).
+
+LISTEN/NOTIFY was not used. It needs a connection held open all the time,
+and Neon's docs do not say whether that keeps the compute awake.
+
+One remaining source is outside the app: an uptime monitor calling
+`/health` (which queries the database) every 5 minutes keeps Neon awake.
+docs/OPERATIONS.md has the trade-off (every 10 minutes or more lets it
+stop). Tests: `IdleTests`.
+
+**Deploy-safe migrations.** Migrations 0032–0035 only add tables, or
+columns with a default; main's code names its columns, so the old instance
+keeps working during the overlap. docs/OPERATIONS.md now has the rule: add
+first, remove only in a later deploy. One caveat: the deploy that first
+brings these migrations still runs main's code as the old instance, which
+knows nothing of versions or leases. That single deploy has the old
+overlap risk; every deploy after it has the handoff.
+
+### Chaos tests 1–10
+
+Tools: `tools/perf/chaos.py` (real Chrome pages, 390×844, fr, each page
+behind its own network proxy from the harness), `tools/perf/chaos_load.py`
+(test 8) and `tests/test_chaos_once.py` (test 10). Results go to
+`tools/perf/out/chaos_*.json`. Every page also runs the screen check
+(`[chk-check]`: when nothing moves, the cards on screen must be the ones in
+the state).
+
+| # | Test | Result |
+|---|---|---|
+| 1 | 1v1, 300 ms RTT + 5% loss, a full match | ✅ 433 moves to the end, no screen difference, one tap refused (`move_not_possible`, a tap on a turn already gone) |
+| 1 | 2v2, same network on all 4 pages | ✅ 144 moves, the match ends 12:5 on all four pages |
+| 2 | Network switch 0 / 20 / 60 / 150 / 400 ms after a tap (10 taps) | ✅ every card seen exactly once by the opponent; back in 0.3–0.8 s |
+| 3 | Page hidden 30 s / 90 s / 3 min × random 1v1, friends table, vs computer × browser, installed app (18 runs) | ✅ 18/18 (one failed first, fixed, see below). What happens is what the rules say: random 1v1 keeps the seat 30 s, a friends table 90 s, then the computer takes it; vs the computer always continues. Back in 0.3–0.8 s |
+| 4 | Airplane mode 10 s, on my turn | ✅ red dot and banner; a tap is refused with "Pas encore reconnecté : cette carte n'est pas partie. Rejoue-la dans un instant."; back 37 ms after the network; play goes on |
+| 4 | Airplane mode 10 s, on the opponent's turn | ✅ back 29 ms after the network; play goes on |
+| 5 | bfcache (leave, come back with "back") | ✅ restored from bfcache, the state back in 0.6 s, same room, play goes on |
+| 6 | SIGTERM + restart during a 1v1 | ✅ drain 0.4 s, down 4.7 s, banner shown, back 47 ms after the server, play goes on |
+| 6 | … a waiting friends table | ✅ the friend joins after the restart and the game starts |
+| 6 | … the matchmaking queue | ✅ the queued player is matched after the restart, both in the same room |
+| 6 | … a 2v2 | ✅ restart 0.45 / 4.75 s, 8 moves after it, all four pages agree |
+| 7 | Database slow (2 s per query) 30 s, then unreachable 10 s, mid-game (Postgres) | ✅ 82 moves/min while slow, 84 while down (play runs from memory), 54 the 15 s after; 5 saves retried, "saving games caught up" once, no move lost |
+| 8 | 150 clients (75 games) lose the connection at once, come back within 2 s | ✅ 150/150 back within 10 s, 4 runs (below) |
+| 9 | Polling only, a full 1v1 | ✅ 190 moves to the end, polling throughout. Also with WebSocket blocked by the network: falls back to polling, 195 moves to the end. *This test found a bug, fixed (below).* |
+| 10 | Game end and daily claim sent twice | ✅ counted once: 1v1 and 2v2 last move resent (one result per player), daily claim twice in a row and twice at the same moment from two threads (one row) |
+
+**Test 8 in detail** (one server, one machine; the 150 clients are threads
+in one Python process on the same laptop, so part of the time is theirs).
+Time measured per client from the lost socket to the game state again,
+including its own random wait of 0–2 s:
+
+| Run | DB | Back within 10 s | p50 | p95 | max | Moves/min before → after |
+|---|---|---|---|---|---|---|
+| 1 | Postgres | 150/150 | 1.2 s | 5.9 s | 6.9 s | 2928 → 2800 |
+| 2 | Postgres | 150/150 | 1.1 s | 6.3 s | 7.0 s | 2960 → 2840 |
+| 3 | SQLite | 150/150 | 2.3 s | 3.1 s | 6.9 s | 3032 → 2572 |
+| 4 | SQLite | 150/150 | 2.2 s | 3.0 s | 6.6 s | 3004 → 2712 |
+
+Every client got in on its first attempt (counted), so the tail is the 150
+joins waiting their turn on the server. One early run counted an "undone"
+move: a tool error (a client offline during a round's end kept its list of
+played cards, and the new deal gave one back). The tool now ignores cards
+from an earlier round, and 4 runs after it saw none.
+
+**Bugs the chaos tests found (fixed):**
+- **Polling: the screen stopped following the game** (test 9). Over
+  polling, the opponent's first move of each new hand arrives just as this
+  page finishes dealing. After the deal, the flag that lets the page redraw
+  the cards stayed off (only the vs-computer path turned it back on). So the
+  opponent's card back stayed on screen (3 instead of 2). Once a deal was
+  cut short, the hand stayed invisible: the player could not tap, and the
+  turn clock played for them every 15 s. Fixed in `play.html`: the flag is
+  set again when the deal ends, and the full redraw (`_snapToState`) sets it
+  too. Before: the safety net below had to redraw 36 times in one match, and the
+  hand still stayed invisible. After: 0 in 3 full
+  matches (polling, WebSocket blocked, 300 ms + loss), and the safety net
+  below never had to act.
+- **Safety net for the screen.** The screen check only logged before. Now a
+  difference that stays triggers a full redraw from the state (at most every
+  5 s; `chk-anim-flush` with reason `mismatch`, 1v1 and 2v2).
+- **A stuck computer capture left the table wrong** (test 3, a page coming
+  back to find the computer in its seat). The capture animation never
+  started; the recovery released it but did not redraw the table (one card
+  missing). The recovery now redraws everything. 3 more runs: the stuck
+  capture happened again in one, and the table was right.
+
+**Tool fixes, not app bugs:** the 2v2 probe read a variable the page does
+not have; the score check compared both pages' scores without turning one
+round (each page shows its own score first).
+
+### Screenshots (390×844, fr)
+
+| | |
+|---|---|
+| Connected | ![](docs/media/connection/dot_connected.png) |
+| Reconnecting | ![](docs/media/connection/dot_reconnecting.png) |
+| No connection | ![](docs/media/connection/dot_offline.png) |
+| Banner, reconnecting | ![](docs/media/connection/banner_reconnecting.png) |
+| Banner, no connection | ![](docs/media/connection/banner_offline.png) |
+
+What I see in them (not changed, your call):
+- The reconnecting dot (dim orange) is hard to see on the dark top bar.
+- The banner is red for both states, while the dot is orange for
+  "Reconnexion…" and red only for "Pas de connexion". An orange banner for
+  reconnecting would match.
+- The banner covers the score bar (TOI / YASMINE) while it shows.
+
+## Part 5 – Capacity (measured, nothing changed)
+
+**How.** `tools/perf/capacity.py`:
+- The app runs in Docker exactly as Render starts it (`python serve.py`,
+  one process; image `tools/perf/capacity.Dockerfile`), limited to
+  `--cpus 0.5 --memory 512m` (Render Starter), on Postgres.
+- Scripted 1v1 games are added step by step. Each player moves 3 s (±30%)
+  after its turn comes, so it is faster than people play.
+- Each step is measured for 120 s:
+  - move latency (one player's tap until the opponent receives it);
+  - the server's own event-loop lag probe (`conn_samples`);
+  - the container's CPU and memory.
+- The load clients run outside the container and do not use its CPU.
+
+**1v1 only:**
+
+| Games | Players | Moves/s | Move p50 / p95 | Worst event-loop lag | CPU (limit 50%) | Memory |
+|---|---|---|---|---|---|---|
+| 10 | 20 | 3 | 5 / 8 ms | 2 ms | 5% | 65 MB |
+| 50 | 100 | 15 | 7 / 14 ms | 9 ms | 20% | 75 MB |
+| 100 | 200 | 25 | 6 / 14 ms | 40 ms | 28% | 87 MB |
+| 150 | 300 | 33 | 7 / 31 ms | 76 ms | 36% | 97 MB |
+| 150 (all starting at once) | 300 | 45 | 15 / 156 ms | **108 ms** | 49% (full) | 98 MB |
+| 200 | 400 | 52 | 64 / **404 ms** | 164 ms | 50% (full) | 111 MB |
+
+**Where it tips: about 40 moves per second.** That is where the 0.5 CPU is
+full: about 11 ms of CPU per move, including sending the new state to both
+players. Lag passes 100 ms at about 45 moves/s, and move p95 passes 300 ms
+at about 50 moves/s. Memory is never the limit (111 MB of 512 MB at 400
+players).
+
+**Games against the computer: the real limit.** The computer's search
+("hard", the default) is pure Python. It runs in a background task that is a
+green thread under eventlet, so while it thinks nothing else on the server
+runs. CPU time per computer move, measured in the same container at 0.5 CPU:
+
+| Level | Median | p95 | Max |
+|---|---|---|---|
+| easy | 1 ms | 17 ms | 69 ms |
+| medium | 6 ms | 87 ms | 111 ms |
+| hard (default) | 11 ms | **178 ms** | **357 ms** |
+
+How late a 50 ms timer wakes while "hard" moves are computed, as every
+other player on the instance feels it:
+
+| | Event-loop lag p95 / max |
+|---|---|
+| Computer on the event loop (as now) | **165 / 186 ms** |
+| Computer in a real thread (`eventlet.tpool.execute`) | 51 / 55 ms |
+
+So **one game against the computer is enough to pass the 100 ms lag line**
+for everyone, at any load. The 1v1 table above is the best case.
+
+**What it means for ~1,000 daily players.** Assumptions (no production data
+was queried):
+- 30% play in the busiest hour (Ramadan evenings after iftar);
+- sessions of about 25 minutes;
+- people play slower than the test, about 1 move every 5 s per game.
+
+That gives about 1,000 × 0.3 × 25/60 ≈ **125 players at once**:
+- About 15 moves/s, if half of them play the computer: 35–40% of what 0.5
+  CPU can do.
+- Of those moves, about 4 per second are computer moves at about 41 ms each.
+  The event loop is then blocked about 16% of the time, in pauses of 0.1 to
+  0.35 s.
+- Capacity holds. Smoothness does not: online players would feel frequent
+  short freezes (a card that waits, a late clock).
+- 1,000 daily players is far from the 1v1 limit. Twice that, or a sharper
+  peak, gets close to it on 0.5 CPU.
+
+**Upgrade before Ramadan?** Yes. The plan matters less than the computer
+fix, so do that first:
+1. **First, a small code change:** run the computer's move in a real
+   thread. *Done after this report, see the update below.*
+2. **Then Standard (1 CPU, 2 GB) instead of Starter (0.5 CPU).** It doubles
+   the CPU, so a computer move takes half as long, and the 1v1 limit goes to
+   about 80 moves/s. Compare the price on Render's pricing page.
+3. **Not Pro (2 CPU):** the app is one Python process, which uses one core.
+   A second core only helps once the app runs several processes, which needs
+   Redis (render.yaml says so).
+
+Raw results: `tools/perf/out/capacity_run1.json` and `capacity_run2.json`
+(not committed).
+
+### Update: the computer's move now runs off the event loop
+
+You asked for it after the numbers above. The computer's search (solo,
+2v2 against the computer, an online 2v2 seat the computer takes) now runs
+through `services/off_loop.py`:
+- It runs in a real OS thread (`eventlet.tpool`), on a private copy of the
+  game (`state.clone()`).
+- **One search at a time**, with Python's thread switch interval at 1 ms, so
+  the event loop gets the GIL back quickly.
+- Without eventlet (tests, Windows dev) the call is made directly, as before.
+- The computer plays the same moves: same search, same copy of the state.
+
+**Choosing how.** 0.5 CPU, 4 games against the computer ("hard") playing at
+once, same script for each variant (the variants script is not committed):
+
+| Variant | Event-loop lag max | Computer move p95 |
+|---|---|---|
+| On the event loop (before) | 463 ms | 127 ms |
+| Real thread | 260 ms | 288 ms |
+| Real thread, switch interval 1 ms | 69 ms | 402 ms |
+| **Real thread, 1 ms, one search at a time (chosen)** | **46 ms** | **131 ms** |
+| On the loop, yielding between the worlds it samples | 55 ms | 471 ms |
+
+Searches side by side only split the same CPU and take the GIL from the loop
+more often, so one at a time is better on both counts.
+
+**New limits, half the games against the computer on "hard"** (the worst
+level; the home page starts on "medium"). Same harness as above, with
+`CAP_SOLO=0.5`. Players move 3 s after their turn comes, which is faster
+than people play.
+
+0.5 CPU (Render Starter):
+
+| Games (vs computer) | Players | Moves/s (computer) | Move p50 / p95, before → after | Worst event-loop lag, before → after | CPU (limit 50%) |
+|---|---|---|---|---|---|
+| 10 (5) | 15 | 3.5 (1.0) | 5 / 13 → 5 / 9 ms | 25 → 33 ms | 7% |
+| 25 (12) | 38 | 8.7 (2.4) | 5 / 98 → 6 / **35** ms | 302 → **11** ms | 16% |
+| 50 (25) | 75 | 17 (4.9) | 6 / 162 → 7 / **148** ms | 493 → **79** ms | 32% |
+| 75 (38) | 112 | 25 (7.1) | – → 28 / **298** ms | – → 95 ms | 44% (nearly full) |
+| 100 (50) | 150 | 27 (8.2) | – → 213 / 707 ms | – → 130 ms | 48% (full) |
+
+1 CPU (Render Standard), after the fix:
+
+| Games (vs computer) | Players | Moves/s (computer) | Move p50 / p95 | Worst event-loop lag | CPU (limit 100%) |
+|---|---|---|---|---|---|
+| 25 (12) | 38 | 8.7 (2.4) | 6 / 18 ms | 10 ms | 17% |
+| 50 (25) | 75 | 17 (4.9) | 6 / 35 ms | 43 ms | 33% |
+| 100 (50) | 150 | 34 (9.7) | 10 / **102** ms | 54 ms | 65% |
+| 150 (75) | 225 | 45 (13.7) | 51 / **334** ms | 60 ms | 86% |
+| 200 (100) | 300 | 49 (15.5) | 375 / 825 ms | 108 ms | 98% (full) |
+
+**The limits now:**
+
+| | 0.5 CPU | 1 CPU |
+|---|---|---|
+| 1v1 only | ~40 moves/s, ~150 games (300 players) | about twice (not measured) |
+| Half against the computer ("hard") | ~25 moves/s, **~75 games (~110 players)** | ~40 moves/s, **~125 games (~190 players)** |
+
+The event-loop lag now stays under about 100 ms until the CPU is full. Past
+that the moves themselves queue (p95 over 300 ms), so the CPU is the limit,
+not one blocking search.
+
+**For ~1,000 daily players** (same assumptions: about 125 players at once at
+the Ramadan peak, half against the computer, 1 move every 5 s per game):
+- About 95 games and **about 19 moves/s**, ~6 of them computer moves.
+- **0.5 CPU:** like the 50-game step above (17 moves/s): move p95 about
+  150 ms, lag under 100 ms. It works, at about 75% of the limit, so a peak
+  1.3× sharper than assumed reaches the limit.
+- **1 CPU:** like the 50-game step (35 ms p95, 43 ms lag); the limit is
+  about twice the expected peak.
+- Most players start on "medium" (cheaper than "hard"), so the real load is
+  somewhat lighter than measured.
+
+Your call (no upgrade made): 0.5 CPU should hold if the estimate is right;
+1 CPU is the margin for a peak above it.
+
+Raw results: `tools/perf/out/capacity_mix_before_05.json`,
+`capacity_mix2_after_05.json` and `capacity_mix2_after_10.json`.
+
+### Safety: a time cap on the computer's search, and the clocks
+
+**Time cap** (`services/computer_move.py`, all three places the computer
+plays):
+- The search may take at most `CHKOBBA_COMPUTER_MAX_S` seconds (default 2),
+  counted from when the move is asked for. Waiting behind another search
+  counts too, so a player never waits much longer than the cap.
+- Past it, the search stops and a simple legal move is played instead: the
+  heuristic player in 1v1, the greedy one in 2v2, as on any search error.
+  The heuristic move takes 0.6 ms median, 56 ms worst, at 0.5 CPU.
+- A Sentry warning ("Computer search hit its time cap", level warning) is
+  sent with the game state: hands, table, cards left, moves played, level,
+  time taken. It has no names and no ids, and `scrub` runs on it as on every
+  event.
+- **The abandoned search really stops.** The search asks "stop?" after each
+  (world, move) it scores, about 50 ms apart at most at 0.5 CPU. The answer
+  is yes once the deadline has passed, which the search thread checks
+  itself, or once the caller has gone (a cancel flag, set in a `finally`).
+  So it cannot keep burning the CPU in the background.
+- The engine has an optional `should_stop` argument. Without it, the search
+  is unchanged.
+- Normal moves are far below the cap ("hard" p95 178 ms, worst 357 ms at 0.5
+  CPU), so the cap is only a backstop.
+
+Tests (`tests/test_computer_move.py`):
+- a search that never ends is stopped at the cap, a legal move is played and
+  the warning carries the state;
+- the real search stops when asked, and answers under a tiny cap;
+- a normal move is untouched, and the search works on a copy of the game;
+- the cap setting;
+- under eventlet, a search whose player went away stops within 500 ms and
+  burns nothing after. With the cancel flag removed, this test fails.
+
+The 39-minute test hang during the previous commit was your PC going to
+sleep mid-run, not a bug. As a safety net anyway, `pytest.ini` now stops any
+test stuck for 300 s with a stack dump of every thread (pytest-timeout, added
+to `requirements-dev.txt`), so a real hang fails instead of spinning.
+
+**Clocks.** Server waits and ages that live only inside one process now use
+a monotonic clock, so a jump of the system clock cannot shorten or stretch
+them:
+- the room store: the "not in the database" memo, the wait on another
+  instance's room, the hold on a given room and the 5 s "nobody claimed it"
+  limit, the age of unsaved changes (the "saving is behind" alert), the
+  flush timeout, the handoff poll and lease renewal intervals, and the cache
+  age of the room list;
+- the drain timeout on SIGTERM;
+- the health sampler's flush and prune intervals;
+- the age of the OAuth key cache.
+
+These stay on wall-clock time on purpose, because they are saved and read
+again by another process (a restart, the other instance during a deploy),
+where a monotonic value means nothing:
+- the turn clock, the reconnect window and the round wait (game deadlines);
+- leases, `wanted_at`, `saved_at`, `expires_at`;
+- the place in the matchmaking queue, sample timestamps and the prune
+  cutoff.
+
+Render keeps server clocks in sync (NTP), so jumps there are rare and small.
+
+## Part 6 – Production check (no code changes)
+
+**Move latency on https://chkobba-hyk3.onrender.com** (`tools/perf/online.py
+… remote:<url>`):
+- Two headless Chrome players on this laptop, 17 moves of a friends game.
+- Measured from one player's tap until the opponent's page receives the move
+  and shows it.
+
+| | p50 | p95 | max |
+|---|---|---|---|
+| Event received | 61 ms | 68 ms | 70 ms |
+| Card shown | 61 ms | 68 ms | 70 ms |
+
+Most of it is the network round trip to Frankfurt; the server's part is a
+few ms (Part 5). The two players are **TestPerf7466A** and
+**TestPerf7466B**. They must be marked as test and deleted in /admin (see
+below).
+
+**Deploy during a scripted 1v1 on production: not run** (you decided to skip
+it). The handoff was measured locally instead (Part 4, `overlap.py`).
+
+## Final summary – connection hardening
+
+Branch `connection-hardening`, one commit per part:
+- Part 1 instrumentation: 63eae99
+- Part 2 audit: 08f69b8
+- Part 3 fixes: e4c79ff
+- Part 4 chaos tests: ca0428f
+- Part 5 capacity: ef3c90f
+- the computer off the event loop: 11313ed
+- the search time cap and monotonic timers: 703386d
+
+Every commit passed the SQLite and Postgres suites, lint and the
+translation check.
+
+### Before / after
+
+"Before" is the audit (Part 2) or the code before the change, measured with
+the same tool. Local measurements: Postgres in Docker, the app as Render runs
+it (`serve.py`), Chrome or scripted clients.
+
+| | Before | After | How measured |
+|---|---|---|---|
+| **Reconnect time**, network switch right after a tap | ~10 s (code reading: only the ping timeout noticed the dead link) | **0.3–0.8 s**, every card seen once by the opponent | chaos test 2 |
+| … back from airplane mode (10 s) | not measured; a tap meanwhile was drawn but never sent | **29–37 ms** after the network returns; a tap meanwhile is refused with a message | chaos test 4 |
+| … server restart | not measured; the matchmaking queue was lost and waiting tables closed | **47 ms** after the server is back; queue and waiting tables kept | chaos test 6 |
+| … WebSocket blocked by the network | never connected | falls back to polling, full match played | chaos test 9 |
+| … 150 pages at once | – | 150/150 within 10 s (p50 1.1–2.3 s, worst 7.0 s) | chaos test 8 |
+| … deploy (two instances overlap) | 1 move undone, 10 saves refused (10 games) | **0 undone**; pages wait 0.53 s median (0.62 s worst) | `overlap.py`; on production: **not run** |
+| **Disconnects per game** | not measured | not measured | not a lab figure: it depends on real phones and networks. It is now counted on live traffic: Admin → Connection health shows disconnects and reconnects per game, reconnect p50/p95 and the share of games with a disconnect. Look after a week of play |
+| **Move p95** (tap until the opponent has it), normal database | 137 ms | **7 ms** | `slowdb.py`, 10 games |
+| … database at 2 s per query | 40.7 s | **18 ms** | `slowdb.py` |
+| … database unreachable 10 s | 229 ms (worst 12.1 s) | **23 ms** (worst 73 ms) | `slowdb.py` |
+| … production (2 clients, from here to Frankfurt) | – | **68 ms** (p50 61 ms) | `online.py` remote |
+| **Worst event-loop lag**, database at 2 s per query | 63 ms | 20 ms | `slowdb.py` ping |
+| … 0.5 CPU, 4 games vs the computer ("hard") | **463 ms** | **46 ms** | Part 5, variants |
+| … 0.5 CPU, 50 games, half vs the computer | **493 ms** (move p95 162 ms) | **79 ms** (move p95 148 ms) | `capacity.py` |
+
+**Capacity** (Part 5, half the games against the computer on "hard",
+players faster than people):
+
+| Plan | Limit (move p95 under 300 ms, lag under ~100 ms) |
+|---|---|
+| 0.5 CPU (Render Starter, now) | about 75 games, **~110 players at once** |
+| 1 CPU (Render Standard) | about 125 games, **~190 players at once** |
+
+The expected Ramadan peak for ~1,000 daily players is about 125 players at
+once. That is about 75% of the 0.5 CPU limit, and about half the 1 CPU
+limit. The plan is your call.
+
+### Still open
+
+- **Delete the two production test players**, TestPerf7466A and
+  TestPerf7466B, in /admin.
+- **The production deploy test was not run.** The first deploy of this
+  branch still has the old overlap risk (the old instance runs main's code,
+  without the handoff), so deploy it at a quiet hour. Every deploy after
+  that has the handoff.
+- **Connection banner (screenshots in Part 4):** left as it is, your call.
+  - The reconnecting dot is dim.
+  - The banner is red for both states, while the dot is orange for
+    reconnecting.
+  - The banner covers the score bar.
+
+## Check on your iPhone (Safari and the installed app)
+
+Do each in **Safari** and again in the **app installed on the home screen**.
+For an online game, use a second device or a friend as the opponent. Watch
+the dot next to the sound button (green, orange or red) and the banner.
+
+1. **Lock the phone for 20 s** during an online game, then unlock. The game
+   is back within about a second, the same cards on both screens, and you
+   can play.
+2. **Home screen for 1 minute** (app in the background) in a **friends**
+   game, then come back. You are still in the game (the window with friends
+   is 90 s). In a **random** game, past 30 s, the computer has taken your
+   seat (after about 40 s: the 30 s window plus about 10 s to notice) and
+   the page says so.
+3. **Airplane mode on for 10 s, on your turn.** The dot turns red, then the
+   "Pas de connexion" banner shows. Tap a card: it stays in your hand with
+   "Pas encore reconnecté : cette carte n'est pas partie…". Airplane mode
+   off: back at once, and the card plays normally.
+4. **Wi-Fi off right after a tap** (switch to mobile data). The card still
+   arrives once: on the other screen it appears exactly one time, and
+   nothing is lost from your hand.
+5. **Opponent's turn, airplane mode 10 s.** Their move shows when you are
+   back, and the game goes on.
+6. **Close the installed app from the app switcher** in a friends game, then
+   open it again within 90 s. It opens on the game, and you can play.
+7. **Back and forward in Safari:** open your profile from the game, then go
+   back. The game shows at once with the right cards.
+8. **A tap refused by the server** (rare): tap a card just as your turn
+   clock runs out. If the server already played for you, the card flies
+   back to your hand with "Coup refusé : la carte revient dans ta main."
+9. **Against the computer, level "Difficile":** the computer answers within
+   a second or two, and an online game on another phone stays smooth at the
+   same time.
+10. **Arabic (RTL):** switch the language to العربية. The connection banner
+    reads right to left and does not hide the cards.

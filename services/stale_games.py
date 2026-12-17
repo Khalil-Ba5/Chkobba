@@ -33,7 +33,6 @@ logger = logging.getLogger(__name__)
 
 STALE_AFTER_S = 15 * 60
 SWEEP_EVERY_S = 60
-RECONNECT_SECONDS = 30            # ui/sockets (1v1) and ui/team_online (2v2)
 
 _seen: dict[str, float] = {}      # room_id -> last time a person was seen there
 counts = {"startup": 0, "running": 0}
@@ -104,7 +103,8 @@ def _end(room_id: str, blob: dict, now: float) -> str:
         if g is not None and not g.match_over:
             for seat in T._humans(blob):
                 s = blob["seats"][seat]
-                if not s.get("connected") and s.get("disc_at") and s["disc_at"] + RECONNECT_SECONDS <= limit:
+                if (not s.get("connected") and s.get("disc_at")
+                        and s["disc_at"] + T.reconnect_window(blob) <= limit):
                     T._record(blob, g, seat, s["guest_id"], "L", now, abandoned=True)
                     recorded = "forfeit"
     else:
@@ -161,6 +161,9 @@ def sweep(now: float | None = None, *, startup: bool = False) -> int:
     ended = 0
     for room_id in list(store.list_active()):
         try:
+            busy = getattr(store, "busy_elsewhere", None)
+            if busy and busy(room_id):
+                continue                                   # another instance runs it (a deploy)
             with store.room_lock(room_id):
                 blob = store.get(room_id)
                 s = summary(blob)

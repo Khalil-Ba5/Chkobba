@@ -215,3 +215,16 @@ def register(app, game_manager_cls, store_getter) -> None:
         finally:
             conn.close()
         return jsonify({"ok": True})
+
+    @app.post("/__test/drain")
+    def _test_drain():
+        """Chaos tests: what SIGTERM does (tell the pages, save, close, exit).
+        {"exit": false} keeps the process alive (and still refusing moves)."""
+        from flask import request
+        from services import lifecycle
+        from ui.app import socketio
+        body = request.get_json(silent=True) or {}
+        do_exit = bool(body.get("exit", True))
+        socketio.start_background_task(lifecycle.drain, socketio, store_getter(),
+                                       exit_process=do_exit, reason="test")
+        return jsonify({"ok": True})

@@ -21,6 +21,8 @@
     <!-- Socket.IO client v4.7.5 — self-hosted (no CDN dependency) -->
     <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
     <script src="{{ static_url('js/socket-client.js') }}"></script>
+    <script src="{{ static_url('js/conn-stats.js') }}"></script>
+    <script src="{{ static_url('js/conn-life.js') }}"></script>
     <script src="{{ static_url('js/chkobba-anim.js') }}"></script>
     <script src="{{ static_url('js/capture-picker.js') }}"></script>
     <script src="{{ static_url('js/side-panels.js') }}"></script>
@@ -2490,8 +2492,14 @@ function playCard(handIdx, tableIdxs, fromEl, capEls, isCapture, isChkobba){
     // Build predicted state (don't set has_pending_bot — bot card unknown yet)
     var predicted = _state ? predictPlay(_state, handIdx, tableIdxs) : null;
 
+    // No network at all: say so; the card stays in the hand.
+    if(window.ChkConn && window.ChkConn.state === 'offline'){
+        window.ChkConn.tapBlocked();
+        return;
+    }
     // ── SocketIO path (preferred when socket is connected) ────────────────
-    if(window.Game && window.Game.socket && window.Game.socket.connected && _state){
+    if(window.Game && window.Game.socket && window.Game.socket.connected && _state &&
+       !(window.ChkConn && window.ChkConn.blocked())){
         var playedCardData = window.cardStrToData && playedCardStr && window.cardStrToData(playedCardStr);
         if(playedCardData){
             var captureCardDatas = (tableIdxs||[]).map(function(ti){
@@ -2509,7 +2517,7 @@ function playCard(handIdx, tableIdxs, fromEl, capEls, isCapture, isChkobba){
             _busy = true; showSync();
 
             // Emit to server (non-blocking — optimistic UI handles feedback)
-            window.Game.playCard(playedCardData, captureCardDatas);
+            window.Game.playCard(playedCardData, captureCardDatas, playedCardStr);
 
             // Local animations (identical to AJAX path)
             if(isCapture){
@@ -2923,7 +2931,7 @@ function _snapToState(){
 }
 window.addEventListener('chk-anim-flush', function(e){
     var why=e.detail && e.detail.reason;
-    if(why==='visible' || why==='resize' || why==='rotate') _snapToState();
+    if(why==='visible' || why==='resize' || why==='rotate' || why==='mismatch') _snapToState();
 });
 /* Debug check (chkobba-anim.js): when nothing moves, the cards on screen must
    be the ones in the state; differences are logged as [chk-check]. */

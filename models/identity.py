@@ -8,12 +8,19 @@ randomness, so a plain hash is enough (no salt or slow hash is needed).
 - issue(guest_id)   -> a new raw token for that guest (one per browser);
 - lookup(raw)       -> the token's row, or None when unknown or expired;
 - renew_if_due(row) -> push the expiry 365 days ahead, at most once a day.
+
+Lookups are cached in memory (cookie hash -> row) for CACHE_S, so a page that
+reconnects does not wait for the database; while the database fails, an
+answer up to STALE_OK_S old is used, so reconnects keep working during an
+outage. Every token deletion goes through forget()/forget_guest().
 """
 from __future__ import annotations
 
 import hashlib
 import logging
 import secrets
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 from .db import get_connection
@@ -23,6 +30,43 @@ logger = logging.getLogger(__name__)
 TOKEN_BYTES = 32                    # 256 bits
 LIFETIME = timedelta(days=365)
 RENEW_EVERY = timedelta(days=1)
+CACHE_S = 120.0                     # a cached answer is used without asking the database
+STALE_OK_S = 3600.0                 # ...and up to this old while the database fails
+
+_cache: dict[str, tuple[float, dict]] = {}     # token hash -> (when read, row)
+_cache_lock = threading.Lock()
+
+
+def _remember(h: str, row: dict) -> None:
+    with _cache_lock:
+        if len(_cache) > 50_000:
+            _cache.clear()
+        _cache[h] = (time.monotonic(), dict(row))
+
+
+def forget(h: str | None = None) -> None:
+    """Drop one cached token hash (None: all)."""
+    with _cache_lock:
+        if h is None:
+            _cache.clear()
+        else:
+            _cache.pop(h, None)
+
+
+def forget_guest(guest_id: str) -> None:
+    """Drop every cached token of a guest (its tokens were deleted)."""
+    with _cache_lock:
+        for h in [h for h, (_t, r) in _cache.items() if r.get("guest_id") == guest_id]:
+            _cache.pop(h, None)
+
+
+def _valid(row: dict | None, now: datetime) -> dict | None:
+    if not row:
+        return None
+    try:
+        return dict(row) if datetime.fromisoformat(row["expires_at"]) > now else None
+    except (TypeError, ValueError):
+        return None
 
 
 def _now() -> datetime:
@@ -63,25 +107,31 @@ def lookup(raw: str | None, *, now: datetime | None = None) -> dict | None:
     if not _well_formed(raw):
         return None
     now = now or _now()
+    h = hash_token(raw)
+    with _cache_lock:
+        hit = _cache.get(h)
+    age = time.monotonic() - hit[0] if hit else None
+    if hit and age < CACHE_S:
+        return _valid(hit[1], now)
     try:
         conn = get_connection()
         try:
             row = conn.execute(
                 "SELECT token_hash, guest_id, renewed_at, expires_at FROM guest_tokens WHERE token_hash = ?",
-                (hash_token(raw),)).fetchone()
+                (h,)).fetchone()
         finally:
             conn.close()
     except Exception:
+        if hit and age < STALE_OK_S:
+            logger.warning("identity lookup failed; using the answer from %.0f s ago", age)
+            return _valid(hit[1], now)
         logger.exception("identity lookup failed")
         return None
     if not row:
+        forget(h)
         return None
-    try:
-        if datetime.fromisoformat(row["expires_at"]) <= now:
-            return None
-    except ValueError:
-        return None
-    return dict(row)
+    _remember(h, dict(row))
+    return _valid(dict(row), now)
 
 
 def renew_if_due(row: dict, *, now: datetime | None = None) -> bool:
@@ -99,6 +149,7 @@ def renew_if_due(row: dict, *, now: datetime | None = None) -> bool:
         conn.commit()
     finally:
         conn.close()
+    forget(row["token_hash"])
     return True
 
 
@@ -106,6 +157,7 @@ def revoke(raw: str | None) -> None:
     """Forget one token (the browser switched to another guest)."""
     if not _well_formed(raw):
         return
+    forget(hash_token(raw))
     conn = get_connection()
     try:
         conn.execute("DELETE FROM guest_tokens WHERE token_hash = ?", (hash_token(raw),))

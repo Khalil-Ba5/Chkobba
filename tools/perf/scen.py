@@ -121,7 +121,9 @@ class Table:
         if both and sa and sb and not any(x.get("err") or x.get("nostate") for x in (sa, sb)):
             if sa["table"] != sb["table"]: probs.append("tables differ")
             if sa["hand"] != sb["opp"] or sb["hand"] != sa["opp"]: probs.append("hand counts differ")
-            if sa["scores"] != sb["scores"]: probs.append("scores differ")
+            # match_scores is seen from each page: mine first.
+            if json.loads(sa["scores"] or "null") != list(reversed(json.loads(sb["scores"] or "[]"))) and (sa["scores"] or sb["scores"]):
+                probs.append("scores differ")
         errs = [l for c in (self.a, self.b) for l in c.log if "favicon" not in l and "missed update" not in l]
         out["console"] = errs[-6:]
         out["problems"] = probs

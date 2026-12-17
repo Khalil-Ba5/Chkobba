@@ -97,7 +97,8 @@
     "too_many_blocks": "Tu as bloqué trop de joueurs. Débloques-en d’abord.",
     "transfer_wrong": "Ce code ne marche pas. Vérifie-le, ou crée un nouveau code dans Safari.",
     "city_wait": "Tu peux changer de ville une fois par semaine.",
-    "bad_city": "Choisis une ville dans la liste."
+    "bad_city": "Choisis une ville dans la liste.",
+    "server_restarting": "Mise à jour du serveur. Ta partie est sauvegardée : on te reconnecte dans un instant."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -132,7 +133,15 @@
     "disconnected": "Déconnecté",
     "status": "État de la connexion",
     "connecting": "Connexion…",
-    "reconnecting": "Reconnexion…"
+    "reconnecting": "Reconnexion…",
+    "restarting": "Mise à jour du serveur, reconnexion…",
+    "offline": "Pas de connexion",
+    "detail_attempt": "Tentative {{n}}, ta partie t’attend",
+    "detail_offline": "On reprend dès que la connexion revient",
+    "detail_restart": "Ta partie est sauvegardée",
+    "tap_blocked": "Pas encore reconnecté : cette carte n’est pas partie. Rejoue-la dans un instant.",
+    "move_back": "Coup refusé : la carte revient dans ta main.",
+    "move_waiting": "Envoi de ton coup…"
   },
   "panels": {
     "first_to_one": "Premier à {{count}} point",
@@ -452,7 +461,7 @@
     "msg_cancel_room": "Annuler cette table et revenir à l’accueil ?",
     "msg_waiting": "Quitter cette table et revenir à l’accueil ?",
     "msg_home": "Revenir à l’écran d’accueil ?",
-    "msg_online": "Quitter ce match ? Si tu ne reviens pas dans les 30 secondes, l’ordi prend ta place : tu perds par forfait et ton adversaire gagne."
+    "msg_online": "Quitter ce match ? Si tu ne reviens pas dans les {{s}} secondes, l’ordi prend ta place : tu perds par forfait et ton adversaire gagne."
   },
   "profile_modal": {
     "title": "Ton profil",

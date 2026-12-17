@@ -51,8 +51,16 @@ def _active(conn, guest_id: str, kind: str) -> dict | None:
     return dict(row) if row else None
 
 
+_refreshing: set[str] = set()
+
+
 def active(guest_id: str | None) -> dict:
-    """{'ban': sanction or None, 'mute': sanction or None}."""
+    """{'ban': sanction or None, 'mute': sanction or None}.
+
+    Checked on every move, so it never waits for the database once a player
+    has an answer: an answer older than CACHE_S is used as it is and read
+    again in the background (a sanction given by the admin clears the cache,
+    so it applies at once)."""
     if not guest_id or guest_id in ("bot", "unknown"):
         return {"ban": None, "mute": None}
     t = time.monotonic()
@@ -60,14 +68,36 @@ def active(guest_id: str | None) -> dict:
         hit = _cache.get(guest_id)
         if hit and t - hit[0] < CACHE_S:
             return hit[1]
-    conn = get_connection()
+        if hit and guest_id not in _refreshing:
+            _refreshing.add(guest_id)
+            threading.Thread(target=_refresh, args=(guest_id,), daemon=True).start()
+        if hit:
+            return hit[1]
+    return _read(guest_id, t)
+
+
+def _refresh(guest_id: str) -> None:
     try:
-        out = {"ban": _active(conn, guest_id, "ban"), "mute": _active(conn, guest_id, "mute")}
-    except Exception:
-        logger.exception("moderation: could not read sanctions")
-        out = {"ban": None, "mute": None}
+        _read(guest_id, time.monotonic())
     finally:
-        conn.close()
+        with _cache_lock:
+            _refreshing.discard(guest_id)
+
+
+def _read(guest_id: str, t: float) -> dict:
+    try:
+        conn = get_connection()
+        try:
+            out = {"ban": _active(conn, guest_id, "ban"), "mute": _active(conn, guest_id, "mute")}
+        finally:
+            conn.close()
+    except Exception:
+        # The database is down: keep the last answer (a game goes on; a sanction
+        # given meanwhile applies as soon as it answers again).
+        logger.warning("moderation: could not read sanctions; using the last known answer")
+        with _cache_lock:
+            hit = _cache.get(guest_id)
+        return hit[1] if hit else {"ban": None, "mute": None}
     with _cache_lock:
         if len(_cache) > 20_000:
             _cache.clear()
@@ -264,6 +294,8 @@ def delete_account(guest_id: str, *, reason: str, admin: str, ip: str) -> bool:
                      "city = NULL, city_changed_at = NULL, "
                      "deleted_at = ?, last_seen_at = NULL WHERE guest_id = ?", (DELETED_NAME, _now(), guest_id))
         conn.execute("DELETE FROM guest_tokens WHERE guest_id = ?", (guest_id,))
+        from models import identity
+        identity.forget_guest(guest_id)
         from services.player_numbers import retire
         retire(conn, guest_id)                         # the number stops working, never reused
         conn.execute("DELETE FROM guest_friends WHERE guest_id = ? OR friend_guest_id = ?", (guest_id, guest_id))

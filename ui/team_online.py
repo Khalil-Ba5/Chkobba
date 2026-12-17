@@ -39,9 +39,10 @@ from flask_socketio import emit, join_room
 
 from engine.game_state import Card, Rank, Suit
 from engine.heuristic_bot import get_greedy_move
-from engine.pimc_bot import get_pimc_move
+from services import computer_move
 from engine.utils import card_to_str
 from ui.app import (
+    _later,
     BOT_DIFFICULTIES,
     BOT_NAMES,
     CHKOBBA_PAUSE_SECONDS,
@@ -75,7 +76,7 @@ logger = logging.getLogger(__name__)
 # ── Timing (seconds) ─────────────────────────────────────────────────────────
 TURN_SECONDS = 12            # each player's turn
 TURN_GRACE = 1.0             # network slack after the clock shows 0
-RECONNECT_SECONDS = 30       # same window as 1v1
+# The reconnect window (30 s online, 90 s friends): services/reconnect.py.
 DISCONNECT_NOTICE_AFTER = 3  # a page reload is not announced as a disconnect
 BOT_OFFER_AFTER = 20         # online: "Fill empty seats with bots?"
 GHOST_SECONDS = 15           # online, before the start: a closed page frees its seat
@@ -108,6 +109,11 @@ def _store():
 
 def _now() -> float:
     return time.time()
+
+
+def reconnect_window(blob: dict) -> int:
+    from services import reconnect
+    return reconnect.window(blob)
 
 
 def load_room(room_id: str | None) -> dict | None:
@@ -197,7 +203,7 @@ def _seat_public(blob: dict, abs_seat: int, viewer: int | None, now: float) -> d
         "replaced": bool(s.get("replaced")),
     }
     if s.get("disc_announced") and s.get("disc_at"):
-        out["disc_left"] = max(0, round(s["disc_at"] + RECONNECT_SECONDS - now))
+        out["disc_left"] = max(0, round(s["disc_at"] + reconnect_window(blob) - now))
     return out
 
 
@@ -426,6 +432,8 @@ def _apply(blob: dict, g: TeamGame, move, now: float, *, timed_out: bool = False
         blob["status"] = "match_over"
         blob.pop("clock", None)
         _record_results(blob, g, now)
+        from services import conn_health
+        conn_health.game_over(blob)
         blob["rematch"] = {"answers": {}, "deadline": ready + REMATCH_SECONDS}
     elif g.round_over:
         blob["status"] = "round_over"
@@ -480,7 +488,8 @@ def play(blob: dict, seat: int, hand_index: int, table_indices: list[int], key: 
 
 def _bot_move(state, difficulty: str):
     try:
-        return get_pimc_move(state, difficulty=difficulty)
+        # Off the event loop, with a time cap (services/computer_move.py).
+        return computer_move.choose(state, difficulty, where="2v2 online", fallback=get_greedy_move)
     except Exception:
         logger.exception("[2v2] PIMC failed; greedy fallback")
         return get_greedy_move(state)
@@ -533,7 +542,7 @@ def _record(blob: dict, g: TeamGame, seat: int, guest_id: str, result: str, now:
     orig = blob.get("orig") or []
     opp_seats = ((seat + 1) % 4, (seat + 3) % 4) if len(orig) == 4 else ()
     opponents = [orig[o]["name"] for o in opp_seats]
-    record_game(guest_id, match_key=f"t2:{blob['room_id']}:{blob.get('match_no', 1)}", mode="2v2",
+    _later(record_game, guest_id, match_key=f"t2:{blob['room_id']}:{blob.get('match_no', 1)}", mode="2v2",
                 category="online" if counts_online(blob, seat) else "bot",
                 opponents=opponents, opponent_bots=[bool(orig[o]["is_bot"]) for o in opp_seats],
                 my_score=g.match_scores[team], opp_score=g.match_scores[1 - team],
@@ -568,6 +577,9 @@ def replace_with_bot(blob: dict, seat: int, now: float, reason: str) -> None:
     if s.get("sid"):
         _sid_room.pop(s["sid"], None)
     blob["seats"][seat] = _bot_seat(blob, REPLACEMENT_DIFFICULTY, replaced=s["guest_id"])
+    if blob.get("status") in ("active", "round_over"):
+        from services import conn_health
+        conn_health.bot_took_seat(blob)
     clock = blob.get("clock")
     if clock and clock["seat"] == seat:
         clock["ready_at"] = max(clock["ready_at"], now)
@@ -613,6 +625,11 @@ def close_room(blob: dict, reason: str) -> None:
     _store().delete(blob["room_id"])
 
 
+def room_of_sid(sid: str) -> str | None:
+    """The 2v2 room this socket joined, if any."""
+    return _sid_room.get(sid)
+
+
 def socket_gone(sid: str) -> None:
     """Called by ui/sockets.py when any socket disconnects."""
     room_id = _sid_room.pop(sid, None)
@@ -629,6 +646,9 @@ def socket_gone(sid: str) -> None:
         s["connected"] = False
         s["sid"] = None
         s["disc_at"] = _now()
+        if blob["status"] in ("active", "round_over"):
+            from services import conn_health
+            conn_health.seat_gone(blob)
         if blob["status"] in ("active", "round_over", "match_over"):
             s["disc_announced"] = False
             _save(blob)
@@ -698,6 +718,9 @@ def _resolve_rematch(blob: dict, now: float, *, final: bool = True) -> None:
 def tick(room_id: str, now: float | None = None) -> bool:
     """Do whatever is due in this room. False when nothing will ever be due again."""
     now = now or _now()
+    from ui.sockets import _given_away, _may_forfeit
+    if _given_away(room_id):
+        return True                    # another instance runs it (a deploy): nothing is due here
     with _store().room_lock(room_id):
         blob = load_room(room_id)
         if not blob:
@@ -738,9 +761,10 @@ def tick(room_id: str, now: float | None = None) -> bool:
             if not s.get("disc_announced") and now - s["disc_at"] >= DISCONNECT_NOTICE_AFTER:
                 s["disc_announced"] = True
                 _save(blob)
-                _notice(blob, "disconnected", i, s.get("name", ""), secs=RECONNECT_SECONDS)
+                _notice(blob, "disconnected", i, s.get("name", ""), secs=reconnect_window(blob))
                 push_state(blob, now)
-            elif now - s["disc_at"] >= RECONNECT_SECONDS and status != "match_over":
+            elif (now - s["disc_at"] >= reconnect_window(blob) and status != "match_over"
+                  and _may_forfeit(room_id, _store())):
                 replace_with_bot(blob, i, now, "disconnected")
                 blob = load_room(room_id)
                 if not blob:
@@ -947,7 +971,8 @@ def lobby_rows(viewer_id: str) -> list[dict]:
             "seats_taken": 4 - t["open_seats"], "seats_total": 4,
             "waited_s": max(0, int(now - blob.get("created_ts", now))),
             "mine": seat_of(blob, viewer_id) is not None,
-            "url": url_for("team_room", room_id=t["room_id"]),
+            "_members": [s.get("guest_id", "") for s in humans],
+            "url": f"/t/{t['room_id']}",
         })
     return rows
 
@@ -965,6 +990,8 @@ def api_t_public():
     blob = new_room("online", gid, name, online_target())
     ensure_driver(blob["room_id"])
     socketio.emit("lobby_update", {"action": "refresh"}, to="lobby")
+    from ui.app import lobby_changed
+    lobby_changed()
     return jsonify({"room_id": blob["room_id"], "url": url_for("team_room", room_id=blob["room_id"])})
 
 
@@ -1130,6 +1157,12 @@ def _socket_seat(data) -> tuple[dict | None, int | None, str | None]:
 @socketio.on("t_join")
 def on_t_join(data):
     """A 2v2 page connected: seated people get their view, visitors the room."""
+    rid = (data or {}).get("room_id") if isinstance(data, dict) else None
+    if isinstance(rid, str) and 0 < len(rid) <= 64 and hasattr(_store(), "refresh"):
+        _store().refresh(rid)        # a newer copy saved by another instance (a deploy)
+        from ui.sockets import _held
+        if _held(rid):
+            return                   # still held by the old instance: the page asks again
     blob, seat, room_id = _socket_seat(data)
     if not room_id:
         return
@@ -1160,6 +1193,9 @@ def on_t_join(data):
             away = game_restore.resume_2v2(blob, now, seat, DISCONNECT_NOTICE_AFTER)
             logger.info("[restore] 2v2 room %.8s resumed  seat=%s  away=%s", room_id, seat, away)
         was_announced = bool(s.get("disc_announced"))
+        if s.get("disc_at") and blob["status"] in ("active", "round_over") and not game_restore.is_restored(blob):
+            from services import conn_health
+            conn_health.seat_back(blob, now - float(s["disc_at"]))
         s.update(connected=True, sid=request.sid)
         s.pop("disc_at", None)
         s.pop("disc_announced", None)
@@ -1189,46 +1225,64 @@ def on_t_join(data):
 
 @socketio.on("t_play")
 def on_t_play(data):
-    from ui.sockets import _too_fast
+    """A tapped card (2v2).  Returns the page's acknowledgement, as play_card."""
+    from ui.sockets import _draining, _too_fast
     if _too_fast("t_error"):
-        return
+        return {"ok": False, "code": "rate_limited"}
+    if _draining("t_error"):
+        return {"ok": False, "code": "server_restarting", "retry": True}
+    data = data if isinstance(data, dict) else {}
+    from ui.sockets import _held
+    if _held(data.get("room_id") if isinstance(data.get("room_id"), str) else None):
+        return {"ok": False, "code": "server_restarting", "retry": True}
     blob, seat, room_id = _socket_seat(data)
     if seat is None:
         emit("t_error", {"code": "not_in_room"})
-        return
+        return {"ok": False, "code": "not_in_room"}
     from ui.sockets import _sanctioned
     if _sanctioned("play"):
-        return
+        return {"ok": False, "code": "banned"}
     try:
         hand_index = int(data.get("hand_index"))
         table_indices = [int(i) for i in (data.get("table_indices") or [])]
     except (TypeError, ValueError):
         emit("t_error", {"code": "move_not_possible"})
-        return
+        return {"ok": False, "code": "move_not_possible"}
     key = data.get("key") if isinstance(data.get("key"), str) else None
+    err = None
     with _store().room_lock(room_id):
+        from ui.sockets import HANDOFF_RETRY_MS, _given_away
+        if _given_away(room_id):
+            emit("room_handoff", {"room_id": room_id, "retry_ms": HANDOFF_RETRY_MS})
+            return {"ok": False, "code": "server_restarting", "retry": True}
         blob = load_room(room_id)
         if not blob or seat_of(blob, session.get("guest_id")) != seat:
-            return
+            return {"ok": False, "code": "not_in_room"}
+        # A resent move (its answer was lost) is never played twice; only
+        # applied moves are remembered, so a refused one gets its answer again.
         action_id = data.get("action_id")
-        if isinstance(action_id, str) and 0 < len(action_id) <= 64:
-            seen = blob.get("actions") or []
-            if action_id in seen:
-                return                                   # a resent move
-            blob["actions"] = (seen + [action_id])[-32:]
+        action_id = action_id if isinstance(action_id, str) and 0 < len(action_id) <= 64 else None
+        seen = blob.get("actions") or []
+        if action_id and action_id in seen:
+            return {"ok": True, "repeat": True}
+        if action_id:
+            blob["actions"] = (seen + [action_id])[-32:]     # saved with the move
         err = play(blob, seat, hand_index, table_indices, key, _now())
         if err:
-            if blob.get("actions"):
-                _save(blob)
+            from services import conn_health
+            conn_health.move_rejected({"illegal_move": "not_possible", "invalid_hand_selection": "not_possible",
+                                       "invalid_table_selection": "not_possible"}.get(err, err))
+            blob["actions"] = seen                           # not applied: not remembered
             emit("t_error", {"code": err})
             emit("t_state", {"view": view_for(blob, seat), "seq": blob.get("seq", 0)})
     ensure_driver(room_id)
+    return {"ok": False, "code": err} if err else {"ok": True}
 
 
 @socketio.on("t_next_round")
 def on_t_next_round(data):
-    from ui.sockets import _too_fast
-    if _too_fast("t_error"):
+    from ui.sockets import _draining, _too_fast
+    if _too_fast("t_error") or _draining("t_error"):
         return
     blob, seat, room_id = _socket_seat(data)
     from ui.sockets import _sanctioned

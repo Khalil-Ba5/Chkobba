@@ -819,6 +819,81 @@ def _m0031_player_city(cur) -> None:
     _add_column(cur, "guests", "city_changed_at", "TEXT")
 
 
+def _m0032_connection_health(cur) -> None:
+    """Connection health (services/conn_health.py, admin "Connection health"):
+    counts per hour, in-game reconnect times, finished games, the pages'
+    summaries and one server sample a minute. No player, no IP: counts and
+    timings only. Rows older than 8 days are deleted."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS conn_counts (
+            hour  TEXT NOT NULL,                 -- YYYY-MM-DDTHH (UTC)
+            key   TEXT NOT NULL,                 -- connect, disc.<reason>, reconnect, reject.<reason>, ...
+            n     DOUBLE PRECISION NOT NULL DEFAULT 0,
+            PRIMARY KEY (hour, key)
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS conn_reconnects (
+            ts    DOUBLE PRECISION NOT NULL,
+            ms    INTEGER NOT NULL,              -- time away before the page rejoined the game
+            kind  TEXT NOT NULL                  -- random | public | friends | computer | 2v2_online | 2v2_friends
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS conn_games (
+            ts          DOUBLE PRECISION NOT NULL,
+            kind        TEXT NOT NULL,
+            disconnects INTEGER NOT NULL DEFAULT 0,
+            reconnects  INTEGER NOT NULL DEFAULT 0,
+            bot_took    INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS conn_clients (
+            ts           DOUBLE PRECISION NOT NULL,
+            rtt_ms       INTEGER,
+            reconnects   INTEGER NOT NULL DEFAULT 0,
+            standalone   INTEGER NOT NULL DEFAULT 0,
+            transport    TEXT NOT NULL,
+            taps_blocked INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS conn_samples (
+            ts          DOUBLE PRECISION NOT NULL,
+            lag_max_ms  DOUBLE PRECISION,
+            lag_p95_ms  DOUBLE PRECISION,
+            sockets     INTEGER,
+            rss_mb      DOUBLE PRECISION,
+            write_queue INTEGER
+        )
+    """)
+    for t in ("conn_reconnects", "conn_games", "conn_clients", "conn_samples"):
+        cur.execute(f"CREATE INDEX IF NOT EXISTS idx_{t}_ts ON {t}(ts)")
+
+
+def _m0033_room_versions(cur) -> None:
+    """A version per saved room (services/game_store.PersistentGameStore): a
+    save only replaces an older copy, so a stale instance during a deploy can
+    never overwrite newer state."""
+    _add_column(cur, "game_rooms", "version", "BIGINT NOT NULL DEFAULT 0")
+
+
+def _m0034_room_lease(cur) -> None:
+    """Which instance holds a saved room, and until when (the deploy handoff,
+    services/game_store.PersistentGameStore): a new instance takes a room
+    only once the old one released it or its lease ran out."""
+    _add_column(cur, "game_rooms", "owner", "TEXT")
+    _add_column(cur, "game_rooms", "lease_until", "DOUBLE PRECISION NOT NULL DEFAULT 0")
+
+
+def _m0035_room_handoff(cur) -> None:
+    """A new instance asks the old one for a room (the handoff on demand,
+    services/game_store.PersistentGameStore): when it asked (0: nobody) and who."""
+    _add_column(cur, "game_rooms", "wanted_at", "DOUBLE PRECISION NOT NULL DEFAULT 0")
+    _add_column(cur, "game_rooms", "wanted_by", "TEXT")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -851,6 +926,10 @@ MIGRATIONS = [
     ("0029_daily_rewards", _m0029_daily_rewards),
     ("0030_weekly_leaderboard", _m0030_weekly_leaderboard),
     ("0031_player_city", _m0031_player_city),
+    ("0032_connection_health", _m0032_connection_health),
+    ("0033_room_versions", _m0033_room_versions),
+    ("0034_room_lease", _m0034_room_lease),
+    ("0035_room_handoff", _m0035_room_handoff),
 ]
 
 

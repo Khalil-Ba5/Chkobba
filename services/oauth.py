@@ -240,10 +240,10 @@ def google_auth_url(flow: dict, redirect: str) -> str:
 
 
 def _google_keys(refresh: bool = False) -> list[dict]:
-    if refresh or not _jwks_cache["keys"] or time.time() - _jwks_cache["at"] > 3600:
+    if refresh or not _jwks_cache["keys"] or time.monotonic() - _jwks_cache["at"] > 3600:
         status, body = HTTP["get_json"](GOOGLE_JWKS)
         if status == 200 and isinstance(body.get("keys"), list):
-            _jwks_cache.update(keys=body["keys"], at=time.time())
+            _jwks_cache.update(keys=body["keys"], at=time.monotonic())
     return _jwks_cache["keys"]
 
 

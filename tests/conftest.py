@@ -20,6 +20,8 @@ os.environ.pop("RENDER", None)
 os.environ["CHKOBBA_RATE_LIMITS"] = "0"     # tests/test_rate_limits.py turns them on
 os.environ["CHKOBBA_LOBBY_SWEEPER"] = "0"   # tests sweep by hand (tests/test_lobby.py)
 os.environ["CHKOBBA_STALE_SWEEPER"] = "0"   # likewise (tests/test_stale_games.py)
+os.environ["CHKOBBA_CONN_HEALTH"] = "0"     # no lag probe; tests flush services/conn_health by hand
+os.environ["CHKOBBA_WRITE_BEHIND"] = "0"    # rooms saved inside set(); tests/test_write_behind.py turns it on
 
 _TEST_PG = os.environ.get("CHKOBBA_TEST_DATABASE_URL", "").strip()
 os.environ.pop("DATABASE_URL", None)

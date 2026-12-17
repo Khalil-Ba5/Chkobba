@@ -686,6 +686,30 @@ def leaderboard_exclude():
     return redirect(url_for("admin.leaderboard", msg="lb_excluded"))
 
 
+# ── Connection health ────────────────────────────────────────────────────────
+
+CONN_KIND_LABELS = {"random": "1v1 Find a game", "public": "1v1 open table", "friends": "1v1 friends table",
+                    "computer": "vs computer", "2v2_online": "2v2 online", "2v2_friends": "2v2 friends table"}
+CONN_REASON_LABELS = {"client_closed": "Page closed", "ping_timeout": "Ping timeout", "transport_error": "Transport error",
+                      "server_shutdown": "Server shutdown", "server": "Closed by the server"}
+CONN_REJECT_LABELS = {"stale_turn": "Late (the turn had changed)", "not_possible": "Card not playable",
+                      "not_your_turn": "Not their turn", "not_in_room": "Not in the room",
+                      "session_moved": "Game moved to another tab", "rate_limited": "Too fast", "other": "Other"}
+
+
+@bp.route("/connection")
+@require("connection.view")
+def connection():
+    """Connection health over the last 24 hours or 7 days (services/conn_health.py)."""
+    from services import conn_health
+    hours = 168 if request.args.get("h") == "168" else 24
+    return render("admin/connection.html", p=conn_health.panel(hours), kind_labels=CONN_KIND_LABELS,
+                  reason_labels=CONN_REASON_LABELS, reject_labels=CONN_REJECT_LABELS)
+
+
+nav("admin.connection", "Connection health", "connection.view")
+
+
 # ── Announcements and maintenance ───────────────────────────────────────────
 
 def _utc_field(value: str | None) -> str | None:

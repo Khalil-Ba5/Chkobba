@@ -44,7 +44,10 @@ PICK = "(()=>{const o=document.querySelector('.capture-option');if(o)o.click();f
 def run(base, label):
     a = H.browser("chrome", w=1280, h=800); b = H.browser("chrome", w=1280, h=800)
     for c in (a, b): c.call("Page.addScriptToEvaluateOnNewDocument", source=PROBE)
-    H.set_name(a, base, "Khalil"); H.set_name(b, base, "Yasmine")
+    # On a real server, give test names (CHK_PLAYER_NAMES="TestPerf1A,TestPerf1B") so the
+    # players can be found, marked as test and deleted in /admin afterwards.
+    na, nb = (os.environ.get("CHK_PLAYER_NAMES") or "Khalil,Yasmine").split(",")
+    H.set_name(a, base, na); H.set_name(b, base, nb)
     H.start_online(a, b, base); time.sleep(6)
     seat = {id(c): c.js("window._chkMySeat(window._gameEngine.getState())") for c in (a, b)}
     n, t0 = 0, time.time()

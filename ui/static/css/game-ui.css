@@ -485,7 +485,25 @@ body:not(.session-game) {
 /* In the reconnect banner: only while it shows, and not over a card table. */
 .conn-banner .tea { vertical-align: middle; margin-inline-end: 8px; }
 .conn-banner:not(.show) .tea *, .wait-matched .tea * { animation: none; }
-body.session-game .conn-banner .tea { display: none; }
+/* The reconnect banner: tea loader, then the status and what is happening
+   under it (js/conn-life.js). */
+.conn-banner { display: flex; align-items: center; gap: 10px; text-align: start; }
+.conn-banner .tea { flex: none; margin: 0; }
+.conn-banner-text { display: flex; flex-direction: column; line-height: 1.25; }
+.conn-banner-main { font-weight: 700; }
+.conn-banner-sub { font-weight: 500; font-size: .86em; opacity: .9; }
+.conn-banner-restart { background: var(--color-surface-solid, #1d2a23); border: 1px solid var(--color-border-gold, #c9a227); }
+.conn-banner-nudge { animation: connNudge .4s ease-in-out; }
+@keyframes connNudge { 0%, 100% { transform: translate(-50%, 0); } 25% { transform: translate(calc(-50% - 6px), 0); } 75% { transform: translate(calc(-50% + 6px), 0); } }
+/* While not connected the hand is dimmed: a tap there is refused out loud. */
+body.chk-offline #hand-cards .hand-card, body.chk-offline .t-hand .card { filter: saturate(.4) brightness(.8); }
+/* A played card waiting for the server's answer; one coming back. */
+.table-card.card-pending { opacity: .72; animation: cardPending 1s ease-in-out infinite; }
+@keyframes cardPending { 50% { opacity: .5; } }
+.hand-card.card-returning { z-index: 5; position: relative; box-shadow: 0 0 0 2px var(--color-danger, #e53935); }
+@media (prefers-reduced-motion: reduce) {
+    .conn-banner-nudge, .table-card.card-pending { animation: none; }
+}
 
 /* Short entrances (with the page cross-fade above): a tab switch, and the
    open-tables and goals lists when they appear. "backwards": no transform

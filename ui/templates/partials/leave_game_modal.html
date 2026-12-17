@@ -123,7 +123,7 @@
             msgEl.textContent = t('leave.msg_home');
             return;
         }
-        msgEl.textContent = t('leave.msg_online');
+        msgEl.textContent = t('leave.msg_online', { s: ps.reconnect_s || 30 });
     }
 
     function close(){ modal.hidden = true; }
