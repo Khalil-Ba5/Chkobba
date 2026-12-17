@@ -104,13 +104,15 @@ def _choose_bot_move(state, difficulty: str | None = None):
         if difficulty not in BOT_DIFFICULTIES:
             difficulty = "hard"
     try:
-        return get_pimc_move(state, difficulty=difficulty)
+        # Off the event loop: a "hard" search would stop every socket (services/off_loop.py).
+        return off_loop.run(get_pimc_move, state.clone(), difficulty=difficulty)
     except Exception:
         logger.exception("PIMC bot failed; falling back to heuristic")
         return get_heuristic_move(state)
 from engine.utils import card_to_str
 
 from services.game_store import GameStore, get_game_store
+from services import off_loop
 from services.names import ensure_default_display_name, avatar_color, is_clean, is_reserved
 from services.avatars import (
     avatar_for_name,
@@ -5520,7 +5522,7 @@ class TeamGame:
     # ── play ─────────────────────────────────────────────────────────────
     def _bot_move(self) -> Move:
         try:
-            return get_pimc_move(self.state, difficulty=self.difficulty)
+            return off_loop.run(get_pimc_move, self.state.clone(), difficulty=self.difficulty)
         except Exception:
             logger.exception("Team PIMC failed; greedy fallback")
             return get_greedy_move(self.state)

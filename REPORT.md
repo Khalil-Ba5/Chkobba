@@ -3478,10 +3478,8 @@ That gives about 1,000 × 0.3 × 25/60 ≈ **125 players at once**:
 
 **Upgrade before Ramadan?** Yes. The plan matters less than the computer
 fix, so do that first:
-1. **First, a small code change (not done: this part only measures):** run
-   the computer's move with `eventlet.tpool.execute` in a real thread. The
-   lag it causes drops from 165–357 ms to about 50 ms, and nothing else
-   changes. Say if you want it; it needs its own test pass.
+1. **First, a small code change:** run the computer's move in a real
+   thread. *Done after this report, see the update below.*
 2. **Then Standard (1 CPU, 2 GB) instead of Starter (0.5 CPU).** It doubles
    the CPU, so a computer move takes half as long, and the 1v1 limit goes to
    about 80 moves/s. Compare the price on Render's pricing page.
@@ -3491,3 +3489,100 @@ fix, so do that first:
 
 Raw results: `tools/perf/out/capacity_run1.json` and `capacity_run2.json`
 (not committed).
+
+### Update: the computer's move now runs off the event loop
+
+You asked for it after the numbers above. The computer's search (solo,
+2v2 against the computer, an online 2v2 seat the computer takes) now runs
+through `services/off_loop.py`:
+- It runs in a real OS thread (`eventlet.tpool`), on a private copy of the
+  game (`state.clone()`).
+- **One search at a time**, with Python's thread switch interval at 1 ms, so
+  the event loop gets the GIL back quickly.
+- Without eventlet (tests, Windows dev) the call is made directly, as before.
+- The computer plays the same moves: same search, same copy of the state.
+
+**Choosing how.** 0.5 CPU, 4 games against the computer ("hard") playing at
+once, same script for each variant (the variants script is not committed):
+
+| Variant | Event-loop lag max | Computer move p95 |
+|---|---|---|
+| On the event loop (before) | 463 ms | 127 ms |
+| Real thread | 260 ms | 288 ms |
+| Real thread, switch interval 1 ms | 69 ms | 402 ms |
+| **Real thread, 1 ms, one search at a time (chosen)** | **46 ms** | **131 ms** |
+| On the loop, yielding between the worlds it samples | 55 ms | 471 ms |
+
+Searches side by side only split the same CPU and take the GIL from the loop
+more often, so one at a time is better on both counts.
+
+**New limits, half the games against the computer on "hard"** (the worst
+level; the home page starts on "medium"). Same harness as above, with
+`CAP_SOLO=0.5`. Players move 3 s after their turn comes, which is faster
+than people play.
+
+0.5 CPU (Render Starter):
+
+| Games (vs computer) | Players | Moves/s (computer) | Move p50 / p95, before → after | Worst event-loop lag, before → after | CPU (limit 50%) |
+|---|---|---|---|---|---|
+| 10 (5) | 15 | 3.5 (1.0) | 5 / 13 → 5 / 9 ms | 25 → 33 ms | 7% |
+| 25 (12) | 38 | 8.7 (2.4) | 5 / 98 → 6 / **35** ms | 302 → **11** ms | 16% |
+| 50 (25) | 75 | 17 (4.9) | 6 / 162 → 7 / **148** ms | 493 → **79** ms | 32% |
+| 75 (38) | 112 | 25 (7.1) | – → 28 / **298** ms | – → 95 ms | 44% (nearly full) |
+| 100 (50) | 150 | 27 (8.2) | – → 213 / 707 ms | – → 130 ms | 48% (full) |
+
+1 CPU (Render Standard), after the fix:
+
+| Games (vs computer) | Players | Moves/s (computer) | Move p50 / p95 | Worst event-loop lag | CPU (limit 100%) |
+|---|---|---|---|---|---|
+| 25 (12) | 38 | 8.7 (2.4) | 6 / 18 ms | 10 ms | 17% |
+| 50 (25) | 75 | 17 (4.9) | 6 / 35 ms | 43 ms | 33% |
+| 100 (50) | 150 | 34 (9.7) | 10 / **102** ms | 54 ms | 65% |
+| 150 (75) | 225 | 45 (13.7) | 51 / **334** ms | 60 ms | 86% |
+| 200 (100) | 300 | 49 (15.5) | 375 / 825 ms | 108 ms | 98% (full) |
+
+**The limits now:**
+
+| | 0.5 CPU | 1 CPU |
+|---|---|---|
+| 1v1 only | ~40 moves/s, ~150 games (300 players) | about twice (not measured) |
+| Half against the computer ("hard") | ~25 moves/s, **~75 games (~110 players)** | ~40 moves/s, **~125 games (~190 players)** |
+
+The event-loop lag now stays under about 100 ms until the CPU is full. Past
+that the moves themselves queue (p95 over 300 ms), so the CPU is the limit,
+not one blocking search.
+
+**For ~1,000 daily players** (same assumptions: about 125 players at once at
+the Ramadan peak, half against the computer, 1 move every 5 s per game):
+- About 95 games and **about 19 moves/s**, ~6 of them computer moves.
+- **0.5 CPU:** like the 50-game step above (17 moves/s): move p95 about
+  150 ms, lag under 100 ms. It works, at about 75% of the limit, so a peak
+  1.3× sharper than assumed reaches the limit.
+- **1 CPU:** like the 50-game step (35 ms p95, 43 ms lag); the limit is
+  about twice the expected peak.
+- Most players start on "medium" (cheaper than "hard"), so the real load is
+  somewhat lighter than measured.
+
+Your call (no upgrade made): 0.5 CPU should hold if the estimate is right;
+1 CPU is the margin for a peak above it.
+
+Raw results: `tools/perf/out/capacity_mix_before_05.json`,
+`capacity_mix2_after_05.json` and `capacity_mix2_after_10.json`.
+
+## Part 6 – Production check (no code changes)
+
+**Move latency on https://chkobba-hyk3.onrender.com** (`tools/perf/online.py
+… remote:<url>`):
+- Two headless Chrome players on this laptop, 17 moves of a friends game.
+- Measured from one player's tap until the opponent's page receives the move
+  and shows it.
+
+| | p50 | p95 | max |
+|---|---|---|---|
+| Event received | 61 ms | 68 ms | 70 ms |
+| Card shown | 61 ms | 68 ms | 70 ms |
+
+Most of it is the network round trip to Frankfurt; the server's part is a
+few ms (Part 5). The two players are **TestPerf7466A** and
+**TestPerf7466B**. They must be marked as test and deleted in /admin (see
+below).

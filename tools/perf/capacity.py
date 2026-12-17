@@ -2,6 +2,8 @@
 instance stop being smooth?
 
 usage: python capacity.py <label> [think_s] [step_s] [steps...]
+  env CAP_CPUS (default 0.5), CAP_SOLO (share of games against the computer,
+  default 0), CAP_DIFF (its level, default hard), CAP_IMAGE (default chkobba-capacity)
 
 The app runs in Docker as Render runs it (capacity.Dockerfile: python
 serve.py, one process) with --cpus 0.5 --memory 512m, on Postgres (the
@@ -14,7 +16,8 @@ step_s seconds after a 10 s settle:
   database) every 100 ms; its answer time minus the idle answer time;
 - the server's own lag probe (conn_samples, one row a minute: lag max/p95);
 - the container's CPU and memory (docker stats).
-The run stops one step after the server's lag > 100 ms or move p95 > 300 ms.
+The run stops after two steps in a row with the server's lag > 100 ms or
+move p95 > 300 ms.
 The load clients run outside the container, so they do not use its CPU.
 Writes tools/perf/out/capacity_<label>.json.
 """
@@ -31,11 +34,14 @@ import load as L  # noqa: E402
 import simple_websocket  # noqa: E402
 
 H = L.H
-IMAGE, NAME = "chkobba-capacity", "chkobba-cap"
+IMAGE, NAME = os.environ.get("CAP_IMAGE", "chkobba-capacity"), "chkobba-cap"
 PG_USER = PG_PASS = "chkobba"
 PG_PORT = 54329
 DB = "chkcap"
 LAG_MS, P95_MS = 100.0, 300.0
+CPUS = os.environ.get("CAP_CPUS", "0.5")
+SOLO = float(os.environ.get("CAP_SOLO", "0"))
+DIFF = os.environ.get("CAP_DIFF", "hard")
 
 
 def sh(*a, check=True):
@@ -71,7 +77,7 @@ def server_lag(t0, t1):
 
 def start_container():
     sh("docker", "rm", "-f", NAME, check=False)
-    sh("docker", "run", "-d", "--name", NAME, "--cpus", "0.5", "--memory", "512m", "--memory-swap", "512m",
+    sh("docker", "run", "-d", "--name", NAME, "--cpus", CPUS, "--memory", "512m", "--memory-swap", "512m",
        "-p", f"{APP}:8000",
        "-e", f"DATABASE_URL=postgresql://{PG_USER}:{PG_PASS}@host.docker.internal:{PG_PORT}/{DB}?sslmode=disable",
        "-e", "SECRET_KEY=capacity", IMAGE)
@@ -147,6 +153,22 @@ class Pinger:
         return [r for t, r in self.rtt if t0 <= t <= t1]
 
 
+def solo_client():
+    """A player against the computer (the home page's form), over the socket:
+    the server commits the computer's move itself while a page is connected."""
+    import re, urllib.parse
+    c = L.Client()
+    body = urllib.parse.urlencode({"_csrf_token": c.csrf, "target_score": 31,
+                                   "opening_mode": "alternate", "bot_difficulty": DIFF}).encode()
+    html = c.http.open(urllib.request.Request(L.BASE + "/start", data=body), timeout=30).read().decode("utf-8")
+    m = re.search(r'"room_id":\s*"([0-9a-f]{8,})"', html)
+    if not m:
+        raise RuntimeError("no solo room in the page after /start")
+    c.room = m.group(1)
+    c.connect()
+    return c
+
+
 def main():
     fresh_db()
     start_container()
@@ -155,32 +177,39 @@ def main():
     time.sleep(8)
     base = H.pct([r for _t, r in pinger.rtt], 50) or 0
     idle = stats.window(time.time() - 8, time.time())
-    res = {"label": LABEL, "think_s": THINK, "step_s": STEP_S, "limits": "--cpus 0.5 --memory 512m",
+    res = {"label": LABEL, "think_s": THINK, "step_s": STEP_S, "limits": f"--cpus {CPUS} --memory 512m", "solo_share": SOLO, "solo_level": DIFF,
            "ping_idle_ms": round(base, 1), "idle": idle, "steps": []}
-    clients, over = [], 0
+    clients, solos, over = [], [], 0
     try:
         for games in STEPS:
             t_setup = time.time()
-            while len(clients) < games * 2:
+            n_solo = round(games * SOLO)
+            while len(clients) < (games - n_solo) * 2:
                 a, b = L.Client(), L.Client()
                 room = a.post("/api/rooms/invite", {"target_score": 61})["room_id"]
                 b.post(f"/api/rooms/{room}/join")
                 a.room = b.room = room
                 a.connect(); b.connect()
                 clients += [a, b]
+            while len(solos) < n_solo:
+                solos.append(solo_client())
             setup = time.time() - t_setup
             time.sleep(10)
             with L.LOCK: L.LAT.clear()
             e0 = len(L.ERR)
             m0, t0 = sum(c.moves for c in clients), time.time()
+            s0 = sum(c.moves for c in solos)
             time.sleep(STEP_S)
             t1 = time.time()
             with L.LOCK: lat = list(L.LAT)
             ping = pinger.window(t0, t1)
             lag = [max(0.0, p - base) for p in ping]
             errs = L.ERR[e0:]
-            step = {"games": games, "players": games * 2, "setup_s": round(setup, 1),
-                    "moves_per_s": round((sum(c.moves for c in clients) - m0) / (t1 - t0), 1),
+            solo_mps = (sum(c.moves for c in solos) - s0) / (t1 - t0)
+            step = {"games": games, "vs_computer": n_solo, "players": (games - n_solo) * 2 + n_solo,
+                    "setup_s": round(setup, 1),
+                    "moves_per_s": round((sum(c.moves for c in clients) - m0) / (t1 - t0) + 2 * solo_mps, 1),
+                    "computer_moves_per_s": round(solo_mps, 1),
                     "move_ms": {"n": len(lat), "p50": round(H.pct(lat, 50) or 0), "p95": round(H.pct(lat, 95) or 0),
                                 "max": round(max(lat or [0]))},
                     "loop_lag_ms": {"n": len(ping), "p95": round(H.pct(lag, 95) or 0), "max": round(max(lag or [0])),
@@ -195,7 +224,9 @@ def main():
             # The server's own probe decides: the pinger runs in this busy client process.
             if (step["server_lag_ms"]["max"] or 0) > LAG_MS or step["move_ms"]["p95"] > P95_MS:
                 over += 1
-                if over >= 2: break
+                if over >= 2: break                      # two steps in a row over a limit
+            else:
+                over = 0
     finally:
         L.STOP.set(); stats.stop.set()
         res["container_log_tail"] = sh("docker", "logs", "--tail", "15", NAME, check=False)[-2000:]

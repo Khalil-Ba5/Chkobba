@@ -40,6 +40,7 @@ from flask_socketio import emit, join_room
 from engine.game_state import Card, Rank, Suit
 from engine.heuristic_bot import get_greedy_move
 from engine.pimc_bot import get_pimc_move
+from services import off_loop
 from engine.utils import card_to_str
 from ui.app import (
     _later,
@@ -488,7 +489,8 @@ def play(blob: dict, seat: int, hand_index: int, table_indices: list[int], key: 
 
 def _bot_move(state, difficulty: str):
     try:
-        return get_pimc_move(state, difficulty=difficulty)
+        # Off the event loop: a "hard" search would stop every socket (services/off_loop.py).
+        return off_loop.run(get_pimc_move, state.clone(), difficulty=difficulty)
     except Exception:
         logger.exception("[2v2] PIMC failed; greedy fallback")
         return get_greedy_move(state)
