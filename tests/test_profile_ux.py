@@ -272,3 +272,32 @@ class SettingsPageTests(WebTestCase):
     def test_desktop_menu_has_settings(self):
         html = Player().http.get("/").get_data(as_text=True)
         self.assertIn('href="/settings" class="hud-user-menu-item" id="hud-menu-settings"', html)
+
+
+class PhoneFooterTests(WebTestCase):
+    """app-feel Part 2: no website footer on the app's pages on phones (CSS,
+    css/ux.css [data-app-page]); the legal pages and the first-visit screen
+    keep theirs, and the sign-in sheet keeps the legal links."""
+
+    def test_app_pages_mark_the_footer(self):
+        p = Player()
+        p.post("/api/first_visit/dismiss")
+        for path in ("/", "/leaderboard", "/goals", "/profile", "/settings", "/history", "/lobby", "/friends"):
+            html = p.http.get(path).get_data(as_text=True)
+            self.assertIn('<footer class="site-footer" data-app-page>', html, path)
+        for path in ("/privacy", "/terms", "/impressum", "/rules"):
+            html = p.http.get(path).get_data(as_text=True)
+            self.assertIn('<footer class="site-footer">', html, path)
+            self.assertNotIn("data-app-page", html, path)
+        css = open("ui/static/css/ux.css", encoding="utf-8").read()
+        self.assertIn("@media (max-width: 820px) {\n    .site-footer[data-app-page] { display: none; }", css)
+
+    def test_legal_links_without_signing_in(self):
+        home = Player().http.get("/").get_data(as_text=True)               # the first visit
+        self.assertIn('id="first-visit"', home)
+        self.assertIn('<footer class="site-footer">', home)                 # kept on phones here
+        footer = home.split('<footer class="site-footer">')[1]
+        sheet = home[home.index('id="signin-sheet"'):]
+        for kind in ("impressum", "privacy", "terms"):
+            self.assertIn(f'href="/{kind}"', footer, kind)
+            self.assertIn(f'href="/{kind}"', sheet[:6000], kind)

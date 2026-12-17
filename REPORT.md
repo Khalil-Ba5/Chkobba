@@ -3818,3 +3818,38 @@ and ar-TN, 1v1 and 2v2:
 | Settings | ![](docs/media/app-feel/settings_fr.png) | ![](docs/media/app-feel/settings_ar-TN.png) |
 | Settings, About | ![](docs/media/app-feel/settings_fr_about.png) | ![](docs/media/app-feel/settings_ar-TN_about.png) |
 | Full history | ![](docs/media/app-feel/history_fr.png) | ![](docs/media/app-feel/history_ar-TN.png) |
+
+## Part 2 – No website footer inside the app
+
+**What changed**
+- **On phones** (≤ 820 px, where the tab bar shows), the footer (links, language pills,
+  copyright) is gone from the app's own pages:
+  - home and lobby, leaderboard, goals, profile;
+  - the new settings and history pages, and friends.
+  Those links now live in Settings → À propos, and the language in Settings.
+- **Still reachable without signing in:**
+  - **the first-visit screen keeps its footer on phones** (legal links and languages) until the
+    "Do you know how to play?" card is answered;
+  - the sign-in sheet already had the links.
+- **The footer stays** on desktop everywhere, and on the public legal pages and the rules page
+  (also on phones).
+- **How:** the footer partial marks itself `data-app-page` on those pages (the list is in
+  `partials/site_footer.html`), and `css/ux.css` hides it at ≤ 820 px.
+
+**Decision:**
+- My first try put the legal links inside the first-visit card. The tests reminded me of your
+  earlier home-polish decision: "no legal links in the card".
+- So that screen keeps the footer instead. It disappears once the card is answered, on the
+  next page.
+
+**Checked** in a browser (`tools/perf/appshots.py … footer`), fr and ar-TN:
+- at 390×844 the footer shows on the first visit and on Privacy, and is hidden on home (after
+  the first visit), leaderboard, goals, profile and settings;
+- at 1280×800 it shows everywhere.
+
+| | |
+|---|---|
+| First visit (fr), its end: the footer is there | ![](docs/media/app-feel/first_visit_fr.png) |
+| First visit (ar-TN) | ![](docs/media/app-feel/first_visit_ar-TN.png) |
+| Profile's end, no footer | ![](docs/media/app-feel/profile_end_no_footer_fr.png) |
+| Privacy keeps its footer (ar-TN) | ![](docs/media/app-feel/privacy_footer_kept_ar-TN.png) |
