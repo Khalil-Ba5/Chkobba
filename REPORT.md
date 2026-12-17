@@ -3900,3 +3900,60 @@ and ar-TN, 1v1 and 2v2:
 | The sheet | ![](docs/media/app-feel/name_sheet_fr.png) | ![](docs/media/app-feel/name_sheet_ar-TN.png) |
 | An idea tapped | ![](docs/media/app-feel/name_sheet_fr_idea.png) | ![](docs/media/app-feel/name_sheet_ar-TN_idea.png) |
 | Desktop | ![](docs/media/app-feel/name_sheet_fr_desktop.png) | |
+
+## Part 4 – Compact in-game header
+
+**What changed** (phones, ≤ 820 px, during a game; desktop unchanged)
+- **The header** is a 48 px row (was 56): **back / leave**, the **score pills**, the
+  **connection dot** and **sound**. No logo, level chip or XP bar, and no "Quitter" text
+  button.
+- **The back button** does exactly what the page's own leave did:
+  - the leave dialog (solo, online 1v1, online 2v2);
+  - "Quitter" (2v2 against the computer).
+- **1v1:** the pills move from their own row under the header into it, so that row is gone.
+  Desktop keeps them above the table. The move happens on load and when the width changes;
+  they keep their ids, so the scores still update.
+- **2v2:** its pills were already in the header; the 2v2-vs-computer header has no
+  connection dot, as before.
+- **Where the height went (1v1):**
+  - the felt keeps the freed 42 px (390×844: 359 px tall, was 336);
+  - the hand's cards grow on taller phones (≥ 800 px tall: 76 px wide; ≥ 700: 70; otherwise
+    66, was 64);
+  - table cards use the felt's real width (5 columns, 4 px gaps, up to 72 px).
+- **2v2:** the page scrolled by 35 px on phones even before this change, because the board
+  kept room for the bottom bar that the page already keeps. Fixed. Cards are 66 px on tall
+  phones and 56 px otherwise (were 58 / 52).
+
+**Measured** with `tools/perf/appshots.py … table` (real games, after 1–2 moves; card
+sizes are the drawn boxes, so a card in the hand's fan can show a few px more or less):
+
+| 390×844 | before | after |
+|---|---|---|
+| Header | 56 px + 30 px pill row | 48 px, pills inside |
+| 1v1 hand card | 64–67 × 91–94 | 76–80 × 108–112 |
+| 1v1 table card | 64–65 × 87–89 | 65–69 × 89–93 |
+| 1v1 felt height | 336 | 359 |
+| 2v2 hand / table card | 62×85 / 58×80 | 70×96 / 69×92 |
+| 2v2 page height | 887 (scrolls) | 844 |
+
+| 375×667 | before | after |
+|---|---|---|
+| 1v1 hand card | 56–59 × 79–82 | 66–70 × 94–96 |
+| 1v1 table card | 59–63 × 82–85 | 61–65 × 85–87 |
+| 1v1 felt height | 233 | 260 |
+| 2v2 hand / table card | 55×76 / 55×73 | 59×82 / 57–59×78–79 |
+| 2v2 page height | 710 (scrolls) | 667 |
+
+- Every case (solo, online 1v1, 2v2; fr and ar-TN; both sizes) has no overlap between the
+  hand, the table cards, the opponents' cards, the header and the bottom bar, and the page
+  never scrolls.
+- The connection banner still sits on the hint row: `bannershots.py` passes at all sizes, 1v1
+  and 2v2.
+
+| 390×844 | before | after |
+|---|---|---|
+| Online 1v1 (fr) | ![](docs/media/app-feel/table_online_fr_before.png) | ![](docs/media/app-feel/table_online_fr_after.png) |
+| Online 1v1 (ar-TN) | ![](docs/media/app-feel/table_online_ar-TN_before.png) | ![](docs/media/app-feel/table_online_ar-TN_after.png) |
+| 2v2 (fr) | ![](docs/media/app-feel/table_team_fr_before.png) | ![](docs/media/app-feel/table_team_fr_after.png) |
+| 2v2 (ar-TN) | ![](docs/media/app-feel/table_team_ar-TN_before.png) | ![](docs/media/app-feel/table_team_ar-TN_after.png) |
+| 375×667, online 1v1 (fr) | ![](docs/media/app-feel/table_online_fr_375_before.png) | ![](docs/media/app-feel/table_online_fr_375_after.png) |

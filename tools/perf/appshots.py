@@ -40,13 +40,24 @@ TABLE = r"""(() => {
   const all = s => [...document.querySelectorAll(s)].map(box).filter(Boolean);
   const hand = all('#hand-cards .hand-card'), table = all('#table-cards .table-card:not(.table-slot-empty)');
   const hdr = q('header.hud');
+  const kids = [...document.querySelectorAll('header.hud > *, header.hud .hud-nav > *')]
+    .filter(e => box(e) && getComputedStyle(e).visibility !== 'hidden' && e.tagName !== 'SCRIPT' && !e.classList.contains('hud-nav'))
+    .map(e => (e.id || e.className || e.tagName).toString().slice(0, 28));
+  const pairs = (a, b) => a.some(x => b.some(y => x[0] < y[2] && y[0] < x[2] && x[1] < y[3] && y[1] < x[3]));
+  const opp = all('#bot-cards > *, .seat-cards > *'), bar = q('#side-panels .qc.dock') || q('#side-panels > *') || q('.team-bottom-bar');
+  const overlaps = [];
+  if (pairs(hand, table)) overlaps.push('hand/table');
+  if (bar && pairs(hand, [bar])) overlaps.push('hand/bar');
+  if (pairs(opp, table)) overlaps.push('opp/table');
+  if (hdr && pairs(table.concat(opp), [hdr])) overlaps.push('cards/header');
   return {w: innerWidth, h: innerHeight, pageH: document.documentElement.scrollHeight,
-    header_h: hdr ? hdr[3] - hdr[1] : null,
+    header_h: hdr ? hdr[3] - hdr[1] : null, header_items: kids, overlaps: overlaps,
     scores: q('#table-match-scores') || q('.team-scores'), felt: q('.felt'),
     hand_card: hand[0] ? [hand[0][2] - hand[0][0], hand[0][3] - hand[0][1]] : null,
     table_card: table[0] ? [table[0][2] - table[0][0], table[0][3] - table[0][1]] : null,
     hand: hand, table: table, bar: q('#side-panels') || q('.team-bottom-bar'),
-    last: q('#last-moves.has-moves') || q('#last-move-window') || q('.last-move-top')};
+    last: q('#last-moves.has-moves') || q('#last-move-window') || q('.last-move-top'),
+    opp_zone: q('.opp-zone') || q('#seat-2'), pzone: q('.zone.player-zone') || q('#seat-0'), barbox: bar};
 })()"""
 
 TAP = r"""(()=>{const h=[...document.querySelectorAll('#hand-cards .hand-card.selectable')];if(!h.length)return null;

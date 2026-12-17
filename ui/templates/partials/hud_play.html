@@ -1,6 +1,8 @@
 {# Same layout as reception: brand + account menu (plus lobby link on play). #}
 {% from 'partials/icons.html' import icon %}
+{% from 'partials/hud_game_back.html' import hud_game_back with context %}
 <header class="hud">
+    {{ hud_game_back('#hud-leave-btn', score_slot=true) }}
     {% include 'partials/hud_brand.html' %}
     <div class="hud-spacer"></div>
     <nav class="hud-nav">

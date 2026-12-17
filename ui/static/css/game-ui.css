@@ -519,3 +519,53 @@ body.chk-offline #hand-cards .hand-card, body.chk-offline .t-hand .card { filter
     :is(.lobby-list, .m-tables-list, .m-tables-empty, .goals-list) { animation: chk-enter 180ms 40ms var(--ease-out) backwards; }
 }
 @keyframes chk-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ── Compact game header (phones, during a game; partials/hud_game_back.html) ──
+   Back / leave, the score pills, the connection dot and sound: no logo, no
+   level chip, no XP bar, no text buttons. The height it frees goes to the
+   table and the hand (style.css "PHONE TABLE FIT"). */
+.hud-game-back, .hud-score-slot { display: none; }
+@media (max-width: 820px) {
+    body:has(.hud > .hud-game-back) { --topbar-h: 48px; }
+    .hud:has(> .hud-game-back),
+    body.session-game .hud:has(> .hud-game-back) { padding: 0 6px; gap: 6px; }
+    .hud:has(> .hud-game-back) :is(.hud-brand, .team-mode-tag, .hud-spacer, .hud-user-wrap, .lang-wrap,
+                                   #hud-leave-btn, #t-leave-btn, form.inl) { display: none !important; }
+    .hud > .hud-game-back {
+        display: inline-grid; place-items: center; flex: none; order: 0;
+        width: 40px; height: 40px; padding: 0; border-radius: 12px; cursor: pointer;
+        border: 1px solid rgba(var(--gold-rgb), .28); background: rgba(255, 255, 255, .05); color: var(--color-text);
+    }
+    .hud > .hud-game-back:active { transform: scale(.94); }
+    .hud > .hud-score-slot { display: flex; flex: 1 1 auto; min-width: 0; order: 1; justify-content: center; }
+    .hud:has(> .hud-game-back) .hud-nav { order: 2; gap: 4px; margin: 0; flex: none; }
+    .hud:has(> .hud-game-back) .hud-icon-btn { width: 40px; height: 40px; }
+    /* 1v1: the pills, small enough for one row next to the buttons. */
+    .hud-score-slot .table-match-scores { flex-wrap: nowrap; gap: 4px; width: auto; min-width: 0; margin: 0; padding: 0; }
+    .hud-score-slot .table-score { padding: 0 8px; height: 32px; gap: 5px; min-width: 0; }
+    .hud-score-slot .table-score-lbl { font-size: .66rem; letter-spacing: .03em; }
+    .hud-score-slot .table-score-val { font-size: 1.05rem; }
+    .hud-score-slot .table-score-target .table-score-val { font-size: .95rem; }
+    .hud-score-slot .table-score-opp { min-width: 0; }
+    .hud-score-slot .table-score-name { min-width: 0; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* 2v2: its own pills are already in the header; the dot and sound follow them. */
+    .hud:has(> .hud-game-back) > .team-scores { order: 1; flex: 1 1 auto; min-width: 0; justify-content: center; }
+    .hud:has(> .hud-game-back) > .conn-dot { order: 2; }
+    .hud:has(> .hud-game-back) > [data-audio-toggle] { order: 3; }
+}
+@media (max-width: 380px) {
+    .hud-score-slot .table-score { padding: 0 6px; }
+    .hud-score-slot .table-score-lbl { font-size: .6rem; }
+    .hud-score-slot .table-score-name { max-width: 58px; }
+}
+/* 2v2 on phones: the page already keeps the bottom bar's room (css/bar.css);
+   the board kept it a second time, so the page scrolled by that much. */
+@media (max-width: 600px) {
+    body:has(.team-board):has(#side-panels.dock):has(.hud > .hud-game-back) .team-board { padding-bottom: .35rem; }
+}
+@media (max-width: 600px) {
+    body:has(.team-board):has(.hud > .hud-game-back) { --card-w: 56px; --card-h: calc(var(--card-w) * 1.42); }
+}
+@media (max-width: 600px) and (min-height: 800px) {
+    body:has(.team-board):has(.hud > .hud-game-back) { --card-w: 66px; --card-h: calc(var(--card-w) * 1.42); }
+}

@@ -3582,6 +3582,24 @@ img.team-avatar { object-fit: cover; }
         --card-h: calc(var(--card-w) * 1.42);
         gap: 6px; padding: .75rem .25rem; align-content: center;
     }
+    /* The compact game header (css/game-ui.css): no pill row under it and a
+       slimmer bar, so the table keeps that height (42px) and the hand's cards
+       grow on taller phones; table cards take the width the felt really has. */
+    body.session-game:not(:has(.team-board)):has(.hud > .hud-game-back) .felt-cards {
+        --card-w: min(72px, calc((100vw - 64px) / 5));
+        gap: 4px;
+    }
+    body.session-game:not(:has(.team-board)):has(.hud > .hud-game-back):has(#side-panels.dock) .felt {
+        height: clamp(calc(2 * var(--card-h) + 80px),
+                      calc(100dvh - var(--card-h) - var(--card-back-h) - 298px), 780px);
+    }
+    body.session-game:not(:has(.team-board)):has(.hud > .hud-game-back) { --card-w: 66px; --card-h: calc(var(--card-w) * 1.42); }
+}
+@media (max-width: 600px) and (min-height: 700px) {
+    body.session-game:not(:has(.team-board)):has(.hud > .hud-game-back) { --card-w: 70px; --card-h: calc(var(--card-w) * 1.42); }
+}
+@media (max-width: 600px) and (min-height: 800px) {
+    body.session-game:not(:has(.team-board)):has(.hud > .hud-game-back) { --card-w: 76px; --card-h: calc(var(--card-w) * 1.42); }
 }
 
 /* ════════════════════════════════════════

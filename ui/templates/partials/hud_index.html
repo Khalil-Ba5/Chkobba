@@ -1,8 +1,9 @@
 {% from 'partials/icons.html' import icon %}
 {# Same top bar on café reception and solo game. #}
 {% from 'partials/hud_phone.html' import phone_left, phone_right with context %}
+{% from 'partials/hud_game_back.html' import hud_game_back with context %}
 <header class="hud{% if show_start_screen %} hud-contained has-phud{% endif %}">
-    {% if show_start_screen %}{{ phone_left(home=true) }}{% endif %}
+    {% if show_start_screen %}{{ phone_left(home=true) }}{% else %}{{ hud_game_back('', score_slot=true) }}{% endif %}
     {% include 'partials/hud_brand.html' %}
     <div class="hud-spacer"></div>
     <nav class="hud-nav">
