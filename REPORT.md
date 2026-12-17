@@ -3853,3 +3853,50 @@ and ar-TN, 1v1 and 2v2:
 | First visit (ar-TN) | ![](docs/media/app-feel/first_visit_ar-TN.png) |
 | Profile's end, no footer | ![](docs/media/app-feel/profile_end_no_footer_fr.png) |
 | Privacy keeps its footer (ar-TN) | ![](docs/media/app-feel/privacy_footer_kept_ar-TN.png) |
+
+## Part 3 – Choose your name
+
+**What changed**
+- **When it shows:** after the player's first finished game, a sheet **"Choisis ton nom"**
+  opens (a bottom sheet on phones, a dialog on desktop, never over a game in play). It has:
+  - the name field, with the current "#1234" as its hint;
+  - **3 ideas**: tapping one puts it in the field and highlights it, and 🎲 gives 3 others;
+  - **"Garder ce nom"** and **"Plus tard"**.
+- **Same rules as anywhere else:** 30 characters, not empty, no bad words, not a computer
+  player's name. The server checks them and the errors show in the sheet.
+- **"Plus tard"** (or closing the sheet in any way):
+  - keeps "#1234" and the picture;
+  - asks again after **3 days**;
+  - after the **3rd** "Plus tard" it stops for good.
+  A chosen name stops it too. The name stays editable on the profile (✏️), as before.
+- **In the save flow:** right after a save (the reward page), a player still called "#1234"
+  gets the sheet, saying "Ta progression est sauvegardée. Il ne manque plus que ton nom.", even
+  inside the 3-day wait. The provider's first name (first word only) is the first idea, as
+  before.
+- **Name ideas:** a Tunisian place with a card word (Chkobba, 7aya, Dinari, Karta, Bermila) or,
+  new, a café word (Kahwa, Tey, Bambalouni), sometimes with a number, e.g. "Sousse Kahwa",
+  "Carthage Bambalouni 27", "تاي جربة". Never a person's name, never gendered. A test checks
+  that every idea is made only of these words and numbers, and never a computer player's name.
+- **Database:** migration `0036_name_asks` adds `guests.name_asks` (how many "Plus tard") and
+  `guests.name_ask_after` (when it may ask again). Nothing is removed.
+
+**Decisions**
+- Players who pressed "Later" on the old popup (which never asked again) are not asked again:
+  that flag is unchanged.
+- Tapping an idea fills the field rather than saving at once, so the player can still change
+  it. One more tap saves.
+- Also fixed: the sign-in sheet on the new Settings page now brings the player back to
+  Settings.
+
+**Checked** in a browser (`tools/perf/appshots.py … name`), fr and ar-TN, 390×844 and
+1280×800, for a player still called "#1234" after a first game:
+- the sheet opens;
+- an idea fills the field;
+- "Garder ce nom" saves it, and the profile shows it;
+- "Plus tard" closes the sheet, and `/api/profile/prompt` then says no.
+
+| | fr | ar-TN |
+|---|---|---|
+| The sheet | ![](docs/media/app-feel/name_sheet_fr.png) | ![](docs/media/app-feel/name_sheet_ar-TN.png) |
+| An idea tapped | ![](docs/media/app-feel/name_sheet_fr_idea.png) | ![](docs/media/app-feel/name_sheet_ar-TN_idea.png) |
+| Desktop | ![](docs/media/app-feel/name_sheet_fr_desktop.png) | |

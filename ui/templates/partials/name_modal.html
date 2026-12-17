@@ -1,12 +1,16 @@
-{# The profile popup: name, nickname ideas and picture.
-   - Opens by itself once, after the player's first finished game
-     ("Nice game! Choose your name and picture"), never over a game in play.
-     Save or Later closes it for good; Later keeps the #number and picture.
-   - Otherwise opened from the profile / menu ("Change name"). #}
+{# Two dialogs:
+   - The name editor (name, nickname ideas, picture), opened from the
+     profile / menu ("Change name").
+   - "Choose your name" (#name-sheet): a sheet that opens by itself after the
+     first finished game and right after a save, while the player is still
+     "#1234" (ui/app.py _profile_prompt_due / name_sheet_save), never over a
+     game in play. An input and 3 ideas; "Later" (or closing it) keeps the
+     #number and asks again in 3 days, 3 times at most. #}
 {% set post_game = needs_profile_setup|default(false) and not (game_active|default(false) and not match_over|default(false)) %}
+{% set sheet_reason = 'save' if name_sheet_save|default(false) else ('game' if post_game else '') %}
 <div id="name-modal" class="name-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="name-modal-title" hidden>
     <div class="name-modal-box" role="document">
-        <h2 class="name-modal-title" id="name-modal-title">{{ _('profile_modal.post_game_title') if post_game else _('profile_modal.title') }}</h2>
+        <h2 class="name-modal-title" id="name-modal-title">{{ _('profile_modal.title') }}</h2>
 
         <label class="name-modal-field-label" for="name-modal-input">{{ _('profile_modal.display_name') }}</label>
         <input id="name-modal-input" class="name-modal-input" type="text" maxlength="30"
@@ -42,10 +46,31 @@
         <p id="name-modal-error" class="name-modal-error" hidden></p>
         <div class="name-modal-actions">
             <button id="name-modal-save" class="btn-deal name-modal-save">{{ _('common.save') }}</button>
-            <button id="name-modal-cancel" class="name-modal-cancel">{{ _('profile_modal.later') if post_game else _('common.cancel') }}</button>
+            <button id="name-modal-cancel" class="name-modal-cancel">{{ _('common.cancel') }}</button>
         </div>
     </div>
 </div>
+
+<dialog id="name-sheet" class="ux-dialog acct-dialog acct-sheet name-sheet" aria-labelledby="name-sheet-title" aria-describedby="name-sheet-sub">
+    <div class="acct-sheet-handle" aria-hidden="true"></div>
+    <h2 id="name-sheet-title">{{ _('name_sheet.title') }}</h2>
+    <p class="name-sheet-sub" id="name-sheet-sub" data-game="{{ _('name_sheet.sub') }}" data-save="{{ _('name_sheet.sub_saved') }}">{{ _('name_sheet.sub_saved') if sheet_reason == 'save' else _('name_sheet.sub') }}</p>
+    <input id="name-sheet-input" class="name-sheet-input" type="text" maxlength="30" dir="auto"
+           autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"
+           placeholder="{{ display_name }}" aria-labelledby="name-sheet-title">
+    <div class="name-sheet-ideas">
+        <span class="name-sheet-ideas-label" id="name-sheet-ideas-label">{{ _('name_sheet.ideas') }}</span>
+        <button type="button" class="nick-dice" id="name-sheet-dice" aria-label="{{ _('name_sheet.more') }}" title="{{ _('name_sheet.more') }}">🎲</button>
+    </div>
+    <div class="nick-chips name-sheet-chips" id="name-sheet-chips" role="group" aria-labelledby="name-sheet-ideas-label">
+        {% for n in (nickname_suggestions|default([]))[:3] %}
+        <button type="button" class="nick-chip" dir="auto">{{ n }}</button>
+        {% endfor %}
+    </div>
+    <p class="name-modal-error" id="name-sheet-error" role="alert" hidden></p>
+    <button type="button" class="btn-deal name-sheet-ok" id="name-sheet-ok">{{ _('name_sheet.ok') }}</button>
+    <button type="button" class="name-sheet-later" id="name-sheet-later">{{ _('profile_modal.later') }}</button>
+</dialog>
 
 <script>
 (function(){
@@ -59,8 +84,7 @@
     var chips   = document.getElementById('nick-chips');
     var dice    = document.getElementById('nick-dice');
     var selectedAvatarKey = {{ avatar_key|default(none)|tojson }};
-    var postGame = {{ post_game|tojson }};
-    var serverDisplayName = {{ display_name|default('')|tojson }};
+    var nameSheetAuto = {{ sheet_reason|tojson }};
 
     function avatarImgClassForSlot(el){
         if(!el) return 'avatar-hs';
@@ -99,34 +123,28 @@
             headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
     }
 
-    function setPostGame(on){
-        postGame = on;
-        document.getElementById('name-modal-title').textContent =
-            t(on ? 'profile_modal.post_game_title' : 'profile_modal.title');
-        cancelBtn.textContent = t(on ? 'profile_modal.later' : 'common.cancel');
-    }
-
     function open(){
         errEl.hidden = true;
-        var seed = postGame ? serverDisplayName : (document.getElementById('zone-display-name') ||
+        var seed = (document.getElementById('zone-display-name') ||
                     document.querySelector('.hud-user-name') ||
                     document.querySelector('.hs-name-text') ||
                     {textContent:''}).textContent.trim();
         if (seed) input.value = seed;
         modal.hidden = false;
         syncPickerSelection();
-        if (!postGame) { input.focus(); input.select(); }
-        else saveBtn.focus();
+        input.focus(); input.select();
     }
 
-    // Closing the post-game popup in any way counts as "Later": it never opens by itself again.
-    function close(){
-        if (modal.hidden) return;
-        modal.hidden = true;
-        if (postGame) {
-            postJSON('/api/profile/later', {}).catch(function(){});
-            setPostGame(false);
-        }
+    function close(){ modal.hidden = true; }
+
+    // A new name, everywhere the page shows it.
+    function applyName(name, data){
+        document.querySelectorAll('.hs-name-text, .hud-user-name').forEach(function(el){
+            el.textContent = name; el.title = name;
+        });
+        document.querySelectorAll('#zone-display-name').forEach(function(el){ el.textContent = name; });
+        document.querySelectorAll('.landing-player-name').forEach(function(el){ el.textContent = name; });
+        if (data) refreshHumanAvatars(data);
     }
 
     function showError(msg){ errEl.textContent = msg; errEl.hidden = false; }
@@ -197,34 +215,98 @@
         .then(function(res){
             if(!res.ok){ showError(ChkI18n.err(res.data.error || 'save_failed')); return; }
             selectedAvatarKey = res.data.avatar_key || null;
-            serverDisplayName = name;
-            document.querySelectorAll('.hs-name-text, .hud-user-name').forEach(function(el){
-                el.textContent = name; el.title = name;
-            });
-            document.querySelectorAll('#zone-display-name').forEach(function(el){ el.textContent = name; });
-            document.querySelectorAll('.landing-player-name').forEach(function(el){ el.textContent = name; });
-            refreshHumanAvatars(res.data);
-            if (postGame) setPostGame(false);    // saved: the server will not ask again
+            applyName(name, res.data);
             modal.hidden = true;
         })
         .catch(function(){ showError(ChkI18n.err('network')); })
         .finally(function(){ saveBtn.disabled = false; });
     });
 
-    // After the first finished game. Pages that reload at the end of a match
-    // get post_game from the server; pages that end it in place (2v2) send
-    // "chk-match-over" and ask the server.
-    function openPostGame(){ setPostGame(true); open(); }
-    if (postGame) {
-        // Let the final score show first.
-        setTimeout(openPostGame, {{ 1800 if match_over|default(false) else 300 }});
+    // ── "Choose your name" (#name-sheet) ──
+    var sheet = document.getElementById('name-sheet');
+    var sIn = document.getElementById('name-sheet-input'), sErr = document.getElementById('name-sheet-error');
+    var sOk = document.getElementById('name-sheet-ok'), sChips = document.getElementById('name-sheet-chips');
+    var sDice = document.getElementById('name-sheet-dice'), sSub = document.getElementById('name-sheet-sub');
+    var sheetDone = false;          // answered (a name, or Later): not again on this page
+    function sheetShow(reason){
+        if (!sheet || sheetDone || sheet.open || !modal.hidden) return;
+        sSub.textContent = sSub.getAttribute(reason === 'save' ? 'data-save' : 'data-game');
+        sErr.hidden = true;
+        if (sheet.showModal) sheet.showModal(); else sheet.setAttribute('open', '');
+        // Phones: no keyboard over the ideas at once; the input is one tap away.
+        if (window.matchMedia('(min-width: 821px)').matches) sIn.focus(); else sOk.focus();
+    }
+    function sheetHide(){ if (sheet.close) sheet.close(); else sheet.removeAttribute('open'); }
+    // Closing it in any way (Later, Esc, the dimmed area, a swipe) is "Later":
+    // the #number stays, and it asks again in 3 days (3 times at most).
+    function sheetLater(){
+        if (sheetDone) return;
+        sheetDone = true;
+        postJSON('/api/profile/later', {}).catch(function(){});
+    }
+    if (sheet) {
+        sheet.addEventListener('close', sheetLater);
+        sheet.addEventListener('click', function(e){ if (e.target === sheet) sheetHide(); });
+        document.getElementById('name-sheet-later').addEventListener('click', sheetHide);
+        sChips.addEventListener('click', function(e){
+            var chip = e.target.closest('.nick-chip');
+            if (!chip) return;
+            sIn.value = chip.textContent;
+            sChips.querySelectorAll('.nick-chip').forEach(function(c){ c.classList.toggle('on', c === chip); });
+            sErr.hidden = true;
+            sOk.focus();
+        });
+        sIn.addEventListener('input', function(){
+            sChips.querySelectorAll('.nick-chip.on').forEach(function(c){ c.classList.remove('on'); });
+        });
+        sIn.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); sOk.click(); } });
+        sDice.addEventListener('click', function(){
+            sDice.disabled = true;
+            fetch('/api/profile/suggestions?n=3', {credentials: 'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(d){
+                    if (!d.names || !d.names.length) return;
+                    sChips.innerHTML = '';
+                    d.names.slice(0, 3).forEach(function(n){
+                        var b = document.createElement('button');
+                        b.type = 'button'; b.className = 'nick-chip'; b.dir = 'auto'; b.textContent = n;
+                        sChips.appendChild(b);
+                    });
+                })
+                .catch(function(){})
+                .finally(function(){ sDice.disabled = false; });
+        });
+        sOk.addEventListener('click', function(){
+            var name = (sIn.value || '').trim();
+            function err(m){ sErr.textContent = m; sErr.hidden = false; }
+            if (!name) { err(ChkI18n.err('name_empty')); sIn.focus(); return; }
+            if (name.length > 30) { err(t('profile_modal.name_too_long', {count: 30})); return; }
+            sOk.disabled = true;
+            postJSON('/api/profile/name', { name: name })      // the picture stays as it is
+            .then(function(r){ return r.json().then(function(d){ return {ok: r.ok, data: d}; }); })
+            .then(function(res){
+                if (!res.ok) { err(ChkI18n.err(res.data.error || 'save_failed')); return; }
+                sheetDone = true;                                // a name: the server stops asking
+                applyName(name, res.data);
+                sheetHide();
+            })
+            .catch(function(){ err(ChkI18n.err('network')); })
+            .finally(function(){ sOk.disabled = false; });
+        });
+    }
+    // After the first finished game: pages that reload at the end of a match
+    // get the reason from the server; pages that end it in place (2v2) send
+    // "chk-match-over" and ask the server. After a save: once the reward shows.
+    if (nameSheetAuto) {
+        setTimeout(function(){ sheetShow(nameSheetAuto); },
+                   nameSheetAuto === 'save' ? 1600 : {{ 1800 if match_over|default(false) else 600 }});
     }
     document.addEventListener('chk-match-over', function(){
-        if (postGame || !modal.hidden) return;
+        if (nameSheetAuto || sheetDone) return;
         setTimeout(function(){
             fetch('/api/profile/prompt', {credentials: 'same-origin'})
                 .then(function(r){ return r.json(); })
-                .then(function(d){ if (d.show && modal.hidden) openPostGame(); })
+                .then(function(d){ if (d.show) sheetShow('game'); })
                 .catch(function(){});
         }, 1800);
     });

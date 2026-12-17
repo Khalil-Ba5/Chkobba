@@ -1277,5 +1277,13 @@
     "none": "Not shown",
     "saved": "Saved.",
     "wait": "You already changed your city this week. You can change it again on Monday."
+  },
+  "name_sheet": {
+    "title": "Choose your name",
+    "sub": "It’s the name the other players see at the table.",
+    "sub_saved": "Your progress is saved. Just your name left.",
+    "ideas": "Tap an idea to use it",
+    "ok": "Use this name",
+    "more": "Other ideas"
   }
 }

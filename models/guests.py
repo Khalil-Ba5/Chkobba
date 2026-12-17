@@ -243,6 +243,24 @@ def ensure_guest(
         return display_name or "Guest"
 
 
+def snooze_name_ask(guest_id: str, until_iso: str, max_asks: int) -> int:
+    """"Later" on the "Choose your name" sheet: one more ask counted, no ask
+    before *until_iso*; after *max_asks* the asks stop (profile_setup_done).
+    Returns the asks counted so far."""
+    conn = get_connection()
+    try:
+        conn.execute("UPDATE guests SET name_asks = name_asks + 1, name_ask_after = ? WHERE guest_id = ?",
+                     (until_iso, guest_id))
+        row = conn.execute("SELECT name_asks FROM guests WHERE guest_id = ?", (guest_id,)).fetchone()
+        asks = int(row[0]) if row else 0
+        if asks >= max_asks:
+            conn.execute("UPDATE guests SET profile_setup_done = 1 WHERE guest_id = ?", (guest_id,))
+        conn.commit()
+        return asks
+    finally:
+        conn.close()
+
+
 def mark_profile_setup_done(guest_id: str) -> None:
     """Mark that the guest completed the first-time name/avatar setup."""
     try:

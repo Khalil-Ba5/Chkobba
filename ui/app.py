@@ -22,7 +22,7 @@ import hmac
 import re
 import secrets
 import random
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from contextlib import contextmanager
 from functools import wraps
@@ -1382,6 +1382,9 @@ def _apply_guest_profile(ctx: dict, in_game: bool | None = None) -> None:
     if in_game is None:
         in_game = bool(ctx.get("game_active")) and not ctx.get("match_over")
     ctx["needs_profile_setup"] = (not in_game) and _profile_prompt_due(guest)
+    # The save flow: right after a save (the reward page), a player still
+    # called "#1234" is asked for a name, whatever the 3-day wait.
+    ctx["name_sheet_save"] = (not in_game) and bool(session.get("reward_new")) and _name_ask_open(guest)
     # First visit: "Do you know how to play Chkobba?" on the home page, until
     # answered, and never once the player has finished a game (they know).
     ctx["show_rules_banner"] = not guest or (not int(guest.get("rules_banner_done") or 0)
@@ -1436,11 +1439,29 @@ def _running_game(gid: str) -> dict | None:
     return max(found, key=lambda f: f[0])[1] if found else None
 
 
+NAME_ASK_MAX = 3                  # "Choose your name": asked at most this many times
+NAME_ASK_SNOOZE_S = 3 * 86400     # "Later": not again for 3 days
+
+
+def _name_ask_open(guest: dict | None) -> bool:
+    """No name chosen yet, fewer than NAME_ASK_MAX "Later"s."""
+    return bool(guest) and not int(guest.get("profile_setup_done") or 0) \
+        and int(guest.get("name_asks") or 0) < NAME_ASK_MAX
+
+
 def _profile_prompt_due(guest: dict | None) -> bool:
-    """The "Nice game! Choose your name" popup: once, after the first finished
-    game, until the player saves or picks Later (profile_setup_done)."""
-    if not guest or int(guest.get("profile_setup_done") or 0):
+    """The "Choose your name" sheet (partials/name_modal.html): after the first
+    finished game, until a name is chosen; "Later" keeps the #number and waits
+    3 days, and after 3 "Later"s it stops (the name stays editable on the profile)."""
+    if not _name_ask_open(guest):
         return False
+    after = guest.get("name_ask_after")
+    if after:
+        try:
+            if datetime.now(timezone.utc) < datetime.fromisoformat(after):
+                return False
+        except ValueError:
+            pass
     from services.stats import finished_games
     return finished_games(guest["guest_id"]) >= 1
 
@@ -3644,23 +3665,27 @@ def api_profile_prompt():
 
 @app.route("/api/profile/later", methods=["POST"])
 def api_profile_later():
-    """"Later" in the post-game popup: keep the #number and picture, never ask again."""
+    """"Later" on the "Choose your name" sheet: keep the #number and picture,
+    ask again in 3 days, at most 3 times in all."""
     data = request.get_json(force=True, silent=True) or {}
     if not _json_csrf_ok(data):
         return jsonify({"error": "invalid_csrf"}), 403
     guest_id = session.get("guest_id")
     if not guest_id:
         return jsonify({"error": "no_session"}), 401
-    from models.guests import mark_profile_setup_done
-    mark_profile_setup_done(guest_id)
-    return jsonify({"ok": True})
+    from models.guests import snooze_name_ask
+    until = (datetime.now(timezone.utc) + timedelta(seconds=NAME_ASK_SNOOZE_S)).isoformat()
+    asks = snooze_name_ask(guest_id, until, NAME_ASK_MAX)
+    return jsonify({"ok": True, "asks": asks, "again": asks < NAME_ASK_MAX})
 
 
 @app.route("/api/profile/suggestions")
 def api_profile_suggestions():
-    """Four nickname ideas in the page's language (the 🎲 button)."""
+    """Nickname ideas in the page's language (the 🎲 button): ?n=3 for the
+    "Choose your name" sheet, 4 for the name editor."""
     from services.nicknames import suggest, with_first_name
-    return jsonify({"names": with_first_name(suggest(get_locale(), 4), session.get("provider_first_name"))})
+    n = 3 if request.args.get("n") == "3" else 4
+    return jsonify({"names": with_first_name(suggest(get_locale(), n), session.get("provider_first_name"))})
 
 
 @app.route("/api/identity/migrate", methods=["POST"])

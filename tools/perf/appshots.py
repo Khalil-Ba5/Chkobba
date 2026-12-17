@@ -3,7 +3,7 @@ full-history pages, the name sheet, and the game table (1v1 vs the computer,
 online 1v1, 2v2) at phone sizes, with a few layout numbers.
 
 usage: python appshots.py <out_dir> <what> [sizes] [langs] [tag]
-  what:  pages | table | name          sizes: 390x844,375x667   langs: fr,ar-TN
+  what:  pages | footer | table | name          sizes: 390x844,375x667   langs: fr,ar-TN
   tag:   a word added to the table file names (e.g. before / after)
 Writes <out_dir>/<name>.png and prints one JSON line per screenshot.
 """
@@ -76,7 +76,10 @@ def shot(c, name, probe=PAGE):
 
 def player(base, w, h, lang, name="Khalil"):
     c = H.browser(w=w, h=h, mobile=True)
-    H.set_name(c, base, name)
+    if name:
+        H.set_name(c, base, name)
+    else:                                   # still "#1234": no name chosen
+        H.go(c, base, "/", 1.0)
     H.post(c, "/api/profile/locale", json.dumps({"locale": lang}))
     H.post(c, "/api/first_visit/dismiss")
     return c
@@ -106,6 +109,51 @@ def keep_cut(c):
         if c.js("(function(){var k=document.getElementById('cut-keep-btn'); if(k && k.offsetParent){k.click(); return 1;} return 0;})()"):
             return
         time.sleep(0.5)
+
+
+def footer(base, size, w, h, lang):
+    """The first visit (legal links in the card), the app pages (no footer on
+    phones) and a legal page (footer kept)."""
+    c = H.browser(w=w, h=h, mobile=True)
+    H.set_name(c, base, "Khalil")
+    H.post(c, "/api/profile/locale", json.dumps({"locale": lang}))
+    H.go(c, base, "/", 1.5)
+    shot(c, f"first_visit_{lang}_{size}")
+    c.js("window.scrollTo(0, document.documentElement.scrollHeight)"); time.sleep(0.4)
+    shot(c, f"first_visit_{lang}_{size}_end")
+    H.post(c, "/api/first_visit/dismiss")
+    for path in ("/", "/leaderboard", "/goals", "/profile", "/settings", "/privacy"):
+        H.go(c, base, path, 1.2)
+        c.js("window.scrollTo(0, document.documentElement.scrollHeight)"); time.sleep(0.4)
+        shot(c, f"end_{path.strip('/') or 'home'}_{lang}_{size}")
+
+
+def name_sheet(base, size, w, h, lang):
+    """"Choose your name" after a first finished game: open, an idea tapped,
+    saved; and on a second player, "Later"."""
+    out = {}
+    for case in ("save", "later"):
+        c = player(base, w, h, lang, name=None)
+        H.post(c, "/__test/finish_game", json.dumps(GAMES[1]))
+        H.go(c, base, "/lobby", 2.6)
+        calm(c)
+        time.sleep(1.0)
+        out[case + "_open"] = c.js("!!document.getElementById('name-sheet').open")
+        if case == "save":
+            shot(c, f"name_sheet_{lang}_{size}")
+            c.js("document.querySelector('#name-sheet-chips .nick-chip').click()"); time.sleep(0.4)
+            out["filled"] = c.js("document.getElementById('name-sheet-input').value")
+            shot(c, f"name_sheet_{lang}_{size}_idea")
+            c.js("document.getElementById('name-sheet-ok').click()"); time.sleep(1.2)
+            out["closed_after_save"] = not c.js("document.getElementById('name-sheet').open")
+            H.go(c, base, "/profile", 1.2)
+            out["profile_name"] = c.js("document.querySelector('.landing-player-name').textContent.trim()")
+        else:
+            c.js("document.getElementById('name-sheet-later').click()"); time.sleep(0.8)
+            out["closed_after_later"] = not c.js("document.getElementById('name-sheet').open")
+            out["prompt_after_later"] = c.js("fetch('/api/profile/prompt').then(r=>r.json()).then(d=>d.show)")
+        H.cleanup(); H.PROCS.clear()
+    print(json.dumps({"name_sheet": f"{lang}_{size}", **out}, ensure_ascii=False), flush=True)
 
 
 def play_moves(c, n=2):
@@ -165,6 +213,10 @@ def main():
                 try:
                     if WHAT == "pages":
                         pages(base, size, w, h, lang)
+                    elif WHAT == "name":
+                        name_sheet(base, size, w, h, lang)
+                    elif WHAT == "footer":
+                        footer(base, size, w, h, lang)
                     elif WHAT == "table":
                         table(base, port, size, w, h, lang)
                 except Exception as e:

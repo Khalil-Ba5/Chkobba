@@ -311,6 +311,16 @@ stays gender-neutral; Tunisian Derja's "you" verbs (تعرف، اختار) alrea
 The bot personas (Sahbi, Salah, Karim, Sidi Daoued) are proper names. They are
 not translated.
 
+Name ideas (services/nicknames.py): a Tunisian place and a card or café word,
+never a person's name, never gendered: Chkobba, 7aya (with a number only),
+Dinari, Karta, Bermila, Kahwa / قهوة, Tey / تاي, Bambalouni / بمبالوني.
+
+| Concept | en | fr | ar-TN |
+|---|---|---|---|
+| The name sheet (after the first game, after a save) | Choose your name | Choisis ton nom | اختار اسمك |
+| Its button | Use this name | Garder ce nom | خلّي هالاسم |
+| Not now (asks again in 3 days, 3 times at most) | Later | Plus tard | من بعد |
+
 ## The installed app
 
 | Concept | en | fr | ar-TN |

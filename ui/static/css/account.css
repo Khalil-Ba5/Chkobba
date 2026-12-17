@@ -97,6 +97,26 @@
 }
 @media (prefers-reduced-motion: reduce) { .acct-sheet[open] { animation: none; transition: none; } }
 
+/* "Choose your name" (partials/name_modal.html #name-sheet): the same sheet. */
+.name-sheet h2, .name-sheet .name-sheet-sub { text-align: center; }
+.name-sheet .name-sheet-sub { margin-top: calc(-1 * var(--space-2)); }
+.ux-dialog .name-sheet-input {
+    min-height: 50px; font-size: 1.1rem; font-weight: 600; letter-spacing: normal; text-align: center;
+    border-color: rgba(var(--gold-rgb), .45);
+}
+.ux-dialog .name-sheet-input:focus { outline: 2px solid var(--color-gold); outline-offset: 1px; }
+.name-sheet-ideas { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+                    font-size: var(--text-sm); color: var(--color-text-muted); }
+.name-sheet-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: center; }
+.name-sheet-chips .nick-chip { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--space-4); font-size: .95rem; }
+.nick-chip.on { background: rgba(var(--gold-rgb), .28); border-color: var(--color-gold); color: var(--color-gold-light, #f3d77a); }
+.name-sheet-ok { width: 100%; min-height: 50px; margin-top: var(--space-1); }
+.name-sheet-later {
+    align-self: center; min-height: 44px; padding: 0 var(--space-5); border: 0; background: none; cursor: pointer;
+    font: inherit; font-weight: 600; color: var(--color-text-muted);
+}
+.name-sheet-later:hover { color: var(--color-text); }
+
 /* The first-visit banner's link */
 .fv-account {
     grid-column: 1 / -1; justify-self: start; background: none; border: 0; padding: 0; cursor: pointer;

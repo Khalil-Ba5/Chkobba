@@ -1300,5 +1300,13 @@
     "none": "Non indiquée",
     "saved": "Enregistré.",
     "wait": "Tu as déjà changé de ville cette semaine. Tu pourras la changer à nouveau lundi."
+  },
+  "name_sheet": {
+    "title": "Choisis ton nom",
+    "sub": "C’est le nom que les autres joueurs voient à table.",
+    "sub_saved": "Ta progression est sauvegardée. Il ne manque plus que ton nom.",
+    "ideas": "Touche une idée pour la prendre",
+    "ok": "Garder ce nom",
+    "more": "Autres idées"
   }
 }
