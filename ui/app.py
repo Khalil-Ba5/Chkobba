@@ -563,7 +563,10 @@ _MAINTENANCE_BLOCKED_ENDPOINTS = _BAN_BLOCKED_ENDPOINTS | frozenset({
 @app.before_request
 def _moderation_gate():
     if request.endpoint in _MAINTENANCE_BLOCKED_ENDPOINTS:
-        from services import notices
+        from services import lifecycle, notices
+        if lifecycle.draining and request.method == "POST":
+            # This instance is stopping (a deploy); the page tries again in a moment.
+            return jsonify({"error": "server_restarting", "retry_after": 3}), 503
         if notices.maintenance_active():
             if request.method == "POST" and not request.is_json and request.endpoint in ("start", "team_start"):
                 return redirect(url_for("index"))          # the home page says why
@@ -667,6 +670,17 @@ def rate_limited(bucket: str):
             return fn(*args, **kwargs)
         return wrapper
     return deco
+
+
+def _reconnect_window(blob: dict | None) -> int:
+    from services import reconnect
+    return reconnect.window(blob)
+
+
+def _later(fn, *args, **kwargs):
+    """Run a stats/DB write off the game path (ordered worker; inline in tests)."""
+    from services import lifecycle
+    lifecycle.later(fn, *args, **kwargs)
 
 
 def _json_csrf_ok(data: dict) -> bool:
@@ -2807,7 +2821,7 @@ class GameManager:
             if self.mode == "1v1":
                 for seat in (0, 1):
                     me, opp = seats.get(seat) or {}, seats.get(1 - seat) or {}
-                    record_game(me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
+                    _later(record_game, me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
                                 category="online", opponents=[opp.get("display_name") or "Opponent"], opponent_bots=[False],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
                                 result=self._result_for(seat), duration_s=dur, feats=self._feats(seat),
@@ -2816,7 +2830,7 @@ class GameManager:
                 # (A game whose opponent left was already recorded when they left.)
                 gid, _name = self._guest_identity_for_persist()
                 bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
-                record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
+                _later(record_game, gid, match_key=self._match_key(), mode="solo", category="bot",
                             opponents=[bot], opponent_bots=[True], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
                             result=self._result_for(self.human_id), duration_s=dur,
                             feats=self._feats(self.human_id))
@@ -2853,7 +2867,7 @@ class GameManager:
                 for seat in (0, 1):
                     me, opp = seats.get(seat) or {}, seats.get(1 - seat) or {}
                     left = seat == leaver_seat
-                    record_game(me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
+                    _later(record_game, me.get("guest_id", ""), match_key=self._match_key(), mode="1v1",
                                 category="online", opponents=[opp.get("display_name") or "Opponent"], opponent_bots=[False],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
                                 result="L" if left else "W", duration_s=dur,
@@ -2862,7 +2876,7 @@ class GameManager:
             elif self.mode == "solo" and self.bot_replacement_seat is None and leaver_seat == self.human_id:
                 gid, _name = self._guest_identity_for_persist()
                 bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
-                record_game(gid, match_key=self._match_key(), mode="solo", category="bot",
+                _later(record_game, gid, match_key=self._match_key(), mode="solo", category="bot",
                             opponents=[bot], opponent_bots=[True], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
                             result="L", duration_s=dur, abandoned=True, feats=self._feats(self.human_id),
                             uncounted=uncounted)
@@ -2898,7 +2912,7 @@ class GameManager:
             else:
                 winner_guest_id = None
             try:
-                record_match(
+                _later(record_match,
                     room_id=self.room_id,
                     mode="solo",
                     players=players_for_db,
@@ -4254,6 +4268,7 @@ def close_waiting_room(room_id: str, reason: str) -> bool:
         app.matchmaking_queue.cancel(p.get("guest_id", ""))
     socketio.emit("room_closed", {"room_id": room_id, "reason": reason}, to=room_id)
     socketio.emit("lobby_update", {"action": "remove", "room_id": room_id}, to="lobby")
+    lobby_changed()
     logger.info("[lobby] closed waiting table %.8s (%s)", room_id, reason)
     return True
 
@@ -4339,6 +4354,53 @@ def lobby_tables(viewer_id: str) -> list[dict]:
     Only public tables: friends tables and Find a game searches never show.
     Each row: host (name, picture, level), mode, target, seats taken/total,
     seconds waited, and whether it is the viewer's own table."""
+    return _lobby_for(viewer_id, _lobby_base())
+
+
+def _lobby_for(viewer_id: str, base: list[dict]) -> list[dict]:
+    """The lobby rows as *viewer_id* sees them (their own table marked)."""
+    out = []
+    for r in base:
+        mine = bool(viewer_id) and viewer_id in r["_members"]
+        row = {k: v for k, v in r.items() if not k.startswith("_")}
+        row["mine"] = mine
+        if mine:
+            row["host_ref"] = ""
+        out.append(row)
+    return out
+
+
+_lobby_viewers: dict[str, str] = {}      # sid -> guest id, the pages on /lobby (ui/sockets.join_lobby)
+_lobby_push = {"due": 0.0}            # when a push was scheduled (0: none)
+LOBBY_PUSH_DELAY_S = 0.4                 # one push for a burst of changes
+
+
+def lobby_changed() -> None:
+    """A table opened, filled or closed: push the new list to the /lobby
+    pages (once for a burst of changes).  The pages poll every 30 s only as a
+    fallback."""
+    if not _lobby_viewers:
+        return
+    now = time()
+    if _lobby_push["due"] and now - _lobby_push["due"] < 5.0:
+        return                           # one is on its way (a lost one never blocks the next)
+    _lobby_push["due"] = now
+    socketio.start_background_task(_push_lobby_now)
+
+
+def _push_lobby_now() -> None:
+    socketio.sleep(LOBBY_PUSH_DELAY_S)
+    _lobby_push["due"] = 0.0
+    try:
+        with app.app_context():
+            base = _lobby_base()
+            for sid, gid in list(_lobby_viewers.items()):
+                socketio.emit("lobby_tables", {"tables": _lobby_for(gid, base)}, to=sid)
+    except Exception:
+        logger.exception("[lobby] push failed")
+
+
+def _lobby_base() -> list[dict]:
     from services.stats import badges_for
     import ui.team_online as team_online
     sweep_waiting_rooms()
@@ -4356,17 +4418,18 @@ def lobby_tables(viewer_id: str) -> list[dict]:
             "host_avatar_url": host.get("avatar_url"), "host_color": avatar_color(gid),
             "seats_taken": len(blob.get("players", [])), "seats_total": 2,
             "waited_s": seconds_since(blob.get("created_at")),
-            "mine": bool(viewer_id) and gid == viewer_id,
-            "url": url_for("play_room", room_id=room_id),
+            "_members": [gid],
+            "url": f"/play/{room_id}",
         })
-    for tb in team_online.lobby_rows(viewer_id):
+    for tb in team_online.lobby_rows(""):
+        tb.pop("mine", None)
         rows.append(tb)
     badges = badges_for([r["host_id"] for r in rows])
     for r in rows:
         gid = r.pop("host_id")
         r["host_level"] = badges.get(gid, {}).get("level", 1)
         r["host_founder"] = badges.get(gid, {}).get("founder", False)   # guest ids never leave the server:
-        r["host_ref"] = "" if r.get("mine") or not gid else _player_ref(gid)   # a signed ref, for the card
+        r["host_ref"] = _player_ref(gid) if gid else ""   # a signed ref, for the card
     rows.sort(key=lambda r: -r["waited_s"])
     return rows
 
@@ -4452,6 +4515,7 @@ def _join_mp_room_player(
         {"action": "remove", "room_id": room_id},
         to="lobby",
     )
+    lobby_changed()
     return my_seat
 
 
@@ -4688,6 +4752,7 @@ def play_room(room_id: str):
                 "invite_url": invite_url,
                 "friends": _friends_list_for_session(),
                 "wait_kind": wait_kind(blob),
+                "reconnect_s": _reconnect_window(blob),
                 "wait_elapsed": seconds_since(blob.get("created_at")),
                 "wait_bot_offer_s": WAIT_BOT_OFFER_S,
                 "free_chat": free_chat_allowed(blob),
@@ -4777,6 +4842,7 @@ def api_quickmatch():
     def _avoid(other: str) -> bool:
         return blocks.either(guest_id, other)
 
+    requeue_restored()
     opponent = queue.pop_opponent(exclude_guest_id=guest_id, avoid=_avoid)
     while opponent:
         waiting = app.game_store.get(opponent["room_id"])
@@ -4847,7 +4913,11 @@ def api_quickmatch():
     # No opponent — create a waiting room and queue ourselves.
     blob = _create_mp_room("private", guest_id, display_name, target_score, source="matchmaking")
     room_id = blob["room_id"]
-    queue.enqueue(guest_id, display_name, room_id)
+    with app.game_store.room_lock(room_id):
+        saved = app.game_store.get(room_id) or blob
+        saved["queued_at"] = time()       # the place in line survives a restart
+        app.game_store.set(room_id, saved, ttl_seconds=7200)
+    queue.enqueue(guest_id, display_name, room_id, enqueued_at=saved["queued_at"])
 
     return jsonify({"matched": False, "room_id": room_id})
 
@@ -4862,8 +4932,46 @@ def api_cancel_queue():
         return jsonify({"error": "invalid_csrf"}), 403
 
     guest_id = session.get("guest_id", "")
-    app.matchmaking_queue.cancel(guest_id)
+    requeue_restored()
+    for room_id in app.matchmaking_queue.cancel(guest_id):
+        with app.game_store.room_lock(room_id):
+            blob = app.game_store.get(room_id)
+            if blob and blob.get("status") == "waiting":
+                blob["queued_at"] = None           # never put back in line
+                app.game_store.set(room_id, blob, ttl_seconds=7200)
     return jsonify({"ok": True})
+
+
+_requeue_checked = [0.0]
+REQUEUE_EVERY_S = 3.0
+
+
+def requeue_restored(force: bool = False) -> int:
+    """Put back in line the players of the saved matchmaking tables this
+    process never queued (a restart or a deploy emptied the queue): at
+    their old place, the blocked pairs still apart (pop_opponent).  At most
+    every REQUEUE_EVERY_S seconds.  Returns how many came back."""
+    now = time()
+    if not force and now - _requeue_checked[0] < REQUEUE_EVERY_S:
+        return 0
+    _requeue_checked[0] = now
+    queue: MatchmakingQueue = app.matchmaking_queue
+    back = 0
+    for room_id in app.game_store.list_active():
+        if queue.knows(room_id):
+            continue
+        blob = app.game_store.get(room_id)
+        if (not blob or blob.get("mode") != "1v1" or blob.get("status") != "waiting"
+                or blob.get("source") != "matchmaking" or not blob.get("queued_at")
+                or len(blob.get("players") or []) != 1 or waiting_close_reason(blob)):
+            continue
+        host = blob["players"][0]
+        queue.enqueue(host.get("guest_id", ""), host.get("display_name", ""), room_id,
+                      enqueued_at=float(blob["queued_at"]))
+        back += 1
+    if back:
+        logger.info("[matchmaking] %d waiting player(s) back in line after a restart", back)
+    return back
 
 
 @app.route("/api/rooms/invite", methods=["POST"])
@@ -4921,6 +5029,7 @@ def api_create_public_room():
         },
         to="lobby",
     )
+    lobby_changed()
     return jsonify({"room_id": room_id})
 
 
@@ -5165,6 +5274,7 @@ def api_cancel_room(room_id: str):
     socketio.emit("room_closed", {"room_id": room_id}, to=room_id)
     if blob.get("visibility") == "public":
         socketio.emit("lobby_update", {"action": "remove", "room_id": room_id}, to="lobby")
+    lobby_changed()
     return jsonify({"ok": True, "redirect": url_for("lobby")})
 
 
@@ -5399,7 +5509,7 @@ class TeamGame:
         if self.recorded or not self.owner:
             return
         from services.stats import record_game
-        record_game(self.owner, match_key=f"{self.room_id}:{int(self.started_at or 0)}", mode="2v2",
+        _later(record_game, self.owner, match_key=f"{self.room_id}:{int(self.started_at or 0)}", mode="2v2",
                     category="bot", opponents=[TEAM_SEAT_NAMES[1], TEAM_SEAT_NAMES[3]], opponent_bots=[True, True],
                     my_score=self.match_scores[0], opp_score=self.match_scores[1], result=result,
                     duration_s=int(time() - self.started_at) if self.started_at else None,
@@ -5733,6 +5843,22 @@ stale_games.start()
 from services import conn_health as _conn_health  # noqa: E402
 _conn_health.start(socketio, getattr(app.game_store, "pending", None))
 
+
+def _on_stale_room(room_id: str) -> None:
+    """Another instance saved a newer copy of this room (a deploy overlap):
+    this instance's copy was not saved.  The pages connected here join again,
+    which reloads the room from the database and sends them its real state."""
+    peek = getattr(app.game_store, "peek", None)
+    old = peek(room_id) if peek else None
+    people = (old or {}).get("seats") or (old or {}).get("players") or []
+    for p in people:
+        if p and p.get("sid"):
+            socketio.emit("resync_needed", {"room_id": room_id}, to=p["sid"])
+
+
+if hasattr(app.game_store, "on_stale"):
+    app.game_store.on_stale = _on_stale_room
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
@@ -5743,4 +5869,6 @@ if __name__ == "__main__":
     _port = int(os.environ.get("PORT", "5000"))
     _host = os.environ.get("HOST", "0.0.0.0")
     print("Chkobba Web UI — http://127.0.0.1:%s  (async_mode=%s)" % (_port, _ASYNC_MODE))
+    from services import lifecycle as _lifecycle
+    _lifecycle.install_signal_handlers(socketio, app.game_store)
     socketio.run(app, host=_host, port=_port, debug=FLASK_DEBUG, use_reloader=FLASK_DEBUG)

@@ -48,9 +48,9 @@
     init: function (roomId, mySeat) {
       this.roomId  = roomId;
       this.mySeat  = mySeat;
-      // Retry quickly after a drop (default backoff grows to 5 s).
-      this.socket  = io({ transports: ['websocket', 'polling'],
-                          reconnectionDelay: 500, reconnectionDelayMax: 2000 });
+      // Backoff with jitter, polling fallback, wake-ups: js/conn-life.js.
+      this.socket  = io(window.ChkConn ? window.ChkConn.options()
+                        : { transports: ['websocket', 'polling'], reconnectionDelay: 500, reconnectionDelayMax: 5000 });
       if (window.ChkConnStats) window.ChkConnStats.attach(this.socket);   // admin "Connection health"
       this._wireUp();
     },
@@ -59,21 +59,28 @@
       var self = this;
       var hasConnected = false;
 
-      this.socket.on('connect', function () {
+      // Every (re)connect: join again, which sends the whole state (never
+      // trust what the page had), then send a move that never got its answer.
+      function rejoin() {
         // Reset delta dedup on reconnect so post-rejoin events are not dropped.
         if (hasConnected) self.lastSeq = 0;
+        if (hasConnected && self._pending) self._pending.resend = true;
         hasConnected = true;
-
-        self._setStatus('connected');
         if (self._moved) return;            // another tab has the game; wait for "Play here"
         self.socket.emit('game_join', { room_id: self.roomId });
-      });
-
-      // Lost: socket.io keeps trying (orange); offline or out of tries (red).
-      this.socket.on('disconnect', function () {
-        self._setStatus(navigator.onLine === false ? 'disconnected' : 'reconnecting');
-      });
+      }
+      if (window.ChkConn) {
+        window.ChkConn.attach(this.socket, { rejoin: rejoin, paused: function () { return self._moved || self._gone; } });
+      } else {
+        this.socket.on('connect', function () { self._setStatus('connected'); rejoin(); });
+        this.socket.on('disconnect', function () { self._setStatus('reconnecting'); });
+      }
       this.socket.io.on('reconnect_failed', function () { self._setStatus('disconnected'); });
+      // Another instance saved a newer copy of the room (a deploy): join again.
+      this.socket.on('resync_needed', function () {
+        self.lastSeq = 0;
+        if (!self._moved) self.socket.emit('game_join', { room_id: self.roomId });
+      });
 
       // The same player opened this game in another tab, which now has it.
       this.socket.on('session_moved', function () {
@@ -91,6 +98,7 @@
       this.socket.on('state_snapshot', function (data) {
         var eng = window._gameEngine;
         if (!eng) return;
+        self._maybeResend(data);
         // An older snapshot arriving after newer events would roll the table back.
         if (data && data.seq && data.seq < self.lastSeq) return;
         try {
@@ -197,18 +205,12 @@
       });
       setInterval(function () {
         if (!self.socket.connected || self._gone || document.hidden) { lastPacket = Date.now(); return; }
-        if (!silent && Date.now() - lastPacket > 6500) { silent = true; self._setStatus('reconnecting'); }
+        if (!silent && Date.now() - lastPacket > 6500) {
+          silent = true;
+          self._setStatus('reconnecting');
+          if (window.ChkConn && window.ChkConn.wake) window.ChkConn.wake('silent');   // probe; drop if dead
+        }
       }, 1000);
-
-      // Back online or back in front: reconnect now rather than at the next retry.
-      function wake() {
-        if (self.socket && !self.socket.connected && !self._moved) self.socket.connect();
-      }
-      window.addEventListener('online', wake);
-      window.addEventListener('offline', function () { self._setStatus('disconnected'); });
-      document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible') wake();
-      });
 
       this.socket.on('error', function (data) {
         var code = (data || {}).code;
@@ -261,16 +263,73 @@
     // Register a handler for a specific delta event
     on: function (name, fn) { this.handlers[name] = fn; return this; },
 
-    // Emit a play_card event to the server
-    playCard: function (card, captures) {
-      if (!this.socket || !this.socket.connected) return;
-      this.socket.emit('play_card', {
+    // A tapped card.  Returns false (and says so) when it cannot be sent:
+    // the page then leaves the card in the hand.  The server answers every
+    // move (see ui/sockets.on_play_card); until then the page waits, and
+    // another tap is refused.  A move that got no answer before the socket
+    // dropped is sent again after the reconnect, with the same action id
+    // (the server never applies it twice).
+    _pending: null,
+    playCard: function (card, captures, cardStr) {
+      if (!this.socket || !this.socket.connected || (window.ChkConn && window.ChkConn.blocked())) {
+        if (window.ChkConn) window.ChkConn.tapBlocked();
+        return false;
+      }
+      var payload = {
         room_id:  this.roomId,
         card:     card,
         captures: captures || [],
         turn_key: this.turnKey || undefined,  // 1v1: the turn this move was made in
         action_id: this.actionId()
+      };
+      this._pending = { payload: payload, cardStr: cardStr || null, at: Date.now() };
+      this._sendPending();
+      return true;
+    },
+
+    _sendPending: function () {
+      var self = this, p = this._pending;
+      if (!p || !this.socket || !this.socket.connected) return;
+      p.resend = false;
+      var slow = setTimeout(function () {
+        if (self._pending === p && self._note) self._note(t('connection.move_waiting'));
+      }, 1500);
+      this.socket.timeout(10000).emit('play_card', p.payload, function (err, res) {
+        clearTimeout(slow);
+        if (self._pending !== p) return;
+        if (err) {
+          // No answer: if the socket dropped, the reconnect sends it again;
+          // if it is still up, ask for the real state.
+          if (self.socket.connected) {
+            self._pending = null;
+            self.socket.emit('request_resync', { room_id: self.roomId });
+          }
+          return;
+        }
+        res = res || {};
+        var eng0 = window._gameEngine;
+        if (eng0 && eng0.onMoveSettled && !res.retry) eng0.onMoveSettled();
+        if (res.ok) { self._pending = null; return; }
+        if (res.retry) { p.resend = true; return; }      // the server is restarting: after the reconnect
+        self._pending = null;
+        var eng = window._gameEngine;
+        if (eng && eng.onMoveRefused) eng.onMoveRefused(p.cardStr, res.code);
+        if (res.code !== 'rate_limited' && res.code !== 'not_in_room')
+          self._note(t('connection.move_back'));
       });
+    },
+
+    // After a reconnect the full state arrives first: send the waiting move
+    // again only if it is still possible (the card still in hand, our turn).
+    _maybeResend: function (data) {
+      var p = this._pending;
+      if (!p || !p.resend || !data) return;
+      var inHand = !p.cardStr || (data.human_hand || []).indexOf(p.cardStr) >= 0;
+      if (!inHand) { this._pending = null; return; }       // it was played before the drop
+      if (!data.human_is_current) { this._pending = null; return; }
+      if (data.turn && data.turn.key) p.payload.turn_key = data.turn.key;
+      var self = this;
+      setTimeout(function () { self._sendPending(); }, 0);
     },
 
     turnKey: null,
@@ -330,6 +389,14 @@
     },
 
     _setStatus: function (status) {
+      if (window.ChkConn) {
+        // js/conn-life.js draws the dot and the banner (tea loader + status).
+        if (status !== 'connected' || this.socket && this.socket.connected) {
+          window.ChkConn.state = status === 'disconnected' ? 'offline' : status;
+          window.ChkConn.render(window.ChkConn.state);
+        }
+        return;
+      }
       // A banner for the player's own connection (the opponent's has its own).
       var bar = document.getElementById('conn-banner');
       if (!bar && status !== 'connected') {

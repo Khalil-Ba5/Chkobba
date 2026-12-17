@@ -1,5 +1,7 @@
-/* The phone home's "Open tables": the lobby's own list (/api/lobby/tables),
-   joined the way the lobby joins. Loads only where the section shows. */
+/* The phone home's "Open tables": the lobby's own list, joined the way the
+   lobby joins. Loads only where the section shows: pushed over a socket
+   ("lobby_tables" on every change), /api/lobby/tables every 30 s only while
+   that socket is down. */
 (function () {
   'use strict';
   var box = document.getElementById('m-tables');
@@ -81,7 +83,20 @@
     }).catch(function () { b.disabled = false; });
   });
   load();
-  setInterval(load, 8000);
+  var sock = null;
+  function live() {
+    if (sock || !phone.matches || typeof root_io !== 'function') return;
+    sock = root_io(window.ChkConn ? window.ChkConn.options() : { transports: ['websocket', 'polling'] });
+    sock.on('connect', function () { sock.emit('join_lobby'); });
+    sock.on('lobby_tables', function (d) {
+      var tb = (d && d.tables) || [];
+      show(tb.length ? 'list' : 'empty', tb);
+    });
+  }
+  var root_io = window.io;
+  live();
+  phone.addEventListener('change', live);
+  setInterval(function () { if (!sock || !sock.connected) load(); }, 30000);
   document.addEventListener('visibilitychange', load);
   phone.addEventListener('change', load);
   window.addEventListener('pageshow', function (e) {

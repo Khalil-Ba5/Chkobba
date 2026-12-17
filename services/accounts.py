@@ -494,6 +494,8 @@ def merge(src: str, dst: str) -> dict:
         conn.execute("DELETE FROM player_prefs WHERE guest_id = ?", (src,))
         conn.execute("UPDATE guests SET merged_into = ? WHERE guest_id = ?", (dst, src))
         conn.execute("DELETE FROM guest_tokens WHERE guest_id = ?", (src,))
+        from models import identity
+        identity.forget_guest(src)
         out = {"games": moved, "friends": len([f for f in friends if f not in (src, dst)])}
         from models import admin as A
         A.audit("player", "account_merge", target_type="player", target_id=dst,

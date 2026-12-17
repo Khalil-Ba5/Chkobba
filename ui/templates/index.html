@@ -22,6 +22,7 @@
     <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
     <script src="{{ static_url('js/socket-client.js') }}"></script>
     <script src="{{ static_url('js/conn-stats.js') }}"></script>
+    <script src="{{ static_url('js/conn-life.js') }}"></script>
     <script src="{{ static_url('js/chkobba-anim.js') }}"></script>
     <script src="{{ static_url('js/capture-picker.js') }}"></script>
     <script src="{{ static_url('js/side-panels.js') }}"></script>
@@ -2491,8 +2492,14 @@ function playCard(handIdx, tableIdxs, fromEl, capEls, isCapture, isChkobba){
     // Build predicted state (don't set has_pending_bot — bot card unknown yet)
     var predicted = _state ? predictPlay(_state, handIdx, tableIdxs) : null;
 
+    // No network at all: say so; the card stays in the hand.
+    if(window.ChkConn && window.ChkConn.state === 'offline'){
+        window.ChkConn.tapBlocked();
+        return;
+    }
     // ── SocketIO path (preferred when socket is connected) ────────────────
-    if(window.Game && window.Game.socket && window.Game.socket.connected && _state){
+    if(window.Game && window.Game.socket && window.Game.socket.connected && _state &&
+       !(window.ChkConn && window.ChkConn.blocked())){
         var playedCardData = window.cardStrToData && playedCardStr && window.cardStrToData(playedCardStr);
         if(playedCardData){
             var captureCardDatas = (tableIdxs||[]).map(function(ti){
@@ -2510,7 +2517,7 @@ function playCard(handIdx, tableIdxs, fromEl, capEls, isCapture, isChkobba){
             _busy = true; showSync();
 
             // Emit to server (non-blocking — optimistic UI handles feedback)
-            window.Game.playCard(playedCardData, captureCardDatas);
+            window.Game.playCard(playedCardData, captureCardDatas, playedCardStr);
 
             // Local animations (identical to AJAX path)
             if(isCapture){

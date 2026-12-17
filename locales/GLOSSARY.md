@@ -318,6 +318,18 @@ not translated.
 The app's name on the home screen comes from one setting (`services/brand.py`),
 not from the translations. Pages in Arabic write it "شكبّة".
 
+## Connection
+
+| Concept | en | fr | ar-TN |
+|---|---|---|---|
+| Trying to get the connection back | Reconnecting… | Reconnexion… | قاعد يعاود يتكونيكتا… |
+| A deploy: the server restarts | Server update, reconnecting… | Mise à jour du serveur, reconnexion… | السيرفر يتبدّل، قاعدين نعاودو نربطو… |
+| The server refused a played card | Move refused | Coup refusé | الضربة ما تقبلتش |
+| The time a disconnected player keeps their seat | {{s}} seconds | {{s}} secondes | {{s}} ثانية |
+
+The reconnect window is never written as a number in a text: it comes from
+`services/reconnect.py` (30 s with strangers, 90 s with friends) as `{{s}}`.
+
 ## Daily reward and ranking
 
 | Concept | en | fr | ar-TN |

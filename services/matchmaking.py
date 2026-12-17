@@ -8,8 +8,13 @@ Queue entry shape:
         "guest_id":    str,
         "display_name": str,
         "room_id":     str,      # pre-created waiting room
-        "enqueued_at": float,    # time.time()
+        "enqueued_at": float,    # time.time(): the place in line
+        "alive_from":  float,    # the TTL counts from here (a restart renews it)
     }
+
+The queue lives in memory; the waiting rooms are saved with the rest
+(``blob["queued_at"]``), so after a restart ui/app.py puts their players back
+in line (``requeue_restored``) at their old place.
 """
 
 from __future__ import annotations
@@ -30,13 +35,17 @@ class MatchmakingQueue:
     def __init__(self) -> None:
         self._queue: list[dict] = []
         self._lock = threading.Lock()
+        self._seen: set[str] = set()   # rooms this process has queued (a restart starts empty)
 
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
 
-    def enqueue(self, guest_id: str, display_name: str, room_id: str) -> None:
-        """Add or update a player's entry in the queue."""
+    def enqueue(self, guest_id: str, display_name: str, room_id: str,
+                enqueued_at: float | None = None) -> None:
+        """Add or update a player's entry in the queue.  *enqueued_at* puts a
+        player back at their old place (after a restart); their wait goes on."""
+        now = time.time()
         with self._lock:
             # Remove any stale entry for the same guest first.
             self._queue = [e for e in self._queue if e["guest_id"] != guest_id]
@@ -45,9 +54,12 @@ class MatchmakingQueue:
                     "guest_id": guest_id,
                     "display_name": display_name,
                     "room_id": room_id,
-                    "enqueued_at": time.time(),
+                    "enqueued_at": enqueued_at if enqueued_at is not None else now,
+                    "alive_from": now,
                 }
             )
+            self._queue.sort(key=lambda e: e["enqueued_at"])
+            self._seen.add(room_id)
         logger.info("[matchmaking] enqueued guest %.8s (queue len=%d)", guest_id, len(self._queue))
 
     def pop_opponent(self, exclude_guest_id: str = "", avoid=None) -> Optional[dict]:
@@ -61,9 +73,7 @@ class MatchmakingQueue:
         with self._lock:
             now = time.time()
             # Purge stale
-            self._queue = [
-                e for e in self._queue if now - e["enqueued_at"] < QUEUE_TTL_SECONDS
-            ]
+            self._queue = [e for e in self._queue if now - _alive(e) < QUEUE_TTL_SECONDS]
             candidates = [(i, e) for i, e in enumerate(self._queue) if e["guest_id"] != exclude_guest_id]
         for i, entry in candidates:                    # outside the lock: avoid() reads the database
             if avoid is not None and avoid(entry["guest_id"]):
@@ -76,21 +86,26 @@ class MatchmakingQueue:
                     return entry
         return None
 
-    def cancel(self, guest_id: str) -> None:
-        """Remove a specific player from the queue."""
+    def cancel(self, guest_id: str) -> list[str]:
+        """Remove a specific player from the queue.  Returns their rooms' ids."""
         with self._lock:
-            before = len(self._queue)
+            gone = [e["room_id"] for e in self._queue if e["guest_id"] == guest_id]
             self._queue = [e for e in self._queue if e["guest_id"] != guest_id]
-        logger.info(
-            "[matchmaking] cancelled guest %.8s (removed=%s)", guest_id, len(self._queue) < before
-        )
+        logger.info("[matchmaking] cancelled guest %.8s (removed=%s)", guest_id, bool(gone))
+        return gone
+
+    def knows(self, room_id: str) -> bool:
+        """This process queued the room once: whatever happened since (a
+        match, the TTL, a cancel) is its own doing, not a restart's."""
+        with self._lock:
+            return room_id in self._seen
 
     def is_queued(self, guest_id: str) -> bool:
         with self._lock:
             now = time.time()
             return any(
                 e["guest_id"] == guest_id
-                and now - e["enqueued_at"] < QUEUE_TTL_SECONDS
+                and now - _alive(e) < QUEUE_TTL_SECONDS
                 for e in self._queue
             )
 
@@ -98,8 +113,8 @@ class MatchmakingQueue:
         """Remove entries older than QUEUE_TTL_SECONDS. Returns removed guest_ids."""
         with self._lock:
             now = time.time()
-            stale = [e["guest_id"] for e in self._queue if now - e["enqueued_at"] >= QUEUE_TTL_SECONDS]
-            self._queue = [e for e in self._queue if now - e["enqueued_at"] < QUEUE_TTL_SECONDS]
+            stale = [e["guest_id"] for e in self._queue if now - _alive(e) >= QUEUE_TTL_SECONDS]
+            self._queue = [e for e in self._queue if now - _alive(e) < QUEUE_TTL_SECONDS]
         if stale:
             logger.info("[matchmaking] cleaned up %d stale entries: %s", len(stale), stale)
         return stale
@@ -111,8 +126,12 @@ class MatchmakingQueue:
             return [
                 {**e, "waiting_for": round(now - e["enqueued_at"], 1)}
                 for e in self._queue
-                if now - e["enqueued_at"] < QUEUE_TTL_SECONDS
+                if now - _alive(e) < QUEUE_TTL_SECONDS
             ]
+
+
+def _alive(entry: dict) -> float:
+    return max(entry["enqueued_at"], entry.get("alive_from") or 0.0)
 
 
 def get_matchmaking_queue() -> MatchmakingQueue:

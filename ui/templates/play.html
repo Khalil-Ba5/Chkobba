@@ -21,6 +21,7 @@
     <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
     <script src="{{ static_url('js/socket-client.js') }}"></script>
     <script src="{{ static_url('js/conn-stats.js') }}"></script>
+    <script src="{{ static_url('js/conn-life.js') }}"></script>
     <script src="{{ static_url('js/server-clock.js') }}"></script>
     <script src="{{ static_url('js/chkobba-anim.js') }}"></script>
     <script src="{{ static_url('js/capture-picker.js') }}"></script>
@@ -152,7 +153,7 @@
     <div class="disc-banner-inner">
         <span class="disc-icon">{{ icon('warning', 16) }}</span>
         <span id="disc-msg" class="disc-msg">{{ _('play.disc.default') }}</span>
-        <span id="disc-timer" class="disc-timer">{{ _('time.seconds_short', s=30) }}</span>
+        <span id="disc-timer" class="disc-timer">{{ _('time.seconds_short', s=reconnect_s|default(30)) }}</span>
     </div>
 </div>
 
@@ -629,6 +630,7 @@
     "last_human_action":            last_human_action|default(none),
     "last_bot_action":              last_bot_action|default(none),
     "room_id":                      blob.room_id,
+    "reconnect_s":                  reconnect_s|default(30),
     "my_seat":                      my_seat,
     "game_mode":                    game_mode,
     "display_name":                 display_name,
@@ -2539,6 +2541,13 @@ function scheduleBotTurn(st){
 // ── playCard ──────────────────────────────────────────────────────────────
 function playCard(handIdx,tableIdxs,handEl,tableEls,isCapture,isChk,fromServer){
     if(!_canHumanPlay()) return;
+    // Not connected: the tap is refused out loud (never played on screen only).
+    if(!fromServer && window.Game && (!window.Game.socket || !window.Game.socket.connected ||
+                                      (window.ChkConn && window.ChkConn.blocked()))){
+        if(window.ChkConn) window.ChkConn.tapBlocked();
+        if(typeof _clearSelectionUI === 'function') _clearSelectionUI();
+        return;
+    }
 
     var resolved = _resolveHandPlay(handIdx, handEl);
     handIdx = resolved.index;
@@ -2597,7 +2606,9 @@ function playCard(handIdx,tableIdxs,handEl,tableEls,isCapture,isChk,fromServer){
     if(window.Game&&window.Game.socket&&window.Game.socket.connected&&_state){
         var playedCard=window.cardStrToData(playedCardStr);
         _busy=true; showSync();
-        if(!fromServer) window.Game.playCard(playedCard,captureData);
+        if(!fromServer) window.Game.playCard(playedCard,captureData,playedCardStr);
+        _pendingFrom = { cardStr: playedCardStr,
+                         rect: handEl ? rectObj(handEl.getBoundingClientRect()) : null };
         if(isCapture){
             if(isChk){
                 /* busy cleared on state_snapshot */
@@ -2608,11 +2619,46 @@ function playCard(handIdx,tableIdxs,handEl,tableEls,isCapture,isChk,fromServer){
         } else {
             if(handEl && handEl.parentNode) handEl.parentNode.removeChild(handEl);
             applyState(pred,snap);
+            // The card waits on the table, dimmed, until the server takes it.
+            Array.prototype.forEach.call(document.querySelectorAll('#table-cards .table-card'), function(el){
+                if(_cardStrFromHandEl(el) === playedCardStr){
+                    el.classList.add('card-pending');
+                    _pendingFrom.rect = rectObj(el.getBoundingClientRect());
+                }
+            });
         }
         return;
     }
-    // Fallback (disconnected) — show optimistic state only
+    // Only the replay of a move the server already made gets here.
     applyState(pred,snap);
+}
+
+// The server refused the move (its real state is already on screen): the
+// card flies back from where it waited to its place in the hand.
+var _pendingFrom = null;
+function onMoveRefused(cardStr, code){
+    var from = _pendingFrom; _pendingFrom = null;
+    clearPlayBusy();
+    if(!from || !from.rect || !cardStr) return;
+    var el = Array.from(document.querySelectorAll('#hand-cards .hand-card')).filter(function(c){
+        return _cardStrFromHandEl(c) === cardStr;
+    })[0];
+    if(!el) return;
+    var to = el.getBoundingClientRect();
+    var dx = from.rect.left - to.left, dy = from.rect.top - to.top;
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){ dx = 0; dy = 0; }
+    el.classList.add('card-returning');
+    el.style.transition = 'none';
+    el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    void el.offsetWidth;
+    el.style.transition = 'transform .35s cubic-bezier(.2,.8,.2,1)';
+    el.style.transform = '';
+    setTimeout(function(){ el.style.transition = ''; el.classList.remove('card-returning'); }, 700);
+    if(navigator.vibrate) try{ navigator.vibrate([20, 40, 20]); }catch(e){}
+}
+function onMoveSettled(){
+    _pendingFrom = null;
+    Array.prototype.forEach.call(document.querySelectorAll('.card-pending'), function(el){ el.classList.remove('card-pending'); });
 }
 
 // ── autoPlay: the turn clock ran out and the server played for us ─────────
@@ -2897,6 +2943,8 @@ window._gameEngine={
     applyState:applyState, statesMatch:statesMatch, reconcile:reconcile,
     onServerConfirm:onServerConfirm,
     clearPlayBusy:clearPlayBusy,
+    onMoveRefused:onMoveRefused,
+    onMoveSettled:onMoveSettled,
     runSocketCaptureFly:runSocketCaptureFly,
     queueBotCaptureEvent:queueBotCaptureEvent,
     animateOpponentMove:animateOpponentMove,
@@ -3367,7 +3415,7 @@ document.addEventListener('DOMContentLoaded', function(){
         banner.classList.remove('hidden');
 
         // Countdown from deadline_secs down to 0.
-        var secs = (data.deadline_secs || 30);
+        var secs = (data.deadline_secs || ((function(){ try{ return JSON.parse(document.getElementById('page-state').textContent).reconnect_s; }catch(e){ return 0; } })()) || 30);
         if(timerEl) timerEl.textContent = t('time.seconds_short', { s: secs });
         clearInterval(_discCountdownIv);
         _discCountdownIv = setInterval(function(){

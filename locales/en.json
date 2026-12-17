@@ -97,7 +97,8 @@
     "too_many_blocks": "You’ve blocked too many players. Unblock some first.",
     "transfer_wrong": "This code doesn’t work. Check it, or make a new one in Safari.",
     "city_wait": "You can change your city once a week.",
-    "bad_city": "Choose a city from the list."
+    "bad_city": "Choose a city from the list.",
+    "server_restarting": "The server is updating. Your game is saved: we reconnect you in a moment."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -132,7 +133,15 @@
     "disconnected": "Disconnected",
     "status": "Connection status",
     "connecting": "Connecting…",
-    "reconnecting": "Reconnecting…"
+    "reconnecting": "Reconnecting…",
+    "restarting": "Server update, reconnecting…",
+    "offline": "No connection",
+    "detail_attempt": "Attempt {{n}}, your game is waiting for you",
+    "detail_offline": "We pick up as soon as the connection is back",
+    "detail_restart": "Your game is saved",
+    "tap_blocked": "Not reconnected yet: that card was not played. Play it again in a moment.",
+    "move_back": "Move refused: the card is back in your hand.",
+    "move_waiting": "Sending your move…"
   },
   "panels": {
     "first_to_one": "First to {{count}} point",
@@ -446,7 +455,7 @@
     "msg_cancel_room": "Cancel this table and go home?",
     "msg_waiting": "Leave this table and go back home?",
     "msg_home": "Go back to the home screen?",
-    "msg_online": "Leave this match? If you are not back within 30 seconds, the computer takes your seat: you lose by forfeit and your opponent wins."
+    "msg_online": "Leave this match? If you are not back within {{s}} seconds, the computer takes your seat: you lose by forfeit and your opponent wins."
   },
   "profile_modal": {
     "title": "Your profile",

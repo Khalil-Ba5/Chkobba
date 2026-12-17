@@ -30,12 +30,23 @@ def mark_restored(blob: dict, saved_at: float) -> None:
     if mode == "2v2":
         for s in blob.get("seats") or []:
             if s and not s.get("is_bot"):
+                if s.get("connected") and blob.get("status") == "waiting" and not s.get("disc_at"):
+                    # A waiting table: the seat's grace to come back starts at
+                    # the save (resume_2v2 moves it on by the downtime), not at
+                    # the time they sat down, so nobody is dropped as a ghost.
+                    s["disc_at"] = saved_at
                 s["connected"] = False
                 s["sid"] = None
         blob[MARK] = {"saved_at": saved_at}
         return
+    from datetime import datetime, timezone
+    now_iso = datetime.now(timezone.utc).isoformat()
     for p in blob.get("players") or []:
         if not p.get("is_bot"):
+            if p.get("connected") and blob.get("status") in ("waiting", "starting"):
+                # A waiting table: the host's grace to come back starts now
+                # (they did not leave; the server restarted).
+                p["disc_at"] = now_iso
             p["connected"] = False
             p["sid"] = None
     if mode == "1v1" and blob.get("status") == "starting":

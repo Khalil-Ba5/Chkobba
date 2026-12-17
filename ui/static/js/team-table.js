@@ -465,6 +465,11 @@
     function _sortJoin(a) { return a.slice().sort(function (x, y) { return x - y; }).join(','); }
     function submit(handIdx, tableIdxs) {
       if (!canAct()) return;
+      if (opts.canSend && !opts.canSend()) {        // not connected: refused out loud
+        clearSelection();
+        if (opts.blocked) opts.blocked();
+        return;
+      }
       sending = true; clearSelection();
       renderHand();
       setHint('');

@@ -3116,3 +3116,57 @@ Measured on this branch at part 1. "Fix" points to part 3.
 | 8b | Lobby | The lobby polls `/api/lobby/tables` every 5 s, and the home page every 8 s. `lobby_update` only makes every open lobby fetch the list again. | `lobby.html`, `home-tables.js`. | **To fix:** the list itself is pushed over the socket; the poll slows to 30 s as a fallback. |
 | 9 | Service worker | It never touches `/socket.io`, `/api` or `/auth` (bypass list). The offline page only answers a page navigation that failed twice, never an in-game reconnect. The update bar shows only between games. | `templates/pwa/sw.js`, `js/pwa.js`. | OK; covered by the bfcache and hidden-page chaos tests. |
 | 10 | Counting twice | Game results: `player_matches` has one row per player and match (`ON CONFLICT DO NOTHING`), and the stats, goals, XP and leaderboard points come from that row. Daily claim: one per Tunis day (unique key, tested). Moves and cut choices carry action ids. | `services/stats.record_game`, `services/daily.py`. | OK; chaos test 10 sends them twice. |
+
+## Part 3 – Fixes
+
+Every "To fix" row of the audit, in order. Measurements: tools/perf/slowdb.py
+(10 scripted 1v1 games plus a pinger that touches no database).
+
+| # | What changed | Where |
+|---|---|---|
+| 1a | After 2 failed WebSocket attempts before any connection, the page switches to long-polling and keeps it for the visit (sessionStorage). | `js/conn-life.js` |
+| 2a, 2b, 3 | On `pageshow` (bfcache), visible, `focus`, `resume`, `online` and a network change (`navigator.connection`), the page reconnects at once (cancelling the backoff wait) or, if the socket looks open, checks it with a 1.5 s `clock_sync`; no answer drops it, so the usual reconnect and full resync follow. Backoff: 0.5 s doubling to 5 s, ±50 % jitter. Every (re)connect joins again and gets the whole state. | `js/conn-life.js`, `js/socket-client.js`, `team_online.html` |
+| 4a | No connection: the hand is dimmed, a tap is refused with "Pas encore reconnecté : cette carte n’est pas partie…", counted (`taps_blocked`), and the card stays in the hand. The banner shows the tea loader and the real status under it: "Reconnexion… / Tentative 3, ta partie t’attend", "Pas de connexion / On reprend dès que la connexion revient", "Mise à jour du serveur, reconnexion… / Ta partie est sauvegardée". | `conn-life.js`, `play.html`, `index.html`, `team-table.js`, `game-ui.css` |
+| 4b | `play_card` and `t_play` are acknowledged: `{ok}` or `{ok: false, code}`. Until then the card waits on the table (dimmed, pulsing) and taps are blocked; after 1.5 s "Envoi de ton coup…". A refused card flies back to the hand with "Coup refusé : la carte revient dans ta main." No answer and the socket dropped: the same move (same action id: counted once) is sent again after the reconnect, if the card is still in the hand and it is still that turn. | `ui/sockets.py`, `ui/team_online.py`, `socket-client.js`, `play.html` |
+| 5a, 5c | **Write-behind.** `PersistentGameStore.set()` only updates memory and marks the room dirty; one writer saves the rooms in order, retrying 0.5/1/2/5/10 s. When the oldest unsaved change is 15 s old an error is logged (Sentry). The admin panel's `write_queue` sample shows the queue. Game-end stats and forfeits go to an ordered background worker (`services/lifecycle.later`), off the move path. | `services/game_store.py`, `services/lifecycle.py`, `ui/app.py` |
+| 5b | Checked again, with numbers below: the driver is pg8000 (pure Python, green under eventlet), so database waits never block the event loop; no `tpool` needed. The writer and the background worker are green threads too. | — |
+| 5d | Identity lookups (cookie hash → player) cached 2 min, and up to 1 h while the database fails; forgotten on renewal, revocation, merge and account deletion. | `models/identity.py`, `services/accounts.py`, `services/moderation.py` |
+| 5e | The ban check on every move never waits for the database once the player has an answer: an answer older than 5 s is used and read again in the background (an admin sanction clears the cache, so it still applies at once); a failed read keeps the last answer. Found by the measurement below: with the old 5 s cache, every move after the first 5 s read the sanctions inside the room lock. | `services/moderation.py` |
+| 6a | **SIGTERM** (and SIGBREAK on Windows): no new game (HTTP 503 `server_restarting`), no move (`{ok:false, retry:true}`: the page keeps it), every page told `server_restart`, rooms and background writes flushed, sockets closed, exit. Pages come back after a random 0.3–3 s. | `services/lifecycle.py`, `serve.py`, `ui/app.py`, `ui/test_hooks.py` (`/__test/drain`) |
+| 6b | **Room versions.** Migration 0033 adds `game_rooms.version`. Every change bumps it; a save is `INSERT … ON CONFLICT DO UPDATE … WHERE version < new`, a delete `WHERE version < new`. A refused save marks the room stale: it is re-read at its next use, and its pages are told `resync_needed` (they join again). Rooms are loaded lazily on first access, and re-read on every `game_join` / `t_join` if the database has a newer version, so a new instance takes what the old one flushed. | `services/game_store.py`, `models/migrations.py`, `ui/sockets.py`, `ui/team_online.py` |
+| 6c | **Matchmaking after a restart.** The waiting room keeps `queued_at`; the queue is rebuilt from the saved waiting matchmaking rooms (at most every 3 s, on the next search or cancel), at their old place in line, the TTL renewed; blocked pairs are still skipped; a cancelled search is never put back. | `services/matchmaking.py`, `ui/app.py` |
+| 6d | A waiting table loaded after a restart gives its host the usual grace from the restart (1v1) or from the save, moved on by the downtime (2v2). | `services/game_restore.py` |
+| 7a | Restart storm: random 0.3–3 s before reconnecting; reconnects read the identity cache. | above |
+| — | **Reconnect window, one setting:** 30 s with strangers (random 1v1, public table, online 2v2), 90 s with friends (invite, friends 2v2). The others see the real seconds left; the "Quitter" confirmation reads `{{s}}` from the page (no number in any text). The 1v1 timer follows the room's deadline (moved on by a restart). | `services/reconnect.py`, `ui/sockets.py`, `ui/team_online.py`, `services/stale_games.py`, `leave_game_modal.html`, locales |
+| — | **Forfeit only on expiry:** nothing is recorded while a player is away; only when the window runs out and the computer takes the seat is it a loss for the leaver and a win for the other (leaderboard: leaver 0, other 3). Tested: back in time → no record. | tests |
+| — | Connection dot: green / orange / red from the socket's real state (and red at once on `offline`), on the 1v1, solo and 2v2 pages. | `conn-life.js` |
+| 8b | The lobby list is pushed over the socket (`lobby_tables`, one push per burst of changes, per viewer so "your table" stays right, no guest id sent); `/lobby` and the phone home poll only while their socket is down, every 30 s. | `ui/app.py`, `lobby.html`, `home-tables.js` |
+| 8a | Messages: unchanged (decision in the audit). | — |
+
+Also fixed on the way: the "saving is behind" alert was only checked once
+the queue had emptied, so it could never fire during an outage.
+
+### Measured after (same harness as the audit)
+
+`tools/perf/slowdb.py`, 10 scripted 1v1 games for 60 s, local Postgres
+through the proxy. "Ping" is a socket event that touches no database,
+every 100 ms: the event-loop lag every player feels.
+
+| Database | Moves in 60 s (before → after) | Move latency p50 / p95 / max (before → after) | Ping p95 / max (before → after) |
+|---|---|---|---|
+| Normal | 283 → 364 | 80 / 137 / 158 ms → **4 / 7 / 13 ms** | 6.1 / 13.5 ms → 2.6 / 5 ms |
+| **2 s per round trip** | 66 (12 delivered) → **365** | 32.4 s / 40.7 s / 40.8 s → **3.7 / 18 / 41 ms** | 5.7 / 63 ms → 2.8 / 20 ms |
+| Unreachable 10 s | 213 → 361 | 94 / 229 ms / 12.1 s → **5 / 23 / 73 ms** | 6.3 / 180 ms → 3.4 / 70 ms |
+
+Event loop at 2 s per query, before and after: never blocked (pg8000 is
+green), p95 under 6 ms both times; the difference is that moves no longer
+wait for the database at all.
+
+**Remaining risk (two instances).** If a page reaches the new instance and
+plays before the old one has flushed its last move (a few hundred ms), the
+new move is made on the older copy; the version check refuses whichever save
+comes second, so newer state is never overwritten, but that one move can be
+undone (the page is told to resync and shows the real state). Chaos test 6
+and the two-instance test measure it.
+
+Tests: `tests/test_conn_hardening.py` (21).

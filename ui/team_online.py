@@ -42,6 +42,7 @@ from engine.heuristic_bot import get_greedy_move
 from engine.pimc_bot import get_pimc_move
 from engine.utils import card_to_str
 from ui.app import (
+    _later,
     BOT_DIFFICULTIES,
     BOT_NAMES,
     CHKOBBA_PAUSE_SECONDS,
@@ -75,7 +76,7 @@ logger = logging.getLogger(__name__)
 # ── Timing (seconds) ─────────────────────────────────────────────────────────
 TURN_SECONDS = 12            # each player's turn
 TURN_GRACE = 1.0             # network slack after the clock shows 0
-RECONNECT_SECONDS = 30       # same window as 1v1
+# The reconnect window (30 s online, 90 s friends): services/reconnect.py.
 DISCONNECT_NOTICE_AFTER = 3  # a page reload is not announced as a disconnect
 BOT_OFFER_AFTER = 20         # online: "Fill empty seats with bots?"
 GHOST_SECONDS = 15           # online, before the start: a closed page frees its seat
@@ -108,6 +109,11 @@ def _store():
 
 def _now() -> float:
     return time.time()
+
+
+def reconnect_window(blob: dict) -> int:
+    from services import reconnect
+    return reconnect.window(blob)
 
 
 def load_room(room_id: str | None) -> dict | None:
@@ -197,7 +203,7 @@ def _seat_public(blob: dict, abs_seat: int, viewer: int | None, now: float) -> d
         "replaced": bool(s.get("replaced")),
     }
     if s.get("disc_announced") and s.get("disc_at"):
-        out["disc_left"] = max(0, round(s["disc_at"] + RECONNECT_SECONDS - now))
+        out["disc_left"] = max(0, round(s["disc_at"] + reconnect_window(blob) - now))
     return out
 
 
@@ -535,7 +541,7 @@ def _record(blob: dict, g: TeamGame, seat: int, guest_id: str, result: str, now:
     orig = blob.get("orig") or []
     opp_seats = ((seat + 1) % 4, (seat + 3) % 4) if len(orig) == 4 else ()
     opponents = [orig[o]["name"] for o in opp_seats]
-    record_game(guest_id, match_key=f"t2:{blob['room_id']}:{blob.get('match_no', 1)}", mode="2v2",
+    _later(record_game, guest_id, match_key=f"t2:{blob['room_id']}:{blob.get('match_no', 1)}", mode="2v2",
                 category="online" if counts_online(blob, seat) else "bot",
                 opponents=opponents, opponent_bots=[bool(orig[o]["is_bot"]) for o in opp_seats],
                 my_score=g.match_scores[team], opp_score=g.match_scores[1 - team],
@@ -751,9 +757,9 @@ def tick(room_id: str, now: float | None = None) -> bool:
             if not s.get("disc_announced") and now - s["disc_at"] >= DISCONNECT_NOTICE_AFTER:
                 s["disc_announced"] = True
                 _save(blob)
-                _notice(blob, "disconnected", i, s.get("name", ""), secs=RECONNECT_SECONDS)
+                _notice(blob, "disconnected", i, s.get("name", ""), secs=reconnect_window(blob))
                 push_state(blob, now)
-            elif now - s["disc_at"] >= RECONNECT_SECONDS and status != "match_over":
+            elif now - s["disc_at"] >= reconnect_window(blob) and status != "match_over":
                 replace_with_bot(blob, i, now, "disconnected")
                 blob = load_room(room_id)
                 if not blob:
@@ -960,7 +966,8 @@ def lobby_rows(viewer_id: str) -> list[dict]:
             "seats_taken": 4 - t["open_seats"], "seats_total": 4,
             "waited_s": max(0, int(now - blob.get("created_ts", now))),
             "mine": seat_of(blob, viewer_id) is not None,
-            "url": url_for("team_room", room_id=t["room_id"]),
+            "_members": [s.get("guest_id", "") for s in humans],
+            "url": f"/t/{t['room_id']}",
         })
     return rows
 
@@ -978,6 +985,8 @@ def api_t_public():
     blob = new_room("online", gid, name, online_target())
     ensure_driver(blob["room_id"])
     socketio.emit("lobby_update", {"action": "refresh"}, to="lobby")
+    from ui.app import lobby_changed
+    lobby_changed()
     return jsonify({"room_id": blob["room_id"], "url": url_for("team_room", room_id=blob["room_id"])})
 
 
@@ -1143,6 +1152,9 @@ def _socket_seat(data) -> tuple[dict | None, int | None, str | None]:
 @socketio.on("t_join")
 def on_t_join(data):
     """A 2v2 page connected: seated people get their view, visitors the room."""
+    rid = (data or {}).get("room_id") if isinstance(data, dict) else None
+    if isinstance(rid, str) and 0 < len(rid) <= 64 and hasattr(_store(), "refresh"):
+        _store().refresh(rid)        # a newer copy saved by another instance (a deploy)
     blob, seat, room_id = _socket_seat(data)
     if not room_id:
         return
@@ -1205,32 +1217,37 @@ def on_t_join(data):
 
 @socketio.on("t_play")
 def on_t_play(data):
-    from ui.sockets import _too_fast
+    """A tapped card (2v2).  Returns the page's acknowledgement, as play_card."""
+    from ui.sockets import _draining, _too_fast
     if _too_fast("t_error"):
-        return
+        return {"ok": False, "code": "rate_limited"}
+    if _draining("t_error"):
+        return {"ok": False, "code": "server_restarting", "retry": True}
+    data = data if isinstance(data, dict) else {}
     blob, seat, room_id = _socket_seat(data)
     if seat is None:
         emit("t_error", {"code": "not_in_room"})
-        return
+        return {"ok": False, "code": "not_in_room"}
     from ui.sockets import _sanctioned
     if _sanctioned("play"):
-        return
+        return {"ok": False, "code": "banned"}
     try:
         hand_index = int(data.get("hand_index"))
         table_indices = [int(i) for i in (data.get("table_indices") or [])]
     except (TypeError, ValueError):
         emit("t_error", {"code": "move_not_possible"})
-        return
+        return {"ok": False, "code": "move_not_possible"}
     key = data.get("key") if isinstance(data.get("key"), str) else None
+    err = None
     with _store().room_lock(room_id):
         blob = load_room(room_id)
         if not blob or seat_of(blob, session.get("guest_id")) != seat:
-            return
+            return {"ok": False, "code": "not_in_room"}
         action_id = data.get("action_id")
         if isinstance(action_id, str) and 0 < len(action_id) <= 64:
             seen = blob.get("actions") or []
             if action_id in seen:
-                return                                   # a resent move
+                return {"ok": True, "repeat": True}      # a resent move
             blob["actions"] = (seen + [action_id])[-32:]
         err = play(blob, seat, hand_index, table_indices, key, _now())
         if err:
@@ -1242,12 +1259,13 @@ def on_t_play(data):
             emit("t_error", {"code": err})
             emit("t_state", {"view": view_for(blob, seat), "seq": blob.get("seq", 0)})
     ensure_driver(room_id)
+    return {"ok": False, "code": err} if err else {"ok": True}
 
 
 @socketio.on("t_next_round")
 def on_t_next_round(data):
-    from ui.sockets import _too_fast
-    if _too_fast("t_error"):
+    from ui.sockets import _draining, _too_fast
+    if _too_fast("t_error") or _draining("t_error"):
         return
     blob, seat, room_id = _socket_seat(data)
     from ui.sockets import _sanctioned

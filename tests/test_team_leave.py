@@ -21,7 +21,7 @@ class DisconnectTests(Base):
             self.assertEqual(notes[-1]["kind"], "disconnected")
             self.assertEqual(notes[-1]["name"], gone.name)
             self.assertEqual(notes[-1]["seat"], (1 - seat) % 4)
-        T.tick(room_id, self.clock.advance(T.RECONNECT_SECONDS))
+        T.tick(room_id, self.clock.advance(T.reconnect_window(self.room(room_id))))
         blob = self.room(room_id)
         self.assertTrue(blob["seats"][1]["is_bot"])
         self.assertEqual(blob["seats"][1]["replaced"], gone.guest_id)
@@ -51,7 +51,7 @@ class DisconnectTests(Base):
         T.tick(room_id, self.clock.advance(5))
         seats[2].connect(room_id)
         self.assertIn("t_notice", seats[0].names())
-        T.tick(room_id, self.clock.advance(T.RECONNECT_SECONDS + 5))
+        T.tick(room_id, self.clock.advance(T.reconnect_window(self.room(room_id)) + 5))
         self.assertFalse(self.room(room_id)["seats"][2]["is_bot"])
 
 

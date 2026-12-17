@@ -872,6 +872,13 @@ def _m0032_connection_health(cur) -> None:
         cur.execute(f"CREATE INDEX IF NOT EXISTS idx_{t}_ts ON {t}(ts)")
 
 
+def _m0033_room_versions(cur) -> None:
+    """A version per saved room (services/game_store.PersistentGameStore): a
+    save only replaces an older copy, so a stale instance during a deploy can
+    never overwrite newer state."""
+    _add_column(cur, "game_rooms", "version", "BIGINT NOT NULL DEFAULT 0")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -905,6 +912,7 @@ MIGRATIONS = [
     ("0030_weekly_leaderboard", _m0030_weekly_leaderboard),
     ("0031_player_city", _m0031_player_city),
     ("0032_connection_health", _m0032_connection_health),
+    ("0033_room_versions", _m0033_room_versions),
 ]
 
 

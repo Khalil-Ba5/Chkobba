@@ -115,64 +115,301 @@ class MemoryGameStore(GameStore):
 
 
 # ---------------------------------------------------------------------------
-# Database-backed backend  (production, single worker: games survive restarts)
+# Database-backed backend  (production: write-behind, versioned, loaded lazily)
 # ---------------------------------------------------------------------------
 
 class PersistentGameStore(MemoryGameStore):
-    """The in-memory store, written through to the ``game_rooms`` table.
+    """The in-memory store, saved to the ``game_rooms`` table behind the game.
 
-    Reads come from memory.  Every set() saves the room's latest blob to the
-    database (so after every move), every delete() removes its row.  On start,
-    restore() loads the rooms that have not expired: see services/game_restore.py
-    for how their clocks resume.  A database error is logged and never stops
-    the game: the room is then only in memory, as with MemoryGameStore.
+    Reads come from memory; the game never waits for the database.
+
+    Write-behind
+        ``set()`` and ``delete()`` change memory and mark the room "to save".
+        A background writer saves the rooms in the order they changed (the
+        latest state of each room, so ten quick changes cost one write),
+        retrying with backoff while the database is slow or down. ``pending()``
+        is the queue length; when the oldest change has waited BEHIND_ALERT_S,
+        an error is logged once (Sentry). ``flush()`` saves everything now
+        (shutdown, tests). CHKOBBA_WRITE_BEHIND=0 saves inside set() instead
+        (the tests' default, so they read the database right after a move).
+
+    Versions
+        Every room has a version that goes up with each change and is saved in
+        the row. A save only replaces a row with a lower version, so a stale
+        copy (another instance's, during a deploy) can never overwrite newer
+        state: the save is refused, the room is reloaded from the database at
+        its next read, and ``on_stale`` (the socket layer) re-sends it.
+
+    Lazy loading
+        Nothing is loaded at start. A room is read from the database the
+        first time it is asked for (``get()`` misses), and ``refresh()`` reads
+        it again when a page joins it, so an instance started during a deploy
+        sees what the old one saved when it stopped. Rooms loaded this way are
+        marked for services/game_restore.py (clocks move on by the downtime).
     """
 
-    PRUNE_EVERY = 500          # sets between two clean-ups of expired rows
+    PRUNE_EVERY = 500          # saves between two clean-ups of expired rows
+    BEHIND_ALERT_S = 15.0      # the oldest unsaved change is this old: log an error
+    MISS_TTL_S = 3.0           # a room the database does not have either: ask again after this
+    RETRY_S = (0.5, 1, 2, 5, 10)
 
-    def __init__(self) -> None:
+    def __init__(self, write_behind: bool | None = None) -> None:
         super().__init__()
         self._db_locks: dict[str, threading.Lock] = {}
         self._sets = 0
+        self._versions: dict[str, int] = {}     # version of the copy in memory
+        self._ttls: dict[str, int] = {}
+        self._dirty: dict[str, float] = {}      # room -> when its oldest unsaved change was made (in order)
+        self._deleted: set[str] = set()         # deleted here, row not removed yet
+        self._stale: set[str] = set()           # the database has a newer copy: reload at the next read
+        self._misses: dict[str, float] = {}     # room -> when the database last did not have it
+        self._wake = threading.Event()
+        self._writer = None
+        self._failures = 0
+        self._behind_logged = False
+        self.on_stale = None                    # callback(room_id), set by ui/sockets.py
+        self.stale_refused = 0                  # saves refused because the database had newer state
+        if write_behind is None:
+            write_behind = os.environ.get("CHKOBBA_WRITE_BEHIND", "1") != "0"
+        self.write_behind = write_behind
 
     def _db_lock(self, room_id: str) -> threading.Lock:
         with self._lock:
             return self._db_locks.setdefault(room_id, threading.Lock())
 
-    def set(self, room_id: str, state: dict, ttl_seconds: int = 86400) -> None:
-        super().set(room_id, state, ttl_seconds)
-        self._persist(room_id, ttl_seconds)
+    # ── Reading ──────────────────────────────────────────────────────────────
 
-    def delete(self, room_id: str) -> None:
-        super().delete(room_id)
-        self._persist(room_id, 0)
+    def get(self, room_id: str) -> Optional[dict]:
         with self._lock:
-            self._db_locks.pop(room_id, None)
+            if room_id in self._store and room_id not in self._stale:
+                return self._store[room_id]
+            if room_id in self._deleted:
+                return None
+            miss = self._misses.get(room_id)
+        if room_id not in self._stale and miss is not None:
+            import time as _time
+            if _time.time() - miss < self.MISS_TTL_S:
+                return None
+        return self._load(room_id)
 
-    def _persist(self, room_id: str, ttl_seconds: int) -> None:
+    def exists(self, room_id: str) -> bool:
+        return self.get(room_id) is not None
+
+    LIST_TTL_S = 5.0           # the database's room list is asked for at most this often
+
+    def list_active(self) -> list[str]:
+        """Rooms in memory and, not yet loaded, in the database."""
+        import time as _time
+        now = _time.time()
+        cached = getattr(self, "_db_ids", None)
+        if cached is None or now - cached[0] >= self.LIST_TTL_S:
+            try:
+                from models.db import get_connection
+                conn = get_connection()
+                try:
+                    cached = (now, {r[0] for r in conn.execute(
+                        "SELECT room_id FROM game_rooms WHERE expires_at >= ?", (now,))})
+                finally:
+                    conn.close()
+                self._db_ids = cached
+            except Exception:
+                logger.warning("[game_store] could not list the saved rooms; memory only")
+                cached = cached or (now, set())
+        # Memory's rooms in their order (oldest first, as before), then the
+        # ones only the database has.
+        mem = super().list_active()
+        extra = sorted(cached[1] - set(mem))
+        with self._lock:
+            return [i for i in mem + extra if i not in self._deleted]
+
+    def _load(self, room_id: str, *, only_if_newer: bool = False) -> Optional[dict]:
+        """Read *room_id* from the database into memory (None: no such row)."""
         import time as _time
         from models.db import get_connection
-        # Saves the room as it is in memory *now*, so two quick saves landing
-        # out of order still leave the newest state in the database.
-        with self._db_lock(room_id):
-            blob = super().get(room_id)
+        from services.game_restore import mark_restored
+        try:
+            conn = get_connection()
             try:
-                raw = json.dumps(blob) if blob is not None else None
-            except (TypeError, ValueError):
-                logger.exception("[game_store] room %.8s is not JSON; not saved", room_id)
+                row = conn.execute("SELECT blob, saved_at, version FROM game_rooms WHERE room_id = ? "
+                                   "AND expires_at >= ?", (room_id, _time.time())).fetchone()
+            finally:
+                conn.close()
+        except Exception:
+            logger.warning("[game_store] could not read room %.8s; keeping what memory has", room_id)
+            with self._lock:
+                return self._store.get(room_id)
+        with self._lock:
+            if row is None:
+                self._stale.discard(room_id)
+                self._misses[room_id] = _time.time()
+                if len(self._misses) > 10_000:
+                    self._misses.clear()
+                return self._store.get(room_id) if only_if_newer else None
+            version = int(row[2] or 0)
+            if only_if_newer and room_id in self._store and version <= self._versions.get(room_id, 0):
+                return self._store[room_id]
+            if room_id in self._dirty and room_id not in self._stale:
+                return self._store.get(room_id)       # this instance has newer, unsaved changes
+            try:
+                blob = json.loads(row[0])
+            except ValueError:
+                logger.error("[game_store] corrupt saved room %.8s skipped", room_id)
+                return None
+            mark_restored(blob, float(row[1]))
+            self._store[room_id] = blob
+            self._versions[room_id] = version
+            self._stale.discard(room_id)
+            self._misses.pop(room_id, None)
+        logger.info("[game_store] room %.8s loaded from the database (version %d)", room_id, version)
+        return blob
+
+    def refresh(self, room_id: str) -> Optional[dict]:
+        """A page joins the room: take the database copy if it is newer than
+        memory's (another instance saved it, e.g. during a deploy)."""
+        with self._lock:
+            if room_id in self._dirty or room_id in self._deleted:
+                return self._store.get(room_id)
+        return self._load(room_id, only_if_newer=True)
+
+    def version(self, room_id: str) -> int:
+        with self._lock:
+            return self._versions.get(room_id, 0)
+
+    def peek(self, room_id: str) -> Optional[dict]:
+        """Memory's copy, even a stale one; never reads the database."""
+        with self._lock:
+            return self._store.get(room_id)
+
+    # ── Writing ──────────────────────────────────────────────────────────────
+
+    def set(self, room_id: str, state: dict, ttl_seconds: int = 86400) -> None:
+        import time as _time
+        with self._lock:
+            self._store[room_id] = state
+            self._versions[room_id] = self._versions.get(room_id, 0) + 1
+            self._ttls[room_id] = ttl_seconds
+            self._deleted.discard(room_id)
+            self._misses.pop(room_id, None)
+            self._dirty.setdefault(room_id, _time.time())
+        self._queued(room_id)
+
+    def delete(self, room_id: str) -> None:
+        import time as _time
+        with self._lock:
+            self._store.pop(room_id, None)
+            self._versions[room_id] = self._versions.get(room_id, 0) + 1
+            self._deleted.add(room_id)
+            self._stale.discard(room_id)
+            self._dirty.setdefault(room_id, _time.time())
+        self._queued(room_id)
+
+    def _queued(self, room_id: str) -> None:
+        if not self.write_behind:
+            self._save(room_id)
+            return
+        self._start_writer()
+        self._wake.set()
+
+    def pending(self) -> int:
+        """Rooms with changes not saved yet."""
+        with self._lock:
+            return len(self._dirty)
+
+    def behind_s(self) -> float:
+        """Age of the oldest unsaved change (0: none)."""
+        import time as _time
+        with self._lock:
+            return (_time.time() - min(self._dirty.values())) if self._dirty else 0.0
+
+    def flush(self, timeout: float = 20.0) -> bool:
+        """Save every pending room now. True when nothing is left."""
+        import time as _time
+        end = _time.time() + timeout
+        while _time.time() < end:
+            with self._lock:
+                todo = list(self._dirty)
+            if not todo:
+                return True
+            for room_id in todo:
+                self._save(room_id)
+            if not self.pending():
+                return True
+            _time.sleep(0.2)
+        return self.pending() == 0
+
+    def _start_writer(self) -> None:
+        if self._writer is not None:
+            return
+        with self._lock:
+            if self._writer is not None:
                 return
+            self._writer = threading.Thread(target=self._write_loop, name="game-store-writer", daemon=True)
+        self._writer.start()
+
+    def _write_loop(self) -> None:
+        import time as _time
+        while True:
+            self._wake.wait(1.0)
+            self._wake.clear()
+            while True:
+                with self._lock:
+                    room_id = next(iter(self._dirty), None)
+                if room_id is None:
+                    break
+                if self._save(room_id):
+                    self._failures = 0
+                else:
+                    self._failures += 1
+                    self._check_behind()             # during the outage, not after it
+                    _time.sleep(self.RETRY_S[min(self._failures, len(self.RETRY_S)) - 1])
+            self._check_behind()
+
+    def _check_behind(self) -> None:
+        behind = self.behind_s()
+        if behind >= self.BEHIND_ALERT_S and not self._behind_logged:
+            self._behind_logged = True
+            logger.error("[game_store] saving games is %.0f s behind (%d rooms waiting): is the database down?",
+                         behind, self.pending())
+        elif behind == 0 and self._behind_logged:
+            self._behind_logged = False
+            logger.info("[game_store] saving games caught up")
+
+    def _save(self, room_id: str) -> bool:
+        """Write the room as it is in memory now. True when done (or refused as
+        stale); False when the database failed (the room stays to save)."""
+        import time as _time
+        from models.db import get_connection
+        with self._db_lock(room_id):
+            with self._lock:
+                if room_id not in self._dirty:
+                    return True
+                blob = self._store.get(room_id)
+                version = self._versions.get(room_id, 0)
+                ttl = self._ttls.get(room_id, 86400)
+                gone = room_id in self._deleted
+                try:
+                    raw = None if gone or blob is None else json.dumps(blob)
+                except (TypeError, ValueError):
+                    logger.exception("[game_store] room %.8s is not JSON; not saved", room_id)
+                    self._dirty.pop(room_id, None)
+                    return True
             now = _time.time()
             try:
                 conn = get_connection()
                 try:
                     if raw is None:
-                        conn.execute("DELETE FROM game_rooms WHERE room_id = ?", (room_id,))
+                        cur = conn.execute("DELETE FROM game_rooms WHERE room_id = ? AND version < ?",
+                                           (room_id, version))
+                        refused = False
                     else:
-                        conn.execute(
-                            "INSERT INTO game_rooms (room_id, blob, saved_at, expires_at) VALUES (?, ?, ?, ?) "
+                        cur = conn.execute(
+                            "INSERT INTO game_rooms (room_id, blob, saved_at, expires_at, version) "
+                            "VALUES (?, ?, ?, ?, ?) "
                             "ON CONFLICT (room_id) DO UPDATE SET blob = excluded.blob, "
-                            "saved_at = excluded.saved_at, expires_at = excluded.expires_at",
-                            (room_id, raw, now, now + max(60, int(ttl_seconds or 86400))))
+                            "saved_at = excluded.saved_at, expires_at = excluded.expires_at, "
+                            "version = excluded.version WHERE game_rooms.version < excluded.version",
+                            (room_id, raw, now, now + max(60, int(ttl or 86400)), version))
+                        refused = cur.rowcount == 0
                     self._sets += 1
                     if self._sets % self.PRUNE_EVERY == 0:
                         conn.execute("DELETE FROM game_rooms WHERE expires_at < ?", (now,))
@@ -180,43 +417,50 @@ class PersistentGameStore(MemoryGameStore):
                 finally:
                     conn.close()
             except Exception:
-                logger.exception("[game_store] could not save room %.8s", room_id)
+                logger.warning("[game_store] could not save room %.8s (will retry)", room_id, exc_info=True)
+                return False
+            with self._lock:
+                if self._versions.get(room_id, 0) == version:
+                    self._dirty.pop(room_id, None)       # nothing changed while saving
+                    if gone:
+                        self._deleted.discard(room_id)
+                        self._versions.pop(room_id, None)
+                        self._ttls.pop(room_id, None)
+                        self._db_locks.pop(room_id, None)
+                if refused:
+                    self._dirty.pop(room_id, None)
+                    self._stale.add(room_id)
+                    self.stale_refused += 1
+            if refused:
+                logger.warning("[game_store] room %.8s: the database has a newer copy (another instance); "
+                               "this one (version %d) was not saved and will be reloaded", room_id, version)
+                cb = self.on_stale
+                if cb:
+                    try:
+                        cb(room_id)
+                    except Exception:
+                        logger.exception("[game_store] on_stale failed")
+            return True
 
     def restore(self) -> int:
-        """Load the saved rooms that have not expired (call once, at start).
-
-        Each one is marked for services.game_restore: its clocks move on by the
-        downtime when the first player is back.  Returns the number of rooms.
-        """
+        """At start: delete the expired rows and say how many rooms wait in the
+        database. They are loaded lazily, at first use (see the class notes)."""
         import time as _time
         from models.db import get_connection
-        from services.game_restore import mark_restored
-        now = _time.time()
         try:
             conn = get_connection()
             try:
-                conn.execute("DELETE FROM game_rooms WHERE expires_at < ?", (now,))
+                conn.execute("DELETE FROM game_rooms WHERE expires_at < ?", (_time.time(),))
                 conn.commit()
-                rows = conn.execute("SELECT room_id, blob, saved_at FROM game_rooms").fetchall()
+                n = conn.execute("SELECT COUNT(*) FROM game_rooms").fetchone()[0]
             finally:
                 conn.close()
         except Exception:
-            logger.exception("[game_store] could not load saved rooms")
+            logger.exception("[game_store] could not look at the saved rooms")
             return 0
-        count = 0
-        for room_id, raw, saved_at in rows:
-            try:
-                blob = json.loads(raw)
-            except ValueError:
-                logger.error("[game_store] corrupt saved room %.8s skipped", room_id)
-                continue
-            mark_restored(blob, float(saved_at))
-            with self._lock:
-                self._store[room_id] = blob
-            count += 1
-        if count:
-            logger.info("[game_store] %d running game(s) restored from the database", count)
-        return count
+        if n:
+            logger.info("[game_store] %d running game(s) saved in the database (loaded at first use)", n)
+        return int(n)
 
 
 # ---------------------------------------------------------------------------

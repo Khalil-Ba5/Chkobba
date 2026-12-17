@@ -10,7 +10,7 @@
         <span id="conn-status-text" class="sr-only" aria-live="polite"></span>
         <button class="hud-icon-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{% include 'partials/sound_icons.html' %}</button>
         {# Leaving the table: a confirmation first (partials/leave_game_modal.html),
-           which says what leaving costs (online: a forfeit after 30 s). #}
+           which says what leaving costs (online: a forfeit after the reconnect window, services/reconnect.py). #}
         <button type="button" class="hud-btn" id="hud-leave-btn">{{ _('leave.go') }}</button>
         {% include 'partials/hud_user_menu.html' %}
     </nav>
