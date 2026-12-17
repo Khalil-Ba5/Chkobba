@@ -857,13 +857,18 @@ body:not(.session-game) .hud .conn-dot { display: none; }
     background: #e53935;
     box-shadow: 0 0 6px rgba(229,57,53,.5);
 }
+/* Reconnecting: amber at full strength with a ring that spreads out, so it
+   reads at a glance on the dark top bar (it used to fade to a dim dot). */
 .conn-dot.reconnecting {
-    background: #ffa726;
-    animation: connPulse .8s ease-in-out infinite;
+    background: #ffb22e;
+    box-shadow: 0 0 0 1.5px rgba(255,178,46,.45), 0 0 8px rgba(255,178,46,.85);
+    animation: connRing 1.2s ease-out infinite;
 }
-@keyframes connPulse {
-    0%,100% { opacity:1; } 50% { opacity:.35; }
+@keyframes connRing {
+    0%   { box-shadow: 0 0 0 0 rgba(255,178,46,.8), 0 0 8px rgba(255,178,46,.85); }
+    100% { box-shadow: 0 0 0 7px rgba(255,178,46,0), 0 0 8px rgba(255,178,46,.85); }
 }
+@media (prefers-reduced-motion: reduce) { .conn-dot.reconnecting { animation: none; } }
 
 /* ── Shared small card-back override (deck pile + captured piles) ── */
 /* Applies on top of .card-back — keeps the same design at a smaller scale */
@@ -4501,14 +4506,19 @@ main.profile {
 }
 
 /* ── Own connection banner and "open in another tab" (Part 6) ─────────── */
+/* A slim strip. js/conn-life.js centres it on the hint line under the score
+   pills (.conn-banner-slot: --cb-y -50%); without one, under the top bar. */
 .conn-banner {
+    --cb-y: 0px;
     position: fixed; left: 50%; top: calc(var(--topbar-h) + 8px); z-index: var(--z-toast);
-    transform: translate(-50%, -12px); opacity: 0; pointer-events: none;
-    padding: 8px 16px; border-radius: var(--radius-pill);
-    background: var(--color-danger-bg); color: #fff; font-size: var(--text-sm); font-weight: 600;
-    box-shadow: var(--shadow-2); transition: opacity .2s, transform .2s;
+    transform: translate(-50%, calc(var(--cb-y) - 8px)); opacity: 0; pointer-events: none;
+    padding: 2px 12px 2px 6px; min-height: 26px; max-width: calc(100vw - 16px); box-sizing: border-box;
+    border-radius: var(--radius-pill); white-space: nowrap;
+    background: var(--color-danger-bg); color: #fff; font-size: 13px; font-weight: 600;
+    box-shadow: var(--shadow-2); transition: opacity .2s, transform .2s, background-color .3s, border-color .3s;
 }
-.conn-banner.show { opacity: 1; transform: translate(-50%, 0); }
+.conn-banner.conn-banner-slot { --cb-y: -50%; }
+.conn-banner.show { opacity: 1; transform: translate(-50%, var(--cb-y)); }
 .session-moved {
     position: fixed; inset: 0; z-index: var(--z-fx); display: none;  /* above the turn clock and effects */
     align-items: center; justify-content: center; padding: 16px;

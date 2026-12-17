@@ -3748,3 +3748,30 @@ the dot next to the sound button (green, orange or red) and the banner.
    same time.
 10. **Arabic (RTL):** switch the language to العربية. The connection banner
     reads right to left and does not hide the cards.
+
+## Part 7 – Connection banner and dot (branch `conn-banner`)
+
+**What changed**
+- Reconnecting is now a calm amber strip: dark amber background, amber border and text, the
+  tea loader, "Reconnexion… · Tentative 2, ta partie t'attend". It also stays amber while the
+  server restarts for an update.
+- Red only when the browser is offline, or when reconnecting has failed for 30 s in a row
+  (`LONG_MS` in `js/conn-life.js`; a timer turns it red even if no new event comes). It goes
+  back to amber/hidden as soon as the connection returns.
+- The banner is one slim line (26 px, the tea at ~22 px, the second sentence shortened with "…"
+  when it doesn't fit). It sits centred on the hint row ("Choisis une carte") between the score
+  pills and the opponent. That row has nothing useful while the connection is down, since no
+  card can be played. On pages without a hint row (lobby) it stays just under the top bar.
+  Its position is measured when it appears and on resize, so it follows the layout on every
+  page (1v1, solo, 2v2), LTR and RTL.
+- The connection dot while reconnecting: full-strength amber with a ring that spreads out (it
+  used to fade to 35 % and looked dim). Under "reduce motion" it's a steady glowing amber dot.
+
+**Checked** with `tools/perf/bannershots.py` (new; real online games behind the harness
+proxies, the network cut, then the browser set offline), at 390×844, 375×667 and 1280×800, fr
+and ar-TN, 1v1 and 2v2:
+- before: the banner covered the score pills at every size, plus the opponent's cards at 375×667;
+- after: it covers no score pill, last-move line, hand, opponent/partner seat, bottom bar or table
+  card, and never makes the page taller.
+- Found on the way, not changed here: the 2v2 page at 390×844 and 375×667 is ~43 px taller than
+  the screen even when connected (this is for the next work on the compact in-game header).

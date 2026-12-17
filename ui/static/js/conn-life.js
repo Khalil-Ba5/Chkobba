@@ -15,9 +15,13 @@
        - "server_restart" (a deploy): shows "Mise à jour du serveur,
          reconnexion…" and comes back after a random 0.3-3 s, so 150 pages do
          not all arrive at the same moment;
-       - shows the state: the dot (green / orange / red) and, when not
-         connected, the banner with the tea loader and the real status under
-         it (attempt n, no network, server update).
+       - shows the state: the dot and, when not connected, a slim banner
+         with the tea loader and the real status (attempt n, no network,
+         server update). Calm amber while it reconnects or the server
+         updates; red only when the device is offline, or when reconnecting
+         has failed for LONG_MS. The banner sits on the hint line under the
+         score pills (.selection-hint: what it says means nothing while the
+         link is down), never over the scores, the cards or the last moves.
        hooks.rejoin()   called on every (re)connect: the page asks for its full
                         state again (never trusts what it had).
        hooks.status(s)  optional, s in connected / reconnecting / restarting /
@@ -30,7 +34,9 @@
   'use strict';
 
   var KEY = 'chk_transport';
+  var LONG_MS = 30000;           // reconnecting this long without success: red
   var api = { state: 'connecting', attempt: 0 };
+  var downSince = 0, longTimer = null;
 
   function crumb(message) {
     try { if (root.Sentry && root.Sentry.addBreadcrumb) root.Sentry.addBreadcrumb({ category: 'socket', message: message, level: 'info' }); } catch (e) {}
@@ -52,11 +58,37 @@
 
   function tr(key, params) { return root.t ? root.t(key, params) : key; }
 
+  // Red: no network at all, or reconnecting has failed for a long time.
+  function isRed(s) {
+    return s === 'offline' || (s !== 'connected' && downSince > 0 && Date.now() - downSince >= LONG_MS);
+  }
+
   function dotClass(s) {
-    return s === 'connected' ? 'connected' : (s === 'offline' ? 'disconnected' : 'reconnecting');
+    return s === 'connected' ? 'connected' : (isRed(s) ? 'disconnected' : 'reconnecting');
+  }
+
+  // On the hint line under the score pills when the page has one; else the
+  // stylesheet's place under the top bar.
+  function place(bar) {
+    var slots = document.querySelectorAll('.selection-hint'), slot = null;
+    for (var i = 0; i < slots.length; i++) {
+      if (slots[i].getClientRects().length) { slot = slots[i]; break; }
+    }
+    if (!slot) { bar.style.top = ''; bar.classList.remove('conn-banner-slot'); return; }
+    var r = slot.getBoundingClientRect();
+    bar.style.top = Math.round(r.top + r.height / 2) + 'px';
+    bar.classList.add('conn-banner-slot');
   }
 
   function render(s) {
+    if (s === 'connected') {
+      downSince = 0;
+      clearTimeout(longTimer); longTimer = null;
+    } else if (!downSince) {
+      downSince = Date.now();
+      clearTimeout(longTimer);
+      longTimer = setTimeout(function () { if (api.state !== 'connected') render(api.state); }, LONG_MS + 50);
+    }
     var main = s === 'connected' ? tr('connection.connected')
       : s === 'restarting' ? tr('connection.restarting')
       : s === 'offline' ? tr('connection.offline')
@@ -93,10 +125,18 @@
       var m = bar.querySelector('.conn-banner-main'), d = bar.querySelector('.conn-banner-sub');
       if (m) m.textContent = main;
       if (d) { d.textContent = detail; d.hidden = !detail; }
-      bar.classList.toggle('show', s !== 'connected');
+      var red = isRed(s);
+      bar.classList.toggle('conn-banner-red', red);
+      bar.classList.toggle('conn-banner-amber', !red);
       bar.classList.toggle('conn-banner-restart', s === 'restarting');
+      if (s !== 'connected') place(bar);
+      bar.classList.toggle('show', s !== 'connected');
     }
   }
+  root.addEventListener('resize', function () {
+    var bar = document.getElementById('conn-banner');
+    if (bar && bar.classList.contains('show')) place(bar);
+  });
 
   api.render = render;
   // The socket is up but the game is not ours yet (a deploy handoff): show
