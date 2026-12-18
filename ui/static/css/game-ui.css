@@ -527,8 +527,15 @@ body.chk-offline #hand-cards .hand-card, body.chk-offline .t-hand .card { filter
 .hud-game-back, .hud-score-slot { display: none; }
 @media (max-width: 820px) {
     body:has(.hud > .hud-game-back) { --topbar-h: 48px; }
-    .hud:has(> .hud-game-back),
-    body.session-game .hud:has(> .hud-game-back) { padding: 0 6px; gap: 6px; }
+    /* Installed app: the header starts under the status bar / Dynamic Island (env() is 0 elsewhere).
+       Higher than css/pwa.css "html body.session-game .hud", which would otherwise lose its top padding here. */
+    html body .hud:has(> .hud-game-back),
+    html body.session-game .hud:has(> .hud-game-back) {
+        gap: 6px; box-sizing: border-box;
+        height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
+        min-height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
+        padding: env(safe-area-inset-top, 0px) max(6px, env(safe-area-inset-right, 0px)) 0 max(6px, env(safe-area-inset-left, 0px));
+    }
     .hud:has(> .hud-game-back) :is(.hud-brand, .team-mode-tag, .hud-spacer, .hud-user-wrap, .lang-wrap,
                                    #hud-leave-btn, #t-leave-btn, form.inl) { display: none !important; }
     .hud > .hud-game-back {

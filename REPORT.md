@@ -4227,3 +4227,17 @@ SQLite and Postgres, all passing before each commit (the last Postgres run: 1049
 4. **Leaderboard.** With no ranked game yet you see the empty podium and "n/5 parties pour entrer"; the ⓘ opens the rules. Check the podium once people are ranked (the screenshots use seeded players).
 5. **Daily track, day 7.** The wide tile shows your picture in a mint ring; tick, glow and dimmed days look right in French and Tunisian; with reduced motion the glow stops.
 6. **WhatsApp.** The production host needs `PUBLIC_BASE_URL=https://…` (invites already use it) for the https picture URL. Send yourself an invite link: the card shows the picture, the title and the text. Facebook keeps old previews: after the deploy, paste the home link into Facebook's Sharing Debugger once.
+
+# Hotfix: the game header under the status bar (branch `safe-area-fix`)
+
+Written for: you, checking the installed iPhone app.
+
+**Cause.** App-feel part 4 added the slim in-game header (`css/game-ui.css`, `.hud:has(> .hud-game-back)`). Its rule `padding: 0 6px` is more specific than the safe-area rule in `css/pwa.css`, so in the installed app the header grew by the inset but lost its top padding: the buttons and score pills were centred in a box that started under the Dynamic Island.
+
+**Fix.** The slim header now sets its own height and padding with `env(safe-area-inset-top/left/right)`, with a selector that wins over `pwa.css`. The last-move line and the "Reconnexion…" banner are placed from the header's real bottom edge (`js/side-panels.js`, `js/conn-life.js`), so they follow it. Nothing changes in a browser tab or on phones without a notch (`env()` is 0 there).
+
+**Audit** of the 45 fixed / sticky rules. Measured in the browser: the header (1v1, 2v2 with friends, 2v2 with the computer), the top bar and tab bar of home / lobby / goals / leaderboard, the bottom bar of the table, the connection banner. Read in the CSS only (not opened in the test): toasts, sheets, the install prompt and the reward screens; they already pad with `env(safe-area-inset-*)` (`pwa.css`, `account.css`, `ux.css`, `game-ui.css`). Only the game header was wrong.
+
+**Check.** `tools/perf/safe_area_check.py` (and `tests/test_safe_area.py`, fr and ar-TN): Playwright in Chrome, iPhone 15 (393x852), `display-mode: standalone`, Chrome's safe-area override at top 59 px / bottom 34 px. For every fixed or sticky element it fails when a button, pill, line, banner or toast touches an inset (a bar's own background may), when the leave button is not the element under the finger, or when the page scrolls sideways. With the old CSS it reports the header on all game pages. Screenshots: `docs/media/safe-area-fix/`.
+
+**To check on the phone.** Open the installed app, start a game: the back arrow, the score pills and the sound button sit below the clock and the island, and the arrow leaves the game. Cut the network once to see the banner under the header.
