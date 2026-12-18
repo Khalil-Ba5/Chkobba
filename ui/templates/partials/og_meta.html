@@ -1,0 +1,23 @@
+{# Open Graph and Twitter-card tags, so WhatsApp, Facebook and iMessage show a rich preview of the
+   home page and of invite links (services/brand.py for the name, tools/make_og_image.py for the picture).
+   og_kind = 'invite' for a table link, otherwise the home's text. The image and page URLs are absolute
+   and https (services/public_url.py). A "?l=fr" on a shared link picks the preview's language
+   (a crawler has no cookie): the shared message adds it. #}
+{% set _kind = og_kind|default('home') %}
+<meta name="description" content="{{ og('og.' ~ _kind ~ '_description') }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ brand_name }}">
+<meta property="og:title" content="{{ og('og.' ~ _kind ~ '_title') }}">
+<meta property="og:description" content="{{ og('og.' ~ _kind ~ '_description') }}">
+<meta property="og:url" content="{{ og_page_url }}">
+<meta property="og:image" content="{{ og_image_url }}">
+<meta property="og:image:secure_url" content="{{ og_image_url }}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ og('og.image_alt') }}">
+<meta property="og:locale" content="{{ og_locale }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ og('og.' ~ _kind ~ '_title') }}">
+<meta name="twitter:description" content="{{ og('og.' ~ _kind ~ '_description') }}">
+<meta name="twitter:image" content="{{ og_image_url }}">

@@ -48,6 +48,29 @@ print(json.dumps(ids))
 '''
 
 
+def whatsapp(tags, text, rtl, image_url):
+    """A WhatsApp-style chat bubble: the link preview card (picture, title, description, site) and the message."""
+    esc = lambda s: (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    host = (tags.get("og:url") or "").split("/")[2] if tags.get("og:url") else ""
+    d = "rtl" if rtl else "ltr"
+    return f"""<!doctype html><meta charset="utf-8"><style>
+body {{ margin: 0; width: 390px; height: 844px; background: #0b141a url() ; font: 15px/1.35 system-ui, 'Segoe UI', sans-serif; direction: {d}; }}
+.bar {{ height: 64px; background: #202c33; color: #e9edef; display: flex; align-items: center; padding: 0 16px; font-weight: 600; font-size: 17px; }}
+.chat {{ padding: 18px 12px; display: flex; flex-direction: column; align-items: {'flex-start' if rtl else 'flex-end'}; }}
+.bubble {{ width: 300px; background: #005c4b; border-radius: 10px; padding: 4px; color: #e9edef; box-shadow: 0 1px 1px rgba(0,0,0,.3); }}
+.card {{ background: #025144; border-radius: 7px; overflow: hidden; }}
+.card img {{ display: block; width: 100%; aspect-ratio: 1200 / 630; object-fit: cover; }}
+.card .t {{ padding: 8px 10px 0; font-weight: 600; font-size: 14px; }}
+.card .dsc {{ padding: 2px 10px 0; font-size: 13px; color: #b6c4c0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }}
+.card .h {{ padding: 2px 10px 8px; font-size: 12px; color: #8fa6a0; }}
+.msg {{ padding: 6px 7px 4px; word-break: break-word; }}
+.msg a {{ color: #53bdeb; }}
+.time {{ text-align: end; font-size: 11px; color: #8fa6a0; padding: 0 6px 2px; }}
+</style><div class="bar">WhatsApp</div><div class="chat"><div class="bubble">
+<div class="card"><img src="{image_url}"><div class="t">{esc(tags.get('og:title'))}</div><div class="dsc">{esc(tags.get('og:description'))}</div><div class="h">{esc(host)}</div></div>
+<div class="msg">{esc(text)}</div><div class="time">14:02 ✓✓</div></div></div>"""
+
+
 def shot(c, path):
     im = Image.open(io.BytesIO(base64.b64decode(c.call("Page.captureScreenshot")["data"]))).convert("RGB")
     im.save(path, "WEBP", quality=78, method=6)
@@ -74,7 +97,8 @@ def main():
             if srv:
                 srv.stop()
             # One fresh server (and database) per language: the board starts empty each time.
-            srv = H.Server(H.free_port(), extra_env={"CHKOBBA_TEST_HOOKS": "1", "CHKOBBA_RATE_LIMITS": "0"}).start()
+            srv = H.Server(H.free_port(), extra_env={"CHKOBBA_TEST_HOOKS": "1", "CHKOBBA_RATE_LIMITS": "0",
+                                                      "PUBLIC_BASE_URL": "https://chkobba.example"}).start()
             base = f"http://127.0.0.1:{srv.port}"
             c = H.browser(w=W, h=HH, mobile=True)
             c.call("Emulation.setDeviceMetricsOverride", width=W, height=HH, deviceScaleFactor=2, mobile=True)
@@ -135,6 +159,26 @@ def main():
                 subprocess.check_output([sys.executable, "-c", SEED], cwd=ROOT, env=env)
                 snap("board_podium", "/leaderboard", "scrollTo(0,0)")
                 snap("board_list", js="document.querySelector('.lb-board').scrollIntoView({block:'start'}); scrollBy(0,-70)")
+            if WHAT in ("og", "all"):
+                # The preview a friend sees in WhatsApp: the tags as a crawler reads them (no cookie), the message as sent.
+                sys.path.insert(0, ROOT)
+                from ui import i18n
+                room = json.loads(H.post(c, "/api/rooms/invite"))["room_id"]
+                link = f"https://chkobba.example/play/{room}"
+                raw = c.js("fetch('/play/%s?l=%s',{credentials:'omit',headers:{'Accept-Language':'en'}}).then(r=>r.text()).then(t=>{"
+                           "const d=new DOMParser().parseFromString(t,'text/html');const o={};"
+                           "d.querySelectorAll('meta[property^=\"og:\"]').forEach(m=>o[m.getAttribute('property')]=m.content);"
+                           "return JSON.stringify(o);})" % (room, lang))
+                tags = json.loads(raw)
+                print("tags", lang, ascii({k: tags[k] for k in ("og:title", "og:image", "og:url")}), flush=True)
+                text = i18n.translate(lang, "play.whatsapp_text", url=link + ("?l=" + lang if lang != "en" else ""))
+                local_image = base + tags["og:image"].split("chkobba.example", 1)[1]
+                tree = c.call("Page.getFrameTree")
+                c.call("Page.setDocumentContent", frameId=tree["frameTree"]["frame"]["id"],
+                       html=whatsapp(tags, text, lang == "ar-TN", local_image))
+                time.sleep(1.2)
+                shot(c, os.path.join(OUT, f"og_whatsapp_{lang}.webp"))
+                print(f"OK   og_whatsapp_{lang}", flush=True)
             c.proc.kill()
     finally:
         H.cleanup()

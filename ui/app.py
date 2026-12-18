@@ -952,6 +952,25 @@ def _inject_i18n():
     }
 
 
+OG_LOCALES = {"en": "en_US", "fr": "fr_FR", "ar-TN": "ar_TN"}
+OG_IMAGE = "img/og/og-home.jpg"                         # tools/make_og_image.py
+
+
+@app.context_processor
+def _inject_og():
+    """Open Graph tags (partials/og_meta.html): absolute https URLs for the picture and the page, and
+    the texts in the language of the request, or of a "?l=" hint on a shared link (a crawler has no cookie)."""
+    from ui import assets
+    lang = i18n.normalize(request.args.get("l")) or get_locale()
+
+    def og(key: str, **params) -> str:
+        return i18n.translate(lang, key, name=_brand.display_name(lang), **params)
+
+    return {"og": og, "og_locale": OG_LOCALES.get(lang, "en_US"),
+            "og_image_url": invite_link(assets.url(OG_IMAGE)),
+            "og_page_url": invite_link(request.path)}
+
+
 @app.route("/avatar/p/<photo_id>.webp")
 def player_photo(photo_id):
     """A provider photo a player chose (services/accounts.py): stored by us,

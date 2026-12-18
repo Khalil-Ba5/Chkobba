@@ -4184,3 +4184,46 @@ Audience: you, on your phone. Five steps, about ten minutes. Do it first in Safa
 5. **Send the report.** Tap "Send report" on the overlay. It appears under Admin → Performance with your phone model, browser or app, FPS, dropped frames, longest frame and the real-against-intended time of each kind of animation. Turn the overlay off with the "Off" button (or five taps on the version line again).
 
 If a J, Q or K goes white again in step 4, tell me which one, how long the phone was away, and whether it was Safari or the app: that tells where the picture is lost.
+
+
+# Daily loop (branch `daily-loop`)
+
+Audience: you, before you say "merge". Nothing is deployed. No money, no coins, no prizes: the rewards are XP and cosmetics only, through the records and the XP the app already has (no second counter).
+
+## Part 1 – Daily missions and the weekly chest
+
+- **Three missions a day** (Tunis day, `services/missions.py`). The draw depends only on (player, day): the same three on every device all day, different the next day. Always one easy mission that can be done against the computer, one other, one medium, never two of the same kind. The pool has 11 missions: play 3 / 5 games, make 1 / 2 Chkobbas, capture the 7aya, win the Karta or the Dinari in a round, win 1 / 2 games, win an online game, beat the computer on medium or hard, play a friends table.
+- **Progress comes from finished games** (`player_matches`, read when the page opens; no progress counter). Abandoned games, games left in their first round and wins because the opponent left count for nothing. A win against the computer counts only on medium or hard.
+- **Migration 0038** adds what the missions need to the game record: the computer's level, "friends table", and the Karta / Dinari won per round. Games recorded before this have none of it, so they cannot count for those missions (they stay valid for everything else). Games in progress during the deploy count the new fields from their next round.
+- **Rewards** are claimed with a tap, once (one UPDATE that only works while the claim is empty, so two devices cannot both win). XP goes into the same bonus XP as the daily reward (`daily.bonus_xp`), so the level, the profile and the Goals page already show it.
+- **One free change a day**, for a mission not reached yet; the new one is of the same difficulty, never a duplicate kind, and the three still include one that can be done against the computer.
+- **Weekly chest** at 10 missions reached in a Monday-to-Monday week (Tunis): +150 XP and a gift among four placeholders (two card backs, two frames; never Founder, never mint). The gift is one more badge on the profile for now: no card back or frame is drawn from it yet.
+- **Goals page** order: today's missions (bars, countdown to the next ones), the weekly chest, the daily reward, the first goals (hidden once all three are done), then the level. The Objectifs tab dot also lights for a reached mission not yet seen, or a chest ready to open.
+- **Admin → Missions**: per Tunis day, players, missions given, reached, claimed and chests opened (counts only).
+
+## Part 2 – Leaderboard podium
+
+This week's top 3 on a podium (first in the middle, higher, with a crown; avatars and frames), the rest below from place 4. Empty seats ("Place libre") while nobody is there. Not ranked yet: "2/5 parties pour entrer" with a bar and the two badges to win this week. The rules moved behind an ⓘ button into a sheet. Last week's podium stays at the bottom of the page.
+
+## Part 3 – Rewards that feel like gifts
+
+Daily track: claimed days show a tick, today glows (a still, brighter edge when the phone asks for reduced motion; the glow only changes opacity), days to come are dimmed, day 7 is a wide tile with your own picture inside the mint ring. Claiming the daily reward, a mission and the chest all use the full-screen reward moment (day 7 shows a second one for the mint frame).
+
+## Part 4 – Sharing
+
+- `ui/static/img/og/og-home.jpg`, 1200×630, 121 KB, made by `tools/make_og_image.py` from the home art (Sidi Daoued on the right) with the game's name from `services/brand.py` in the site's font. Change the name or the art, run the tool, commit the file.
+- Open Graph and Twitter-card tags on the home, on friends-table links and on the 2v2 table link: title, description, image, URL, all absolute https. The text is in en, fr and ar-TN. A crawler has no cookie, so the shared message adds `?l=fr` (or `ar-TN`) to the link and the preview follows it; the copy button keeps the plain link.
+- Invite message: FR "Je te défie à la chkobba 🌶️ — rejoins ma table : …", EN "I challenge you at Chkobba 🌶️ — join my table: …", Tunisian "نتحدّاك في الشكبّة 🌶️ — ادخل لطاولتي: …".
+
+## Checks run
+
+SQLite and Postgres, all passing before each commit (the last Postgres run: 1049 passed, 2 skipped), lint, translations (1102 keys, en / fr / ar-TN). Screenshots at 390×844 in `docs/media/daily-loop/` (fr and ar-TN): `goals_*` (missions, chest, daily track, first goals, the three reward moments), `board_*` (empty podium with progress, rules sheet, full podium, list), `og_whatsapp_*` (a WhatsApp-style bubble built from the real tags). Made with `tools/perf/daily_shots.py`.
+
+## Daily loop – check these (max 6)
+
+1. **Missions on your phone.** Open Objectifs: three missions with bars and "Nouvelles missions dans …". Play a game against the computer on medium or hard and come back: the bars moved; a reached mission glows and the tab dot is lit. Tap "Réclamer": the full-screen moment, then the XP is in your level.
+2. **Free change.** Tap "Changer" on a mission you have not started: you get another one of the same difficulty; no other mission offers it any more today.
+3. **The weekly chest is a placeholder.** It opens at 10 missions in a week; the gift (card back or frame) is only a badge on the profile. Tell me if you want the card backs and frames to be real, and what they should look like.
+4. **Leaderboard.** With no ranked game yet you see the empty podium and "n/5 parties pour entrer"; the ⓘ opens the rules. Check the podium once people are ranked (the screenshots use seeded players).
+5. **Daily track, day 7.** The wide tile shows your picture in a mint ring; tick, glow and dimmed days look right in French and Tunisian; with reduced motion the glow stops.
+6. **WhatsApp.** The production host needs `PUBLIC_BASE_URL=https://…` (invites already use it) for the https picture URL. Send yourself an invite link: the card shows the picture, the title and the text. Facebook keeps old previews: after the deploy, paste the home link into Facebook's Sharing Debugger once.

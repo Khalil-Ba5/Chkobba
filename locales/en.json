@@ -850,7 +850,7 @@
     "copy_link": "Copy link",
     "copy": "Copy",
     "whatsapp": "WhatsApp",
-    "whatsapp_text": "Play Chkobba with me: {{url}}",
+    "whatsapp_text": "I challenge you at Chkobba 🌶️ — join my table: {{url}}",
     "waiting_for_html": "Waiting {{time}}",
     "bot_instead": "Play the computer instead",
     "cancel_room": "Cancel table",
@@ -1340,5 +1340,12 @@
       "win_bot": "Beat the computer on medium or hard",
       "friends1": "Play a friends table"
     }
+  },
+  "og": {
+    "home_title": "{{name}}: the Tunisian card game",
+    "home_description": "Play Chkobba with friends or against the computer. Free, nothing to install, right in your browser.",
+    "invite_title": "I challenge you at {{name}} 🌶️",
+    "invite_description": "Your friend is waiting at the table. Tap the link and play a game together.",
+    "image_alt": "Sidi Daoued, in a red fez, holds a hand of cards at a café table"
   }
 }

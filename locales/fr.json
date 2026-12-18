@@ -866,7 +866,7 @@
     "copy_link": "Copier le lien",
     "copy": "Copier",
     "whatsapp": "WhatsApp",
-    "whatsapp_text": "Joue à la Chkobba avec moi : {{url}}",
+    "whatsapp_text": "Je te défie à la chkobba 🌶️ — rejoins ma table : {{url}}",
     "waiting_for_html": "En attente depuis {{time}}",
     "bot_instead": "Jouer contre l’ordi",
     "cancel_room": "Annuler la table",
@@ -1363,5 +1363,12 @@
       "win_bot": "Bats l’ordi en moyen ou difficile",
       "friends1": "Joue à une table entre amis"
     }
+  },
+  "og": {
+    "home_title": "{{name}} : le jeu de cartes tunisien",
+    "home_description": "Joue à la chkobba avec tes amis ou contre l’ordi. Gratuit, rien à installer, directement dans ton navigateur.",
+    "invite_title": "Je te défie à la {{name}} 🌶️",
+    "invite_description": "Ton ami t’attend à la table. Touche le lien et fais une partie ensemble.",
+    "image_alt": "Sidi Daoued, en chéchia rouge, tient des cartes à une table de café"
   }
 }
