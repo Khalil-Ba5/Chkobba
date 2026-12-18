@@ -1,0 +1,1274 @@
+{
+ "390x844_fr": {
+  "connected": {
+   "hud": [
+    0,
+    0,
+    390,
+    48
+   ],
+   "scores": [
+    68,
+    8,
+    304,
+    40
+   ],
+   "last_moves": [
+    0,
+    54,
+    390,
+    74
+   ],
+   "hand": [
+    78,
+    568,
+    296,
+    681
+   ],
+   "opp_cards": [
+    94,
+    96,
+    312,
+    168
+   ],
+   "opp_zone": [
+    8,
+    78,
+    382,
+    174
+   ],
+   "felt": [
+    8,
+    193,
+    382,
+    552
+   ],
+   "hint": [
+    8,
+    48,
+    382,
+    66
+   ],
+   "table": [
+    21,
+    303,
+    369,
+    438
+   ],
+   "dot": {
+    "cls": "conn-dot connected",
+    "bg": "rgb(76, 175, 80)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(76, 175, 80, 0.6) 0px 0px 6px 0px"
+   },
+   "scrollH": 844,
+   "innerH": 844,
+   "state": "connected"
+  },
+  "reconnecting": {
+   "hud": [
+    0,
+    0,
+    390,
+    48
+   ],
+   "scores": [
+    68,
+    8,
+    304,
+    40
+   ],
+   "hand": [
+    78,
+    568,
+    296,
+    681
+   ],
+   "opp_cards": [
+    94,
+    96,
+    312,
+    168
+   ],
+   "opp_zone": [
+    8,
+    78,
+    382,
+    174
+   ],
+   "felt": [
+    8,
+    193,
+    382,
+    552
+   ],
+   "hint": [
+    8,
+    48,
+    382,
+    66
+   ],
+   "table": [
+    21,
+    303,
+    369,
+    438
+   ],
+   "banner": [
+    33,
+    51,
+    357,
+    79
+   ],
+   "banner_bg": "rgb(46, 36, 8)",
+   "banner_text": "Reconnexion…\nTentative 2, ta partie t’attend",
+   "dot": {
+    "cls": "conn-dot reconnecting",
+    "bg": "rgb(255, 178, 46)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(255, 178, 46, 0.45) 0px 0px 0px 1.5px, rgba(255, 178, 46, 0.85) 0px 0px 8px 0px"
+   },
+   "scrollH": 844,
+   "innerH": 844,
+   "state": "reconnecting"
+  },
+  "offline": {
+   "hud": [
+    0,
+    0,
+    390,
+    48
+   ],
+   "scores": [
+    68,
+    8,
+    304,
+    40
+   ],
+   "hand": [
+    78,
+    568,
+    296,
+    681
+   ],
+   "opp_cards": [
+    94,
+    96,
+    312,
+    168
+   ],
+   "opp_zone": [
+    8,
+    78,
+    382,
+    174
+   ],
+   "felt": [
+    8,
+    193,
+    382,
+    552
+   ],
+   "hint": [
+    8,
+    48,
+    382,
+    66
+   ],
+   "table": [
+    21,
+    303,
+    369,
+    438
+   ],
+   "banner": [
+    8,
+    51,
+    382,
+    79
+   ],
+   "banner_bg": "rgb(179, 38, 30)",
+   "banner_text": "Pas de connexion\nOn reprend dès que la connexion revient",
+   "dot": {
+    "cls": "conn-dot disconnected",
+    "bg": "rgb(229, 57, 53)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(229, 57, 53, 0.5) 0px 0px 6px 0px"
+   },
+   "scrollH": 844,
+   "innerH": 844,
+   "state": "offline"
+  },
+  "problems": []
+ },
+ "390x844_ar-TN": {
+  "connected": {
+   "hud": [
+    0,
+    0,
+    390,
+    48
+   ],
+   "scores": [
+    103,
+    8,
+    305,
+    40
+   ],
+   "last_moves": [
+    0,
+    54,
+    390,
+    74
+   ],
+   "hand": [
+    78,
+    568,
+    296,
+    681
+   ],
+   "opp_cards": [
+    94,
+    96,
+    312,
+    168
+   ],
+   "opp_zone": [
+    8,
+    78,
+    382,
+    174
+   ],
+   "felt": [
+    8,
+    193,
+    382,
+    552
+   ],
+   "hint": [
+    8,
+    48,
+    382,
+    66
+   ],
+   "table": [
+    20,
+    263,
+    370,
+    478
+   ],
+   "dot": {
+    "cls": "conn-dot connected",
+    "bg": "rgb(76, 175, 80)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(76, 175, 80, 0.6) 0px 0px 6px 0px"
+   },
+   "scrollH": 844,
+   "innerH": 844,
+   "state": "connected"
+  },
+  "reconnecting": {
+   "hud": [
+    0,
+    0,
+    390,
+    48
+   ],
+   "scores": [
+    103,
+    8,
+    305,
+    40
+   ],
+   "hand": [
+    78,
+    568,
+    296,
+    681
+   ],
+   "opp_cards": [
+    94,
+    96,
+    312,
+    168
+   ],
+   "opp_zone": [
+    8,
+    78,
+    382,
+    174
+   ],
+   "felt": [
+    8,
+    193,
+    382,
+    552
+   ],
+   "hint": [
+    8,
+    48,
+    382,
+    66
+   ],
+   "table": [
+    20,
+    263,
+    370,
+    478
+   ],
+   "banner": [
+    34,
+    51,
+    356,
+    79
+   ],
+   "banner_bg": "rgb(46, 36, 8)",
+   "banner_text": "قاعد يعاود يتكونيكتا…\nالمحاولة 2، الطرح يستنّى فيك",
+   "dot": {
+    "cls": "conn-dot reconnecting",
+    "bg": "rgb(255, 178, 46)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(255, 178, 46, 0.45) 0px 0px 0px 1.5px, rgba(255, 178, 46, 0.85) 0px 0px 8px 0px"
+   },
+   "scrollH": 844,
+   "innerH": 844,
+   "state": "reconnecting"
+  },
+  "offline": {
+   "hud": [
+    0,
+    0,
+    390,
+    48
+   ],
+   "scores": [
+    103,
+    8,
+    305,
+    40
+   ],
+   "hand": [
+    78,
+    568,
+    296,
+    681
+   ],
+   "opp_cards": [
+    94,
+    96,
+    312,
+    168
+   ],
+   "opp_zone": [
+    8,
+    78,
+    382,
+    174
+   ],
+   "felt": [
+    8,
+    193,
+    382,
+    552
+   ],
+   "hint": [
+    8,
+    48,
+    382,
+    66
+   ],
+   "table": [
+    20,
+    263,
+    370,
+    478
+   ],
+   "banner": [
+    39,
+    51,
+    351,
+    79
+   ],
+   "banner_bg": "rgb(179, 38, 30)",
+   "banner_text": "ما فمّاش كونيكسيون\nنكمّلو كيف ترجع الكونيكسيون",
+   "dot": {
+    "cls": "conn-dot disconnected",
+    "bg": "rgb(229, 57, 53)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(229, 57, 53, 0.5) 0px 0px 6px 0px"
+   },
+   "scrollH": 844,
+   "innerH": 844,
+   "state": "offline"
+  },
+  "problems": []
+ },
+ "375x667_fr": {
+  "connected": {
+   "hud": [
+    0,
+    0,
+    375,
+    48
+   ],
+   "scores": [
+    72,
+    8,
+    285,
+    40
+   ],
+   "last_moves": [
+    0,
+    54,
+    375,
+    74
+   ],
+   "hand": [
+    78,
+    456,
+    281,
+    554
+   ],
+   "opp_cards": [
+    94,
+    96,
+    297,
+    168
+   ],
+   "opp_zone": [
+    8,
+    78,
+    367,
+    166
+   ],
+   "felt": [
+    8,
+    179,
+    367,
+    439
+   ],
+   "hint": [
+    8,
+    48,
+    367,
+    66
+   ],
+   "table": [
+    19,
+    204,
+    356,
+    413
+   ],
+   "dot": {
+    "cls": "conn-dot connected",
+    "bg": "rgb(76, 175, 80)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(76, 175, 80, 0.6) 0px 0px 6px 0px"
+   },
+   "scrollH": 667,
+   "innerH": 667,
+   "state": "connected"
+  },
+  "reconnecting": {
+   "hud": [
+    0,
+    0,
+    375,
+    48
+   ],
+   "scores": [
+    72,
+    8,
+    285,
+    40
+   ],
+   "hand": [
+    78,
+    456,
+    281,
+    554
+   ],
+   "opp_cards": [
+    94,
+    96,
+    297,
+    168
+   ],
+   "opp_zone": [
+    8,
+    78,
+    367,
+    166
+   ],
+   "felt": [
+    8,
+    179,
+    367,
+    439
+   ],
+   "hint": [
+    8,
+    48,
+    367,
+    66
+   ],
+   "table": [
+    19,
+    204,
+    356,
+    413
+   ],
+   "banner": [
+    26,
+    51,
+    349,
+    79
+   ],
+   "banner_bg": "rgb(46, 36, 8)",
+   "banner_text": "Reconnexion…\nTentative 2, ta partie t’attend",
+   "dot": {
+    "cls": "conn-dot reconnecting",
+    "bg": "rgb(255, 178, 46)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(255, 178, 46, 0.45) 0px 0px 0px 1.5px, rgba(255, 178, 46, 0.85) 0px 0px 8px 0px"
+   },
+   "scrollH": 667,
+   "innerH": 667,
+   "state": "reconnecting"
+  },
+  "offline": {
+   "hud": [
+    0,
+    0,
+    375,
+    48
+   ],
+   "scores": [
+    72,
+    8,
+    285,
+    40
+   ],
+   "hand": [
+    78,
+    456,
+    281,
+    554
+   ],
+   "opp_cards": [
+    94,
+    96,
+    297,
+    168
+   ],
+   "opp_zone": [
+    8,
+    78,
+    367,
+    166
+   ],
+   "felt": [
+    8,
+    179,
+    367,
+    439
+   ],
+   "hint": [
+    8,
+    48,
+    367,
+    66
+   ],
+   "table": [
+    19,
+    204,
+    356,
+    413
+   ],
+   "banner": [
+    8,
+    51,
+    367,
+    79
+   ],
+   "banner_bg": "rgb(179, 38, 30)",
+   "banner_text": "Pas de connexion\nOn reprend dès que la connexion revient",
+   "dot": {
+    "cls": "conn-dot disconnected",
+    "bg": "rgb(229, 57, 53)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(229, 57, 53, 0.5) 0px 0px 6px 0px"
+   },
+   "scrollH": 667,
+   "innerH": 667,
+   "state": "offline"
+  },
+  "problems": []
+ },
+ "375x667_ar-TN": {
+  "connected": {
+   "hud": [
+    0,
+    0,
+    375,
+    48
+   ],
+   "scores": [
+    106,
+    8,
+    287,
+    40
+   ],
+   "last_moves": [
+    0,
+    54,
+    375,
+    74
+   ],
+   "hand": [
+    78,
+    456,
+    281,
+    554
+   ],
+   "opp_cards": [
+    94,
+    96,
+    297,
+    168
+   ],
+   "opp_zone": [
+    8,
+    78,
+    367,
+    166
+   ],
+   "felt": [
+    8,
+    179,
+    367,
+    439
+   ],
+   "hint": [
+    8,
+    48,
+    367,
+    66
+   ],
+   "table": [
+    19,
+    204,
+    356,
+    413
+   ],
+   "dot": {
+    "cls": "conn-dot connected",
+    "bg": "rgb(76, 175, 80)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(76, 175, 80, 0.6) 0px 0px 6px 0px"
+   },
+   "scrollH": 667,
+   "innerH": 667,
+   "state": "connected"
+  },
+  "reconnecting": {
+   "hud": [
+    0,
+    0,
+    375,
+    48
+   ],
+   "scores": [
+    106,
+    8,
+    287,
+    40
+   ],
+   "hand": [
+    78,
+    456,
+    281,
+    554
+   ],
+   "opp_cards": [
+    94,
+    96,
+    297,
+    168
+   ],
+   "opp_zone": [
+    8,
+    78,
+    367,
+    166
+   ],
+   "felt": [
+    8,
+    179,
+    367,
+    439
+   ],
+   "hint": [
+    8,
+    48,
+    367,
+    66
+   ],
+   "table": [
+    19,
+    204,
+    356,
+    413
+   ],
+   "banner": [
+    26,
+    51,
+    349,
+    79
+   ],
+   "banner_bg": "rgb(46, 36, 8)",
+   "banner_text": "قاعد يعاود يتكونيكتا…\nالمحاولة 2، الطرح يستنّى فيك",
+   "dot": {
+    "cls": "conn-dot reconnecting",
+    "bg": "rgb(255, 178, 46)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(255, 178, 46, 0.45) 0px 0px 0px 1.5px, rgba(255, 178, 46, 0.85) 0px 0px 8px 0px"
+   },
+   "scrollH": 667,
+   "innerH": 667,
+   "state": "reconnecting"
+  },
+  "offline": {
+   "hud": [
+    0,
+    0,
+    375,
+    48
+   ],
+   "scores": [
+    106,
+    8,
+    287,
+    40
+   ],
+   "hand": [
+    78,
+    456,
+    281,
+    554
+   ],
+   "opp_cards": [
+    94,
+    96,
+    297,
+    168
+   ],
+   "opp_zone": [
+    8,
+    78,
+    367,
+    166
+   ],
+   "felt": [
+    8,
+    179,
+    367,
+    439
+   ],
+   "hint": [
+    8,
+    48,
+    367,
+    66
+   ],
+   "table": [
+    19,
+    204,
+    356,
+    413
+   ],
+   "banner": [
+    31,
+    51,
+    344,
+    79
+   ],
+   "banner_bg": "rgb(179, 38, 30)",
+   "banner_text": "ما فمّاش كونيكسيون\nنكمّلو كيف ترجع الكونيكسيون",
+   "dot": {
+    "cls": "conn-dot disconnected",
+    "bg": "rgb(229, 57, 53)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(229, 57, 53, 0.5) 0px 0px 6px 0px"
+   },
+   "scrollH": 667,
+   "innerH": 667,
+   "state": "offline"
+  },
+  "problems": []
+ },
+ "1280x800_fr": {
+  "connected": {
+   "hud": [
+    0,
+    0,
+    1280,
+    56
+   ],
+   "scores": [
+    8,
+    56,
+    1272,
+    86
+   ],
+   "hand": [
+    94,
+    609,
+    1166,
+    727
+   ],
+   "opp_cards": [
+    114,
+    134,
+    1186,
+    252
+   ],
+   "opp_zone": [
+    12,
+    124,
+    1268,
+    220
+   ],
+   "felt": [
+    358,
+    244,
+    922,
+    592
+   ],
+   "hint": [
+    8,
+    92,
+    1272,
+    110
+   ],
+   "table": [
+    370,
+    288,
+    910,
+    544
+   ],
+   "dot": {
+    "cls": "conn-dot connected",
+    "bg": "rgb(76, 175, 80)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(76, 175, 80, 0.6) 0px 0px 6px 0px"
+   },
+   "scrollH": 800,
+   "innerH": 800,
+   "state": "connected"
+  },
+  "reconnecting": {
+   "hud": [
+    0,
+    0,
+    1280,
+    56
+   ],
+   "scores": [
+    8,
+    56,
+    1272,
+    86
+   ],
+   "hand": [
+    94,
+    609,
+    1166,
+    727
+   ],
+   "opp_cards": [
+    114,
+    134,
+    1186,
+    252
+   ],
+   "opp_zone": [
+    12,
+    124,
+    1268,
+    220
+   ],
+   "felt": [
+    358,
+    244,
+    922,
+    592
+   ],
+   "hint": [
+    8,
+    92,
+    1272,
+    110
+   ],
+   "table": [
+    370,
+    288,
+    910,
+    544
+   ],
+   "banner": [
+    478,
+    87,
+    802,
+    115
+   ],
+   "banner_bg": "rgb(46, 36, 8)",
+   "banner_text": "Reconnexion…\nTentative 2, ta partie t’attend",
+   "dot": {
+    "cls": "conn-dot reconnecting",
+    "bg": "rgb(255, 178, 46)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(255, 178, 46, 0.45) 0px 0px 0px 1.5px, rgba(255, 178, 46, 0.85) 0px 0px 8px 0px"
+   },
+   "scrollH": 800,
+   "innerH": 800,
+   "state": "reconnecting"
+  },
+  "offline": {
+   "hud": [
+    0,
+    0,
+    1280,
+    56
+   ],
+   "scores": [
+    8,
+    56,
+    1272,
+    86
+   ],
+   "hand": [
+    94,
+    609,
+    1166,
+    727
+   ],
+   "opp_cards": [
+    114,
+    134,
+    1186,
+    252
+   ],
+   "opp_zone": [
+    12,
+    124,
+    1268,
+    220
+   ],
+   "felt": [
+    358,
+    244,
+    922,
+    592
+   ],
+   "hint": [
+    8,
+    92,
+    1272,
+    110
+   ],
+   "table": [
+    370,
+    288,
+    910,
+    544
+   ],
+   "banner": [
+    437,
+    87,
+    843,
+    115
+   ],
+   "banner_bg": "rgb(179, 38, 30)",
+   "banner_text": "Pas de connexion\nOn reprend dès que la connexion revient",
+   "dot": {
+    "cls": "conn-dot disconnected",
+    "bg": "rgb(229, 57, 53)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(229, 57, 53, 0.5) 0px 0px 6px 0px"
+   },
+   "scrollH": 800,
+   "innerH": 800,
+   "state": "offline"
+  },
+  "problems": []
+ },
+ "1280x800_ar-TN": {
+  "connected": {
+   "hud": [
+    0,
+    0,
+    1280,
+    56
+   ],
+   "scores": [
+    8,
+    56,
+    1272,
+    86
+   ],
+   "hand": [
+    94,
+    609,
+    1166,
+    727
+   ],
+   "opp_cards": [
+    114,
+    134,
+    1186,
+    252
+   ],
+   "opp_zone": [
+    12,
+    124,
+    1268,
+    220
+   ],
+   "felt": [
+    358,
+    244,
+    922,
+    592
+   ],
+   "hint": [
+    8,
+    92,
+    1272,
+    110
+   ],
+   "table": [
+    370,
+    288,
+    910,
+    544
+   ],
+   "dot": {
+    "cls": "conn-dot connected",
+    "bg": "rgb(76, 175, 80)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(76, 175, 80, 0.6) 0px 0px 6px 0px"
+   },
+   "scrollH": 800,
+   "innerH": 800,
+   "state": "connected"
+  },
+  "reconnecting": {
+   "hud": [
+    0,
+    0,
+    1280,
+    56
+   ],
+   "scores": [
+    8,
+    56,
+    1272,
+    86
+   ],
+   "hand": [
+    94,
+    609,
+    1166,
+    727
+   ],
+   "opp_cards": [
+    114,
+    134,
+    1186,
+    252
+   ],
+   "opp_zone": [
+    12,
+    124,
+    1268,
+    220
+   ],
+   "felt": [
+    358,
+    244,
+    922,
+    592
+   ],
+   "hint": [
+    8,
+    92,
+    1272,
+    110
+   ],
+   "table": [
+    370,
+    288,
+    910,
+    544
+   ],
+   "banner": [
+    483,
+    87,
+    797,
+    115
+   ],
+   "banner_bg": "rgb(46, 36, 8)",
+   "banner_text": "قاعد يعاود يتكونيكتا…\nالمحاولة 2، الطرح يستنّى فيك",
+   "dot": {
+    "cls": "conn-dot reconnecting",
+    "bg": "rgb(255, 178, 46)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(255, 178, 46, 0.45) 0px 0px 0px 1.5px, rgba(255, 178, 46, 0.85) 0px 0px 8px 0px"
+   },
+   "scrollH": 800,
+   "innerH": 800,
+   "state": "reconnecting"
+  },
+  "offline": {
+   "hud": [
+    0,
+    0,
+    1280,
+    56
+   ],
+   "scores": [
+    8,
+    56,
+    1272,
+    86
+   ],
+   "hand": [
+    94,
+    609,
+    1166,
+    727
+   ],
+   "opp_cards": [
+    114,
+    134,
+    1186,
+    252
+   ],
+   "opp_zone": [
+    12,
+    124,
+    1268,
+    220
+   ],
+   "felt": [
+    358,
+    244,
+    922,
+    592
+   ],
+   "hint": [
+    8,
+    92,
+    1272,
+    110
+   ],
+   "table": [
+    370,
+    288,
+    910,
+    544
+   ],
+   "banner": [
+    488,
+    87,
+    792,
+    115
+   ],
+   "banner_bg": "rgb(179, 38, 30)",
+   "banner_text": "ما فمّاش كونيكسيون\nنكمّلو كيف ترجع الكونيكسيون",
+   "dot": {
+    "cls": "conn-dot disconnected",
+    "bg": "rgb(229, 57, 53)",
+    "opacity": "1",
+    "size": [
+     8,
+     8
+    ],
+    "shadow": "rgba(229, 57, 53, 0.5) 0px 0px 6px 0px"
+   },
+   "scrollH": 800,
+   "innerH": 800,
+   "state": "offline"
+  },
+  "problems": []
+ }
+}

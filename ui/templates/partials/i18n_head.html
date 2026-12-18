@@ -1,4 +1,9 @@
 {% include 'partials/error_tracking.html' %}
+{# The hidden performance overlay (?perf=1): does nothing unless turned on. Early, so it can watch card animations. #}
+<script src="{{ static_url('js/perf.js') }}"></script>
+{# Endless animations rest while the page is hidden (js/calm.js, css/calm.css). #}
+<link rel="stylesheet" href="{{ static_url('css/calm.css') }}">
+<script src="{{ static_url('js/calm.js') }}"></script>
 {# Page texts (i18next) — before any other script, so every script can call t(). #}
 <script src="{{ static_url('js/vendor/i18next.min.js') }}"></script>
 <script src="{{ url_for('i18n_bundle', lang=lang, v=i18n_version) }}"></script>

@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import logging
 import os
+import random
 from engine.game_state import deal_rng
 import time
 
@@ -100,6 +101,18 @@ BOT_THINKING_DELAY: float = (
 # Client also stashes pending play if commit arrives during deal.
 SOLO_OPENING_BOT_DELAY_S: float = float(os.environ.get("SOLO_OPENING_BOT_DELAY_S", "1.5"))
 SOLO_OPENING_POST_PENDING_S: float = float(os.environ.get("SOLO_OPENING_POST_PENDING_S", "0.8"))
+# The computer answers like a person: between 0.7 and 1.3 s after the player's card
+# (a different wait each time), never the same beat twice.
+BOT_REPLY_MIN_S: float = 0.7
+BOT_REPLY_MAX_S: float = 1.3
+_PAUSE_RNG = random.SystemRandom()      # a pause is not a deal: nothing here shuffles
+_BOT_FIXED_S = 0.15 + 0.3     # the "thinking" beat before the card is shown and the beat after the commit
+
+
+def bot_reply_pause() -> float:
+    """The wait between showing the computer's card and playing it, so that the whole
+    reply (thinking beat, this wait, the beat after) lasts BOT_REPLY_MIN_S..BOT_REPLY_MAX_S."""
+    return _PAUSE_RNG.uniform(BOT_REPLY_MIN_S - _BOT_FIXED_S, BOT_REPLY_MAX_S - _BOT_FIXED_S)
 
 
 def _sanctioned(what: str) -> bool:
@@ -1712,10 +1725,8 @@ def _solo_bot_pipeline_impl(room_id: str, store) -> None:
     is_opening_bot_play = manager.state and len(manager.state.move_history) == 0
     if is_opening_bot_play:
         socketio.sleep(max(SOLO_OPENING_POST_PENDING_S, 2.0))
-    elif manager.pending_bot_is_chkobba:
-        socketio.sleep(0.7)
     else:
-        socketio.sleep(0.55)
+        socketio.sleep(bot_reply_pause())
 
     # HTTP-only solo: client commits via POST /api/bot_move after animations.
     if not _solo_room_has_live_socket(room_id, store):

@@ -31,3 +31,10 @@ HOME_ART = {"desktop": "home-desktop.png", "phone": "home-phone.png"}
 # The tall phone scene is empty green below Sidi: only this top share of its
 # height is served (the page fades it out into the background anyway).
 HOME_ART_PHONE_KEEP = 0.43
+
+
+# The words on the table's felt, faint under the cards: ONE value, "top|main"
+# (FELT_TEXT in the environment overrides it). Change it here when the brand
+# is final; the template (partials/felt_logo.html) draws whatever it says.
+_FELT = (os.environ.get("FELT_TEXT") or "orchom|CHKOBBA").split("|")
+FELT_TEXT = {"top": _FELT[0].strip(), "main": (_FELT[1] if len(_FELT) > 1 else "").strip()}

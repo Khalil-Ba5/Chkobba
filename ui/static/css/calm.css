@@ -1,0 +1,7 @@
+/* Endless animations rest when the page is hidden, and the small ones on the
+   table rest while a card flies (js/calm.js, js/chkobba-anim.js). */
+html.chk-away *, html.chk-away *::before, html.chk-away *::after { animation-play-state: paused !important; }
+html.chk-flying .badge.thinking, html.chk-flying .badge.your-turn-badge, html.chk-flying .turn-dots i,
+html.chk-flying .turn-ring.tr-final, html.chk-flying .table-card.card-pending,
+html.chk-flying .conn-dot.reconnecting::after, html.chk-flying .turn-timer.urgent,
+html.chk-flying .zone-identity.tt-urgent .zone-avatar-inline::after { animation-play-state: paused; }

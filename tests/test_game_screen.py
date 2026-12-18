@@ -74,13 +74,15 @@ class LastMovesTests(WebTestCase):
 
 
 class BrandPlaceholderTests(WebTestCase):
-    def test_no_placeholder_brand_on_the_table(self):
+    def test_the_felt_words_come_from_one_config_value(self):
+        # The watermark is back (faint words and suits on the felt); its words are
+        # not written in any template or stylesheet: services/brand.py FELT_TEXT.
         for name, html in all_pages().items():
             with self.subTest(name):
-                self.assertNotIn("felt-logo", html)                 # the felt watermark is gone
-                self.assertNotIn("orchom", html.lower())
-        self.assertFalse(os.path.exists(os.path.join(ROOT, "ui", "static", "orchom-chkobba-logo.svg")))
+                self.assertIn('class="felt-logo"', html)
+        self.assertNotIn("orchom", _src("templates", "partials", "felt_logo.html").lower())
         self.assertNotIn("orchom", _src("static", "style.css").lower())
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "ui", "static", "orchom-chkobba-logo.svg")))
 
     def test_card_back_has_no_letters(self):
         svg = _src("static", "card-back.svg")
@@ -236,7 +238,7 @@ class TopBarTests(WebTestCase):
         self.assertIn("reconnect_failed", js)
         css = _src("static", "style.css")
         # Reconnecting: full-strength amber with a spreading ring, never faded.
-        self.assertIn(".conn-dot.reconnecting {\n    background: #ffb22e;", css)
+        self.assertIn(".conn-dot.reconnecting {\n    position: relative;\n    background: #ffb22e;", css)
         self.assertIn("animation: connRing", css)
         self.assertNotIn("connPulse", css)
         self.assertIn(".conn-dot.disconnected {\n    background: #e53935;", css)

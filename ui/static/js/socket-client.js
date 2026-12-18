@@ -303,11 +303,13 @@
       var self = this, p = this._pending;
       if (!p || !this.socket || !this.socket.connected) return;
       p.resend = false;
+      if (window.ChkPerf) window.ChkPerf.sent();
       var slow = setTimeout(function () {
         if (self._pending === p && self._note) self._note(t('connection.move_waiting'));
       }, 1500);
       this.socket.timeout(10000).emit('play_card', p.payload, function (err, res) {
         clearTimeout(slow);
+        if (window.ChkPerf) window.ChkPerf.answered();
         if (self._pending !== p) return;
         if (err) {
           // No answer: if the socket dropped, the reconnect sends it again;

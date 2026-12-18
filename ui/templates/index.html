@@ -496,6 +496,7 @@
 
     <!-- ── Felt Table (only table cards) ── -->
     <div class="felt">
+        {% include 'partials/felt_logo.html' %}
         <div class="felt-cards" id="table-cards">
             {% if opp_first_js_deal|default(false) %}
                 <p class="felt-empty">{{ _('table.empty') }}</p>
@@ -1344,6 +1345,13 @@ function resumeBotPendingAfterZoneAnim(fallbackSt, opts){
     opts = opts || {};
     if(_isDealing) return;
     if(_oppRevealInFlight()) return;
+    // The computer's card never starts while one of mine is still flying: wait for it to land
+    // (at most ~2.5 s, so a stuck flight cannot freeze the game).
+    if(window.ChkAnim && ChkAnim.flightsActive && ChkAnim.flightsActive() && !_botAnimating && (opts._tries || 0) < 28){
+        opts._tries = (opts._tries || 0) + 1;
+        setTimeout(function(){ resumeBotPendingAfterZoneAnim(fallbackSt, opts); }, 90);
+        return;
+    }
     var live = _playStateForBotAnim(fallbackSt);
     if(_botAnimating){
         if(live && !live.has_pending_bot && !_pendingPlayStash && !_botCaptureIntentStash) _finishBotCaptureSync(true);

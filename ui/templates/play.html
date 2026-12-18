@@ -390,6 +390,7 @@
 
     <!-- ── Felt Table ── -->
     <div class="felt">
+        {% include 'partials/felt_logo.html' %}
         <div class="felt-cards" id="table-cards">
             {% if opp_first_js_deal|default(false) %}
                 <p class="felt-empty">{{ _('table.empty') }}</p>

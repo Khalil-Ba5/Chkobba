@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import re
+from unittest import mock
 
 from tests.test_game_screen import online_page, solo_page, team_page
 from tests.test_web import Player, WebTestCase, app, web  # noqa: F401  (sets up the test DB)
@@ -78,10 +79,10 @@ class LastMoveTopTests(WebTestCase):
     def test_script(self):
         js = css("js/side-panels.js")
         add = js[js.index("function add("):js.index("function move(")]
-        # Moves: the whole match in the sheet, the newest on the top line, never in the bar.
+        # Moves: the last two in the sheet, the newest on the top line, never in the bar.
         self.assertIn("while (list.children.length > MOVES_KEPT) list.lastChild.remove();", add)
         self.assertLess(add.index("lastMove(li);\n      return;"), add.index("$('qc-latest')"))
-        self.assertIn("var MOVES_KEPT = 300;", js)
+        self.assertIn("var MOVES_KEPT = 2;", js)        # only the last two moves, and no longer list on the client
         fit = js[js.index("function fitTop"):js.index("function chip")]
         for s in ("#table-match-scores", ".team-scores", "#seat-2 .seat-head", ".opp-zone .zone-identity"):
             self.assertIn(s, js[js.index("var TOP_ABOVE"):js.index("function fitTop")], s)
@@ -100,24 +101,44 @@ class LastMoveTopTests(WebTestCase):
 
 
 class FeltTests(WebTestCase):
-    """Part 6: a richer green table, without words, static."""
+    """Table restore: the felt as it was before Part 6 (smooth velvet green, soft
+    light), with the faint brand words and the four suits in the centre. The words
+    are ONE config value (services/brand.py FELT_TEXT)."""
 
-    def test_emblem_is_the_card_back_medallion_without_words(self):
-        svg = open(os.path.join(STATIC, "img", "felt-emblem.svg"), encoding="utf-8").read()
-        self.assertNotIn("<text", svg)
-        self.assertNotIn("<animate", svg)
-        self.assertIn('transform="rotate(45 100 100)"', svg)              # the eight-point star
-        self.assertIn("M100 63 L125 100 L100 137 L75 100 Z", svg)         # the diamond
-        self.assertIn('opacity=".16"', svg)                                # faint
+    def test_watermark_on_every_table(self):
+        from services import brand
+        for name, html in (("solo", solo_page()), ("team", team_page()), ("online", online_page())):
+            self.assertEqual(html.count('class="felt-logo"'), 1, name)
+            self.assertIn(f">{brand.FELT_TEXT['top']}</text>", html, name)
+            self.assertIn(f">{brand.FELT_TEXT['main']}</text>", html, name)
+            self.assertEqual(html.count("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 220\""), 1, name)
+        tpl = os.path.join(os.path.dirname(STATIC), "templates")
+        for page in ("index.html", "play.html", "team.html", "team_online.html"):
+            self.assertIn("partials/felt_logo.html", open(os.path.join(tpl, page), encoding="utf-8").read(), page)
 
-    def test_felt_layers(self):
+    def test_words_follow_the_config(self):
+        from services import brand
+        with mock.patch.object(brand, "FELT_TEXT", {"top": "Zorro", "main": "TESTWORD"}):
+            html = solo_page()
+        self.assertIn(">TESTWORD</text>", html)
+        self.assertIn(">Zorro</text>", html)
+        self.assertNotIn(">CHKOBBA</text>", html)
+        self.assertEqual(brand.FELT_TEXT["main"], "CHKOBBA")
+        with mock.patch.dict(os.environ, {"FELT_TEXT": "a|B"}):
+            import importlib
+            importlib.reload(brand)
+            self.assertEqual(brand.FELT_TEXT, {"top": "a", "main": "B"})
+        importlib.reload(brand)
+
+    def test_felt_is_the_smooth_one(self):
         st = css("style.css")
         felt = st[st.index("FELT — green playing surface"):st.index("2.5D table")]
-        self.assertIn("url('/static/img/felt-emblem.svg') center / auto min(46%, 250px) no-repeat padding-box", felt)
-        self.assertIn("rgba(255,214,150,.085)", felt)                      # the warm spotlight
-        self.assertIn("repeating-linear-gradient(45deg", felt)             # the cloth grain
-        self.assertIn("border: 1px solid rgba(var(--gold-rgb), .34);", felt)   # the gold inner line
+        self.assertIn("radial-gradient(ellipse 80% 70% at 50% 50%, #1a4d33 0%, #123d28 55%, var(--felt-deep) 100%) padding-box", felt)
+        self.assertNotIn("repeating-linear-gradient", felt)                # no crosshatch grain
+        self.assertNotIn("felt-emblem", st)                                # no large line emblem
+        self.assertFalse(os.path.exists(os.path.join(STATIC, "img", "felt-emblem.svg")))
         self.assertNotIn("animation", felt)
         self.assertNotIn("transition", felt)
-        # An empty table shows the emblem; its words stay for screen readers only.
-        self.assertIn("clip-path: inset(50%)", felt[felt.index(".felt .felt-empty"):])
+        logo = st[st.index(".felt-logo {"):]
+        self.assertIn("opacity: .13;", logo[:logo.index("}")])             # faint
+        self.assertIn("pointer-events: none;", logo[:logo.index("}")])
