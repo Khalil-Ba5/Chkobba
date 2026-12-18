@@ -4099,3 +4099,41 @@ A hidden overlay to measure on a real phone before changing anything. Off for ev
 **"Send report"** stores a summary in Admin → Performance (`/admin/performance`, permission `connection.view`): numbers, per-animation-kind real/intended ratios, OS, browser, installed app or not, screen, reduced motion, low-power hint, session length. No player id, name or IP. Rate limited per IP; the last 300 are kept (migration 0037, `services/perf_reports.py`).
 
 Tests: `tests/test_perf_overlay.py` (API, no player stored, CSRF, size limit, admin page, script first in `<head>`, overlay off by default, overlay measuring a real animation in headless Chrome).
+
+## Table and motion – Part 3: the audit (before any fix)
+
+Measured with the overlay's own meter (`tools/perf/pacing.py`, headless Chrome, 390×844 phone, a solo game against the computer, CPU throttled with CDP) and a sampling profile (`Profiler.start`, 4×). Honest limit: this is desktop Chrome with CPU throttling, not an iPhone; Safari-only problems (decoded pictures dropped in the background, Low Power Mode) cannot be measured here, so the overlay is there for the 5-step iPhone test at the end of this report.
+
+### Baseline numbers (10 moves, one game)
+
+| | 1× | 4× slower CPU |
+|---|---|---|
+| FPS average / median | 56 / 59.9 | 48 / 59.9 |
+| Frames dropped | 141 | 438 |
+| Longest frame | 966 ms (first load, images and fonts) | 633 ms |
+| Long tasks (>50 ms) | 1 | 38 |
+| Tap → server answer (median) | 31 ms | 118 ms |
+| Card animations started late (>50 ms) | 5 of 196 | 116 of 212 |
+| Animations shortened | 5 | 36 |
+| Real ÷ intended duration (card flights) | 0.99 | 0.97 |
+
+Real durations of a flight match the intended ones to within a frame (play 380 ms → 367 ms; capture sweep 1030–1090 ms → 1013–1083 ms; deal 320 ms → 317 ms; the computer's hand flip 260 ms → 250 ms; last-move line 240 ms → 233 ms). The "too fast" feeling does not come from the flights themselves running short. It comes from the points below.
+
+Session drift (20 moves in one game, at 4×, in four batches of five): JS heap 5 MB → 5 MB, DOM nodes 6111 → 6424 (flat after the first batch), listeners 477 → 509 (one step, then flat), tap → answer 247 → 199 ms. No leak found.
+
+### Findings
+
+| # | Area | Finding | Evidence | Verdict |
+|---|---|---|---|---|
+| 1 | Endless animations | 20 `infinite` animations. On the game screen only small ones run (turn dots, turn ring, "thinking" badge, timers, reconnect dot, "pending card"). Decorative ones (home hero pan 18 s, lamp, steam, gold button shine, "Live" blink) live on the home page only. None is paused when the page is hidden or while cards fly. The reconnect dot (`connRing`) animates `box-shadow`, which repaints every frame. | CSS audit | Pause when hidden and while cards fly; ring on transform/opacity |
+| 2 | Card flights | Already compositor-only: `transform` and `opacity`, `will-change` only while moving, shadow as a separate layer whose opacity is animated, no filter or blur on a moving card. | `_flying`, `_layer`, `_arcFly` | OK |
+| 3 | Layout reads in play | The hand row "glide" watcher (`_watchRow` → `measure`) reads `getBoundingClientRect`, `offsetLeft/Top` up the parent chain and `getComputedStyle` for every card after every change in the hand. Profile at 4×: `getBoundingClientRect` is the biggest single JS cost, 1.56 s of ~10 s busy time over 5 moves; 1.0 s of it from this watcher. Others: `takeSnap` (125 ms), `revealBotPendingCard` (109 ms), `scatterAndFlip` (103 ms). These force layout while a card is still flying, which is where frames drop and animations start late. | CDP profile | Fix: cheaper measure, one read pass |
+| 4 | Rebuilds mid-animation | `finishAll` is only called for a real resize, rotation, or the page going to/from the background (a URL-bar slide is ignored). The initial deal and some hand deals get cut: a deal flight of 320 ms ends after 54–128 ms when the next state arrives. | timeline, 3 of 10 deals | Fix: do not cut a flight that is still running |
+| 5 | Pictures | Face cards: 12 files, 400×568 px WebP, 55 KB each (676 KB), decoded size 0.9 MB each (11 MB for the 12). They are shown at about a third of that. They are fetched and `decode()`d once at start and kept in `_courtCache`, but never decoded again, are not in the service worker precache, and nothing re-decodes them when the page returns from the background (the likely cause of white J/Q/K on iPhone: Safari drops decoded pictures of a backgrounded page and decodes lazily when next painted, in the middle of a flight). | code, file sizes | Fix: right-size, precache, re-decode on `visibilitychange` / `pageshow` |
+| 6 | Network against animation | The play is shown at once (the card flies on tap); the server's answer only confirms. A late answer does not make the card jump; a refused move flies it back. The computer's reply is a separate `state_snapshot` ~1.0 s after the tap (0.15 + 0.55 + 0.3 s of server sleeps), the same whatever the network. | `_sendPending`, sockets.py ~1690 | OK; see pacing |
+| 7 | Pacing | The computer waits a fixed 1.0 s (opening 2.0 s, Chkobba 0.7 s). My card lands after 0.38 s, so its reply starts 0.62 s after mine lands: a fixed, mechanical beat, and on a phone with a late answer the two flights can overlap. If a `state_snapshot` for the computer's move arrives while mine is still flying (slow network, after a reconnect), it is applied at once. | timeline, server | Fix: random 0.7–1.3 s, queue the computer's flight after mine |
+| 8 | Reduced motion | Flights are replaced by fades (`REDUCED_MOTION`), but rows do not glide at all and there is no mark of the opponent's move apart from the last-move line. | code | Fix: short fades |
+| 9 | Session length | No leak (see above). DOM is heavy: ~6 000 nodes on the game page, which makes every layout slower. | counters | Note; no change |
+| 10 | "Ce match" sheet | Keeps 300 moves on the client and the sheet shows them all. | `MOVES_KEPT = 300` | Fix: last 2 only |
+
+Reproduce: `python tools/perf/pacing.py OUTDIR 10 4 1` (folder, moves, CPU slowdown, batches).
