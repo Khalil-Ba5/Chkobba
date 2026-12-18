@@ -22,7 +22,7 @@ import hmac
 import re
 import secrets
 import random
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from contextlib import contextmanager
 from functools import wraps
@@ -1382,6 +1382,9 @@ def _apply_guest_profile(ctx: dict, in_game: bool | None = None) -> None:
     if in_game is None:
         in_game = bool(ctx.get("game_active")) and not ctx.get("match_over")
     ctx["needs_profile_setup"] = (not in_game) and _profile_prompt_due(guest)
+    # The save flow: right after a save (the reward page), a player still
+    # called "#1234" is asked for a name, whatever the 3-day wait.
+    ctx["name_sheet_save"] = (not in_game) and bool(session.get("reward_new")) and _name_ask_open(guest)
     # First visit: "Do you know how to play Chkobba?" on the home page, until
     # answered, and never once the player has finished a game (they know).
     ctx["show_rules_banner"] = not guest or (not int(guest.get("rules_banner_done") or 0)
@@ -1436,11 +1439,29 @@ def _running_game(gid: str) -> dict | None:
     return max(found, key=lambda f: f[0])[1] if found else None
 
 
+NAME_ASK_MAX = 3                  # "Choose your name": asked at most this many times
+NAME_ASK_SNOOZE_S = 3 * 86400     # "Later": not again for 3 days
+
+
+def _name_ask_open(guest: dict | None) -> bool:
+    """No name chosen yet, fewer than NAME_ASK_MAX "Later"s."""
+    return bool(guest) and not int(guest.get("profile_setup_done") or 0) \
+        and int(guest.get("name_asks") or 0) < NAME_ASK_MAX
+
+
 def _profile_prompt_due(guest: dict | None) -> bool:
-    """The "Nice game! Choose your name" popup: once, after the first finished
-    game, until the player saves or picks Later (profile_setup_done)."""
-    if not guest or int(guest.get("profile_setup_done") or 0):
+    """The "Choose your name" sheet (partials/name_modal.html): after the first
+    finished game, until a name is chosen; "Later" keeps the #number and waits
+    3 days, and after 3 "Later"s it stops (the name stays editable on the profile)."""
+    if not _name_ask_open(guest):
         return False
+    after = guest.get("name_ask_after")
+    if after:
+        try:
+            if datetime.now(timezone.utc) < datetime.fromisoformat(after):
+                return False
+        except ValueError:
+            pass
     from services.stats import finished_games
     return finished_games(guest["guest_id"]) >= 1
 
@@ -3644,23 +3665,27 @@ def api_profile_prompt():
 
 @app.route("/api/profile/later", methods=["POST"])
 def api_profile_later():
-    """"Later" in the post-game popup: keep the #number and picture, never ask again."""
+    """"Later" on the "Choose your name" sheet: keep the #number and picture,
+    ask again in 3 days, at most 3 times in all."""
     data = request.get_json(force=True, silent=True) or {}
     if not _json_csrf_ok(data):
         return jsonify({"error": "invalid_csrf"}), 403
     guest_id = session.get("guest_id")
     if not guest_id:
         return jsonify({"error": "no_session"}), 401
-    from models.guests import mark_profile_setup_done
-    mark_profile_setup_done(guest_id)
-    return jsonify({"ok": True})
+    from models.guests import snooze_name_ask
+    until = (datetime.now(timezone.utc) + timedelta(seconds=NAME_ASK_SNOOZE_S)).isoformat()
+    asks = snooze_name_ask(guest_id, until, NAME_ASK_MAX)
+    return jsonify({"ok": True, "asks": asks, "again": asks < NAME_ASK_MAX})
 
 
 @app.route("/api/profile/suggestions")
 def api_profile_suggestions():
-    """Four nickname ideas in the page's language (the 🎲 button)."""
+    """Nickname ideas in the page's language (the 🎲 button): ?n=3 for the
+    "Choose your name" sheet, 4 for the name editor."""
     from services.nicknames import suggest, with_first_name
-    return jsonify({"names": with_first_name(suggest(get_locale(), 4), session.get("provider_first_name"))})
+    n = 3 if request.args.get("n") == "3" else 4
+    return jsonify({"names": with_first_name(suggest(get_locale(), n), session.get("provider_first_name"))})
 
 
 @app.route("/api/identity/migrate", methods=["POST"])
@@ -5077,10 +5102,43 @@ def api_create_bot_room():
     return jsonify({"room_id": room_id})
 
 
+HISTORY_FILTERS = ("all", "online", "bot")
+PROFILE_LAST_GAMES = 5          # the profile shows these; "See all" opens /history
+
+
+def _history_filter() -> str:
+    f = request.args.get("filter", "all")
+    return f if f in HISTORY_FILTERS else "all"
+
+
 @app.route("/history")
 def history():
-    """The match history now lives on the profile page."""
-    return redirect(url_for("profile") + "#history")
+    """The full match history (the profile shows the last few), with the
+    all / online / vs-computer filter."""
+    _ensure_guest_session()
+    from services.stats import history as stats_history
+    guest_id = session.get("guest_id", "")
+    filt = _history_filter()
+    games = stats_history(guest_id, limit=100, category=None if filt == "all" else filt)
+    return render_template("history.html", games=games, filter=filt, active_tab="profile",
+                           **_guest_profile_kwargs())
+
+
+@app.route("/settings")
+def settings_page():
+    """Settings (from the gear on the profile, and the desktop avatar menu):
+    sound, language, city, cues, blocked players, the account, and About
+    (rules, legal pages, contact, feedback, version, credits)."""
+    _ensure_guest_session()
+    from services import blocks, cities as _cities
+    from services.stats import get_pref
+    guest_id = session.get("guest_id", "")
+    blocked = [{**b, "display_name": b["display_name"] or "Player", "avatar_url": _player_avatar_url(b["avatar_key"], b["guest_id"]),
+                "avatar_color": avatar_color(b["guest_id"])} for b in blocks.listing(guest_id)]
+    return render_template("settings.html", blocked=blocked, active_tab="profile",
+                           score_help_pref=get_pref(guest_id, "score_help"),
+                           city=_cities.get(guest_id), city_keys=_cities.CITIES,
+                           **_guest_profile_kwargs())
 
 
 @app.route("/goals")
@@ -5150,31 +5208,30 @@ def leaderboard_page():
 
 @app.route("/profile")
 def profile():
-    """The player's own stats (overall, online, vs bots) and match history."""
+    """The player: identity, the stat tiles, the Chkobba stats and the last
+    games. Settings and the account are on /settings, the full history on /history."""
+    # Older links: the account flows (?account=, ?signin=1, ?save=) moved to
+    # Settings, the history filter to /history.
+    if any(k in request.args for k in ("account", "signin", "save")):
+        return redirect(url_for("settings_page", **request.args) + "#account")
+    if "filter" in request.args:
+        return redirect(url_for("history", filter=_history_filter()))
     _ensure_guest_session()
-    from services.stats import feats_summary, get_pref, history as stats_history, period_stats, summary
+    from services.stats import feats_summary, history as stats_history, period_stats, summary
     guest_id = session.get("guest_id", "")
     _st, _feats = summary(guest_id), feats_summary(guest_id)
-    filt = request.args.get("filter", "all")
-    if filt not in ("all", "online", "bot"):
-        filt = "all"
-    games = stats_history(guest_id, limit=100, category=None if filt == "all" else filt)
-    from services import cities as _cities, leaderboard as _lb
+    games = stats_history(guest_id, limit=PROFILE_LAST_GAMES + 1)
+    from services import leaderboard as _lb
     _lb.close_week()                                   # the weekly reset's badges, if nobody opened the leaderboard yet
-    from services import blocks, player_numbers
-    blocked = [{**b, "display_name": b["display_name"] or "Player", "avatar_url": _player_avatar_url(b["avatar_key"], b["guest_id"]),
-                "avatar_color": avatar_color(b["guest_id"])} for b in blocks.listing(guest_id)]
+    from services import player_numbers
     return render_template(
         "profile.html",
         public_number=player_numbers.fmt(player_numbers.for_guest(guest_id)),
-        blocked=blocked,
         st=_st,
         feats=_feats,
         periods=period_stats(guest_id, _st, _feats),
-        games=games,
-        filter=filt,
-        score_help_pref=get_pref(guest_id, "score_help"),
-        city=_cities.get(guest_id), city_keys=_cities.CITIES,
+        games=games[:PROFILE_LAST_GAMES],
+        more_games=len(games) > PROFILE_LAST_GAMES,
         **_guest_profile_kwargs(),
     )
 

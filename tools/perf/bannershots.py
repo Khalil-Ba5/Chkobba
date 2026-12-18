@@ -22,13 +22,13 @@ LANGS = ["fr", "ar-TN"]
 
 # Elements the banner must never cover, by name.
 KEEP = {
-    "hud": ".hud", "scores": "#table-match-scores", "last_moves": "#last-moves.has-moves",
+    "hud": ".hud", "scores": "#table-match-scores", "last_moves": "#last-move-top.has-moves",
     "hand": "#hand-cards", "opp_cards": "#bot-cards", "opp_zone": ".opp-zone", "bar": "#side-panels",
     "felt": ".felt", "hint": "#selection-hint", "table": "#table-cards",
 }
 # The 2v2 page (team_online.html): the scores are in the top bar.
 KEEP_TEAM = {
-    "hud": ".hud", "scores": ".team-scores", "last_moves": "#last-move-window", "t2_banner": "#t2-banner",
+    "hud": ".hud", "scores": ".team-scores", "last_moves": "#last-move-top.has-moves", "t2_banner": "#t2-banner",
     "hand": "#hand-cards", "partner": "#seat-2", "left": "#seat-1", "right": "#seat-3",
     "felt": ".team-felt", "hint": "#team-hint", "table": "#table-cards",
 }

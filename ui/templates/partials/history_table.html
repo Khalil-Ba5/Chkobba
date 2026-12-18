@@ -1,0 +1,27 @@
+{# The match history table (profile: the last games; /history: all of them).
+   Needs: games (services/stats.py history), opponents() imported by the page. #}
+{% from 'partials/opponents.html' import opponents with context %}
+{% if games %}
+<div class="table-wrap">
+<table class="match-table history-cards">
+    <thead><tr><th>{{ _('history.date') }}</th><th>{{ _('history.mode') }}</th><th>{{ _('history.opponents') }}</th><th class="num">{{ _('history.score') }}</th><th>{{ _('history.result') }}</th><th class="num">{{ _('history.duration') }}</th></tr></thead>
+    <tbody>
+    {% for g in games %}
+    <tr{% if g.uncounted %} class="h-uncounted"{% endif %}>
+        <td class="dim h-date"><time class="js-day" datetime="{{ g.ended_at }}">{% if g.day %}{{ _('history.' ~ g.day) }}{% else %}{{ g.date }}{% endif %}</time></td>
+        <td class="h-mode">{{ _(g.label_key) }}</td>
+        <td class="opp h-opp">{{ opponents(g.opps) }}</td>
+        <td class="num h-score"><span dir="ltr">{{ g.my_score if g.my_score is not none else '–' }}–{{ g.opp_score if g.opp_score is not none else '–' }}</span></td>
+        <td class="h-res">{% if g.uncounted %}<span class="res res-A" title="{{ _('history.abandoned_note') }}">{{ _('result.abandoned') }}</span>
+            {% else %}<span class="res res-{{ g.result }}">{{ _({'W': 'result.won', 'L': 'result.lost', 'D': 'result.draw'}[g.result]) }}</span>
+            {% if g.abandoned %}<small class="tag tag-left">{{ _('history.left') }}</small>{% elif g.forfeit %}<small class="tag tag-forfeit">{{ _('history.forfeit') }}</small>{% elif g.partner_left %}<small class="tag">{{ _('history.partner_left') }}</small>{% endif %}{% endif %}</td>
+        <td class="num dim h-dur">{{ g.duration }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% if games|selectattr('uncounted')|list %}<p class="dim history-note">{{ _('history.abandoned_note') }}</p>{% endif %}
+{% else %}
+<p class="empty-note">{{ _('history.empty') }} <a class="inline-link" href="{{ url_for('index') }}">{{ _('history.play_a_game') }}</a></p>
+{% endif %}

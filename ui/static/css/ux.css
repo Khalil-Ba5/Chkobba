@@ -775,3 +775,9 @@ main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn w
     .lb-head, .lb-row { grid-template-columns: 1.8em 36px minmax(0, 1fr) 3.9em 3.6em; }
     .lb-head.lb-city-row, .lb-row.lb-city-row { grid-template-columns: 1.8em minmax(0, 1fr) 3.9em 3.6em; }
 }
+
+/* ── Phones (the tab bar's width): no website footer on the app's pages
+   (partials/site_footer.html data-app-page); Settings → About has its links. ── */
+@media (max-width: 820px) {
+    .site-footer[data-app-page] { display: none; }
+}

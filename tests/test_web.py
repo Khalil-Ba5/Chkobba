@@ -440,10 +440,15 @@ class StatsTests(WebTestCase):
     def test_profile_page_and_history_redirect(self):
         a, _b, _room, _manager = self.finish_1v1()
         page = a.http.get("/profile").get_data(as_text=True)
-        self.assertIn("Match history", page)
+        self.assertIn("Last games", page)
         self.assertIn("Online 1v1", page)
-        self.assertIn("No games here yet", a.http.get("/profile?filter=bot").get_data(as_text=True))
-        self.assertEqual(a.http.get("/history").status_code, 302)
+        self.assertIn('id="history-all" href="/history"', page)
+        full = a.http.get("/history").get_data(as_text=True)
+        self.assertIn("Match history", full)
+        self.assertIn("Online 1v1", full)
+        self.assertIn("No games here yet", a.http.get("/history?filter=bot").get_data(as_text=True))
+        r = a.http.get("/profile?filter=bot")                       # an older link
+        self.assertEqual((r.status_code, r.headers["Location"]), (302, "/history?filter=bot"))
         self.assertEqual(a.http.get("/").status_code, 200)
 
 

@@ -201,8 +201,27 @@ def finish_a_game(guest_id, *, abandoned=False, key=None):
                 abandoned=abandoned)
 
 
-def popup_auto(html: str) -> bool:
-    return "var postGame = true;" in html
+def popup_auto(html: str, reason: str = "game") -> bool:
+    """The "Choose your name" sheet opens by itself on this page."""
+    return f'var nameSheetAuto = "{reason}";' in html
+
+
+def sheet_html(html: str) -> str:
+    i = html.index('id="name-sheet"')
+    return html[i:html.index("</dialog>", i)]
+
+
+def _later_days_ago(guest_id: str, days: float) -> None:
+    """Move the "ask again after" time, as if *days* had passed since Later."""
+    from datetime import datetime, timedelta, timezone
+    from models.db import get_connection
+    conn = get_connection()
+    try:
+        when = (datetime.now(timezone.utc) + timedelta(days=3 - days)).isoformat()
+        conn.execute("UPDATE guests SET name_ask_after = ? WHERE guest_id = ?", (when, guest_id))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 class FirstVisitTests(WebTestCase):
@@ -245,27 +264,60 @@ class PostGamePopupTests(WebTestCase):
         finish_a_game(p.guest_id, abandoned=True)                # leaving a game does not count
         self.assertFalse(p.http.get("/api/profile/prompt").get_json()["show"])
 
-    def test_once_after_the_first_finished_game_then_later(self):
+    def test_after_the_first_finished_game_then_later_three_times(self):
         p = Player()
         finish_a_game(p.guest_id)
         self.assertTrue(p.http.get("/api/profile/prompt").get_json()["show"])
         html = p.http.get("/lobby").get_data(as_text=True)
         self.assertTrue(popup_auto(html))
-        self.assertIn(get_guest(p.guest_id)["display_name"], html)   # prefilled #number
-        self.assertEqual(html.count('class="nick-chip"'), 4)
-        self.assertIn('id="nick-dice"', html)
-        self.assertNotIn("name-modal-id-row", html)              # no Player ID box
-        self.assertNotIn("name-modal-avatar-preview", html)      # no duplicate picture
+        sheet = sheet_html(html)
+        self.assertIn("Choose your name", sheet)
+        self.assertIn(f'placeholder="{get_guest(p.guest_id)["display_name"]}"', sheet)   # the #number, as a hint
+        self.assertEqual(sheet.count('class="nick-chip"'), 3)                          # three ideas
+        self.assertIn('id="name-sheet-later"', sheet)
         self.assertEqual(p.http.post("/api/profile/later", json={}).status_code, 403)
-        self.assertEqual(p.post("/api/profile/later").status_code, 200)
-        row = get_guest(p.guest_id)
-        self.assertRegex(row["display_name"], GUEST_NAME)        # Later keeps the #number…
-        self.assertIn(row["avatar_key"], SET_KEYS)               # …and its picture
-        finish_a_game(p.guest_id)
-        self.assertFalse(p.http.get("/api/profile/prompt").get_json()["show"])
-        self.assertFalse(popup_auto(p.http.get("/profile").get_data(as_text=True)))
+        for ask in (1, 2, 3):
+            r = p.post("/api/profile/later")
+            self.assertEqual(r.get_json(), {"ok": True, "asks": ask, "again": ask < 3})
+            row = get_guest(p.guest_id)
+            self.assertRegex(row["display_name"], GUEST_NAME)        # Later keeps the #number…
+            self.assertIn(row["avatar_key"], SET_KEYS)               # …and its picture
+            self.assertFalse(p.http.get("/api/profile/prompt").get_json()["show"])   # not for 3 days
+            self.assertFalse(popup_auto(p.http.get("/profile").get_data(as_text=True)))
+            _later_days_ago(p.guest_id, 2.9)
+            self.assertFalse(p.http.get("/api/profile/prompt").get_json()["show"])
+            _later_days_ago(p.guest_id, 3.01)
+            self.assertEqual(p.http.get("/api/profile/prompt").get_json()["show"], ask < 3, ask)
+        self.assertEqual(get_guest(p.guest_id)["profile_setup_done"], 1)          # three asks: done
+        self.assertFalse(popup_auto(p.http.get("/lobby").get_data(as_text=True)))
         # Still there by hand ("Change name" on the profile).
         self.assertIn('id="open-name-modal"', p.http.get("/profile").get_data(as_text=True))
+
+    def test_ideas_are_neutral_and_never_a_real_name(self):
+        from services.names import RESERVED_BOT_NAMES, _name_key
+        bots = {_name_key(n) for n in RESERVED_BOT_NAMES}
+        for lang in ("en", "fr", "ar-TN"):
+            for seed in range(40):
+                for n in nicknames.suggest(lang, 3, rng=random.Random(seed)):
+                    words = n.split()
+                    self.assertTrue(all(w in nicknames.TERMS[lang] or w in nicknames.PLACES[lang] or w.isdigit()
+                                        for w in words), n)       # only places, card / café words, numbers
+                    self.assertNotIn(_name_key(n), bots, n)
+        self.assertEqual(len(Player().http.get("/api/profile/suggestions?n=3").get_json()["names"]), 3)
+
+    def test_the_save_flow_asks_while_still_a_number(self):
+        p = Player()
+        finish_a_game(p.guest_id)
+        p.post("/api/profile/later")                                # said Later after the game
+        with p.http.session_transaction() as sess:
+            sess["reward_new"] = True                               # the page right after a save
+        html = p.http.get("/settings").get_data(as_text=True)
+        self.assertTrue(popup_auto(html, "save"))                   # whatever the 3-day wait
+        self.assertIn("Your progress is saved", sheet_html(html))
+        p.post("/api/profile/name", name="Djerba Kahwa")
+        with p.http.session_transaction() as sess:
+            sess["reward_new"] = True
+        self.assertFalse(popup_auto(p.http.get("/settings").get_data(as_text=True), "save"))   # a name: never
 
     def test_save_also_ends_it(self):
         p = Player()

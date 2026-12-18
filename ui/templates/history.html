@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}" dir="{{ text_dir }}">
+<head>
+    <meta charset="UTF-8">
+    {% include 'partials/i18n_head.html' %}
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>{{ _('profile.history') }} · Chkobba</title>
+    {% include 'partials/app_icons.html' %}
+    <link rel="stylesheet" href="{{ static_url('css/fonts.css') }}">{# self-hosted: no request to Google #}
+    <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ static_url('style.css') }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
+    {% include 'partials/sound_urls.html' %}
+    {% include 'partials/game_ui_head.html' %}
+</head>
+<body data-music="menu">
+{% from 'partials/icons.html' import icon %}
+{% from 'partials/emoji.html' import ficon %}
+{% from 'partials/player_avatar.html' import player_avatar %}
+{% from 'partials/opponents.html' import opponents with context %}
+{% from 'partials/account_buttons.html' import provider_buttons with context %}
+{% from 'partials/hud_phone.html' import phone_left, phone_right with context %}
+<header class="hud hud-contained has-phud">
+    {{ phone_left() }}
+    {% include 'partials/hud_brand.html' %}
+    <div class="hud-spacer"></div>
+    <nav class="hud-nav">
+        {# Phones only: the connection (js/game-ui.js: the browser's online state on pages without a game socket). #}
+        <span class="conn-dot phud-dot" role="img" aria-label="{{ _('connection.status') }}" title="{{ _('connection.status') }}"></span>
+        <button class="hud-icon-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{% include 'partials/sound_icons.html' %}</button>
+        {{ phone_right() }}
+        <a href="{{ url_for('lobby') }}" class="hud-btn">{{ _('nav.lobby') }}</a>
+        {% include 'partials/hud_user_menu.html' %}
+    </nav>
+</header>
+
+<main class="profile history-page">
+    <a class="page-back" href="{{ url_for('profile') }}">{{ icon('back', 18, 'flip-rtl') }}<span>{{ _('settings.back') }}</span></a>
+    <section class="panel" id="history" aria-labelledby="history-title">
+        <div class="history-bar">
+            <h1 class="panel-title" id="history-title">{{ _('profile.history') }}</h1>
+            <nav class="seg" aria-label="{{ _('profile.filter') }}">
+                {% for f in ['all', 'online', 'bot'] %}
+                <a href="{{ url_for('history', filter=f) }}" class="seg-btn{% if filter == f %} on{% endif %}" {% if filter == f %}aria-current="true"{% endif %}>{{ _('stats.filter.' ~ f) }}</a>
+                {% endfor %}
+            </nav>
+        </div>
+        {% include 'partials/history_table.html' %}
+    </section>
+</main>
+<script src="{{ static_url('js/profile.js') }}"></script>
+{% include 'partials/site_footer.html' %}
+{% from 'partials/tab_bar.html' import tab_bar with context %}
+{{ tab_bar('profile') }}
+{% include 'partials/name_modal.html' %}
+{% include 'partials/friends_hub_modal.html' %}
+{% if guest_id %}{% include 'partials/friend_social.html' %}{% endif %}
+{% include 'partials/guest_persist.html' %}
+{% include 'partials/account.html' %}
+</body>
+</html>

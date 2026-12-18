@@ -656,7 +656,9 @@
     "yesterday": "Yesterday",
     "abandoned_note": "Abandoned: a game against the computer left before the end of the first round. It does not count in your stats.",
     "won_forfeit": "Won by forfeit",
-    "lost_forfeit": "Lost by forfeit"
+    "lost_forfeit": "Lost by forfeit",
+    "last_games": "Last games",
+    "see_all": "See all"
   },
   "team": {
     "page_title": "Chkobba · 2v2",
@@ -691,11 +693,6 @@
     "name_wins": "{{name}} wins",
     "tie": "It’s a tie",
     "subtitle": "Match over"
-  },
-  "lastmove": {
-    "captured": "captured",
-    "you_played": "You played",
-    "played": "{{name}} played"
   },
   "game": {
     "playing_badge": "Playing…",
@@ -1065,7 +1062,14 @@
     "turn_vibrate_note": "Buttons, cards, Chkobba and your turn, on phones that allow it",
     "turn_ticks": "Countdown ticks",
     "turn_ticks_note": "A soft tick in my last 3 seconds",
-    "version": "App version"
+    "version": "App version",
+    "back": "Back to profile",
+    "about": "About",
+    "credits": "Open-source credits",
+    "credits_note": "Chkobba is made with these free tools. Thank you!",
+    "credits_code": "Code",
+    "credits_fonts": "Fonts",
+    "credits_sounds": "Music and sounds"
   },
   "feedback": {
     "open": "Feedback / Report a bug",
@@ -1268,5 +1272,13 @@
     "none": "Not shown",
     "saved": "Saved.",
     "wait": "You already changed your city this week. You can change it again on Monday."
+  },
+  "name_sheet": {
+    "title": "Choose your name",
+    "sub": "It’s the name the other players see at the table.",
+    "sub_saved": "Your progress is saved. Just your name left.",
+    "ideas": "Tap an idea to use it",
+    "ok": "Use this name",
+    "more": "Other ideas"
   }
 }

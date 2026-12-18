@@ -38,13 +38,13 @@ class BlockApiTests(WebTestCase):
         self.assertFalse(blocks.is_blocked(b.guest_id, a.guest_id))
         listed = a.http.get("/api/blocks").get_json()["blocked"]
         self.assertEqual([(x["guest_id"], x["display_name"]) for x in listed], [(b.guest_id, "Spammy")])
-        html = a.http.get("/profile").get_data(as_text=True)
+        html = a.http.get("/settings").get_data(as_text=True)
         self.assertIn('id="blocked-list"', html)
         self.assertIn(f'class="lobby-btn lobby-btn-ghost js-unblock" data-guest-id="{b.guest_id}"', html)
         self.assertEqual(a.post("/api/blocks/remove", guest_id=b.guest_id).status_code, 200)
         self.assertFalse(blocks.is_blocked(a.guest_id, b.guest_id))
         self.assertEqual(a.http.get("/api/blocks").get_json()["blocked"], [])
-        self.assertIn('id="blocked-empty">', a.http.get("/profile").get_data(as_text=True))
+        self.assertIn('id="blocked-empty">', a.http.get("/settings").get_data(as_text=True))
 
     def test_bad_targets(self):
         a = Player()

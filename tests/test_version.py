@@ -64,7 +64,7 @@ class VersionSourceTests(unittest.TestCase):
 
 class VersionShownTests(WebTestCase):
     def test_profile_settings_show_it(self):
-        html = Player().http.get("/profile").get_data(as_text=True)
+        html = Player().http.get("/settings").get_data(as_text=True)
         self.assertIn('id="app-version">', html)
         self.assertIn(f'<span dir="ltr">{version.label()}</span>', html)
 

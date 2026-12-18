@@ -48,7 +48,7 @@ class ChangeTests(WebTestCase):
     def test_picker_on_profile_and_leaderboard(self):
         p = Player()
         self.post(p, "kef")
-        for url in ("/profile", "/leaderboard"):
+        for url in ("/settings", "/leaderboard"):
             html = p.http.get(url).get_data(as_text=True)
             self.assertIn("data-city-select", html, url)
             self.assertIn('<option value="kef" selected>', html, url)

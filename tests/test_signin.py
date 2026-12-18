@@ -44,7 +44,7 @@ class ProviderSignInTests(WebTestCase):
         with fake_facebook() as fb:
             fb_sign_in(owner, fb)
             r = fb_sign_in(other, fb, intent="link")
-        self.assertEqual(r.headers["Location"], "/profile?account=signed_in#account")
+        self.assertEqual(r.headers["Location"], "/settings?account=signed_in#account")
         self.assertEqual(other.current_guest(), owner.guest_id)
         self.assertEqual(accounts.method_names(owner.guest_id), ["facebook"])
 
@@ -87,4 +87,4 @@ class EntryPointTests(WebTestCase):
     def test_first_visit_and_profile(self):
         p = Player()
         self.assertIn('class="fv-account js-open-signin"', p.http.get("/").get_data(as_text=True))
-        self.assertIn('class="lobby-btn lobby-btn-ghost js-open-signin"', p.http.get("/profile").get_data(as_text=True))
+        self.assertIn('class="lobby-btn lobby-btn-ghost js-open-signin"', p.http.get("/settings").get_data(as_text=True))

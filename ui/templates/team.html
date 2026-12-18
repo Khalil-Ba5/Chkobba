@@ -27,7 +27,9 @@
 
 
 <!-- ── Top bar ── -->
+{% from 'partials/hud_game_back.html' import hud_game_back with context %}
 <header class="hud team-bar">
+    {% if team_view.active %}{{ hud_game_back('#team-quit-btn') }}{% endif %}
     {% include 'partials/hud_brand.html' %}
     <span class="team-mode-tag">{{ _('mode.2v2') }}</span>
     <div class="hud-spacer"></div>
@@ -40,7 +42,7 @@
     <button class="hud-icon-btn" id="team-sound-btn" data-audio-toggle aria-label="{{ _('sound.label') }}" title="{{ _('sound.mute') }}">{% include 'partials/sound_icons.html' %}</button>
     <form action="{{ url_for('team_restart') }}" method="post" class="inl">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-        <button class="hud-btn" title="{{ _('team.quit_hint') }}">{{ _('team.quit') }}</button>
+        <button class="hud-btn" id="team-quit-btn" title="{{ _('team.quit_hint') }}">{{ _('team.quit') }}</button>
     </form>
     {% endif %}
     {% include 'partials/hud_user_menu.html' %}
@@ -148,7 +150,6 @@
 </div>
 
 <!-- Last-move window (shared design with solo) -->
-<div class="last-move-window" id="last-move-window" style="display:none" aria-live="polite"></div>
 
 {% set sp_chat = false %}
 {% set sp_you = _('common.us') %}

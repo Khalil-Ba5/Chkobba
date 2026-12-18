@@ -1,0 +1,41 @@
+{# Phones, during a game: the compact header (css/game-ui.css "Compact game
+   header") is back / leave, the score pills, the connection dot and sound.
+   leave: the page's own leave control, clicked by the back button (its
+   confirmation stays the same); none: the leave dialog (partials/leave_game_modal.html).
+   score_slot: 1v1 only, the pills (#table-match-scores) move in here on phones. #}
+{% from 'partials/icons.html' import icon %}
+{% macro hud_game_back(leave='', score_slot=false) -%}
+<button type="button" class="hud-game-back" data-leave="{{ leave }}"
+        aria-label="{{ _('leave.go') }}" title="{{ _('leave.go') }}">{{ icon('back', 22, 'flip-rtl') }}</button>
+{% if score_slot %}<div class="hud-score-slot" id="hud-score-slot"></div>{% endif %}
+<script>
+(function(){
+    if (window.__chkGameBack) return;
+    window.__chkGameBack = true;
+    document.addEventListener('click', function(e){
+        var b = e.target.closest && e.target.closest('.hud-game-back');
+        if (!b) return;
+        var target = b.dataset.leave && document.querySelector(b.dataset.leave);
+        if (target) { target.click(); return; }
+        if (typeof window.openLeaveGameModal === 'function') { window.openLeaveGameModal(); return; }
+        window.location.href = '/';
+    });
+    // 1v1: the score pills sit in the header on phones, above the table elsewhere.
+    function init(){
+        var slot = document.getElementById('hud-score-slot'), pills = document.getElementById('table-match-scores');
+        if (!slot || !pills || !window.matchMedia) return;
+        var home = document.createComment('table-match-scores');
+        pills.parentNode.insertBefore(home, pills);
+        var mq = window.matchMedia('(max-width: 820px)');
+        function place(){
+            if (mq.matches) { if (pills.parentNode !== slot) slot.appendChild(pills); }
+            else if (pills.parentNode === slot) home.parentNode.insertBefore(pills, home.nextSibling);
+            document.documentElement.classList.toggle('scores-in-hud', mq.matches);
+        }
+        place();
+        if (mq.addEventListener) mq.addEventListener('change', place); else if (mq.addListener) mq.addListener(place);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+{%- endmacro %}

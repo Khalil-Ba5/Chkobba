@@ -20,10 +20,11 @@
     <div class="hud-user-dropdown" id="hud-user-dropdown" role="menu" hidden>
         <button type="button" class="hud-user-menu-item" id="hud-menu-edit" role="menuitem">{{ _('account.edit_profile') }}</button>
         <a href="{{ url_for('profile') }}" class="hud-user-menu-item" role="menuitem">{{ _('account.profile_stats') }}</a>
+        <a href="{{ url_for('settings_page') }}" class="hud-user-menu-item" id="hud-menu-settings" role="menuitem">{{ _('settings.title') }}</a>
         {# Desktop has no tab bar: the weekly leaderboard is here (phones: the "Classement" tab). #}
         <a href="{{ url_for('leaderboard_page') }}" class="hud-user-menu-item" id="hud-menu-leaderboard" role="menuitem">{{ _('lb.page_title') }}</a>
         <a href="{{ url_for('friends_page') }}" class="hud-user-menu-item" id="hud-menu-friends" role="menuitem">{{ _('account.friends') }}</a>
-        {% if not account_info().saved %}<a href="{{ url_for('profile') }}?signin=1#account" class="hud-user-menu-item" id="hud-menu-signin" role="menuitem">{{ _('account.have_account') }}</a>{% endif %}
+        {% if not account_info().saved %}<a href="{{ url_for('settings_page') }}?signin=1#account" class="hud-user-menu-item" id="hud-menu-signin" role="menuitem">{{ _('account.have_account') }}</a>{% endif %}
         <button type="button" class="hud-user-menu-item" id="hud-menu-feedback" role="menuitem" data-feedback-open>{{ _('feedback.open') }}</button>
         {{ legal_links('hud-menu-legal', new_tab=True) }}
         {# During a game the top bar has no globe: the languages are here. #}

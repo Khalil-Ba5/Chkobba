@@ -43,7 +43,7 @@ CHECKS = r"""(() => {
   const hit = (a, b) => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
                           return x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1; };
   const out = { overflowX: document.documentElement.scrollWidth > innerWidth + 1, dir: document.documentElement.dir || 'ltr' };
-  const lm = document.getElementById('last-moves');
+  const lm = document.getElementById('last-move-top');
   if (lm && vis(lm)) { out.lastMoves = Array.from(lm.querySelectorAll('.lm-line')).filter(vis).map(e => e.textContent.trim()); out.lastMovesBox = box(lm); }
   // Overlaps that must not happen.
   const bad = [];

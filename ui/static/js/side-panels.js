@@ -4,7 +4,8 @@
 (function () {
   'use strict';
 
-  var MOVES_SHOWN = 2;
+  // "This match" keeps every move of the match (newest first): the history.
+  var MOVES_KEPT = 300;
   var root = null, seen = { you: '', opp: '' }, sweeps = {}, target = 11;
 
   function $(id) { return document.getElementById(id); }
@@ -35,7 +36,7 @@
       if (m0) m0.removeAttribute('style');
       if (o0) o0.removeAttribute('style');
       placedFor = key;
-      fitLast();
+      fitTop();
       return;
     }
     // Same window and table as last time: the panels are already right, and
@@ -103,45 +104,50 @@
     if (d.opp) put('qc-name-opp', d.opp);
   }
 
-  /* Phones: the last two moves in the free space between my hand and the
-     bar, newest on top; a tap opens "This match". Before the first move it
-     is empty and hidden (the hello hint has that space then). */
-  var LM_LINE = 20;                       // px per line (css/bar.css .lm-line)
+  /* Phones: the newest move, one line at the top of the table, between the
+     score pills and the players across the table ("Yasmine took 4♥ with
+     Q♦"); a tap opens "This match", which keeps them all. Before the first
+     move it is empty and hidden. The only live move display on phones. */
+  var LM_LINE = 20;                       // px, the line's height (css/bar.css .last-move-top)
   var lmQuiet = false;                    // seeding after a page load: no slide
   var still = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-  function lastMoves(li) {
-    var lm = $('last-moves');
+  function lastMove(li) {
+    var lm = $('last-move-top');
     if (!lm) return;
     var line = document.createElement('span');
     line.className = 'lm-line ' + li.className;
     Array.from(li.childNodes).forEach(function (n) { line.appendChild(n.cloneNode(true)); });
-    var old = lm.querySelector('.lm-line');
-    lm.insertBefore(line, lm.firstChild);
-    while (lm.children.length > MOVES_SHOWN) lm.lastChild.remove();
+    lm.textContent = '';
+    lm.appendChild(line);
     lm.classList.add('has-moves');
-    fitLast();
-    // Slide in (transform and opacity only); the older line moves down a line.
+    fitTop();
+    // Slides in from above (transform and opacity only).
     if (lmQuiet || still.matches || !line.animate) return;
     line.animate([{ transform: 'translateY(-8px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
                  { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    if (old) old.animate([{ transform: 'translateY(-' + LM_LINE + 'px)' }, { transform: 'none' }],
-                         { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
   }
-  /* How many lines fit between my hand and the bar: 2, 1 or none. The strip
-     sits in the middle of that space. One read per move or resize. */
-  function fitLast() {
-    var lm = $('last-moves');
+  /* The line sits at the top of the free band under the header (the score
+     pills) and above the first thing across the table: the opponent in 1v1,
+     the partner in 2v2. Too little room (a phone on its side): hidden, never
+     over a player. One read per move or resize. */
+  var TOP_ABOVE = '.hud, #table-match-scores, .team-scores';
+  var TOP_BELOW = '.opp-zone .zone-identity, #bot-cards, #bot-cap, #turn-timer, #seat-2 .seat-head, #seat-2 .seat-cards, .team-side, .felt';
+  function fitTop() {
+    var lm = $('last-move-top');
     if (!lm || !root || !root.classList.contains('dock') || !lm.classList.contains('has-moves')) return;
-    var bar = root.querySelector('.qc-talk');
-    var top = bar ? bar.getBoundingClientRect().top : window.innerHeight;
-    var bottom = 0;
-    document.querySelectorAll('.player-zone #hand-cards, .player-zone .zone-identity, #player-cap, #team-cap-us')
-      .forEach(function (el) { var r = el.getBoundingClientRect(); if (r.height) bottom = Math.max(bottom, r.bottom); });
-    var free = top - bottom - 6;
-    var rows = free >= 2 * LM_LINE + 6 ? 2 : free >= LM_LINE + 2 ? 1 : 0;
-    lm.setAttribute('data-rows', rows);
-    var need = Math.min(rows, lm.children.length) * LM_LINE;
-    lm.style.bottom = Math.round(window.innerHeight - top + Math.max(2, (free - need) / 2)) + 'px';
+    var above = 0, below = window.innerHeight;
+    document.querySelectorAll(TOP_ABOVE).forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.height && r.bottom < window.innerHeight / 3) above = Math.max(above, r.bottom);
+    });
+    document.querySelectorAll(TOP_BELOW).forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.height && r.top > above - 1) below = Math.min(below, r.top);
+    });
+    var free = below - above;
+    lm.setAttribute('data-rows', free >= LM_LINE + 2 ? 1 : 0);
+    // Right under the pills (at most 6 px lower): in 2v2 the partner sits close below.
+    lm.style.top = Math.round(above + Math.max(1, Math.min(6, (free - LM_LINE) / 2))) + 'px';
   }
 
   /* A card code as a small chip, its suit in its colour ("7♦" red, "K♣" dark). */
@@ -168,11 +174,13 @@
     li.appendChild(name);
     if (typeof text === 'string') li.appendChild(document.createTextNode(' ' + text));
     else { li.appendChild(document.createTextNode(' ')); li.appendChild(text); }
-    // Moves: only the two most recent, newest first. Talk: a running log.
+    // Moves: the whole match, newest first; the newest also on the table's
+    // top line. Talk: a running log.
     if (listId === 'qc-moves') {
       list.insertBefore(li, list.firstChild);
-      while (list.children.length > MOVES_SHOWN) list.lastChild.remove();
-      lastMoves(li);
+      while (list.children.length > MOVES_KEPT) list.lastChild.remove();
+      lastMove(li);
+      return;
     } else {
       list.appendChild(li);
       while (list.children.length > 30) list.firstChild.remove();
@@ -183,7 +191,7 @@
         if (!root.classList.contains('open')) root.classList.add('has-unread');
       }
     }
-    // Against bots the bar reports moves; with a person it follows the talk too.
+    // The bar's latest line follows the talk (moves have the top line).
     var latest = $('qc-latest');
     if (!latest) return;
     latest.textContent = '';
@@ -368,10 +376,10 @@
       if (back) back.focus();
     });
     keyboard();
-    var lm = $('last-moves');
+    var lm = $('last-move-top');
     if (lm) lm.addEventListener('click', function (e) { e.stopPropagation(); setMatch(true); });
     window.addEventListener('resize', place);
-    window.addEventListener('resize', fitLast);
+    window.addEventListener('resize', fitTop);
     var felt = document.querySelector('.felt');
     if (window.ResizeObserver && felt) new ResizeObserver(place).observe(felt);
     // Fonts and card faces can shift the seats after the first measure.

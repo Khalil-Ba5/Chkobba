@@ -576,6 +576,9 @@ class LobbyPushTests(WebTestCase):
         first = [e["args"][0] for e in sv.get_received() if e["name"] == "lobby_tables"]
         self.assertTrue(first, "the list at once on joining")
         self.tasks.side_effect = lambda fn, *a, **k: fn(*a, **k)   # run the push now
+        # Joining can sweep stale rooms of earlier tests, which schedules a push
+        # (a no-op task here) and would hold the next one back for 5 s.
+        web._lobby_push["due"] = 0.0
         with mock.patch.object(web.socketio, "sleep"):
             room_id = host.post("/api/rooms/public").get_json()["room_id"]
         pushed = [e["args"][0] for e in sv.get_received() if e["name"] == "lobby_tables"]

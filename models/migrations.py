@@ -894,6 +894,14 @@ def _m0035_room_handoff(cur) -> None:
     _add_column(cur, "game_rooms", "wanted_by", "TEXT")
 
 
+def _m0036_name_asks(cur) -> None:
+    """The "Choose your name" sheet (ui/app.py NAME_ASK_*): how many times the
+    player said "Later" (at most 3 asks) and when it may ask again (3 days
+    later, ISO UTC). A chosen name ends the asks (profile_setup_done = 1)."""
+    _add_column(cur, "guests", "name_asks", "INTEGER NOT NULL DEFAULT 0")
+    _add_column(cur, "guests", "name_ask_after", "TEXT")
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -930,6 +938,7 @@ MIGRATIONS = [
     ("0033_room_versions", _m0033_room_versions),
     ("0034_room_lease", _m0034_room_lease),
     ("0035_room_handoff", _m0035_room_handoff),
+    ("0036_name_asks", _m0036_name_asks),
 ]
 
 

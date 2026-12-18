@@ -765,12 +765,16 @@ html.chk-opp-first-boot #bot-cards {
     position: relative;
     display: flex; align-items: center; justify-content: center;
     border-radius: 28px;
-    /* Layered surface: warm light pool + felt gradient on the playing area
+    /* Layered surface, top to bottom: the gold emblem in the centre (the
+       card back's medallion, outlines only, faint; no words), a warm light
+       pool and a soft warm spotlight in the middle, the felt gradient
        (padding-box), and a WOODEN RAIL on the border ring (border-box) — the
-       felt sits inside a real table rim. */
+       felt sits inside a real table rim. All static: painted once. */
     background:
+        url('/static/img/felt-emblem.svg') center / auto min(46%, 250px) no-repeat padding-box,
         radial-gradient(ellipse 62% 48% at 50% 22%, rgba(255,250,225,.075) 0%, rgba(255,250,225,.028) 45%, transparent 68%) padding-box,
-        radial-gradient(ellipse 80% 70% at 50% 50%, #1a4d33 0%, #123d28 55%, var(--felt-deep) 100%) padding-box,
+        radial-gradient(ellipse 50% 46% at 50% 50%, rgba(255,214,150,.085) 0%, rgba(255,204,130,.035) 50%, transparent 78%) padding-box,
+        radial-gradient(ellipse 80% 70% at 50% 50%, #1b4f34 0%, #123d28 55%, var(--felt-deep) 100%) padding-box,
         linear-gradient(rgba(46,26,14,.38), rgba(24,13,7,.62)) border-box,
         var(--wood-texture) center / cover border-box;
     border: 11px solid transparent;
@@ -784,17 +788,29 @@ html.chk-opp-first-boot #bot-cards {
     flex-shrink: 0;
 }
 .felt::before {
+    /* The cloth: a fine woven grain (two 3 px diagonals) over a light noise.
+       Very light, so cards stay perfectly readable. */
     content: '';
     position: absolute; inset: 0;
-    background: url("data:image/svg+xml,%3Csvg viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.06'/%3E%3C/svg%3E");
+    background:
+        repeating-linear-gradient(45deg, rgba(255,255,255,.022) 0 1px, transparent 1px 3px),
+        repeating-linear-gradient(-45deg, rgba(0,0,0,.055) 0 1px, transparent 1px 3px),
+        url("data:image/svg+xml,%3Csvg viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E");
     pointer-events: none; border-radius: inherit;
 }
 .felt::after {
+    /* A thin gold line just inside the wood rim. */
     content: '';
     position: absolute; inset: 5px;
     border-radius: 23px;
-    border: 1px solid rgba(201,168,76,.15);
+    border: 1px solid rgba(var(--gold-rgb), .34);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.18), inset 0 0 0 1px rgba(0,0,0,.12);
     pointer-events: none;
+}
+/* An empty table shows the emblem; the "empty" words are for screen readers. */
+.felt .felt-empty {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 
 /* ── 2.5D table ──
@@ -1414,66 +1430,6 @@ body:not(.session-game) .hud .conn-dot { display: none; }
 .log-you { color: var(--green); }
 .log-bot { color: var(--orange); }
 
-/* ── Last-move window: most recent play with real card faces ── */
-.last-move-window {
-    /* Below the HUD (100) so the user dropdown — which opens in this exact
-       corner — always renders above the window. */
-    position: fixed; right: 12px; top: 60px; z-index: 90;
-    background: rgba(var(--ink-rgb), .82);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(255,255,255,.12);
-    border-radius: var(--radius-md);
-    padding: .55rem .65rem;
-    box-shadow: 0 8px 24px rgba(0,0,0,.5);
-    max-width: 46vw;
-    animation: lmwIn .25s cubic-bezier(.2,1.2,.4,1);
-}
-@keyframes lmwIn { from { opacity:0; transform: translateY(-8px) scale(.96); } to { opacity:1; transform:none; } }
-.last-move-window.lmw-hide {
-    opacity: 0;
-    transform: translateY(-8px) scale(.96);
-    transition: opacity .3s ease, transform .3s ease;
-    pointer-events: none;
-}
-.lmw-head {
-    font-size: .68rem; text-transform: uppercase; letter-spacing: .06em;
-    color: var(--muted); margin-bottom: .35rem;
-}
-.lmw-head .lmw-who { font-weight: 800; }
-.last-move-window.lmw-you .lmw-who { color: var(--green); }
-.last-move-window.lmw-bot .lmw-who { color: var(--orange); }
-.lmw-cards { display: flex; flex-wrap: wrap; gap: .3rem; }
-.lmw-sep {
-    font-size: .62rem; text-transform: uppercase; letter-spacing: .08em;
-    color: var(--muted); margin: .35rem 0 .2rem;
-}
-.lmw-card {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    width: 34px; height: 48px; flex-shrink: 0;
-    background: var(--card-bg); color: var(--color-on-card);
-    border-radius: var(--radius-sm);
-    border: 1px solid #cfc4b0;
-    box-shadow: 0 2px 5px rgba(0,0,0,.4);
-    line-height: 1;
-}
-.lmw-card.red { color: var(--card-red); }
-.lmw-card .lmw-r { font-size: .82rem; font-weight: 900; }
-.lmw-card .lmw-s { font-size: .9rem; }
-.lmw-cap .lmw-card { width: 30px; height: 42px; opacity: .96; }
-
-@media (max-width: 600px) {
-    /* Top-right sits over the opponent's capture-pile corner — the least
-       interactive area while you're focused on your hand and the felt. Kept
-       compact and horizontal so it stays out of the way. */
-    .last-move-window {
-        right: 6px; top: 52px; padding: .4rem .5rem; max-width: 60vw;
-    }
-    .lmw-head { margin-bottom: .25rem; font-size: .62rem; }
-    .lmw-card { width: 26px; height: 37px; }
-    .lmw-card .lmw-r { font-size: .72rem; }
-    .lmw-cap .lmw-card { width: 23px; height: 33px; }
-    .lmw-sep { margin: .25rem 0 .15rem; }
-}
 
 /* ════════════════════════════════════════
    2 vs 2 TEAM MODE
@@ -3582,6 +3538,24 @@ img.team-avatar { object-fit: cover; }
         --card-h: calc(var(--card-w) * 1.42);
         gap: 6px; padding: .75rem .25rem; align-content: center;
     }
+    /* The compact game header (css/game-ui.css): no pill row under it and a
+       slimmer bar, so the table keeps that height (42px) and the hand's cards
+       grow on taller phones; table cards take the width the felt really has. */
+    body.session-game:not(:has(.team-board)):has(.hud > .hud-game-back) .felt-cards {
+        --card-w: min(72px, calc((100vw - 64px) / 5));
+        gap: 4px;
+    }
+    body.session-game:not(:has(.team-board)):has(.hud > .hud-game-back):has(#side-panels.dock) .felt {
+        height: clamp(calc(2 * var(--card-h) + 80px),
+                      calc(100dvh - var(--card-h) - var(--card-back-h) - 298px), 780px);
+    }
+    body.session-game:not(:has(.team-board)):has(.hud > .hud-game-back) { --card-w: 66px; --card-h: calc(var(--card-w) * 1.42); }
+}
+@media (max-width: 600px) and (min-height: 700px) {
+    body.session-game:not(:has(.team-board)):has(.hud > .hud-game-back) { --card-w: 70px; --card-h: calc(var(--card-w) * 1.42); }
+}
+@media (max-width: 600px) and (min-height: 800px) {
+    body.session-game:not(:has(.team-board)):has(.hud > .hud-game-back) { --card-w: 76px; --card-h: calc(var(--card-w) * 1.42); }
 }
 
 /* ════════════════════════════════════════
@@ -3822,8 +3796,7 @@ body.session-game:not(:has(.team-board)):has(#side-panels.dock) .felt {
     }
 }
 /* The match panel and the bar report moves; the old text line sat behind them. */
-body:has(#side-panels) .move-log,
-body:has(#side-panels) .last-move-window { display: none !important; }
+body:has(#side-panels) .move-log { display: none !important; }
 
 /* Against bots: the scoring guide takes the talk panel's place. */
 .qc-guide .qc-latest { color: var(--color-text); }
@@ -4477,6 +4450,43 @@ main.profile {
 .wr-bar span { display: block; height: 100%; background: var(--color-success); }
 .history-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
 .history-bar .panel-title { margin: 0; }
+/* Profile ⇄ Settings ⇄ full history (templates/settings.html, history.html). */
+.profile-head { position: relative; }
+.pf-settings-btn {
+    position: absolute; top: var(--space-3); inset-inline-end: var(--space-3);
+    display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+    color: var(--color-text-muted); background: var(--color-surface); border: 1px solid var(--color-border);
+    transition: color .15s, transform .3s;
+}
+.pf-settings-btn:hover, .pf-settings-btn:focus-visible { color: var(--color-gold); }
+.pf-settings-btn:active { transform: rotate(45deg); }
+.profile-head .profile-id { padding-inline-end: 48px; }
+.history-all {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2);
+    font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-gold);
+}
+.page-back {
+    display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; align-self: flex-start;
+    font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-text-muted);
+}
+.page-back:hover { color: var(--color-text); }
+.page-title { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 800; color: var(--color-text); margin: 0; }
+.about-links { display: flex; flex-direction: column; }
+.about-row {
+    display: flex; align-items: center; min-height: 48px; padding: 0 var(--space-1);
+    border: 0; border-bottom: 1px solid var(--color-border); background: none; text-align: start;
+    font: inherit; font-size: var(--text-md); color: var(--color-text); cursor: pointer;
+}
+.about-row::after { content: "›"; margin-inline-start: auto; color: var(--color-text-subtle); font-size: 1.3em; }
+[dir="rtl"] .about-row::after { content: "‹"; }
+.about-row:hover { color: var(--color-gold); }
+.about-credits { margin-top: var(--space-3); font-size: var(--text-sm); color: var(--color-text-muted); }
+.about-credits summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: var(--weight-semibold); color: var(--color-text); }
+.about-credits dl { margin: var(--space-2) 0 0; text-align: start; }
+[dir="rtl"] .about-credits dl { text-align: right; }
+.about-credits dt { font-weight: var(--weight-semibold); color: var(--color-text); margin-top: var(--space-2); }
+.about-credits dd { margin: 0; line-height: 1.5; }
+.about-credits a { color: var(--color-gold); }
 .seg { display: inline-flex; padding: 3px; border-radius: var(--radius-pill); background: var(--color-surface); border: 1px solid var(--color-border); }
 .seg-btn { display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-pill); font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-text-muted); }
 .seg-btn:hover { color: var(--color-text); }
@@ -4500,6 +4510,7 @@ main.profile {
     main.profile { padding: var(--space-5) var(--space-3) var(--space-12); }
     .split-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--space-3); }
     .history-bar { flex-direction: column; align-items: flex-start; }
+    #history .history-bar:has(.history-all) { flex-direction: row; align-items: center; }
     .match-table th:nth-child(1), .match-table td:nth-child(1),
     .match-table th:nth-child(6), .match-table td:nth-child(6) { display: none; }
     .match-table td, .match-table th { padding: var(--space-2); }

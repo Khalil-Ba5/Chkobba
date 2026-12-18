@@ -3775,3 +3775,280 @@ and ar-TN, 1v1 and 2v2:
   card, and never makes the page taller.
 - Found on the way, not changed here: the 2v2 page at 390×844 and 375×667 is ~43 px taller than
   the screen even when connected (this is for the next work on the compact in-game header).
+
+# App feel (branch `app-feel`)
+
+## Part 1 – Settings page
+
+**What changed**
+- **Profile** is about the player now: identity (avatar, name, level, player number, badges,
+  the save button while not saved), the stat tiles, the Chkobba stats and the **last 5 games**
+  with **"Tout voir"**.
+- **"Tout voir"** opens `/history`: the full list (100 most recent, as before) with the
+  all / online / vs-the-computer filter.
+- **Settings** (`/settings`) opens from the ⚙️ at the top of the profile card, and on desktop
+  from "Réglages" in the avatar menu. It holds:
+  - sound, volume, language, city, scoring panel, vibrations, countdown tick and blocked
+    players, plus the install-the-app card;
+  - the **Account** section, unchanged: sign-in methods, recovery code, "I already have an
+    account", picture, delete account;
+  - **À propos**: Rules, Impressum, Privacy, Terms, Contact, Feedback, the app version and the
+    open-source credits (folded).
+- The Profile tab stays highlighted on Settings and History, and both pages have
+  "Retour au profil".
+
+**Decisions**
+- **Sign-in and account links:**
+  - the returns from Google / Facebook / Apple, the recovery code and the
+    "I already have an account" links now land on `/settings#account`;
+  - older links (`/profile?account=…`, `?signin=1`, `?save=…`) redirect there, and
+    `/profile?filter=…` redirects to `/history`, so nothing in flight breaks.
+- **Credits:**
+  - Code: Flask, Babel, pg8000 (BSD-3-Clause); Flask-SocketIO, python-socketio, eventlet,
+    Socket.IO, i18next, Sentry, redis-py, argon2-cffi (MIT); Pillow (MIT-CMU).
+  - Fonts: SIL OFL 1.1, linking to `static/fonts/LICENSES.md`.
+  - Sounds: "Pixabay (Pixabay Content License)" and "Saliha – Bakhnoug".
+  - **Please confirm** the sound sources: I took Pixabay from the file names, and I don't
+    know the rights to the Saliha excerpt.
+
+| | fr | ar-TN |
+|---|---|---|
+| Profile | ![](docs/media/app-feel/profile_fr.png) | ![](docs/media/app-feel/profile_ar-TN.png) |
+| Profile, last games | ![](docs/media/app-feel/profile_fr_last_games.png) | ![](docs/media/app-feel/profile_ar-TN_last_games.png) |
+| Settings | ![](docs/media/app-feel/settings_fr.png) | ![](docs/media/app-feel/settings_ar-TN.png) |
+| Settings, About | ![](docs/media/app-feel/settings_fr_about.png) | ![](docs/media/app-feel/settings_ar-TN_about.png) |
+| Full history | ![](docs/media/app-feel/history_fr.png) | ![](docs/media/app-feel/history_ar-TN.png) |
+
+## Part 2 – No website footer inside the app
+
+**What changed**
+- **On phones** (≤ 820 px, where the tab bar shows), the footer (links, language pills,
+  copyright) is gone from the app's own pages:
+  - home and lobby, leaderboard, goals, profile;
+  - the new settings and history pages, and friends.
+  Those links now live in Settings → À propos, and the language in Settings.
+- **Still reachable without signing in:**
+  - **the first-visit screen keeps its footer on phones** (legal links and languages) until the
+    "Do you know how to play?" card is answered;
+  - the sign-in sheet already had the links.
+- **The footer stays** on desktop everywhere, and on the public legal pages and the rules page
+  (also on phones).
+- **How:** the footer partial marks itself `data-app-page` on those pages (the list is in
+  `partials/site_footer.html`), and `css/ux.css` hides it at ≤ 820 px.
+
+**Decision:**
+- My first try put the legal links inside the first-visit card. The tests reminded me of your
+  earlier home-polish decision: "no legal links in the card".
+- So that screen keeps the footer instead. It disappears once the card is answered, on the
+  next page.
+
+**Checked** in a browser (`tools/perf/appshots.py … footer`), fr and ar-TN:
+- at 390×844 the footer shows on the first visit and on Privacy, and is hidden on home (after
+  the first visit), leaderboard, goals, profile and settings;
+- at 1280×800 it shows everywhere.
+
+| | |
+|---|---|
+| First visit (fr), its end: the footer is there | ![](docs/media/app-feel/first_visit_fr.png) |
+| First visit (ar-TN) | ![](docs/media/app-feel/first_visit_ar-TN.png) |
+| Profile's end, no footer | ![](docs/media/app-feel/profile_end_no_footer_fr.png) |
+| Privacy keeps its footer (ar-TN) | ![](docs/media/app-feel/privacy_footer_kept_ar-TN.png) |
+
+## Part 3 – Choose your name
+
+**What changed**
+- **When it shows:** after the player's first finished game, a sheet **"Choisis ton nom"**
+  opens (a bottom sheet on phones, a dialog on desktop, never over a game in play). It has:
+  - the name field, with the current "#1234" as its hint;
+  - **3 ideas**: tapping one puts it in the field and highlights it, and 🎲 gives 3 others;
+  - **"Garder ce nom"** and **"Plus tard"**.
+- **Same rules as anywhere else:** 30 characters, not empty, no bad words, not a computer
+  player's name. The server checks them and the errors show in the sheet.
+- **"Plus tard"** (or closing the sheet in any way):
+  - keeps "#1234" and the picture;
+  - asks again after **3 days**;
+  - after the **3rd** "Plus tard" it stops for good.
+  A chosen name stops it too. The name stays editable on the profile (✏️), as before.
+- **In the save flow:** right after a save (the reward page), a player still called "#1234"
+  gets the sheet, saying "Ta progression est sauvegardée. Il ne manque plus que ton nom.", even
+  inside the 3-day wait. The provider's first name (first word only) is the first idea, as
+  before.
+- **Name ideas:** a Tunisian place with a card word (Chkobba, 7aya, Dinari, Karta, Bermila) or,
+  new, a café word (Kahwa, Tey, Bambalouni), sometimes with a number, e.g. "Sousse Kahwa",
+  "Carthage Bambalouni 27", "تاي جربة". Never a person's name, never gendered. A test checks
+  that every idea is made only of these words and numbers, and never a computer player's name.
+- **Database:** migration `0036_name_asks` adds `guests.name_asks` (how many "Plus tard") and
+  `guests.name_ask_after` (when it may ask again). Nothing is removed.
+
+**Decisions**
+- Players who pressed "Later" on the old popup (which never asked again) are not asked again:
+  that flag is unchanged.
+- Tapping an idea fills the field rather than saving at once, so the player can still change
+  it. One more tap saves.
+- Also fixed: the sign-in sheet on the new Settings page now brings the player back to
+  Settings.
+
+**Checked** in a browser (`tools/perf/appshots.py … name`), fr and ar-TN, 390×844 and
+1280×800, for a player still called "#1234" after a first game:
+- the sheet opens;
+- an idea fills the field;
+- "Garder ce nom" saves it, and the profile shows it;
+- "Plus tard" closes the sheet, and `/api/profile/prompt` then says no.
+
+| | fr | ar-TN |
+|---|---|---|
+| The sheet | ![](docs/media/app-feel/name_sheet_fr.png) | ![](docs/media/app-feel/name_sheet_ar-TN.png) |
+| An idea tapped | ![](docs/media/app-feel/name_sheet_fr_idea.png) | ![](docs/media/app-feel/name_sheet_ar-TN_idea.png) |
+| Desktop | ![](docs/media/app-feel/name_sheet_fr_desktop.png) | |
+
+## Part 4 – Compact in-game header
+
+**What changed** (phones, ≤ 820 px, during a game; desktop unchanged)
+- **The header** is a 48 px row (was 56): **back / leave**, the **score pills**, the
+  **connection dot** and **sound**. No logo, level chip or XP bar, and no "Quitter" text
+  button.
+- **The back button** does exactly what the page's own leave did:
+  - the leave dialog (solo, online 1v1, online 2v2);
+  - "Quitter" (2v2 against the computer).
+- **1v1:** the pills move from their own row under the header into it, so that row is gone.
+  Desktop keeps them above the table. The move happens on load and when the width changes;
+  they keep their ids, so the scores still update.
+- **2v2:** its pills were already in the header; the 2v2-vs-computer header has no
+  connection dot, as before.
+- **Where the height went (1v1):**
+  - the felt keeps the freed 42 px (390×844: 359 px tall, was 336);
+  - the hand's cards grow on taller phones (≥ 800 px tall: 76 px wide; ≥ 700: 70; otherwise
+    66, was 64);
+  - table cards use the felt's real width (5 columns, 4 px gaps, up to 72 px).
+- **2v2:** the page scrolled by 35 px on phones even before this change, because the board
+  kept room for the bottom bar that the page already keeps. Fixed. Cards are 66 px on tall
+  phones and 56 px otherwise (were 58 / 52).
+
+**Measured** with `tools/perf/appshots.py … table` (real games, after 1–2 moves; card
+sizes are the drawn boxes, so a card in the hand's fan can show a few px more or less):
+
+| 390×844 | before | after |
+|---|---|---|
+| Header | 56 px + 30 px pill row | 48 px, pills inside |
+| 1v1 hand card | 64–67 × 91–94 | 76–80 × 108–112 |
+| 1v1 table card | 64–65 × 87–89 | 65–69 × 89–93 |
+| 1v1 felt height | 336 | 359 |
+| 2v2 hand / table card | 62×85 / 58×80 | 70×96 / 69×92 |
+| 2v2 page height | 887 (scrolls) | 844 |
+
+| 375×667 | before | after |
+|---|---|---|
+| 1v1 hand card | 56–59 × 79–82 | 66–70 × 94–96 |
+| 1v1 table card | 59–63 × 82–85 | 61–65 × 85–87 |
+| 1v1 felt height | 233 | 260 |
+| 2v2 hand / table card | 55×76 / 55×73 | 59×82 / 57–59×78–79 |
+| 2v2 page height | 710 (scrolls) | 667 |
+
+- Every case (solo, online 1v1, 2v2; fr and ar-TN; both sizes) has no overlap between the
+  hand, the table cards, the opponents' cards, the header and the bottom bar, and the page
+  never scrolls.
+- The connection banner still sits on the hint row, but never above the slim header's bottom
+  edge (it overlapped it by a few px before that fix). `bannershots.py` passes at all sizes,
+  1v1 and 2v2.
+
+| 390×844 | before | after |
+|---|---|---|
+| Online 1v1 (fr) | ![](docs/media/app-feel/table_online_fr_before.png) | ![](docs/media/app-feel/table_online_fr_after.png) |
+| Online 1v1 (ar-TN) | ![](docs/media/app-feel/table_online_ar-TN_before.png) | ![](docs/media/app-feel/table_online_ar-TN_after.png) |
+| 2v2 (fr) | ![](docs/media/app-feel/table_team_fr_before.png) | ![](docs/media/app-feel/table_team_fr_after.png) |
+| 2v2 (ar-TN) | ![](docs/media/app-feel/table_team_ar-TN_before.png) | ![](docs/media/app-feel/table_team_ar-TN_after.png) |
+| 375×667, online 1v1 (fr) | ![](docs/media/app-feel/table_online_fr_375_before.png) | ![](docs/media/app-feel/table_online_fr_375_after.png) |
+
+## Part 5 – Last move at the top of the table
+
+**What changed** (phones; wide screens keep "Ce match" beside the table, which already
+lists the moves)
+- **One line at the top of the table**, in the free band under the header's score pills and
+  above the opponent (1v1) or the partner (2v2). Examples: "Yasmine a pris 4♠ 2♥ avec 6♥",
+  "Tu as joué 7♦".
+  - Cards are the same small chips as before, red for ♥ ♦.
+  - It shows the newest move only and slides in from above (transform and opacity, 240 ms).
+    With reduced motion it doesn't move.
+  - Tapping it opens "Ce match".
+- **It floats** (fixed position, 20 px tall), so the table keeps exactly the size Part 4
+  gave it. The script places it 6 px under the pills, measured from the real page.
+  - If there isn't room above the first player (a phone on its side), it hides; it never
+    covers a player.
+  - It also steps aside while a sheet is open, while the hint row has something to say
+    ("choose what to take"), and while the connection banner is up, since the banner uses
+    the same row.
+- **Removed, so a move shows in one place only:**
+  - the two lines under my hand;
+  - the old floating card window, hidden on every game page since the panels came; its
+    script, CSS and three `lastmove.*` texts are gone too;
+  - the move copy in the bar, which was never visible.
+- **"Ce match" keeps the whole match** (newest first), up to 300 moves. On phones the list
+  scrolls inside the sheet. It used to keep only the last 2.
+
+**Measured** (`appshots.py … table`, after a few moves; solo, online 1v1 and 2v2; fr and
+ar-TN; 390×844 and 375×667):
+- No overlap in any case: the line against the header, the players, the cards and the hand,
+  plus all of Part 4's checks.
+- The page never scrolls.
+- The felt and the card sizes are identical to Part 4.
+- The line sits at y = 54–74 in every case:
+  - 1v1: the opponent's panel starts at y = 85;
+  - 2v2: the partner starts at y = 93.
+
+| 390×844 | fr | ar-TN |
+|---|---|---|
+| Online 1v1 | ![](docs/media/app-feel/lastmove_online_fr.png) | ![](docs/media/app-feel/lastmove_online_ar-TN.png) |
+| 2v2 | ![](docs/media/app-feel/lastmove_team_fr.png) | ![](docs/media/app-feel/lastmove_team_ar-TN.png) |
+| "Ce match" after a tap | ![](docs/media/app-feel/lastmove_match_sheet_fr.png) | |
+
+## Part 6 – A richer green table (no text)
+
+**What changed** (all sizes; the same felt in 1v1 and 2v2)
+- **A faint gold emblem in the centre:** the card back's medallion, drawn in gold outlines only
+  (the eight-point star, its ring, the diamond and four small points), at 16 % opacity.
+  - New file `ui/static/img/felt-emblem.svg`, 1.1 kB, cached like the other images.
+  - Size: 46 % of the felt's height, at most 250 px. No words.
+  - It is a background layer of the felt, so every card is drawn above it. A partly covered
+    emblem still reads as a pattern, not as something hidden.
+- **Cloth grain:** a fine woven texture (two 3 px diagonals at 2–5 % opacity) over the old,
+  slightly stronger noise. It is only visible up close.
+- **A thin gold line just inside the wood rim**, at 34 % (was a barely visible 15 %), with a
+  hairline of shadow on each side so it looks inset.
+- **A warmer, soft spotlight in the centre**, added to the existing light pool near the top.
+  The felt's centre colour is a touch lighter.
+- **An empty table** now shows the emblem instead of the words "the table is empty". The
+  words are still in the page for screen readers.
+- **No performance cost:** everything is static CSS and SVG (no animation, no transition, no
+  script) and is painted once with the felt. The felt is already a layer of its own (3D tilt).
+
+Screenshots, 390×844. For the "empty" shots the table cards are hidden for the picture only.
+An empty table also happens in play, after a Chkobba.
+
+| | 1v1, cards | 1v1, empty | 2v2, cards | 2v2, empty |
+|---|---|---|---|---|
+| fr | ![](docs/media/app-feel/felt_solo_fr_cards.png) | ![](docs/media/app-feel/felt_solo_fr_empty.png) | ![](docs/media/app-feel/felt_team_fr_cards.png) | ![](docs/media/app-feel/felt_team_fr_empty.png) |
+| ar-TN | ![](docs/media/app-feel/felt_solo_ar-TN_cards.png) | ![](docs/media/app-feel/felt_solo_ar-TN_empty.png) | ![](docs/media/app-feel/felt_team_ar-TN_cards.png) | ![](docs/media/app-feel/felt_team_ar-TN_empty.png) |
+
+## App feel – check on your phone (max 5)
+
+1. **Settings and Profile:**
+   - tap ⚙️ at the top of Profile;
+   - change the language and the sound, then go back;
+   - under "À propos", open Privacy and come back;
+   - Profile shows your last 5 games; "Tout voir" opens the full history with its filters.
+2. **No footer:** on the home, leaderboard, goals and profile pages, scroll to the bottom.
+   There is no legal footer, only the tab bar.
+3. **Name sheet:**
+   - with a new player (a private window), finish one game against the computer;
+   - "Choisis ton nom" appears; tap an idea, then save;
+   - with another new player, tap "Plus tard": the sheet stays away for 3 days.
+4. **In a game:**
+   - the slim header has back, the scores, the dot and sound;
+   - back asks before leaving;
+   - the newest move is one line under the scores, and tapping it opens "Ce match" with the
+     whole match;
+   - nothing under your hand except the bar.
+5. **The table:**
+   - the faint gold emblem in the middle and the gold line inside the rim;
+   - the cards are as easy to read as before, in 1v1 and in 2v2, also with the phone in
+     Arabic.

@@ -46,27 +46,25 @@ def all_pages():
 
 
 class LastMovesTests(WebTestCase):
-    def test_every_game_page_has_the_strip(self):
+    def test_every_game_page_has_the_top_line(self):
         for name, html in all_pages().items():
             with self.subTest(name):
-                m = re.search(r'<button type="button" class="last-moves" id="last-moves"[^>]*>', html)
+                m = re.search(r'<button type="button" class="last-move-top" id="last-move-top"[^>]*>', html)
                 self.assertIsNotNone(m)
                 self.assertIn('aria-controls="qc-match"', m.group(0))           # a tap opens This match
         self.assertIn("{% include 'partials/side_panels.html' %}", _src("templates", "team_online.html"))
 
     def test_script_and_styles(self):
         js = _src("static", "js", "side-panels.js")
-        for s in ("function lastMoves", "function fitLast", "setMatch(true)", "card-chip",
+        for s in ("function lastMove", "function fitTop", "setMatch(true)", "card-chip",
                   "prefers-reduced-motion", "translateY("):
             self.assertIn(s, js)
         # Only transform and opacity are animated.
         for frames in re.findall(r"\.animate\(\[(.*?)\]", js, re.S):
             self.assertNotRegex(frames, r"\b(top|left|height|width|margin)\s*:")
         css = _src("static", "css", "bar.css")
-        self.assertIn('.last-moves[data-rows="1"] .lm-line + .lm-line', css)
-        self.assertRegex(css, r"@media \(max-height: 700px\) \{ \.qc\.dock \.last-moves \.lm-line \+ \.lm-line \{ display: none; \} \}")
-        self.assertIn(".qc.dock .last-moves .lm-line + .lm-line { opacity: .5; }", css)
-        self.assertIn(".last-moves { display: none; }", css)                     # wide screens: the panel
+        self.assertIn('.qc.dock .last-move-top[data-rows="0"] { display: none; }', css)
+        self.assertIn(".last-move-top { display: none; }", css)                  # wide screens: the panel
 
     def test_hello_hint_only_before_the_first_move(self):
         css = _src("static", "css", "bar.css")

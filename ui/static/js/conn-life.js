@@ -75,8 +75,11 @@
       if (slots[i].getClientRects().length) { slot = slots[i]; break; }
     }
     if (!slot) { bar.style.top = ''; bar.classList.remove('conn-banner-slot'); return; }
-    var r = slot.getBoundingClientRect();
-    bar.style.top = Math.round(r.top + r.height / 2) + 'px';
+    var r = slot.getBoundingClientRect(), y = r.top + r.height / 2;
+    // The slim game header on phones sits right above the hint row: never over it.
+    var hud = document.querySelector('.hud');
+    if (hud) y = Math.max(y, hud.getBoundingClientRect().bottom + 3 + (bar.offsetHeight || 28) / 2);
+    bar.style.top = Math.round(y) + 'px';
     bar.classList.add('conn-banner-slot');
   }
 

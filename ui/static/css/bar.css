@@ -48,31 +48,37 @@
 .qc.dock.open-match .qc-talk > .qc-latest.qc-hello,
 .qc.dock.open-rules .qc-talk > .qc-latest.qc-hello { display: none; }
 
-/* The last moves, between my hand and the bar (js/side-panels.js sets
-   data-rows from the free space and the bottom offset): newest on top and
-   bright, the older one faded. Small phones: the newest line only. */
-.last-moves { display: none; }
-.qc.dock .last-moves.has-moves {
-    display: flex; flex-direction: column; align-items: center;
-    position: fixed; left: 0; right: 0; bottom: calc(var(--qc-bar-h) + env(safe-area-inset-bottom) + 6px); z-index: 110;
-    margin: 0 auto; max-width: min(100%, 560px); padding: 0 12px;
+/* The last move, one line at the top of the table, under the score pills
+   (js/side-panels.js sets its top from the free band and data-rows="0" when
+   there is no room). The only live move display on phones; wide screens
+   have "This match" beside the table. Floating: the table keeps its size. */
+.last-move-top { display: none; }
+.qc.dock .last-move-top.has-moves {
+    display: flex; justify-content: center;
+    position: fixed; left: 0; right: 0; top: 54px; z-index: 95;
+    margin: 0 auto; max-width: min(100%, 560px); height: 20px; padding: 0 12px;
     border: 0; background: none; color: var(--color-text); font: inherit; cursor: pointer;
     -webkit-tap-highlight-color: transparent;
 }
-.qc.dock .last-moves .lm-line {
+.qc.dock .last-move-top .lm-line {
     display: block; max-width: 100%; height: 20px; line-height: 20px;
+    padding: 0 .6em; border-radius: 10px; background: rgba(10, 18, 12, .55);
     font-size: .8rem; text-align: center; text-shadow: 0 1px 2px #000;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    transition: opacity .24s ease;
 }
-.qc.dock .last-moves .lm-line + .lm-line { opacity: .5; }
-.qc.dock .last-moves .lm-line b { color: #ffb48a; font-weight: 700; }
-.qc.dock .last-moves .lm-line.mine b { color: #9af2bd; }
-.qc.dock .last-moves[data-rows="1"] .lm-line + .lm-line,
-.qc.dock .last-moves[data-rows="0"] { display: none; }
-@media (max-height: 700px) { .qc.dock .last-moves .lm-line + .lm-line { display: none; } }
-.qc.dock .last-moves:focus-visible { outline: 2px solid var(--color-gold-light); outline-offset: 2px; border-radius: 6px; }
-.qc.dock.open .last-moves, .qc.dock.open-match .last-moves, .qc.dock.open-rules .last-moves { visibility: hidden; }
+.qc.dock .last-move-top .lm-line b { color: #ffb48a; font-weight: 700; }
+.qc.dock .last-move-top .lm-line.mine b { color: #9af2bd; }
+.qc.dock .last-move-top .card-chip { line-height: 1.25; }
+.qc.dock .last-move-top[data-rows="0"] { display: none; }
+.qc.dock .last-move-top:focus-visible { outline: none; }
+.qc.dock .last-move-top:focus-visible .lm-line { outline: 2px solid var(--color-gold-light); outline-offset: 1px; }
+/* A sheet open, a hint in the same row ("choose what to take"), or the
+   connection banner (it takes this row while the game waits): out of the way. */
+.qc.dock.open .last-move-top, .qc.dock.open-match .last-move-top, .qc.dock.open-rules .last-move-top { visibility: hidden; }
+body:has(.selection-hint:not(:empty)) .qc.dock .last-move-top,
+body:has(.conn-banner.show) .qc.dock .last-move-top { display: none; }
+/* "This match" on phones: the whole match, scrolling inside the sheet. */
+.qc.dock .qc-moves { flex: 0 1 auto; max-height: 34vh; overscroll-behavior: contain; }
 
 /* A card code in a move ("7♦"): a small chip, the suit in its colour. */
 .card-chip {

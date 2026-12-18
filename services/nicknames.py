@@ -1,8 +1,8 @@
 """Nickname suggestions for the profile popup.
 
-Gender-neutral only: a Tunisian place and a game word, sometimes with a
-number ("Djerba Dinari", "Kairouan Karta 27", "Carthage Chkobba"), or the
-7aya with a number only ("7aya 27"). No
+Gender-neutral only: a Tunisian place and a card or café word, sometimes
+with a number ("Djerba Dinari", "Kairouan Karta 27", "Sousse Kahwa",
+"Carthage Bambalouni"), or the 7aya with a number only ("7aya 27"). No
 personal names and no gendered words (no King, Lion, Prince...). Every
 suggestion goes through the same filter as typed names (services.names).
 
@@ -26,11 +26,12 @@ PLACES = {
     "ar-TN": ["جربة", "القيروان", "قرطاج", "صفاقس", "تونس", "سوسة", "بنزرت", "توزر",
               "المهدية", "نابل", "المنستير", "الحمامات", "طبرقة", "قابس", "قليبية", "دوز"],
 }
-# The game's own words (locales/GLOSSARY.md): none of them is gendered.
+# The game's own words (locales/GLOSSARY.md) and the café's (coffee, tea,
+# the bambalouni doughnut): none of them is gendered, none is a person.
 TERMS = {
-    "en": ["Chkobba", "7aya", "Dinari", "Karta", "Bermila"],
-    "fr": ["Chkobba", "7aya", "Dinari", "Karta", "Bermila"],
-    "ar-TN": ["شكبّة", "حيّة", "ديناري", "كارطة", "برميلة"],
+    "en": ["Chkobba", "7aya", "Dinari", "Karta", "Bermila", "Kahwa", "Tey", "Bambalouni"],
+    "fr": ["Chkobba", "7aya", "Dinari", "Karta", "Bermila", "Kahwa", "Tey", "Bambalouni"],
+    "ar-TN": ["شكبّة", "حيّة", "ديناري", "كارطة", "برميلة", "قهوة", "تاي", "بمبالوني"],
 }
 
 

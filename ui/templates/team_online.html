@@ -30,7 +30,9 @@
 {% from 'partials/icons.html' import icon %}
 {% from 'partials/player_avatar.html' import player_avatar %}
 
+{% from 'partials/hud_game_back.html' import hud_game_back with context %}
 <header class="hud team-bar">
+    {% if active %}{{ hud_game_back('#t-leave-btn') }}{% endif %}
     {% include 'partials/hud_brand.html' %}
     <span class="team-mode-tag">{{ _('mode.2v2') }}</span>
     <div class="hud-spacer"></div>
@@ -153,7 +155,6 @@
     </div>
 </div>
 
-<div class="last-move-window" id="last-move-window" style="display:none" aria-live="polite"></div>
 
 {# Talk only with another person at the table: a table of bots has This match and Rules. #}
 {% set ns = namespace(people=false) %}

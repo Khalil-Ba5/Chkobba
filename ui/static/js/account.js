@@ -155,7 +155,7 @@
   // ── "I already have an account": the sheet ──
   var sheet = $('signin-sheet');
   function openSignin() {
-    if (!sheet) { location.href = '/profile?signin=1#account'; return; }
+    if (!sheet) { location.href = '/settings?signin=1#account'; return; }
     openDialog(sheet);
   }
   doc.querySelectorAll('.js-open-signin').forEach(function (b) { b.addEventListener('click', openSignin); });
