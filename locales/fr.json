@@ -706,11 +706,6 @@
     "tie": "Égalité",
     "subtitle": "Fin du match"
   },
-  "lastmove": {
-    "captured": "a pris",
-    "you_played": "Tu as joué",
-    "played": "{{name}} a joué"
-  },
   "game": {
     "playing_badge": "Joue…",
     "thinking_badge": "Réfléchit…",

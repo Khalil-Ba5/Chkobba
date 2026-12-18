@@ -3947,8 +3947,9 @@ sizes are the drawn boxes, so a card in the hand's fan can show a few px more or
 - Every case (solo, online 1v1, 2v2; fr and ar-TN; both sizes) has no overlap between the
   hand, the table cards, the opponents' cards, the header and the bottom bar, and the page
   never scrolls.
-- The connection banner still sits on the hint row: `bannershots.py` passes at all sizes, 1v1
-  and 2v2.
+- The connection banner still sits on the hint row, but never above the slim header's bottom
+  edge (it overlapped it by a few px before that fix). `bannershots.py` passes at all sizes,
+  1v1 and 2v2.
 
 | 390×844 | before | after |
 |---|---|---|
@@ -3957,3 +3958,45 @@ sizes are the drawn boxes, so a card in the hand's fan can show a few px more or
 | 2v2 (fr) | ![](docs/media/app-feel/table_team_fr_before.png) | ![](docs/media/app-feel/table_team_fr_after.png) |
 | 2v2 (ar-TN) | ![](docs/media/app-feel/table_team_ar-TN_before.png) | ![](docs/media/app-feel/table_team_ar-TN_after.png) |
 | 375×667, online 1v1 (fr) | ![](docs/media/app-feel/table_online_fr_375_before.png) | ![](docs/media/app-feel/table_online_fr_375_after.png) |
+
+## Part 5 – Last move at the top of the table
+
+**What changed** (phones; wide screens keep "Ce match" beside the table, which already
+lists the moves)
+- **One line at the top of the table**, in the free band under the header's score pills and
+  above the opponent (1v1) or the partner (2v2). Examples: "Yasmine a pris 4♠ 2♥ avec 6♥",
+  "Tu as joué 7♦".
+  - Cards are the same small chips as before, red for ♥ ♦.
+  - It shows the newest move only and slides in from above (transform and opacity, 240 ms).
+    With reduced motion it doesn't move.
+  - Tapping it opens "Ce match".
+- **It floats** (fixed position, 20 px tall), so the table keeps exactly the size Part 4
+  gave it. The script places it 6 px under the pills, measured from the real page.
+  - If there isn't room above the first player (a phone on its side), it hides; it never
+    covers a player.
+  - It also steps aside while a sheet is open, while the hint row has something to say
+    ("choose what to take"), and while the connection banner is up, since the banner uses
+    the same row.
+- **Removed, so a move shows in one place only:**
+  - the two lines under my hand;
+  - the old floating card window, hidden on every game page since the panels came; its
+    script, CSS and three `lastmove.*` texts are gone too;
+  - the move copy in the bar, which was never visible.
+- **"Ce match" keeps the whole match** (newest first), up to 300 moves. On phones the list
+  scrolls inside the sheet. It used to keep only the last 2.
+
+**Measured** (`appshots.py … table`, after a few moves; solo, online 1v1 and 2v2; fr and
+ar-TN; 390×844 and 375×667):
+- No overlap in any case: the line against the header, the players, the cards and the hand,
+  plus all of Part 4's checks.
+- The page never scrolls.
+- The felt and the card sizes are identical to Part 4.
+- The line sits at y = 54–74 in every case:
+  - 1v1: the opponent's panel starts at y = 85;
+  - 2v2: the partner starts at y = 93.
+
+| 390×844 | fr | ar-TN |
+|---|---|---|
+| Online 1v1 | ![](docs/media/app-feel/lastmove_online_fr.png) | ![](docs/media/app-feel/lastmove_online_ar-TN.png) |
+| 2v2 | ![](docs/media/app-feel/lastmove_team_fr.png) | ![](docs/media/app-feel/lastmove_team_ar-TN.png) |
+| "Ce match" after a tap | ![](docs/media/app-feel/lastmove_match_sheet_fr.png) | |

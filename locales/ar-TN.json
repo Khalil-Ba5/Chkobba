@@ -742,11 +742,6 @@
     "tie": "تعادل",
     "subtitle": "الماتش وفى"
   },
-  "lastmove": {
-    "captured": "كلا",
-    "you_played": "إنتي لعبت",
-    "played": "{{name}} لعب"
-  },
   "game": {
     "playing_badge": "يلعب…",
     "thinking_badge": "يخمّم…",

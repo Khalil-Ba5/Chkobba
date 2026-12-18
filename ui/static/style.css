@@ -1414,66 +1414,6 @@ body:not(.session-game) .hud .conn-dot { display: none; }
 .log-you { color: var(--green); }
 .log-bot { color: var(--orange); }
 
-/* ── Last-move window: most recent play with real card faces ── */
-.last-move-window {
-    /* Below the HUD (100) so the user dropdown — which opens in this exact
-       corner — always renders above the window. */
-    position: fixed; right: 12px; top: 60px; z-index: 90;
-    background: rgba(var(--ink-rgb), .82);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(255,255,255,.12);
-    border-radius: var(--radius-md);
-    padding: .55rem .65rem;
-    box-shadow: 0 8px 24px rgba(0,0,0,.5);
-    max-width: 46vw;
-    animation: lmwIn .25s cubic-bezier(.2,1.2,.4,1);
-}
-@keyframes lmwIn { from { opacity:0; transform: translateY(-8px) scale(.96); } to { opacity:1; transform:none; } }
-.last-move-window.lmw-hide {
-    opacity: 0;
-    transform: translateY(-8px) scale(.96);
-    transition: opacity .3s ease, transform .3s ease;
-    pointer-events: none;
-}
-.lmw-head {
-    font-size: .68rem; text-transform: uppercase; letter-spacing: .06em;
-    color: var(--muted); margin-bottom: .35rem;
-}
-.lmw-head .lmw-who { font-weight: 800; }
-.last-move-window.lmw-you .lmw-who { color: var(--green); }
-.last-move-window.lmw-bot .lmw-who { color: var(--orange); }
-.lmw-cards { display: flex; flex-wrap: wrap; gap: .3rem; }
-.lmw-sep {
-    font-size: .62rem; text-transform: uppercase; letter-spacing: .08em;
-    color: var(--muted); margin: .35rem 0 .2rem;
-}
-.lmw-card {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    width: 34px; height: 48px; flex-shrink: 0;
-    background: var(--card-bg); color: var(--color-on-card);
-    border-radius: var(--radius-sm);
-    border: 1px solid #cfc4b0;
-    box-shadow: 0 2px 5px rgba(0,0,0,.4);
-    line-height: 1;
-}
-.lmw-card.red { color: var(--card-red); }
-.lmw-card .lmw-r { font-size: .82rem; font-weight: 900; }
-.lmw-card .lmw-s { font-size: .9rem; }
-.lmw-cap .lmw-card { width: 30px; height: 42px; opacity: .96; }
-
-@media (max-width: 600px) {
-    /* Top-right sits over the opponent's capture-pile corner — the least
-       interactive area while you're focused on your hand and the felt. Kept
-       compact and horizontal so it stays out of the way. */
-    .last-move-window {
-        right: 6px; top: 52px; padding: .4rem .5rem; max-width: 60vw;
-    }
-    .lmw-head { margin-bottom: .25rem; font-size: .62rem; }
-    .lmw-card { width: 26px; height: 37px; }
-    .lmw-card .lmw-r { font-size: .72rem; }
-    .lmw-cap .lmw-card { width: 23px; height: 33px; }
-    .lmw-sep { margin: .25rem 0 .15rem; }
-}
 
 /* ════════════════════════════════════════
    2 vs 2 TEAM MODE
@@ -3840,8 +3780,7 @@ body.session-game:not(:has(.team-board)):has(#side-panels.dock) .felt {
     }
 }
 /* The match panel and the bar report moves; the old text line sat behind them. */
-body:has(#side-panels) .move-log,
-body:has(#side-panels) .last-move-window { display: none !important; }
+body:has(#side-panels) .move-log { display: none !important; }
 
 /* Against bots: the scoring guide takes the talk panel's place. */
 .qc-guide .qc-latest { color: var(--color-text); }

@@ -694,11 +694,6 @@
     "tie": "It’s a tie",
     "subtitle": "Match over"
   },
-  "lastmove": {
-    "captured": "captured",
-    "you_played": "You played",
-    "played": "{{name}} played"
-  },
   "game": {
     "playing_badge": "Playing…",
     "thinking_badge": "Thinking…",

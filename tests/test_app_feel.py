@@ -57,3 +57,43 @@ class CompactHeaderTests(WebTestCase):
         self.assertIn("calc(100dvh - var(--card-h) - var(--card-back-h) - 298px)", fit)   # 42px more for the felt
         self.assertRegex(fit, r"min-height: 800px\) \{\s*body\.session-game[^{]+\{ --card-w: 76px;")
         self.assertTrue(re.search(r"min\(72px, calc\(\(100vw - 64px\) / 5\)\)", fit))
+
+
+class LastMoveTopTests(WebTestCase):
+    """Part 5: the newest move, one line at the top of the table on phones;
+    "This match" keeps the whole match."""
+
+    def test_one_live_move_display_per_page(self):
+        for name, html in (("solo", solo_page()), ("online", online_page()), ("team", team_page())):
+            self.assertEqual(html.count('id="last-move-top"'), 1, name)
+            m = re.search(r'<button type="button" class="last-move-top" id="last-move-top"[^>]*>', html)
+            self.assertIn('aria-controls="qc-match"', m.group(0), name)        # a tap opens This match
+            for gone in ('id="last-moves"', 'id="last-move-window"', "lmw-"):
+                self.assertNotIn(gone, html, (name, gone))
+        tpl = os.path.join(os.path.dirname(STATIC), "templates")
+        for page in ("index.html", "team.html", "team_online.html", "play.html"):
+            self.assertNotIn("last-move-window", open(os.path.join(tpl, page), encoding="utf-8").read(), page)
+        self.assertNotIn("renderLastMove(", css("js/team-table.js"))
+
+    def test_script(self):
+        js = css("js/side-panels.js")
+        add = js[js.index("function add("):js.index("function move(")]
+        # Moves: the whole match in the sheet, the newest on the top line, never in the bar.
+        self.assertIn("while (list.children.length > MOVES_KEPT) list.lastChild.remove();", add)
+        self.assertLess(add.index("lastMove(li);\n      return;"), add.index("$('qc-latest')"))
+        self.assertIn("var MOVES_KEPT = 300;", js)
+        fit = js[js.index("function fitTop"):js.index("function chip")]
+        for s in ("#table-match-scores", ".team-scores", "#seat-2 .seat-head", ".opp-zone .zone-identity"):
+            self.assertIn(s, js[js.index("var TOP_ABOVE"):js.index("function fitTop")], s)
+        self.assertIn("data-rows', free >= LM_LINE + 2 ? 1 : 0", fit)        # no room: hidden, never over a player
+        self.assertIn("lm.textContent = '';", js)                             # newest only
+
+    def test_styles(self):
+        bar = css("css/bar.css")
+        self.assertIn(".last-move-top { display: none; }", bar)             # wide screens: the panel beside the table
+        block = bar[bar.index(".qc.dock .last-move-top.has-moves"):]
+        self.assertIn("position: fixed;", block[:block.index("}")])          # floats: the table keeps its size
+        self.assertIn("body:has(.selection-hint:not(:empty)) .qc.dock .last-move-top", bar)
+        self.assertIn("body:has(.conn-banner.show) .qc.dock .last-move-top { display: none; }", bar)
+        self.assertIn(".qc.dock .qc-moves { flex: 0 1 auto; max-height: 34vh; overscroll-behavior: contain; }", bar)
+        self.assertNotIn("last-move-window", css("style.css"))

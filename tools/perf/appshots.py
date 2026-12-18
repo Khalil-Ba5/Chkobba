@@ -50,13 +50,20 @@ TABLE = r"""(() => {
   if (bar && pairs(hand, [bar])) overlaps.push('hand/bar');
   if (pairs(opp, table)) overlaps.push('opp/table');
   if (hdr && pairs(table.concat(opp), [hdr])) overlaps.push('cards/header');
+  // The last-move line (Part 5): under the header, over no player and no card.
+  const lastEl = document.querySelector('#last-move-top.has-moves .lm-line'), last = box(lastEl);
+  if (last) {
+    const people = all('.opp-zone .zone-identity, #bot-cap, #seat-2 .seat-head, #seat-2 .seat-cards, .team-side, .felt, #seat-1, #seat-3');
+    if (hdr && pairs([last], [hdr])) overlaps.push('last/header');
+    if (pairs([last], opp.concat(table, hand, people))) overlaps.push('last/player');
+  }
   return {w: innerWidth, h: innerHeight, pageH: document.documentElement.scrollHeight,
     header_h: hdr ? hdr[3] - hdr[1] : null, header_items: kids, overlaps: overlaps,
     scores: q('#table-match-scores') || q('.team-scores'), felt: q('.felt'),
     hand_card: hand[0] ? [hand[0][2] - hand[0][0], hand[0][3] - hand[0][1]] : null,
     table_card: table[0] ? [table[0][2] - table[0][0], table[0][3] - table[0][1]] : null,
     hand: hand, table: table, bar: q('#side-panels') || q('.team-bottom-bar'),
-    last: q('#last-moves.has-moves') || q('#last-move-window') || q('.last-move-top'),
+    last: q('#last-move-top.has-moves .lm-line'), last_text: lastEl ? lastEl.textContent.trim() : null,
     opp_zone: q('.opp-zone') || q('#seat-2'), pzone: q('.zone.player-zone') || q('#seat-0'), barbox: bar};
 })()"""
 

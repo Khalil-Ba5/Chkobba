@@ -59,46 +59,6 @@
       A.scatterAndFlip(tc, snap || null);
     }
 
-    function _lmwCard(cardStr) {
-      if (!cardStr || cardStr.length < 2) return '';
-      var suit = cardStr.slice(-1), rank = cardStr.slice(0, -1);
-      return '<div class="lmw-card' + (A.isRed(cardStr) ? ' red' : '') + '">' +
-             '<span class="lmw-r">' + rank + '</span><span class="lmw-s">' + suit + '</span></div>';
-    }
-    var _lmwPrevKey = '', _lmwTimer = null;
-    function renderLastMove(action) {
-      var box = el('last-move-window');
-      if (!box) return;
-      if (!action || !action.played || V.round_over || V.match_over) {
-        if (_lmwTimer) { clearTimeout(_lmwTimer); _lmwTimer = null; }
-        box.style.display = 'none'; return;
-      }
-      var key = JSON.stringify(action);
-      if (key === _lmwPrevKey) return;
-      _lmwPrevKey = key;
-      var cap = (action.captured && action.captured.length)
-        ? '<div class="lmw-sep">' + t('lastmove.captured') + '</div><div class="lmw-cards lmw-cap">' + action.captured.map(_lmwCard).join('') + '</div>'
-        : '';
-      box.className = 'last-move-window ' + ((action.seat % 2 === 0) ? 'lmw-you' : 'lmw-bot');
-      box.classList.remove('lmw-hide');
-      box.innerHTML = '<div class="lmw-head"><span class="lmw-who"></span></div><div class="lmw-cards">' + _lmwCard(action.played) + '</div>' + cap;
-      box.querySelector('.lmw-head').textContent = t(action.seat === 0 ? 'lastmove.you_played' : 'lastmove.played',
-                                                     { name: nameOf(action.seat) });
-      // Its entrance plays again, restarted through its animation (forcing a
-      // layout to restart it cost up to 90 ms per move).
-      box.style.display = '';
-      if (box.getAnimations) box.getAnimations().forEach(function (an) { an.cancel(); an.play(); });
-      if (_lmwTimer) { clearTimeout(_lmwTimer); _lmwTimer = null; }
-      if (window.matchMedia && window.matchMedia('(max-width: 600px)').matches) {
-        _lmwTimer = setTimeout(function () {
-          _lmwTimer = null;
-          box.classList.add('lmw-hide');
-          setTimeout(function () {
-            if (box.classList.contains('lmw-hide')) { box.style.display = 'none'; box.classList.remove('lmw-hide'); }
-          }, 320);
-        }, 2500);
-      }
-    }
     function renderSeat(n, count) {
       drawn.seats[n] = count;
       var h = '';
@@ -175,7 +135,6 @@
       if (JSON.stringify([V.team_captured, V.team_chkobbas || [0, 0]]) !== drawn.piles) renderPiles();
       else if (P) P.stats({ scores: V.match_scores, target: V.target, cards: V.team_captured, chkobbas: V.team_chkobbas || [0, 0] });
       if ((V.deck || 0) !== drawn.deck) renderDeck();
-      renderLastMove(V.last_action);
       el('score-us').textContent = V.match_scores[0];
       el('score-them').textContent = V.match_scores[1];
       setActiveSeat(V.current_seat);
@@ -224,7 +183,6 @@
           if (ev.captured && ev.captured.length) rect0 = (src0 || el('hand-cards')).getBoundingClientRect();
           else snapMine = A.takeSnap(src0, true);
         }
-        renderLastMove(ev.last_action);
         setHint('');
         setActiveSeat(seat, true);
         if (opts.onMoveStart) opts.onMoveStart(ev);

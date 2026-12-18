@@ -88,7 +88,7 @@ class MotionModuleTests(unittest.TestCase):
 
     def test_2v2_table_always_slides(self):
         js = src("ui", "static", "js", "team-table.js")
-        render = js[js.index("function renderTable"):js.index("function _lmwCard")]
+        render = js[js.index("function renderTable"):js.index("function renderSeat")]
         self.assertIn("if (!snap) snap = A.takeSnap(null);", render)
 
     def test_2v2_move_never_draws_over_a_new_round(self):
