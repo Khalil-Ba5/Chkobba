@@ -3,7 +3,7 @@ full-history pages, the name sheet, and the game table (1v1 vs the computer,
 online 1v1, 2v2) at phone sizes, with a few layout numbers.
 
 usage: python appshots.py <out_dir> <what> [sizes] [langs] [tag]
-  what:  pages | footer | table | name          sizes: 390x844,375x667   langs: fr,ar-TN
+  what:  pages | footer | table | name | felt   sizes: 390x844,375x667   langs: fr,ar-TN
   tag:   a word added to the table file names (e.g. before / after)
 Writes <out_dir>/<name>.png and prints one JSON line per screenshot.
 """
@@ -220,6 +220,34 @@ def table(base, port, size, w, h, lang):
     shot(a, f"table_online_{lang}_{size}{tag}", TABLE)
 
 
+# The table without its cards, for the felt shots: the cards are hidden for
+# the picture only (an empty table also happens in play, after a Chkobba).
+BARE = "(()=>{const s=document.createElement('style');s.id='bare';s.textContent='#table-cards .table-card{visibility:hidden}';document.head.appendChild(s);})()"
+FELT = r"""(() => { const f = document.querySelector('.felt'), cs = getComputedStyle(f), r = f.getBoundingClientRect();
+  return {felt: [Math.round(r.width), Math.round(r.height)], bg_layers: cs.backgroundImage.split('url(').length - 1,
+          emblem: cs.backgroundImage.includes('felt-emblem.svg'), dir: document.documentElement.dir}; })()"""
+
+
+def felt(base, size, w, h, lang):
+    tag = f"_{TAG}" if TAG else ""
+    c = player(base, w, h, lang)
+    H.go(c, base, "/", 1.5)
+    c.js("document.getElementById('solo-form').submit()"); time.sleep(4)
+    keep_cut(c); time.sleep(5)
+    play_moves(c, 1)
+    shot(c, f"felt_solo_{lang}_{size}{tag}_cards", FELT)
+    c.js(BARE); time.sleep(0.3)
+    shot(c, f"felt_solo_{lang}_{size}{tag}_empty", FELT)
+    H.cleanup(); H.PROCS.clear()
+    c = player(base, w, h, lang)
+    H.go(c, base, "/team", 1.5)
+    c.js("document.querySelector('form[action$=\"/team/start\"]').submit()"); time.sleep(6)
+    play_moves(c, 1)
+    shot(c, f"felt_team_{lang}_{size}{tag}_cards", FELT)
+    c.js(BARE); time.sleep(0.3)
+    shot(c, f"felt_team_{lang}_{size}{tag}_empty", FELT)
+
+
 def main():
     port = H.free_port()
     base = f"http://127.0.0.1:{port}"
@@ -235,6 +263,8 @@ def main():
                         name_sheet(base, size, w, h, lang)
                     elif WHAT == "footer":
                         footer(base, size, w, h, lang)
+                    elif WHAT == "felt":
+                        felt(base, size, w, h, lang)
                     elif WHAT == "table":
                         table(base, port, size, w, h, lang)
                 except Exception as e:

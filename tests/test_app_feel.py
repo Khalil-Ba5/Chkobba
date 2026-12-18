@@ -97,3 +97,27 @@ class LastMoveTopTests(WebTestCase):
         self.assertIn("body:has(.conn-banner.show) .qc.dock .last-move-top { display: none; }", bar)
         self.assertIn(".qc.dock .qc-moves { flex: 0 1 auto; max-height: 34vh; overscroll-behavior: contain; }", bar)
         self.assertNotIn("last-move-window", css("style.css"))
+
+
+class FeltTests(WebTestCase):
+    """Part 6: a richer green table, without words, static."""
+
+    def test_emblem_is_the_card_back_medallion_without_words(self):
+        svg = open(os.path.join(STATIC, "img", "felt-emblem.svg"), encoding="utf-8").read()
+        self.assertNotIn("<text", svg)
+        self.assertNotIn("<animate", svg)
+        self.assertIn('transform="rotate(45 100 100)"', svg)              # the eight-point star
+        self.assertIn("M100 63 L125 100 L100 137 L75 100 Z", svg)         # the diamond
+        self.assertIn('opacity=".16"', svg)                                # faint
+
+    def test_felt_layers(self):
+        st = css("style.css")
+        felt = st[st.index("FELT — green playing surface"):st.index("2.5D table")]
+        self.assertIn("url('/static/img/felt-emblem.svg') center / auto min(46%, 250px) no-repeat padding-box", felt)
+        self.assertIn("rgba(255,214,150,.085)", felt)                      # the warm spotlight
+        self.assertIn("repeating-linear-gradient(45deg", felt)             # the cloth grain
+        self.assertIn("border: 1px solid rgba(var(--gold-rgb), .34);", felt)   # the gold inner line
+        self.assertNotIn("animation", felt)
+        self.assertNotIn("transition", felt)
+        # An empty table shows the emblem; its words stay for screen readers only.
+        self.assertIn("clip-path: inset(50%)", felt[felt.index(".felt .felt-empty"):])

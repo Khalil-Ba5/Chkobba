@@ -4000,3 +4000,55 @@ ar-TN; 390×844 and 375×667):
 | Online 1v1 | ![](docs/media/app-feel/lastmove_online_fr.png) | ![](docs/media/app-feel/lastmove_online_ar-TN.png) |
 | 2v2 | ![](docs/media/app-feel/lastmove_team_fr.png) | ![](docs/media/app-feel/lastmove_team_ar-TN.png) |
 | "Ce match" after a tap | ![](docs/media/app-feel/lastmove_match_sheet_fr.png) | |
+
+## Part 6 – A richer green table (no text)
+
+**What changed** (all sizes; the same felt in 1v1 and 2v2)
+- **A faint gold emblem in the centre:** the card back's medallion, drawn in gold outlines only
+  (the eight-point star, its ring, the diamond and four small points), at 16 % opacity.
+  - New file `ui/static/img/felt-emblem.svg`, 1.1 kB, cached like the other images.
+  - Size: 46 % of the felt's height, at most 250 px. No words.
+  - It is a background layer of the felt, so every card is drawn above it. A partly covered
+    emblem still reads as a pattern, not as something hidden.
+- **Cloth grain:** a fine woven texture (two 3 px diagonals at 2–5 % opacity) over the old,
+  slightly stronger noise. It is only visible up close.
+- **A thin gold line just inside the wood rim**, at 34 % (was a barely visible 15 %), with a
+  hairline of shadow on each side so it looks inset.
+- **A warmer, soft spotlight in the centre**, added to the existing light pool near the top.
+  The felt's centre colour is a touch lighter.
+- **An empty table** now shows the emblem instead of the words "the table is empty". The
+  words are still in the page for screen readers.
+- **No performance cost:** everything is static CSS and SVG (no animation, no transition, no
+  script) and is painted once with the felt. The felt is already a layer of its own (3D tilt).
+
+Screenshots, 390×844. For the "empty" shots the table cards are hidden for the picture only.
+An empty table also happens in play, after a Chkobba.
+
+| | 1v1, cards | 1v1, empty | 2v2, cards | 2v2, empty |
+|---|---|---|---|---|
+| fr | ![](docs/media/app-feel/felt_solo_fr_cards.png) | ![](docs/media/app-feel/felt_solo_fr_empty.png) | ![](docs/media/app-feel/felt_team_fr_cards.png) | ![](docs/media/app-feel/felt_team_fr_empty.png) |
+| ar-TN | ![](docs/media/app-feel/felt_solo_ar-TN_cards.png) | ![](docs/media/app-feel/felt_solo_ar-TN_empty.png) | ![](docs/media/app-feel/felt_team_ar-TN_cards.png) | ![](docs/media/app-feel/felt_team_ar-TN_empty.png) |
+
+## App feel – check on your phone (max 5)
+
+1. **Settings and Profile:**
+   - tap ⚙️ at the top of Profile;
+   - change the language and the sound, then go back;
+   - under "À propos", open Privacy and come back;
+   - Profile shows your last 5 games; "Tout voir" opens the full history with its filters.
+2. **No footer:** on the home, leaderboard, goals and profile pages, scroll to the bottom.
+   There is no legal footer, only the tab bar.
+3. **Name sheet:**
+   - with a new player (a private window), finish one game against the computer;
+   - "Choisis ton nom" appears; tap an idea, then save;
+   - with another new player, tap "Plus tard": the sheet stays away for 3 days.
+4. **In a game:**
+   - the slim header has back, the scores, the dot and sound;
+   - back asks before leaving;
+   - the newest move is one line under the scores, and tapping it opens "Ce match" with the
+     whole match;
+   - nothing under your hand except the bar.
+5. **The table:**
+   - the faint gold emblem in the middle and the gold line inside the rim;
+   - the cards are as easy to read as before, in 1v1 and in 2v2, also with the phone in
+     Arabic.
