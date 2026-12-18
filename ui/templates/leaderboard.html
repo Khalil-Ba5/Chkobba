@@ -3,6 +3,7 @@
 {% block body_class %}lb-page{% endblock %}
 {% block content %}
 {% from 'partials/emoji.html' import ficon %}
+{% from 'partials/icons.html' import icon %}
 {% from 'partials/player_avatar.html' import avatar_frame %}
 {% from 'partials/city_select.html' import city_select %}
 {# The weekly leaderboard (services/leaderboard.py, ui/app.py _leaderboard_data). #}
@@ -16,7 +17,11 @@
     <span class="lb-points" dir="ltr">{{ r.points }}</span>
 </li>
 {% endmacro %}
-<h1 class="simple-title">{{ _('lb.title') }}</h1>
+<div class="lb-titlebar">
+    <h1 class="simple-title">{{ _('lb.title') }}</h1>
+    {# The rules are not a paragraph on the page: they open in a sheet (js/leaderboard.js). #}
+    <button type="button" class="lb-info" data-lb-rules aria-haspopup="dialog" aria-label="{{ _('lb.rules_btn') }}" title="{{ _('lb.rules_btn') }}">{{ icon('info', 22) }}</button>
+</div>
 <p class="lb-reset">{{ ficon('calendar', 18) }} <span data-lb-countdown data-reset-s="{{ lb.reset_s }}">{{ _('lb.reset_in', time=countdown(lb.reset_s)) }}</span></p>
 
 <div class="seg lb-tabs" role="tablist" aria-label="{{ _('lb.title') }}">
@@ -25,6 +30,36 @@
 </div>
 
 <div id="lb-players" role="tabpanel" aria-labelledby="lb-tab-players" data-lb-panel="players" class="lb-panel">
+
+{# The top 3 of the week on a podium: 1st in the middle, higher, with a crown; free seats while nobody is there. #}
+<section class="panel lb-top3" aria-labelledby="lb-top3-title">
+    <h2 class="panel-title sr-only" id="lb-top3-title">{{ _('lb.podium_title') }}</h2>
+    <ol class="lb-seats">
+        {% for rank in (1, 2, 3) %}{% set r = lb.top[rank - 1] if lb.top|length >= rank else none %}
+        {% set p = lb.people.get(r.guest_id, {}) if r else {} %}
+        {% set mine = r and lb.mine and r.guest_id == lb.mine.guest_id %}
+        <li class="lb-seat lb-seat-{{ rank }}{{ ' is-empty' if not r }}{{ ' is-me' if mine }}"{% if mine %} aria-current="true"{% endif %}>
+            {% if rank == 1 %}<span class="lb-crown" aria-hidden="true">{{ icon('crown', 30) }}</span>{% endif %}
+            {% if r %}
+            {% call avatar_frame(p.level, p.founder) %}<img class="avatar-img" src="{{ p.avatar_url }}" alt="" decoding="async">{% endcall %}
+            <bdi class="lb-seat-name">{{ p.name }}{% if mine %} <small class="lb-you">{{ _('lb.you') }}</small>{% endif %}</bdi>
+            <small class="lb-seat-points" dir="ltr">{{ _('lb.points_n', count=r.points) }}</small>
+            {% else %}
+            <span class="lb-seat-empty" aria-hidden="true"></span>
+            <span class="lb-seat-name lb-seat-free">{{ _('lb.seat_free') }}</span>
+            {% endif %}
+            <span class="lb-pedestal" dir="ltr" aria-label="{{ rank }}">{{ rank }}</span>
+        </li>
+        {% endfor %}
+    </ol>
+    {% if not lb.top %}<p class="lb-empty">{{ _('lb.empty', n=lb.min_games) }}</p>{% endif %}
+    {% if not lb.gated and not lb.mine.rank %}
+    <p class="lb-win"><span>{{ _('lb.win_hint') }}</span>
+        <span class="lb-prize">{{ ficon('trophy', 16) }} {{ _('badges.week_champion') }}</span>
+        <span class="lb-prize">{{ ficon('medal', 16) }} {{ _('badges.week_top10') }}</span></p>
+    {% endif %}
+</section>
+
 <section class="panel lb-me" aria-label="{{ _('lb.your_line') }}">
     {% if lb.gated %}
     <p class="lb-gate">{{ ficon('trophy', 22) }} <span>{{ _('lb.save_to_enter') }}</span></p>
@@ -32,7 +67,13 @@
     {% elif lb.mine.rank %}
     <p class="lb-mine"><b>{{ _('lb.your_rank', rank=lb.mine.rank) }}</b> · {{ _('lb.points_n', count=lb.mine.points) }} · {{ _('lb.games_n', count=lb.mine.games) }}</p>
     {% else %}
-    <p class="lb-mine">{{ _('lb.need', count=lb.mine.need) }}</p>
+    {# Not ranked yet: how far from the 5 games, and the badges there are to win this week. #}
+    {% set have = lb.min_games - lb.mine.need %}
+    <div class="lb-progress">
+        <p class="lb-mine"><b>{{ _('lb.enter_progress', n=have, need=lb.min_games) }}</b></p>
+        <div class="lvl-bar" role="progressbar" aria-label="{{ _('lb.enter_progress', n=have, need=lb.min_games) }}" aria-valuenow="{{ have }}" aria-valuemin="0" aria-valuemax="{{ lb.min_games }}"
+             aria-valuetext="{{ _('lb.need', count=lb.mine.need) }}"><span style="width:{{ (100 * have / lb.min_games)|round|int }}%"></span></div>
+    </div>
     {% endif %}
 </section>
 
@@ -52,22 +93,20 @@
 </section>
 {% endif %}
 
+{# The rest of the list: places 4 and below (the top 3 are on the podium above). #}
+{% if lb.top|length > 3 or (lb.mine and lb.mine.rank and not lb.in_top) %}
 <section class="panel lb-board" aria-labelledby="lb-board-title">
     <h2 class="panel-title" id="lb-board-title">{{ _('lb.top', n=lb.top|length if lb.top|length < 50 else 50) }}</h2>
-    {% if lb.top %}
     <div class="lb-head" aria-hidden="true"><span>#</span><span></span><span>{{ _('lb.player') }}</span><span>{{ _('lb.games') }}</span><span>{{ _('lb.points') }}</span></div>
     <ol class="lb-list">
-        {% for r in lb.top %}{{ lb_row(r, lb.mine and r.guest_id == lb.mine.guest_id) }}{% endfor %}
+        {% for r in lb.top[3:] %}{{ lb_row(r, lb.mine and r.guest_id == lb.mine.guest_id) }}{% endfor %}
         {% if lb.mine and lb.mine.rank and not lb.in_top %}
         <li class="lb-gap" aria-hidden="true">…</li>
         {{ lb_row(lb.mine, true) }}
         {% endif %}
     </ol>
-    {% else %}
-    <p class="lb-empty">{{ _('lb.empty', n=lb.min_games) }}</p>
-    {% endif %}
 </section>
-<p class="goals-note">{{ _('lb.rules', n=lb.min_games, cap=lb.cap) }}</p>
+{% endif %}
 </div>
 
 <div id="lb-cities" role="tabpanel" aria-labelledby="lb-tab-cities" data-lb-panel="cities" class="lb-panel" hidden>
@@ -90,8 +129,19 @@
     <p class="lb-empty">{{ _('lb.cities_empty') }}</p>
     {% endif %}
 </section>
-<p class="goals-note">{{ _('lb.cities_rules', n=lb.top_per_city) }}</p>
 </div>
+
+<dialog id="lb-rules" class="ux-dialog acct-dialog acct-sheet" aria-labelledby="lb-rules-title">
+    <div class="acct-sheet-handle" aria-hidden="true"></div>
+    <form method="dialog" class="acct-sheet-body">
+        <header class="acct-sheet-head">
+            <h2 id="lb-rules-title">{{ _('lb.rules_title') }}</h2>
+            <button type="button" class="play-card-icon-btn acct-sheet-close" data-close aria-label="{{ _('common.close') }}">&times;</button>
+        </header>
+        <p>{{ _('lb.rules', n=lb.min_games, cap=lb.cap) }}</p>
+        <p>{{ _('lb.cities_rules', n=lb.top_per_city) }}</p>
+    </form>
+</dialog>
 <script src="{{ static_url('js/leaderboard.js') }}" defer></script>
 <script src="{{ static_url('js/city.js') }}" defer></script>
 {% endblock %}

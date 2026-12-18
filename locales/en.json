@@ -1257,7 +1257,13 @@
     "players": "Players",
     "your_city": "Your city",
     "cities_empty": "No city has ranked players yet this week. Choose yours and play!",
-    "cities_rules": "A city's points are the total of its {{n}} best ranked players this week, so small cities can win too."
+    "cities_rules": "A city's points are the total of its {{n}} best ranked players this week, so small cities can win too.",
+    "rules_btn": "Leaderboard rules",
+    "rules_title": "How the leaderboard works",
+    "podium_title": "This week’s podium",
+    "seat_free": "Free seat",
+    "enter_progress": "{{n}}/{{need}} games to enter",
+    "win_hint": "You can win this week:"
   },
   "city": {
     "tunis": "Tunis",

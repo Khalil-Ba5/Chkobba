@@ -1280,7 +1280,13 @@
     "players": "Joueurs",
     "your_city": "Ta ville",
     "cities_empty": "Aucune ville n’a encore de joueur classé cette semaine. Choisis la tienne et joue !",
-    "cities_rules": "Les points d’une ville sont le total de ses {{n}} meilleurs joueurs classés cette semaine : les petites villes ont aussi leur chance."
+    "cities_rules": "Les points d’une ville sont le total de ses {{n}} meilleurs joueurs classés cette semaine : les petites villes ont aussi leur chance.",
+    "rules_btn": "Règles du classement",
+    "rules_title": "Comment marche le classement",
+    "podium_title": "Le podium de la semaine",
+    "seat_free": "Place libre",
+    "enter_progress": "{{n}}/{{need}} parties pour entrer",
+    "win_hint": "À gagner cette semaine :"
   },
   "city": {
     "tunis": "Tunis",

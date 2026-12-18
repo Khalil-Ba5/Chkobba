@@ -4,6 +4,7 @@ exclusions, the weekly reset and its badges, suspicious pairs."""
 from __future__ import annotations
 
 import itertools
+import re
 import secrets
 from datetime import timedelta
 from unittest import mock
@@ -162,8 +163,12 @@ class PageTests(WebTestCase):
         p = saved_player()
         for _ in range(5):
             game(p.guest_id, Player().guest_id)
-        html = p.http.get("/leaderboard").get_data(as_text=True)
-        self.assertIn('class="lb-row is-me" aria-current="true"', html)
+        board = {"ranked": [{"guest_id": p.guest_id, "rank": 1, "points": 15, "games": 5, "wins": 5}],
+                 "all": {}, "eligible": set(), "city": {}, "week": weeks.week_key()}
+        with mock.patch.object(LB, "standings", return_value=board):
+            html = p.http.get("/leaderboard").get_data(as_text=True)
+        # first of one: on the podium (the rest of the list starts at place 4)
+        self.assertIn('class="lb-seat lb-seat-1 is-me" aria-current="true"', html)
         self.assertNotIn("Save your progress to enter", html)
 
     def test_own_rank_shown_outside_the_top_50(self):
@@ -174,7 +179,7 @@ class PageTests(WebTestCase):
                  "all": {}, "eligible": set(), "city": {}, "week": weeks.week_key()}
         with mock.patch.object(LB, "standings", return_value=board):
             html = p.http.get("/leaderboard").get_data(as_text=True)
-        self.assertEqual(html.count('class="lb-row'), 51)
+        self.assertEqual(html.count('class="lb-row'), 48)             # places 4 to 50, and the player's own
         self.assertIn('class="lb-gap"', html)
         self.assertIn('<span class="lb-rank" dir="ltr">61</span>', html)
 
@@ -184,6 +189,106 @@ class PageTests(WebTestCase):
             html = p.http.get("/leaderboard").get_data(as_text=True)
         self.assertIn('data-reset-s="7500"', html)
         self.assertIn("New leaderboard in 2h 5min", html)
+
+
+def named(p: Player, name: str) -> Player:
+    conn = get_connection()
+    try:
+        conn.execute("UPDATE guests SET display_name = ? WHERE guest_id = ?", (name, p.guest_id))
+        conn.commit()
+    finally:
+        conn.close()
+    return p
+
+
+class PodiumTests(WebTestCase):
+    """The leaderboard page: this week's top 3 on a podium, the rest below, the empty state, the rules sheet.
+    The board is given to the page (the shared test database may hold other tests' games)."""
+
+    def board(self, rows=(), mine=None):
+        """rows: [(name, points)] best first -> a standings() answer with real guests behind the names."""
+        ranked, everyone = [], {}
+        for i, (name, points) in enumerate(rows):
+            g = named(Player(), name).guest_id
+            ranked.append({"guest_id": g, "rank": i + 1, "points": points, "games": 5, "wins": 3})
+        if mine:
+            everyone[mine[0]] = {"points": 3 * mine[1], "games": mine[1], "wins": mine[1], "capped": 0}
+        return {"ranked": ranked, "all": everyone, "eligible": set(), "city": {}, "week": weeks.week_key()}
+
+    def page(self, viewer, board, **headers):
+        with mock.patch.object(LB, "standings", return_value=board), mock.patch.object(LB, "podium", return_value=[]):
+            return viewer.http.get("/leaderboard", headers=headers).get_data(as_text=True)
+
+    def test_top_three_on_the_podium_first_in_the_middle_with_a_crown(self):
+        html = self.page(Player(), self.board([("PodiumA", 15), ("PodiumB", 13), ("PodiumC", 11), ("PodiumD", 9), ("PodiumE", 7)]))
+        seats = re.findall(r'<li class="lb-seat lb-seat-(\d)[^"]*">(.*?)</li>', html, re.S)
+        self.assertEqual([s[0] for s in seats], ["1", "2", "3"])
+        self.assertEqual([("PodiumA" in s[1], "PodiumB" in s[1], "PodiumC" in s[1]) for s in seats],
+                         [(True, False, False), (False, True, False), (False, False, True)])
+        self.assertIn("lb-crown", seats[0][1])
+        self.assertNotIn("lb-crown", seats[1][1] + seats[2][1])
+        # the middle seat is the first (CSS order), and the pedestals are of three heights
+        css = open("ui/static/css/ux.css", encoding="utf-8").read()
+        self.assertIn(".lb-seat-1 { order: 2; }", css)
+        self.assertIn(".lb-seat-1 .lb-pedestal { height: 68px;", css)
+        # the list below holds places 4 and 5 only
+        rest = html[html.index('class="lb-list"'):]
+        self.assertEqual(re.findall(r'<span class="lb-rank" dir="ltr">(\d+)</span>', rest)[:2], ["4", "5"])
+        self.assertIn("PodiumD", rest)
+        self.assertNotIn("PodiumA", rest)
+
+    def test_avatars_and_frames_on_the_podium(self):
+        html = self.page(Player(), self.board([("PodiumA", 15)]))
+        seat = re.search(r'<li class="lb-seat lb-seat-1[^"]*">(.*?)</li>', html, re.S).group(1)
+        self.assertIn('class="av-frame', seat)
+        self.assertIn('class="avatar-img"', seat)
+
+    def test_the_players_own_seat_is_marked(self):
+        me = saved_player()
+        b = self.board([("PodiumA", 15)])
+        b["ranked"].append({"guest_id": me.guest_id, "rank": 2, "points": 12, "games": 5, "wins": 4})
+        html = self.page(me, b)
+        self.assertIn('class="lb-seat lb-seat-2 is-me" aria-current="true"', html)
+
+    def test_two_players_leave_the_third_seat_free(self):
+        html = self.page(Player(), self.board([("PodiumA", 15), ("PodiumB", 13)]))
+        self.assertEqual(html.count("lb-seat lb-seat-3 is-empty"), 1)
+        self.assertEqual(html.count("lb-seat-free"), 1)
+        self.assertNotIn('class="lb-list"', html)                   # nobody below the podium
+
+    def test_empty_podium_and_the_players_own_progress(self):
+        p = saved_player()
+        html = self.page(p, self.board([], mine=(p.guest_id, 2)))
+        self.assertEqual(html.count("is-empty"), 3)
+        self.assertEqual(html.count("lb-seat-free"), 3)
+        self.assertIn("2/5 games to enter", html)
+        self.assertRegex(html, r'role="progressbar"[^>]*aria-valuenow="2"[^>]*aria-valuemax="5"')
+        self.assertIn('style="width:40%"', html)
+        # the badges there are to win this week
+        self.assertIn("Champion of the week", html)
+        self.assertIn("Top 10", html)
+
+    def test_progress_in_french_and_arabic(self):
+        p = saved_player()
+        b = self.board([], mine=(p.guest_id, 2))
+        self.assertIn("2/5 parties pour entrer", self.page(p, b, **{"Accept-Language": "fr"}))
+        ar = self.page(p, b, **{"Accept-Language": "ar-TN"})
+        self.assertIn("2/5", ar)
+        self.assertIn("طروح باش تدخل", ar)
+
+    def test_the_rules_are_in_a_sheet_not_a_paragraph(self):
+        html = self.page(Player(), self.board())
+        self.assertIn("data-lb-rules", html)
+        sheet = re.search(r'<dialog id="lb-rules".*?</dialog>', html, re.S).group(0)
+        self.assertIn("points, draw 2", sheet)
+        self.assertEqual(html.count("points, draw 2"), 1)           # nowhere else on the page
+        self.assertNotIn('class="goals-note"', html)
+
+    def test_a_guest_still_sees_the_save_line_below_an_empty_podium(self):
+        html = self.page(Player(), self.board())
+        self.assertIn("Save your progress to enter the leaderboard", html)
+        self.assertEqual(html.count("lb-seat-free"), 3)
+        self.assertLess(html.index("lb-top3"), html.index("Save your progress to enter"))
 
 
 class WeeklyResetTests(WebTestCase):

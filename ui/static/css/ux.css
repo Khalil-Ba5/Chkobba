@@ -710,7 +710,6 @@ main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn w
 .lb-row { min-height: 54px; padding: 6px 10px; border-radius: 12px; background: rgba(255, 255, 255, .035); }
 .lb-row .avatar-img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: block; }
 .lb-rank { font: 800 var(--text-md) var(--font-display); color: var(--color-text-muted); text-align: center; }
-.lb-list .lb-row:nth-child(-n+3) .lb-rank { color: var(--color-gold-light); }
 .lb-name { min-width: 0; display: flex; flex-direction: column; }
 .lb-name bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: var(--color-text); }
 .lb-lvl, .lb-you { color: var(--color-text-muted); font-size: var(--text-xs, .78rem); }
@@ -817,3 +816,36 @@ main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn w
 .missions-card .goals-head { flex-direction: column; align-items: flex-start; gap: 2px; }
 .missions-card .goals-head .panel-title { margin-bottom: 0; }
 .missions-left { color: var(--color-text-muted); font-weight: var(--weight-regular); }
+
+/* ── The leaderboard podium (leaderboard.html): this week's top 3, free seats, the rules sheet ── */
+.lb-titlebar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.lb-info { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 50%;
+           border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-muted); cursor: pointer; }
+.lb-info:hover, .lb-info:focus-visible { color: var(--color-gold-light); border-color: var(--color-border-gold); }
+.lb-top3 { padding-bottom: 0; overflow: hidden; }
+.lb-seats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.lb-seat { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
+.lb-seat-1 { order: 2; } .lb-seat-2 { order: 1; } .lb-seat-3 { order: 3; }
+.lb-crown { display: inline-flex; color: var(--color-gold); filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .45)); margin-bottom: -2px; }
+.lb-seat .avatar-img, .lb-seat-empty { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; display: block; }
+.lb-seat-1 .avatar-img, .lb-seat-1 .lb-seat-empty { width: 76px; height: 76px; }
+.lb-seat-empty { border: 2px dashed var(--color-border-strong); background: rgba(255, 255, 255, .03); box-sizing: border-box; }
+.lb-seat-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: var(--color-text); }
+.lb-seat-free { color: var(--color-text-muted); font-size: var(--text-sm); font-weight: 600; }
+.lb-seat-points { color: var(--color-text-muted); font-weight: 600; }
+.lb-seat .lb-you { display: block; }
+.lb-pedestal { align-self: stretch; display: flex; align-items: center; justify-content: center; margin-top: 4px; height: 40px;
+               border-radius: 10px 10px 0 0; font: 800 var(--text-xl) var(--font-display); color: var(--color-text);
+               background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .05)); }
+.lb-seat-1 .lb-pedestal { height: 68px; color: var(--color-on-gold); background: linear-gradient(180deg, var(--color-gold-light), var(--color-gold)); }
+.lb-seat-2 .lb-pedestal { height: 52px; }
+.lb-seat-3 .lb-pedestal { height: 40px; background: linear-gradient(180deg, rgba(196, 140, 92, .42), rgba(196, 140, 92, .16)); }
+.lb-seat.is-empty .lb-pedestal { opacity: .55; }
+.lb-seat.is-me .lb-pedestal { box-shadow: inset 0 0 0 2px var(--color-gold); }
+.lb-top3 .lb-empty { margin: var(--space-3) 0; text-align: center; }
+.lb-win { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: var(--space-3) 0; color: var(--color-text-muted); font-weight: 600; }
+.lb-prize { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-pill); font: 700 var(--text-sm) var(--font-display);
+            background: var(--color-gold-soft); color: var(--color-gold-light); border: 1px solid var(--color-border-gold); }
+.lb-progress { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; }
+.lb-progress .lvl-bar { margin: 0; height: 10px; }
+.lb-top3 + .lb-me { margin-top: 0; }

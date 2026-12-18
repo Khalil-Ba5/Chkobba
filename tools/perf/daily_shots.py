@@ -8,7 +8,7 @@ moment, the leaderboard podium (full and empty) and the Open Graph preview.
 A local server with test hooks and its own database. Prints per shot whether
 the page overflows sideways. Output files are .webp, one per language.
 """
-import base64, io, json, os, sys, time
+import base64, io, json, os, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(__file__))
 import harness as H  # noqa: E402
@@ -19,6 +19,33 @@ OUT = os.path.abspath(sys.argv[1])
 WHAT = sys.argv[2] if len(sys.argv) > 2 else "all"
 LANGS = (sys.argv[3] if len(sys.argv) > 3 else "fr,ar-TN").split(",")
 W, HH = 390, 844
+
+
+SEED = r'''
+import json, random, secrets, sys
+sys.path.insert(0, ".")
+from models.guests import ensure_guest, update_avatar_key
+from services import accounts
+from services.avatars import list_player_avatar_keys
+from services.stats import record_game
+random.seed(7)
+keys = list_player_avatar_keys()
+NAMES = ["Yasmine", "Mehdi", "Amira", "Sami", "Hedi", "Rania", "Walid", "Ines", "Karim", "Salma"]
+ids = []
+for i, name in enumerate(NAMES):
+    gid = "seed-" + secrets.token_hex(8)
+    ensure_guest(gid, name)
+    update_avatar_key(gid, keys[i % len(keys)], chosen=True)
+    accounts.link(gid, "google", "seed-" + secrets.token_hex(6), None)
+    ids.append(gid)
+for i, gid in enumerate(ids):
+    for k in range(10 - i // 2):
+        res = "W" if k < 9 - i else "L"
+        record_game(gid, match_key="seed:" + secrets.token_hex(6), mode="1v1", category="online", opponents=["X"],
+                    opponent_bots=[False], my_score=21, opp_score=14, result=res, feats={"chk": 1, "haya": 0},
+                    ranked=True, opp_ids=["opp%d" % (k % 8) + gid[:6]])
+print(json.dumps(ids))
+'''
 
 
 def shot(c, path):
@@ -40,11 +67,15 @@ def dismiss_moments(c):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    srv = H.Server(H.free_port(), extra_env={"CHKOBBA_TEST_HOOKS": "1", "CHKOBBA_RATE_LIMITS": "0"}).start()
-    base = f"http://127.0.0.1:{srv.port}"
     bad = 0
+    srv = None
     try:
         for lang in LANGS:
+            if srv:
+                srv.stop()
+            # One fresh server (and database) per language: the board starts empty each time.
+            srv = H.Server(H.free_port(), extra_env={"CHKOBBA_TEST_HOOKS": "1", "CHKOBBA_RATE_LIMITS": "0"}).start()
+            base = f"http://127.0.0.1:{srv.port}"
             c = H.browser(w=W, h=HH, mobile=True)
             c.call("Emulation.setDeviceMetricsOverride", width=W, height=HH, deviceScaleFactor=2, mobile=True)
             H.set_name(c, base, "Khalil")
@@ -80,9 +111,25 @@ def main():
                 c.js("document.querySelector('[data-mission-claim]') && document.querySelector('[data-mission-claim]').click()")
                 time.sleep(1.3)
                 snap("goals_reward", wait=0.3)
+            if WHAT in ("board", "all"):
+                # Not yet ranked: an empty podium, the player's own 2 of 5 and the badges to win.
+                for k in range(2):
+                    H.post(c, "/__test/finish_game", json.dumps(dict(mode="1v1", category="online", opponents=["Sami"], bots=[False],
+                           my=21, opp=12, result="W", ranked=True, opp_ids=["x%d" % k])))
+                snap("board_empty", "/leaderboard", "scrollTo(0,0)")
+                snap("board_rules", js="document.querySelector('[data-lb-rules]').click()", wait=0.8)
+                c.js("document.getElementById('lb-rules').close()")
+                # A full week: ten players, the podium and the list.
+                env = dict(os.environ, CHKOBBA_DB_PATH=srv.db, PYTHONIOENCODING="utf-8")
+                subprocess.check_output([sys.executable, "-c", SEED], cwd=ROOT, env=env)
+                snap("board_podium", "/leaderboard", "scrollTo(0,0)")
+                snap("board_list", js="document.querySelector('.lb-board').scrollIntoView({block:'start'}); scrollBy(0,-70)")
             c.proc.kill()
     finally:
-        H.cleanup(); srv.stop(); sys.stdout.flush(); os._exit(1 if bad else 0)
+        H.cleanup()
+        if srv:
+            srv.stop()
+        sys.stdout.flush(); os._exit(1 if bad else 0)
 
 
 if __name__ == "__main__":
