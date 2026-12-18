@@ -23,7 +23,9 @@
       var go = c.querySelector('.daily-chip-go'); if (go) go.remove();
       var txt = c.querySelector('.daily-chip-text'); if (txt) txt.textContent = t('daily.chip_done', { count: d.streak });
     });
-    var dot = document.querySelector('.tabbar [data-tab="goals"] .tab-dot'); if (dot) dot.hidden = true;
+    var dot = document.querySelector('.tabbar [data-tab="goals"] .tab-dot');
+    // A reached mission not yet seen, or a chest to open (js/missions.js), keeps the dot lit.
+    if (dot && !document.querySelector('[data-chest-open], .mission.is-new')) dot.hidden = true;
     if (pop && !pop.hidden) setTimeout(close, 1800);
   }
 

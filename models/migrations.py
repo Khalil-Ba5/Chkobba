@@ -915,6 +915,46 @@ def _m0037_perf_reports(cur) -> None:
     """)
 
 
+def _m0038_daily_missions(cur) -> None:
+    """Daily missions and the weekly chest (services/missions.py).
+    - player_matches gets what the missions need to read from finished games:
+      bot_level (easy / medium / hard, games against the computer), friends
+      (1 for a friends table), kartas / dinaris (rounds this player's side won
+      the most cards / the most diamonds). NULL / 0 on older games.
+    - daily_missions: the 3 missions of a player for a Tunis day (slot 0-2);
+      done_at when reached, seen_at when the player saw it done, claimed_at and
+      xp when the reward was taken (once: the primary key).
+    - mission_chests: one weekly chest per player and week (Monday, Tunis), once."""
+    for col, ddl in (("bot_level", "TEXT"), ("friends", "INTEGER NOT NULL DEFAULT 0"),
+                     ("kartas", "INTEGER"), ("dinaris", "INTEGER")):
+        _add_column(cur, "player_matches", col, ddl)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS daily_missions (
+            guest_id   TEXT NOT NULL,
+            day        TEXT NOT NULL,            -- YYYY-MM-DD (Africa/Tunis)
+            slot       INTEGER NOT NULL,
+            mission    TEXT NOT NULL,
+            changed    INTEGER NOT NULL DEFAULT 0,
+            done_at    TEXT,
+            seen_at    TEXT,
+            claimed_at TEXT,
+            xp         INTEGER NOT NULL DEFAULT 0,
+            closed     INTEGER NOT NULL DEFAULT 0,   -- 1 once the day was over when it was last checked
+            PRIMARY KEY (guest_id, day, slot)
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS mission_chests (
+            guest_id  TEXT NOT NULL,
+            week      TEXT NOT NULL,             -- the Monday, YYYY-MM-DD
+            xp        INTEGER NOT NULL,
+            item      TEXT NOT NULL,
+            opened_at TEXT NOT NULL,
+            PRIMARY KEY (guest_id, week)
+        )
+    """)
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -953,6 +993,7 @@ MIGRATIONS = [
     ("0035_room_handoff", _m0035_room_handoff),
     ("0036_name_asks", _m0036_name_asks),
     ("0037_perf_reports", _m0037_perf_reports),
+    ("0038_daily_missions", _m0038_daily_missions),
 ]
 
 

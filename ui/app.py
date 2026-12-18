@@ -891,8 +891,15 @@ def _inject_player_summary():
             g.daily_state = state(session.get("guest_id", ""))
         return g.daily_state
 
+    def missions_state():
+        """Today's missions and the weekly chest (services/missions.py), read only, once per request."""
+        if "missions_state" not in g:
+            from services.missions import state
+            g.missions_state = state(session.get("guest_id", ""))
+        return g.missions_state
+
     return {"me_stats": me_stats, "players_online": players_online, "show_online": show_online,
-            "running_game": running_game, "daily_state": daily_state,
+            "running_game": running_game, "daily_state": daily_state, "missions_state": missions_state,
             "player_notices": player_notices, "footer_info": footer_info,
             "score_help_open": score_help_open, "sound_pref": sound_pref,
             "my_player_number": my_player_number, "my_blocked_ids": my_blocked_ids,
@@ -2833,6 +2840,11 @@ class GameManager:
         blob = self._store.get(self.room_id) if (self._store and self.room_id) else None
         return self.mode == "1v1" and (blob or {}).get("source") in ("matchmaking", "lobby")
 
+    def _friends(self) -> bool:
+        """A friends table (an invite link or a friend's table): the daily missions ask for one."""
+        blob = self._store.get(self.room_id) if (self._store and self.room_id) else None
+        return self.mode == "1v1" and (blob or {}).get("source") not in ("matchmaking", "lobby")
+
     def _feats(self, seat: int) -> dict | None:
         return self.match_feats[seat] if 0 <= seat < len(self.match_feats) else None
 
@@ -2855,7 +2867,7 @@ class GameManager:
                                 category="online", opponents=[opp.get("display_name") or "Opponent"], opponent_bots=[False],
                                 my_score=sc[seat], opp_score=sc[1 - seat],
                                 result=self._result_for(seat), duration_s=dur, feats=self._feats(seat),
-                                ranked=self._ranked(), opp_ids=[opp.get("guest_id") or ""])
+                                ranked=self._ranked(), opp_ids=[opp.get("guest_id") or ""], friends=self._friends())
             elif self.mode == "solo" and self.bot_replacement_seat is None:
                 # (A game whose opponent left was already recorded when they left.)
                 gid, _name = self._guest_identity_for_persist()
@@ -2863,7 +2875,7 @@ class GameManager:
                 _later(record_game, gid, match_key=self._match_key(), mode="solo", category="bot",
                             opponents=[bot], opponent_bots=[True], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
                             result=self._result_for(self.human_id), duration_s=dur,
-                            feats=self._feats(self.human_id))
+                            feats=self._feats(self.human_id), bot_level=self.bot_difficulty)
         except Exception:
             logger.exception("stats: match-over record failed  room=%.8s", self.room_id)
 
@@ -2902,14 +2914,14 @@ class GameManager:
                                 my_score=sc[seat], opp_score=sc[1 - seat],
                                 result="L" if left else "W", duration_s=dur,
                                 abandoned=left, forfeit_win=not left, feats=self._feats(seat),
-                                ranked=self._ranked(), opp_ids=[opp.get("guest_id") or ""])
+                                ranked=self._ranked(), opp_ids=[opp.get("guest_id") or ""], friends=self._friends())
             elif self.mode == "solo" and self.bot_replacement_seat is None and leaver_seat == self.human_id:
                 gid, _name = self._guest_identity_for_persist()
                 bot = (seats.get(self.bot_id) or {}).get("display_name") or BOT_DEFAULT_NAME
                 _later(record_game, gid, match_key=self._match_key(), mode="solo", category="bot",
                             opponents=[bot], opponent_bots=[True], my_score=sc[self.human_id], opp_score=sc[self.bot_id],
                             result="L", duration_s=dur, abandoned=True, feats=self._feats(self.human_id),
-                            uncounted=uncounted)
+                            uncounted=uncounted, bot_level=self.bot_difficulty)
         except Exception:
             logger.exception("stats: abandon record failed  room=%.8s", self.room_id)
 
@@ -3651,6 +3663,45 @@ def api_daily_claim():
     if not out.get("ok"):
         return jsonify({"ok": False, "error": "generic"}), 500
     return jsonify({k: v for k, v in out.items() if k in ("ok", "already", "xp", "day", "streak", "best", "frame_new")})
+
+
+def _missions_api(action: str):
+    """The three actions of the daily missions: claim a mission, change one, open the weekly chest."""
+    from services import missions, rate_limit
+    data = request.get_json(force=True, silent=True) or {}
+    if not _json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    guest_id = _ensure_guest_session(create=True)
+    if not rate_limit.hit("missions", guest_id or request.remote_addr or "?"):
+        return jsonify({"ok": False, "error": "rate_limited"}), 429
+    try:
+        slot = int(data.get("slot", -1))
+    except (TypeError, ValueError):
+        slot = -1
+    out = {"claim": lambda: missions.claim(guest_id, slot), "change": lambda: missions.change(guest_id, slot),
+           "chest": lambda: missions.open_chest(guest_id)}[action]()
+    g.pop("me_stats", None)
+    if not out.get("ok"):
+        return jsonify({"ok": False, "error": out.get("error", "generic")}), 400
+    return jsonify(out)
+
+
+@app.route("/api/missions/claim", methods=["POST"])
+def api_missions_claim():
+    """Take the XP of a completed mission of today (once)."""
+    return _missions_api("claim")
+
+
+@app.route("/api/missions/change", methods=["POST"])
+def api_missions_change():
+    """The free change of the day: another mission in place of one not reached yet."""
+    return _missions_api("change")
+
+
+@app.route("/api/missions/chest", methods=["POST"])
+def api_missions_chest():
+    """Open this week's chest (10 missions completed): XP and a cosmetic, once a week."""
+    return _missions_api("chest")
 
 
 @app.route("/api/first_visit/dismiss", methods=["POST"])
@@ -5151,10 +5202,12 @@ def settings_page():
 
 @app.route("/goals")
 def goals_page():
-    """The phone tab "Goals": level, XP and the three first goals."""
+    """The phone tab "Goals": today's missions, the weekly chest, the daily reward, the first goals."""
     _ensure_guest_session()
+    from services import missions
     from services.stats import GOAL_XP, goals, summary
     guest_id = session.get("guest_id", "")
+    g.missions_state = missions.state(guest_id, mark_seen=True)      # writes today's 3 and marks the reached ones seen
     return render_template("goals.html", st=summary(guest_id), goals=goals(guest_id),
                            goal_xp=GOAL_XP, active_tab="goals", **_guest_profile_kwargs())
 
@@ -5580,7 +5633,7 @@ class TeamGame:
                     my_score=self.match_scores[0], opp_score=self.match_scores[1], result=result,
                     duration_s=int(time() - self.started_at) if self.started_at else None,
                     abandoned=abandoned, feats=self.match_feats[0] if self.match_feats else None,
-                    uncounted=uncounted)
+                    uncounted=uncounted, bot_level=self.difficulty)
         self.recorded = True
 
     # ── play ─────────────────────────────────────────────────────────────

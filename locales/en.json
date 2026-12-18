@@ -98,7 +98,11 @@
     "transfer_wrong": "This code doesn’t work. Check it, or make a new one in Safari.",
     "city_wait": "You can change your city once a week.",
     "bad_city": "Choose a city from the list.",
-    "server_restarting": "The server is updating. Your game is saved: we reconnect you in a moment."
+    "server_restarting": "The server is updating. Your game is saved: we reconnect you in a moment.",
+    "no_change_left": "You already used your free change today.",
+    "mission_done": "This mission is already reached.",
+    "not_done": "This mission is not reached yet.",
+    "chest_locked": "The chest is not ready yet."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk! 🎉",
@@ -1109,7 +1113,15 @@
     "week_champion": "Champion of the week",
     "week_champion_desc": "First on the weekly leaderboard",
     "week_top10": "Top 10",
-    "week_top10_desc": "In the top 10 of a weekly leaderboard"
+    "week_top10_desc": "In the top 10 of a weekly leaderboard",
+    "back_zellige": "Zellige card back",
+    "back_zellige_desc": "Won in a weekly chest.",
+    "back_sidi": "Sidi Daoued card back",
+    "back_sidi_desc": "Won in a weekly chest.",
+    "frame_olive": "Olive frame",
+    "frame_olive_desc": "Won in a weekly chest.",
+    "frame_henna": "Henna frame",
+    "frame_henna_desc": "Won in a weekly chest."
   },
   "player_number": {
     "label": "Player number:",
@@ -1286,5 +1298,41 @@
     "ideas": "Tap an idea to use it",
     "ok": "Use this name",
     "more": "Other ideas"
+  },
+  "missions": {
+    "title": "Today’s missions",
+    "next_in": "New missions in {{time}}",
+    "left_hm": "{{h}}h {{m}}min",
+    "progress": "{{have}} of {{need}}",
+    "claim": "Claim",
+    "claimed": "Claimed",
+    "xp": "+{{xp}} XP",
+    "change": "Change",
+    "change_label": "Change this mission: {{name}}",
+    "change_free": "One free change today: tap ↻ on a mission you have not started.",
+    "change_used": "Free change used today.",
+    "note_win": "Games against the computer count for wins on medium or hard.",
+    "reward_kicker": "Mission done",
+    "chest_kicker": "Weekly chest",
+    "chest_reward_title": "The chest is open!",
+    "chest_prize": "+{{xp}} XP · {{item}}",
+    "chest_title": "Weekly chest",
+    "chest_progress": "{{n}} of {{need}} missions this week",
+    "chest_open": "Open the chest",
+    "chest_opened": "Chest opened this week: {{item}}. A new one starts Monday.",
+    "chest_hint": "Complete {{need}} missions in a week to open it: +{{xp}} XP and a surprise for your profile. New chest in {{time}}.",
+    "m": {
+      "play3": "Play 3 games",
+      "play5": "Play 5 games",
+      "chkobba1": "Make a Chkobba",
+      "chkobba2": "Make 2 Chkobbas",
+      "haya1": "Capture the 7aya",
+      "karta1": "Win the Karta or the Dinari in a round",
+      "win1": "Win a game",
+      "win2": "Win 2 games",
+      "win_online": "Win an online game",
+      "win_bot": "Beat the computer on medium or hard",
+      "friends1": "Play a friends table"
+    }
   }
 }

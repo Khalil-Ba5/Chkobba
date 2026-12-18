@@ -112,13 +112,15 @@ class RoundFeatsTests(unittest.TestCase):
         sevens = [Card(s, Rank.SEVEN) for s in (Suit.CUPS, Suit.SWORDS)]
         st = _state([self.SEVEN_D, *sevens], [], chk=(1, 2))
         f = stats.round_feats(st)
-        self.assertEqual(f[0], {"chk": 1, "haya": 1, "berm": 1})
-        self.assertEqual(f[1], {"chk": 2, "haya": 0, "berm": 0})
+        # (the Karta and the Dinari of the round: the daily missions read them)
+        self.assertEqual(f[0], {"chk": 1, "haya": 1, "berm": 1, "karta": 1, "dinari": 1})
+        self.assertEqual(f[1], {"chk": 2, "haya": 0, "berm": 0, "karta": 0, "dinari": 0})
 
     def test_totals_add_up_over_rounds(self):
         t = stats.add_feats(None, [{"chk": 1, "haya": 1, "berm": 0}, {"chk": 0, "haya": 0, "berm": 1}])
         t = stats.add_feats(t, [{"chk": 2, "haya": 0, "berm": 1}, {"chk": 1, "haya": 1, "berm": 0}])
-        self.assertEqual(t, [{"chk": 3, "haya": 1, "berm": 1}, {"chk": 1, "haya": 1, "berm": 1}])
+        self.assertEqual(t, [{"chk": 3, "haya": 1, "berm": 1, "karta": 0, "dinari": 0},
+                             {"chk": 1, "haya": 1, "berm": 1, "karta": 0, "dinari": 0}])
 
     def test_two_v_two_bermila_is_for_both_partners(self):
         players = [PlayerState(player_id=i) for i in range(4)]
@@ -157,7 +159,7 @@ class GameFeatsTests(WebTestCase):
         self.assertEqual(gm.match_feats[0]["haya"], 1)
         again = web.GameManager()
         again._restore_from_game_data(gm._build_game_data())
-        self.assertEqual(again._feats(0), {"chk": 2, "haya": 1, "berm": 0})
+        self.assertEqual(again._feats(0), {"chk": 2, "haya": 1, "berm": 0, "karta": 1, "dinari": 1})
 
     def test_team_game_keeps_feats_in_its_blob(self):
         g = web.TeamGame("feats-room")

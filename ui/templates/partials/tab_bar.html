@@ -2,8 +2,9 @@
    Four real destinations: Play (with the open tables), Leaderboard, Goals
    (the daily reward and the first goals), Profile. Desktop never shows it.
    *hidden*: the home's first-visit screen (shown once the card is answered).
-   The Goals dot: only while today's daily reward can be claimed
-   (services/daily.py; js/daily.js hides it after the claim). #}
+   The Goals dot: while today's daily reward can be claimed (services/daily.py;
+   js/daily.js hides it after the claim), or a mission was reached and not yet
+   seen, or the weekly chest can be opened (services/missions.py). #}
 {% from 'partials/emoji.html' import ficon %}
 {% from 'partials/icons.html' import icon %}
 {% macro tab_bar(active='', hidden=false) %}
@@ -13,7 +14,7 @@
     <a href="{{ url_for(endpoint) }}" class="tab" data-tab="{{ key }}"{% if key == active %} aria-current="page"{% endif %}>
         {% if key == 'profile' %}{{ icon('user', 24) }}{% else %}{{ ficon({'play': 'zap', 'leaderboard': 'trophy', 'goals': 'goals'}[key], 24) }}{% endif %}
         <span>{{ label }}</span>
-        {% if key == 'goals' %}<i class="tab-dot"{% if not daily_state().can_claim %} hidden{% endif %}><span class="sr-only">{{ _('nav.tab_reward') }}</span></i>{% endif %}
+        {% if key == 'goals' %}<i class="tab-dot"{% if not (daily_state().can_claim or missions_state().dot) %} hidden{% endif %}><span class="sr-only">{{ _('nav.tab_reward') }}</span></i>{% endif %}
     </a>
     {% endfor %}
 </nav>

@@ -306,6 +306,8 @@ def delete_account(guest_id: str, *, reason: str, admin: str, ip: str) -> bool:
         conn.execute("DELETE FROM player_sessions WHERE guest_id = ?", (guest_id,))
         conn.execute("DELETE FROM player_prefs WHERE guest_id = ?", (guest_id,))  # settings, save-card counts
         conn.execute("DELETE FROM daily_claims WHERE guest_id = ?", (guest_id,))  # daily-reward days
+        from services import missions
+        missions.forget(conn, guest_id)                 # daily missions and weekly chests
         from services.feedback import forget_guest
         forget_guest(conn, guest_id)
         from services.accounts import forget as forget_account
