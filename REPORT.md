@@ -4241,3 +4241,26 @@ Written for: you, checking the installed iPhone app.
 **Check.** `tools/perf/safe_area_check.py` (and `tests/test_safe_area.py`, fr and ar-TN): Playwright in Chrome, iPhone 15 (393x852), `display-mode: standalone`, Chrome's safe-area override at top 59 px / bottom 34 px. For every fixed or sticky element it fails when a button, pill, line, banner or toast touches an inset (a bar's own background may), when the leave button is not the element under the finger, or when the page scrolls sideways. With the old CSS it reports the header on all game pages. Screenshots: `docs/media/safe-area-fix/`.
 
 **To check on the phone.** Open the installed app, start a game: the back arrow, the score pills and the sound button sit below the clock and the island, and the arrow leaves the game. Cut the network once to see the banner under the header.
+
+# Card sounds with a known source (branch `sounds`)
+
+Written for: you, checking the new sounds.
+
+The five card sounds of unknown origin are replaced by files from Kenney's **Casino Audio** (CC0, <https://kenney.nl/assets/casino-audio>). The old files are overwritten under the same names, so nothing else changed except one line in `audio.js`.
+
+| Event (file) | Kenney file | Length | Size |
+|---|---|---|---|
+| card played (`card_play`) | card-place-1 | 0.28 s | 3 KB |
+| capture (`capture`) | card-shove-1 | 0.60 s | 6 KB |
+| one card dealt (`deal`) | card-slide-3 | 0.50 s | 4.5 KB |
+| shuffle before the deal (`deal_start`) | card-shuffle | 3.04 s | 25 KB |
+| tap (`tap`) | card-place-2 | 0.16 s | 2.6 KB |
+
+All five total 41 KB (the old set was 221 KB; `deal_start` alone was 147 KB). Mono MP3 (MPEG-1 layer III), silence trimmed, a 40 ms fade out, RMS set to the old file's (peak under -1 dBFS). Rebuild with `tools/make_card_sounds.py` (dev only: `pip install soundfile numpy`). The originals and Kenney's licence are in `assets/incoming/sounds/`, outside the served folder. I deleted `tools/make_placeholder_sounds.py`, which would have overwritten them.
+
+Things to know:
+- **Choice by name, not by ear.** I could not listen. If one sounds wrong, change its line in `PICKS` in `tools/make_card_sounds.py` (the other Kenney candidates: card-place-2..4, card-shove-2..4, card-slide-1..8, card-fan, cards-pack-*) and run it again.
+- **Tap:** the old tap was a very loud beep (RMS -9.9 dB); a card sound cannot get that loud without clipping, so it is at -25 dB and its volume in `audio.js` went from 0.25 to 1.0 (about 3 dB quieter than before).
+- **Deal:** each dealt card used to cut a flick from the start of `deal_start`; it now plays `deal` (0.5 s, faded at 0.3 s). The shuffle plays once before the deal as before.
+- **Credits** (Settings): Kenney with its link, and the two Pixabay sounds. The Pixabay links are search pages for the file names (I could not confirm the exact page of each sound): please check them.
+- Checked in Chrome: all five load (200) and decode. Not tested on an iPhone; the files are plain MP3, which Safari plays.

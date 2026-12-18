@@ -22,13 +22,13 @@
     card_play:     { vol: 0.40, gap: 60 },
     card_flip:     { vol: 0.30, gap: 60, file: 'card_play' },
     capture:       { vol: 0.35, gap: 120 },
-    tap:           { vol: 0.25, gap: 60 },
+    tap:           { vol: 1.00, gap: 60 },       // a short, quiet click (Kenney): full file volume
     deal:          { vol: 0.25, gap: 40 },
     deal_start:    { vol: 0.25, gap: 400 },
-    // One card leaving the deck: a single flick cut from deal_start (its first
-    // snap, 0.19-0.45 s). Played as each dealt card leaves, so the sound
-    // follows the cards whatever the deal's length.
-    deal_card:     { vol: 0.32, gap: 90, file: 'deal_start', start: 0.19, fadeAt: 200, fadeMs: 70 },
+    // One card leaving the deck: one dealt-card slide (deal.mp3). Played as each
+    // dealt card leaves, so the sound follows the cards whatever the deal's
+    // length. (deal_start is the shuffle before the deal.)
+    deal_card:     { vol: 0.32, gap: 90, file: 'deal', fadeAt: 300, fadeMs: 100 },
     // Chkobba and 7aya land with the same heavy thud (its file opens with
     // 0.33 s of silence and rings for 3 s: start on the hit, fade the tail).
     // The file is mastered about 22 dB louder than the card sounds, so its
