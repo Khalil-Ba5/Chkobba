@@ -144,6 +144,9 @@ spelling). Tunisian players say them that way, and they are the names of the gam
 | Reward moment (full screen, after a level up, a goal, the first save) | Level up · Goal completed · Great! | Niveau supérieur · Objectif atteint · Super ! | طلعت مستوى · هدف تحقّق · باهي! |
 | Vibrations (setting: buttons, cards, Chkobba, my turn) | Vibrations | Vibrations | الرعشة |
 | Sound chip (first tap, once) | Turn the sound on? | Activer le son ? | تحب تشعل الصوت؟ |
+| Settings: Music (switch) | Music | Musique | الموسيقى |
+| Settings: Effects (switch: cards, captures, Chkobba, 7aya, clock tick, buttons) | Effects | Effets | المؤثرات |
+| Settings: volume of each | Music volume / Effects volume | Volume de la musique / des effets | صوت الموسيقى / صوت المؤثرات |
 | Results screen title | Victory · Defeat · Draw | Victoire · Défaite · Égalité | ربحت · خسرت · تعادل |
 | Results buttons | Play again · Home | Rejouer · Accueil | عاود العب · الدار |
 | Save prompts: the three benefits (only true ones: no weekly leaderboard until it exists) | Play on your phone and your computer · Find your friends · Never lose your progress | Joue sur ton téléphone et ton ordinateur · Retrouve tes amis · Ne perds jamais ta progression | العب في التليفون وفي الكمبيوتر · لقى صحابك · عمرك ما تضيّع التقدّم متاعك |

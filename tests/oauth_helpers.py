@@ -142,7 +142,7 @@ def sign_in(player, fg, **kw):
 
 # ── A fake Facebook ──────────────────────────────────────────────────────────
 
-FB_ENV = {"FACEBOOK_APP_ID": "1234567890", "FACEBOOK_APP_SECRET": "fb-test-secret"}
+FB_ENV = {"FACEBOOK_APP_ID": "1234567890", "FACEBOOK_APP_SECRET": "fb-test-secret", "FACEBOOK_LOGIN_LIVE": "1"}
 
 
 class FakeFacebook:

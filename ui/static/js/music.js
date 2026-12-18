@@ -5,8 +5,9 @@
    <body data-music="menu|game"> only sets its level: a little lower at the
    tables (solo, online, 2v2), under the card sounds, than on the menu pages.
 
-   - Follows the player's mute and volume (static/js/audio.js), so the sound
-     button and the slider work on it, on iPhones too, and in every open tab.
+   - Follows the Music switch and its own volume (static/js/audio.js), and the
+     top bar's quick mute; sound effects have theirs, so muting one keeps the
+     other playing. Works on iPhones too, and in every open tab.
    - Starts muted and is unmuted once Web Audio can carry its volume: an
      iPhone never plays it at full level.
    - The track keeps its place from page to page (and across a refresh), menu
@@ -20,9 +21,7 @@
 (function () {
   'use strict';
 
-  // Base volume before the player's volume. The file (RMS -31.8 dB) is
-  // 11.7 dB quieter than the Saliha track it replaced: these give the same
-  // levels as before (0.07 and 0.045 for Saliha).
+  // Base volume before the player's volume (the file's RMS is -31.8 dB).
   var TRACKS = {
     menu: { url: 'music', vol: 0.27 },
     game: { url: 'music', vol: 0.173 }
@@ -38,8 +37,7 @@
   var placed = false, unmuting = false, fadeIn = FADE_MS;
 
   function target() {
-    var p = A.settings();
-    return p.muted ? 0 : track.vol * p.volume;
+    return A.musicOn() ? track.vol * A.settings().musicVolume : 0;
   }
   function fadeTo(v, ms, done) {
     clearInterval(fadeIv);
@@ -75,12 +73,12 @@
   // Unmute and fade in, once the volume can be applied (see whenReady).
   // Several taps before that happens still give one fade-in.
   function unmute() {
-    if (!a || a.paused || !a.muted || A.isMuted() || unmuting) return;
+    if (!a || a.paused || !a.muted || !A.musicOn() || unmuting) return;
     unmuting = true;
     var el = a;
     A.whenReady(function () {
       unmuting = false;
-      if (el !== a || a.paused || !a.muted || A.isMuted()) return;
+      if (el !== a || a.paused || !a.muted || !A.musicOn()) return;
       A.setElementVolume(a, 0);
       a.muted = false;
       fadeTo(target(), fadeIn);
@@ -119,12 +117,12 @@
   }
 
   function start() {
-    if (!a || a._broken || A.isMuted() || document.hidden) return;
+    if (!a || a._broken || !A.musicOn() || document.hidden) return;
     if (a.paused) { calm(play); return; }
     play();
   }
   function play() {
-    if (!a || a._broken || A.isMuted() || document.hidden) return;
+    if (!a || a._broken || !A.musicOn() || document.hidden) return;
     if (!a.paused) {
       if (a.muted) unmute();
       else fadeTo(target(), 200);   // e.g. unmuted while the mute fade-out runs
@@ -144,7 +142,7 @@
 
   // The clip is cut mid-phrase: soften the jump back to its start.
   function loopFade() {
-    if (this !== a || a.paused || a.muted || A.isMuted() || !a.duration) return;
+    if (this !== a || a.paused || a.muted || !A.musicOn() || !a.duration) return;
     var left = a.duration - a.currentTime, win = LOOP_FADE_MS / 1000;
     if (!a._out && left < win) { a._out = true; fadeTo(0, left * 1000); }
     else if (a._out && a.currentTime < win) { a._out = false; fadeTo(target(), LOOP_FADE_MS); }
@@ -164,7 +162,7 @@
     a = new Audio();
     a.loop = true;
     // Muted players download nothing until they unmute.
-    a.preload = A.isMuted() ? 'none' : 'auto';
+    a.preload = !A.musicOn() ? 'none' : 'auto';
     a.muted = true;
     a.addEventListener('error', function () { this._broken = true; });
     a.addEventListener('timeupdate', loopFade);
@@ -210,7 +208,7 @@
     });
     window.addEventListener('chk-audio-change', function () {
       if (!a) return;
-      if (A.isMuted()) stop();
+      if (!A.musicOn()) stop();
       else start();
     });
     document.addEventListener('visibilitychange', function () {
@@ -235,7 +233,7 @@
       return new Promise(function (go) { onReady.push(go); }).then(function () { return prepare(maxMs); });
     }
     return new Promise(function (done) {
-      if (!a || a._broken || !A || A.isMuted()) { done(); return; }
+      if (!a || a._broken || !A || !A.musicOn()) { done(); return; }
       var el = a, t = setTimeout(ok, maxMs || 1000);
       function ok() {
         clearTimeout(t);

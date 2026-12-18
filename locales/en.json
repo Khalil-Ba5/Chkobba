@@ -1069,7 +1069,13 @@
     "credits_note": "Chkobba is made with these free tools. Thank you!",
     "credits_code": "Code",
     "credits_fonts": "Fonts",
-    "credits_sounds": "Music and sounds"
+    "credits_sounds": "Music and sounds",
+    "music": "Music",
+    "music_note": "The background music",
+    "music_volume": "Music volume",
+    "effects": "Effects",
+    "effects_note": "Cards, captures, Chkobba, 7aya, the clock tick and the buttons",
+    "effects_volume": "Effects volume"
   },
   "feedback": {
     "open": "Feedback / Report a bug",

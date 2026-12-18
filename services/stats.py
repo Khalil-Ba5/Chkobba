@@ -8,8 +8,9 @@ Rules:
 - Only the server records, and only when a game ends: a completed match, or
   a game a player left (abandoned = a loss for that player).
 - Except a bot game left before its first round ended (both scores still 0):
-  it is kept in the history as "Abandoned" (uncounted = 1) but counts for
-  nothing: not in the totals, win rate, streaks, levels or first goals.
+  it counts for nothing (not in the totals, win rate, streaks, levels or first
+  goals) and the history does not list it (the row is kept, uncounted = 1:
+  see HIDDEN_FROM_HISTORY).
 - Recording is idempotent per (player, match_key), so a retry or a second
   end event can never count a game twice.
 - The pure helpers (apply_result, win_rate, streaks, level) carry the
@@ -300,14 +301,22 @@ def _fmt_duration(s: int | None) -> str:
     return f"{m}:{sec:02d}" if m < 60 else f"{m // 60}:{m % 60:02d}:{sec:02d}"
 
 
-def history(guest_id: str, limit: int = 50, category: str | None = None) -> list[dict]:
-    """Newest first."""
+# A computer game that ended before anyone scored (left at once, or closed by the
+# server): nothing was played, so the history does not show it. The row stays.
+HIDDEN_FROM_HISTORY = ("NOT (COALESCE(uncounted, 0) = 1 AND category = 'bot' "
+                       "AND COALESCE(my_score, 0) = 0 AND COALESCE(opp_score, 0) = 0)")
+
+
+def history(guest_id: str, limit: int = 50, category: str | None = None,
+            include_hidden: bool = False) -> list[dict]:
+    """Newest first. Games that ended before the first score are left out
+    (include_hidden=True lists them too: tests, support)."""
     if not guest_id:
         return []
     from models.db import get_connection
     conn = get_connection()
     try:
-        q = "SELECT * FROM player_matches WHERE guest_id = ?"
+        q = "SELECT * FROM player_matches WHERE guest_id = ?" + ("" if include_hidden else " AND " + HIDDEN_FROM_HISTORY)
         args: list = [guest_id]
         if category in CATEGORIES:
             q += " AND category = ?"
@@ -488,8 +497,15 @@ def goals(guest_id: str) -> dict:
 # the page then keeps the browser's own copy, e.g. on a first visit).
 PREFS = {
     "score_help": ("auto", "on", "off"),
+    # Sound: two switches, each with its own volume (percent). "sound" and
+    # "volume" are the old single setting: still read, as the start value of
+    # the new ones until they are saved (sound_pref), no longer written.
+    "music": ("", "on", "off"),
+    "effects": ("", "on", "off"),
+    "music_volume": ("",) + tuple(str(v) for v in range(101)),
+    "effects_volume": ("",) + tuple(str(v) for v in range(101)),
     "sound": ("", "on", "off"),
-    "volume": ("",) + tuple(str(v) for v in range(101)),      # percent
+    "volume": ("",) + tuple(str(v) for v in range(101)),
     "turn_vibrate": ("on", "off"),        # a short vibration when my turn starts
     "turn_ticks": ("on", "off"),          # a tick in my last 3 seconds
     # The last target chosen for a friends table and for a game against bots
@@ -520,11 +536,24 @@ def get_prefs(guest_id: str) -> dict:
 
 
 def sound_pref(guest_id: str) -> dict:
-    """{"muted": bool|None, "volume": 0..1|None} saved on the server (None: not
-    saved), plus the turn cues: {"vibrate": bool, "ticks": bool} (js/turn-ui.js)."""
+    """The sound settings saved on the server (js/audio.js):
+    {"music": bool|None, "effects": bool|None, "music_volume": 0..1|None,
+     "effects_volume": 0..1|None} (None: never saved), plus the turn cues
+    {"vibrate": bool, "ticks": bool} (js/turn-ui.js).
+
+    The old single setting becomes both new ones until they are saved: sound
+    off -> Music and Effects both off, on -> both on; its volume -> both volumes."""
     p = get_prefs(guest_id)
-    return {"muted": None if not p["sound"] else p["sound"] == "off",
-            "volume": None if not p["volume"] else int(p["volume"]) / 100,
+    old_on = None if not p["sound"] else p["sound"] == "on"
+    old_vol = None if not p["volume"] else int(p["volume"]) / 100
+
+    def on(key):
+        return old_on if not p[key] else p[key] == "on"
+
+    def vol(key):
+        return old_vol if not p[key] else int(p[key]) / 100
+    return {"music": on("music"), "effects": on("effects"),
+            "music_volume": vol("music_volume"), "effects_volume": vol("effects_volume"),
             "vibrate": p["turn_vibrate"] == "on", "ticks": p["turn_ticks"] == "on"}
 
 

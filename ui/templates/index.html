@@ -2985,41 +2985,28 @@ document.addEventListener('DOMContentLoaded', function(){
 <script>
 (function(){
     'use strict';
-    // Mute and volume are the player's saved audio settings (static/js/audio.js);
-    // the background music and the card sounds both follow them.
-    var enabled = !window.ChkAudio.isMuted();
-
-    function updateSoundIcon(){
+    // The button is the quick "mute everything" of this tab (static/js/audio.js):
+    // the saved Music and Effects switches, and their volumes (Settings), stay as they are.
+    var A = window.ChkAudio;
+    function paint(){
+        var on = !A.isMuted();
         var btn = document.getElementById('sound-btn');
-        if(btn) btn.classList.toggle('is-muted', !enabled);
+        if(btn){
+            btn.classList.toggle('is-muted', !on);
+            btn.setAttribute('aria-pressed', on ? 'false' : 'true');
+            btn.title = t(on ? 'sound.ambient_mute' : 'sound.ambient_enable');
+        }
     }
-    function setEnabled(on){
-        enabled = on;
-        window.ChkAudio.setMuted(!on);
-        var btn = document.getElementById('sound-btn');
-        if(btn) btn.title = t(on ? 'sound.ambient_mute' : 'sound.ambient_enable');
-        var slider = document.getElementById('sound-slider');
-        if(slider) slider.disabled = !on;
-        updateSoundIcon();
-    }
+    window.addEventListener('chk-audio-change', paint);
 
     document.addEventListener('DOMContentLoaded', function(){
         var btn      = document.getElementById('sound-btn');
-        var slider   = document.getElementById('sound-slider');
         var toastBtn = document.getElementById('toast-toggle-btn');
         if(btn){
-            updateSoundIcon();
-            btn.title = t(enabled ? 'sound.ambient_mute' : 'sound.ambient_enable');
+            paint();
             btn.addEventListener('click', function(e){
                 e.stopPropagation();
-                setEnabled(!enabled);
-            });
-        }
-        if(slider){
-            slider.disabled = !enabled;
-            slider.value = window.ChkAudio.settings().volume;
-            slider.addEventListener('input', function(){
-                window.ChkAudio.setVolume(parseFloat(this.value));
+                A.toggleMuted();
             });
         }
         if(toastBtn){

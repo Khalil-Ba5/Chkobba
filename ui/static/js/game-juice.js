@@ -211,11 +211,11 @@
     document.body.appendChild(chip);
     var done = function () { chip.classList.add('is-leaving'); setTimeout(function () { chip.remove(); }, 200); };
     chip.querySelector('.sound-chip-yes').addEventListener('click', function () {
-      try { A.setMuted(false); } catch (e) { /* no audio */ }
+      try { A.enableAll(); } catch (e) { /* no audio */ }            // music and effects, both on
       done();
     });
     chip.querySelector('.sound-chip-no').addEventListener('click', function () {
-      try { A.setMuted(true); } catch (e) { /* no audio */ }          // a choice too: stays off
+      try { A.setMusic(false); A.setEffects(false); } catch (e) { /* no audio */ }   // a choice too: stays off
       done();
     });
     setTimeout(done, 10000);

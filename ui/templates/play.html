@@ -265,7 +265,6 @@
                href="https://wa.me/?text={{ _('play.whatsapp_text', url=invite_url)|urlencode }}">{{ icon('whatsapp', 22, 'ic-inline') }}{{ _('play.whatsapp') }}</a>
             <button id="copy-invite-btn" class="wait-copy" type="button" data-url="{{ invite_url }}">{{ icon('copy', 16, 'ic-inline') }}<span>{{ _('play.copy_link') }}</span></button>
             <p class="wait-copied" id="wait-copied" role="status"{% if not request.args.get('copied') %} hidden{% endif %}>{{ _('play.wait.link_copied') }}</p>
-            <p class="wait-link" id="invite-url-text" dir="ltr">{{ invite_url }}</p>
         </div>
         {% if friends|default([])|length > 0 %}
         <div class="wait-friends">

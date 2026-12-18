@@ -638,7 +638,7 @@
   /* Sound gate + haptics (shared micro-feedback). */
   /* Every sound goes through the audio manager (static/js/audio.js), which
      owns mute, volume and de-duplication. Old names are mapped there. */
-  function _soundOn() { return !(window.ChkAudio && window.ChkAudio.isMuted()); }
+  function _soundOn() { return !!(window.ChkAudio && window.ChkAudio.effectsOn()); }
   function _sfx(kind) {
     try { if (window.ChkAudio) window.ChkAudio.play(window.ChkAudio.legacy(kind)); } catch (e) {}
   }

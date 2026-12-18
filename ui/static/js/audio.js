@@ -1,7 +1,12 @@
 /* The one place game sounds are played (window.ChkAudio).
 
    - Preloads every effect once; each play reuses a small pool of players.
-   - Volume and mute are saved per player (localStorage, keyed by guest id).
+   - Two saved switches, each with its own volume: Music (the background track,
+     js/music.js) and Effects (cards, captures, Chkobba, 7aya, the clock tick,
+     buttons). Saved on the server per player (player_prefs), so they follow a
+     saved account across devices; this browser keeps a copy as the fallback.
+   - The sound button in the top bar is only a quick "mute everything" for this
+     tab (sessionStorage): it never changes the two saved switches.
    - No stacking: the same sound asked for twice within its gap plays once,
      and a new voice line cuts the previous one instead of talking over it.
 
@@ -32,7 +37,8 @@
     haya:          { vol: 0.12, gap: 600, file: 'thud', start: 0.32, fadeAt: 1200, fadeMs: 800 }
   };
   var POOL = 3;            // most copies of one sound playing at once
-  var DEFAULTS = { volume: 0.8, muted: false };
+  var DEFAULTS = { music: true, effects: true, musicVolume: 0.8, effectsVolume: 0.8 };
+  var MUTE_KEY = 'chk_mute_all';       // sessionStorage: the top bar's quick mute
 
   var urls = window.CHK_SOUND_URLS || {};
   var pools = {}, loaded = {}, lastAt = {}, voiceNow = null, prefs = null, undecided = false;
@@ -111,27 +117,59 @@
     return null;
   }
 
+  function vol01(v) { return Math.max(0, Math.min(1, Number(v) || 0)); }
+
   function load() {
     if (prefs) return prefs;
-    prefs = { volume: DEFAULTS.volume, muted: DEFAULTS.muted };
+    prefs = { music: DEFAULTS.music, effects: DEFAULTS.effects,
+              musicVolume: DEFAULTS.musicVolume, effectsVolume: DEFAULTS.effectsVolume };
+    var local = false;
     try {
       var saved = readSaved();
-      if (!saved) {
+      if (saved) {
+        local = true;
+        if ('muted' in saved || 'volume' in saved) {
+          // The old single switch and volume: both new switches start from it
+          // (off stays off, on stays on).
+          prefs.music = prefs.effects = !saved.muted;
+          if (typeof saved.volume === 'number') prefs.musicVolume = prefs.effectsVolume = vol01(saved.volume);
+        }
+        if (typeof saved.music === 'boolean') prefs.music = saved.music;
+        if (typeof saved.effects === 'boolean') prefs.effects = saved.effects;
+        if (typeof saved.musicVolume === 'number') prefs.musicVolume = vol01(saved.musicVolume);
+        if (typeof saved.effectsVolume === 'number') prefs.effectsVolume = vol01(saved.effectsVolume);
+      } else if (localStorage.getItem('chk_sound')) {
         // Before this module there was one shared on/off switch.
-        saved = { muted: localStorage.getItem('chk_sound') === 'off' };
+        local = true;
+        prefs.music = prefs.effects = localStorage.getItem('chk_sound') !== 'off';
       }
-      if (typeof saved.volume === 'number') prefs.volume = Math.max(0, Math.min(1, saved.volume));
-      prefs.muted = !!saved.muted;
     } catch (e) {}
+    // The server's copy wins (the server already turns the old single setting
+    // into the two new ones: services/stats.py sound_pref).
     var server = window.CHK_SOUND_PREF || {};
-    if (typeof server.volume === 'number') prefs.volume = Math.max(0, Math.min(1, server.volume));
-    if (typeof server.muted === 'boolean') prefs.muted = server.muted;
+    var onServer = false;
+    if (typeof server.music === 'boolean') { prefs.music = server.music; onServer = true; }
+    if (typeof server.effects === 'boolean') { prefs.effects = server.effects; onServer = true; }
+    if (typeof server.music_volume === 'number') prefs.musicVolume = vol01(server.music_volume);
+    if (typeof server.effects_volume === 'number') prefs.effectsVolume = vol01(server.effects_volume);
     // Never chosen (here or on the server): silent until the player answers
     // the "Turn the sound on?" chip (js/game-juice.js) or the sound button.
-    try { undecided = !readSaved() && !localStorage.getItem('chk_sound') && typeof server.muted !== 'boolean'; } catch (e) { undecided = false; }
-    if (undecided) prefs.muted = true;
+    undecided = !local && !onServer;
+    if (undecided) { prefs.music = false; prefs.effects = false; }
     return prefs;
   }
+
+  // The top bar's quick mute: this tab only, the saved switches stay as they are.
+  var quickMute = false;               // where sessionStorage is not available
+  function sessionMuted() {
+    try { return sessionStorage.getItem(MUTE_KEY) === '1'; } catch (e) { return quickMute; }
+  }
+  function setSessionMuted(on) {
+    quickMute = !!on;
+    try { if (on) sessionStorage.setItem(MUTE_KEY, '1'); else sessionStorage.removeItem(MUTE_KEY); } catch (e) {}
+  }
+  function effectsOn() { return load().effects && !sessionMuted() && prefs.effectsVolume > 0; }
+  function musicOn() { return load().music && !sessionMuted() && prefs.musicVolume > 0; }
 
   // Save on the server, once the player stops moving the slider.
   var pushTimer = null;
@@ -141,10 +179,14 @@
       var m = document.querySelector('meta[name="csrf-token"]');
       if (!m || !window.fetch) return;
       var body = { _csrf_token: m.content, prefs: {} };
-      body.prefs.sound = prefs.muted ? 'off' : 'on';
-      body.prefs.volume = String(Math.round(prefs.volume * 100));
+      body.prefs.music = prefs.music ? 'on' : 'off';
+      body.prefs.effects = prefs.effects ? 'on' : 'off';
+      body.prefs.music_volume = String(Math.round(prefs.musicVolume * 100));
+      body.prefs.effects_volume = String(Math.round(prefs.effectsVolume * 100));
       window.CHK_SOUND_PREF = Object.assign({}, window.CHK_SOUND_PREF,     // keeps vibrate / ticks
-        { muted: prefs.muted, volume: Math.round(prefs.volume * 100) / 100 });
+        { music: prefs.music, effects: prefs.effects,
+          music_volume: Math.round(prefs.musicVolume * 100) / 100,
+          effects_volume: Math.round(prefs.effectsVolume * 100) / 100 });
       fetch('/api/prefs', { method: 'POST', credentials: 'same-origin', keepalive: true,
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(function () {});
     }, 600);
@@ -154,7 +196,7 @@
     undecided = false;
     try {
       localStorage.setItem(storeKey(), JSON.stringify(prefs));
-      localStorage.setItem('chk_sound', prefs.muted ? 'off' : 'on');   // older pages read this
+      localStorage.setItem('chk_sound', prefs.music || prefs.effects ? 'on' : 'off');   // older pages read this
     } catch (e) {}
     pushToServer();
     try { window.dispatchEvent(new CustomEvent('chk-audio-change', { detail: settings() })); } catch (e) {}
@@ -213,7 +255,7 @@
 
   function play(name, volScale) {
     var s = SOUNDS[name];
-    if (!s || load().muted || prefs.volume <= 0) return null;
+    if (!s || !effectsOn()) return null;
     var now = Date.now();
     if (lastAt[name] && now - lastAt[name] < s.gap) return null;
     lastAt[name] = now;
@@ -233,7 +275,7 @@
     try {
       clearInterval(a._fadeIv);
       a.currentTime = s.start || 0;
-      var vol = Math.max(0, Math.min(1, s.vol * (volScale == null ? 1 : volScale) * prefs.volume));
+      var vol = Math.max(0, Math.min(1, s.vol * (volScale == null ? 1 : volScale) * prefs.effectsVolume));
       if (a._gain && ctx && ctx.state !== 'running') unlock();
       setElementVolume(a, vol);
       var pr = a.play();
@@ -258,16 +300,45 @@
     }, step);
   }
 
-  function settings() { load(); return { volume: prefs.volume, muted: prefs.muted }; }
-  function setMuted(on) { load(); prefs.muted = !!on; save(); }
-  function setVolume(v) { load(); prefs.volume = Math.max(0, Math.min(1, Number(v) || 0)); save(); }
+  function settings() {
+    load();
+    return { music: prefs.music, effects: prefs.effects, musicVolume: prefs.musicVolume,
+             effectsVolume: prefs.effectsVolume, sessionMuted: sessionMuted(),
+             // Everything silent right now (the top bar's icon).
+             muted: !musicOn() && !effectsOn() };
+  }
+  function changed() {
+    try { window.dispatchEvent(new CustomEvent('chk-audio-change', { detail: settings() })); } catch (e) {}
+  }
+  function setMusic(on) { load(); prefs.music = !!on; save(); }
+  function setEffects(on) { load(); prefs.effects = !!on; save(); }
+  function setMusicVolume(v) { load(); prefs.musicVolume = vol01(v); save(); }
+  function setEffectsVolume(v) { load(); prefs.effectsVolume = vol01(v); save(); }
+  // The "Turn the sound on?" chip: both switches on (saved), the quick mute off.
+  function enableAll() {
+    load(); prefs.music = prefs.effects = true;
+    setSessionMuted(false);
+    save();
+  }
+  // The top bar's button. Never chosen yet: it is the chip (both on). Otherwise
+  // it only mutes / unmutes this tab; the two saved switches do not change.
+  function toggleMuted() {
+    load();
+    if (undecided) { enableAll(); return false; }
+    var on = !sessionMuted();
+    setSessionMuted(on);
+    changed();
+    return on;
+  }
 
   window.ChkAudio = {
     play: play, preload: preload, ready: soundsReady, settings: settings,
-    isMuted: function () { return load().muted; },
+    isMuted: function () { return !musicOn() && !effectsOn(); },    // all silent right now
+    effectsOn: effectsOn, musicOn: musicOn,
     undecided: function () { load(); return undecided; },
-    setMuted: setMuted, toggleMuted: function () { setMuted(!load().muted); return prefs.muted; },
-    setVolume: setVolume, SOUNDS: Object.keys(SOUNDS),
+    setMusic: setMusic, setEffects: setEffects,
+    setMusicVolume: setMusicVolume, setEffectsVolume: setEffectsVolume,
+    enableAll: enableAll, toggleMuted: toggleMuted, SOUNDS: Object.keys(SOUNDS),
     setElementVolume: setElementVolume, whenReady: whenReady
   };
 
@@ -288,7 +359,7 @@
 
   /* Any button with data-audio-toggle mutes/unmutes and shows the state. */
   function paintToggles() {
-    var m = load().muted;
+    var m = window.ChkAudio.isMuted();
     document.querySelectorAll('[data-audio-toggle]').forEach(function (b) {
       b.classList.toggle('is-muted', m);
       b.setAttribute('aria-pressed', m ? 'true' : 'false');

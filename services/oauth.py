@@ -303,7 +303,11 @@ FB_GRAPH = f"https://graph.facebook.com/{FB_VERSION}"
 
 
 def facebook_enabled() -> bool:
-    return bool(_env("FACEBOOK_APP_ID") and _env("FACEBOOK_APP_SECRET"))
+    """The Facebook buttons and sign-in: the app id and secret, and also
+    FACEBOOK_LOGIN_LIVE=1 (set once the Meta app is switched to Live; until then
+    only people with a role in the app can sign in, so the site hides it)."""
+    return bool(_env("FACEBOOK_APP_ID") and _env("FACEBOOK_APP_SECRET")
+                and _env("FACEBOOK_LOGIN_LIVE") == "1")
 
 
 def facebook_auth_url(flow: dict, redirect: str) -> str:

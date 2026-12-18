@@ -453,6 +453,8 @@ main.simple-page {
 .set-switch:checked::after { inset-inline-start: 23px; }
 .set-switch:focus-visible { outline: 2px solid var(--color-gold-light); outline-offset: 2px; }
 .profile-settings .sound-slider { width: min(220px, 45vw); accent-color: var(--color-gold); }
+.profile-settings .set-row-volume { justify-content: flex-end; margin-top: calc(-1 * var(--space-2, .5rem)); }
+.profile-settings .sound-slider:disabled { opacity: .4; }
 .lobby-btn[disabled] { opacity: .6; cursor: not-allowed; }
 .pf-danger { background: transparent; color: var(--color-danger); border: 1px solid var(--color-danger); cursor: pointer; }
 .pf-danger:hover:not([disabled]) { background: var(--color-danger-bg); color: #fff; }
