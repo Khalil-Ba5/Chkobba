@@ -10,13 +10,30 @@
     {% if d.can_claim %}<span class="daily-chip-go" aria-hidden="true">{{ _('daily.claim') }}</span>{% endif %}
 </a>
 {% endmacro %}
+{# The 7 days: claimed days show a tick, today glows, the days to come are dimmed, and day 7 is a
+   bigger tile with a preview of the mint frame it unlocks. The tick and the number are both in the
+   markup; the CSS shows one (js/daily.js only flips is-done / is-next). #}
 {% macro daily_track(d) %}
 <ol class="daily-track" aria-label="{{ _('daily.track_label') }}">
     {% for s in d.track %}
+    {% if s.n < 7 %}
     <li class="daily-step{{ ' is-done' if s.done }}{{ ' is-next' if s.next }}" data-n="{{ s.n }}">
-        <b>{{ s.n }}</b><small dir="ltr">+{{ s.xp }}</small>
+        <b class="daily-num">{{ s.n }}</b><i class="daily-tick" aria-hidden="true">✓</i><small dir="ltr">+{{ s.xp }}</small>
         <span class="daily-sr">{{ _('daily.day', n=s.n) }}{{ ' ✓' if s.done }}</span>
     </li>
+    {% else %}
+    <li class="daily-step daily-step-7{{ ' is-done' if s.done }}{{ ' is-next' if s.next }}" data-n="7">
+        <span class="daily-frame" aria-hidden="true">
+            <img class="avatar-img" src="{{ human_avatar_url|default(none) or avatar_fallback_url('daily-frame-preview') }}" alt="" loading="lazy" decoding="async" width="48" height="48">
+        </span>
+        <span class="daily-7-text">
+            <b class="daily-num">{{ _('daily.day', n=7) }}</b><i class="daily-tick" aria-hidden="true">✓</i>
+            <span class="daily-7-frame">{{ _('badges.frame_mint') }}</span>
+        </span>
+        <small dir="ltr">+{{ s.xp }}</small>
+        <span class="daily-sr">{{ _('daily.day', n=7) }}{{ ' ✓' if s.done }}</span>
+    </li>
+    {% endif %}
     {% endfor %}
 </ol>
 {% endmacro %}

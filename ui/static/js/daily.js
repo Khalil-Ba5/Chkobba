@@ -8,6 +8,16 @@
   function csrf() { var m = document.querySelector('meta[name="csrf-token"]'); return m ? m.content : ''; }
   function close() { if (pop) pop.hidden = true; }
 
+  /* The full-screen reward moment of js/game-juice.js (the same as a goal, a mission, the chest). */
+  function moment(d) {
+    if (!window.ChkReward || d.already) return;
+    ChkReward.show({ icon: 'gift', kicker: t('daily.popup_title'), title: t('daily.day', { n: d.day }),
+                     reward: t('daily.claimed', { xp: d.xp }) });
+    if (d.frame_new) {
+      ChkReward.show({ icon: 'streak', kicker: t('daily.title'), title: t('daily.frame_won'), reward: t('badges.frame_mint') });
+    }
+  }
+
   function claimed(d) {
     document.querySelectorAll('[data-daily-claim]').forEach(function (b) { b.remove(); });
     document.querySelectorAll('[data-daily-result]').forEach(function (p) {
@@ -26,7 +36,8 @@
     var dot = document.querySelector('.tabbar [data-tab="goals"] .tab-dot');
     // A reached mission not yet seen, or a chest to open (js/missions.js), keeps the dot lit.
     if (dot && !document.querySelector('[data-chest-open], .mission.is-new')) dot.hidden = true;
-    if (pop && !pop.hidden) setTimeout(close, 1800);
+    close();
+    moment(d);
   }
 
   document.addEventListener('click', function (e) {

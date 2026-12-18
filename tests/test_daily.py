@@ -170,3 +170,65 @@ class DailyUiTests(WebTestCase):
         p = Player()
         html = p.http.get("/profile").get_data(as_text=True)
         self.assertIn("uic-streak", html)
+
+
+class GiftTrackTests(WebTestCase):
+    """The track on the Goals page: ticks, today's glow, dimmed days to come, day 7 with the mint frame."""
+
+    def claim_days(self, p, n):
+        for i in range(n):
+            with mock.patch.object(weeks, "now", return_value=at(2026, 12, 7 + i, 9)):
+                p.post("/api/daily/claim")
+
+    def goals(self, p, day):
+        with mock.patch.object(weeks, "now", return_value=at(2026, 12, day, 10)):
+            return p.http.get("/goals").get_data(as_text=True)
+
+    def test_claimed_days_today_and_days_to_come(self):
+        p = Player()
+        self.claim_days(p, 3)                                   # Dec 7, 8, 9 claimed
+        html = self.goals(p, 10)                                # Dec 10: day 4 to claim
+        track = re.search(r'<ol class="daily-track".*?</ol>', html, re.S).group(0)
+        steps = re.findall(r'<li class="daily-step([^"]*)" data-n="(\d)"', track)
+        self.assertEqual([(n, "is-done" in c, "is-next" in c) for c, n in steps],
+                         [("1", True, False), ("2", True, False), ("3", True, False), ("4", False, True),
+                          ("5", False, False), ("6", False, False), ("7", False, False)])
+        self.assertEqual(track.count('class="daily-tick"'), 7)  # a tick in every tile; CSS shows it on claimed days only
+
+    def test_day_seven_is_a_bigger_tile_with_the_mint_frame_preview(self):
+        html = self.goals(Player(), 7)
+        tile = re.search(r'<li class="daily-step daily-step-7[^"]*" data-n="7">(.*?)</li>', html, re.S).group(1)
+        self.assertIn('class="daily-frame"', tile)
+        self.assertIn('class="avatar-img"', tile)
+        self.assertIn("Mint frame", tile)
+        self.assertIn("+120", tile)
+        css = open("ui/static/css/ux.css", encoding="utf-8").read()
+        self.assertIn(".daily-step-7 { grid-column: 1 / -1;", css)           # wider than the six others
+        self.assertIn("#6fe3b8", css)                                       # the mint ring
+
+    def test_day_seven_done_is_ticked(self):
+        p = Player()
+        self.claim_days(p, 7)
+        html = self.goals(p, 13)                                # Dec 13: day 7 was claimed today
+        tile = re.search(r'<li class="daily-step daily-step-7([^"]*)" data-n="7">', html).group(1)
+        self.assertIn("is-done", tile)
+
+    def test_today_glows_only_when_motion_is_allowed_and_days_to_come_are_dimmed(self):
+        css = open("ui/static/css/ux.css", encoding="utf-8").read()
+        glow = css.index("@keyframes daily-glow")
+        media = css.rindex("@media (prefers-reduced-motion: no-preference)", 0, glow)
+        self.assertLess(css.index(".daily-step.is-next::after { animation:", media), glow)
+        # no animation on today's tile outside that media query
+        outside = css[:media] + css[css.index("}", glow) + 1:]
+        self.assertNotIn("daily-glow", outside.replace("@keyframes daily-glow", ""))
+        self.assertIn(".daily-step:not(.is-done):not(.is-next) { opacity: .5; }", css)
+        # the glow is an opacity change, nothing heavier
+        self.assertRegex(css[glow:glow + 80], r"@keyframes daily-glow \{ 50% \{ opacity: 1; \} \}")
+
+    def test_every_claim_uses_the_full_screen_reward_moment(self):
+        root = "ui/static/js/"
+        daily_js = open(root + "daily.js", encoding="utf-8").read()
+        missions_js = open(root + "missions.js", encoding="utf-8").read()
+        self.assertIn("ChkReward.show", daily_js)
+        self.assertEqual(missions_js.count("ChkReward.show"), 2)            # a mission and the chest
+        self.assertNotIn("setTimeout(close, 1800)", daily_js)               # the inline "claimed" toast is gone

@@ -99,13 +99,24 @@ def main():
             if WHAT in ("goals", "all"):
                 # Today: play3 (2 of 3 done), a reached Chkobba mission, a medium computer win still to do.
                 H.post(c, "/__test/missions_week", json.dumps({"n": 5, "today": ["play3", "chkobba1", "win_bot"]}))
-                H.post(c, "/__test/daily_days", json.dumps({"days": 3}))
+                H.post(c, "/__test/daily_days", json.dumps({"days": 6}))       # six days in a row: today is day 7
                 for res in ("W", "L"):
                     H.post(c, "/__test/finish_game", json.dumps(dict(result=res, chk=1, category="bot", bot_level="easy")))
                 snap("goals_missions", "/goals", "scrollTo(0,0)")
                 snap("goals_chest", js="document.getElementById('chest').scrollIntoView({block:'start'}); scrollBy(0,-70)")
                 snap("goals_daily", js="document.getElementById('daily').scrollIntoView({block:'start'}); scrollBy(0,-70)")
                 snap("goals_first", js="var g=document.getElementById('first-goals'); if (g) { g.scrollIntoView({block:'start'}); scrollBy(0,-70); }")
+                # Claim the daily reward (day 7): the full-screen reward moment, then the mint frame.
+                H.go(c, base, "/goals", 1.2)
+                c.js("document.querySelector('[data-daily-claim]') && document.querySelector('[data-daily-claim]').click()")
+                time.sleep(1.3)
+                snap("goals_daily_reward", wait=0.3)
+                c.js("document.querySelectorAll('.reward-moment').forEach(e => e.click())")
+                time.sleep(0.9)
+                snap("goals_daily_frame", wait=0.3)
+                c.js("document.querySelectorAll('.reward-moment').forEach(e => e.click())")
+                time.sleep(0.6)
+                snap("goals_daily_done", "/goals", "var d=document.getElementById('daily'); d.scrollIntoView({block:'start'}); scrollBy(0,-70)")
                 # Claim the reached Chkobba mission: the full-screen reward moment.
                 H.go(c, base, "/goals", 1.2)
                 c.js("document.querySelector('[data-mission-claim]') && document.querySelector('[data-mission-claim]').click()")

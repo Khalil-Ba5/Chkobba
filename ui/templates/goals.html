@@ -4,7 +4,7 @@
 {% block content %}
 {% from 'partials/goals_panel.html' import goals_panel %}
 {% from 'partials/missions.html' import missions_card, chest_card %}
-{% from 'partials/daily_reward.html' import daily_card %}
+{% from 'partials/daily_reward.html' import daily_card with context %}
 {% set _all_first = goals.values()|select|list|length == goals|length %}
 <h1 class="simple-title">{{ _('goals.page_heading') }}</h1>
 {# Today's three missions, the weekly chest, the daily reward, then the first goals (gone once all three are reached). #}

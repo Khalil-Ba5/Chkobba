@@ -849,3 +849,33 @@ main.home .m-sheet-close { display: none; }   /* style.css .play-card-icon-btn w
 .lb-progress { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; }
 .lb-progress .lvl-bar { margin: 0; height: 10px; }
 .lb-top3 + .lb-me { margin-top: 0; }
+
+/* ── The daily reward track as gifts (partials/daily_reward.html daily_track) ──
+   Claimed days: a tick. Today: glows (a still, brighter edge under reduced motion).
+   Days to come: dimmed. Day 7: a wide tile with the mint frame it unlocks. */
+.daily-track { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.daily-step { position: relative; min-height: 60px; justify-content: center; }
+.daily-tick { display: none; font: 800 var(--text-lg) var(--font-display); font-style: normal; color: var(--color-reward); line-height: 1; }
+.daily-step.is-done .daily-num { display: none; }
+.daily-step.is-done .daily-tick { display: block; }
+.daily-step.is-done small { opacity: .6; }
+.daily-step:not(.is-done):not(.is-next) { opacity: .5; }
+.daily-step.is-next { opacity: 1; background: var(--color-reward-soft); box-shadow: 0 0 0 3px rgba(var(--gold-rgb), .3), 0 0 14px 2px rgba(var(--gold-rgb), .3); }
+.daily-step.is-next::after { content: ""; position: absolute; inset: -3px; border-radius: 15px; pointer-events: none; opacity: 0;
+                             box-shadow: 0 0 0 2px rgba(var(--gold-rgb), .55), 0 0 22px 4px rgba(var(--gold-rgb), .5); }
+.daily-step-7 { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; gap: var(--space-3); padding: 10px 14px; min-height: 72px;
+                background: linear-gradient(160deg, rgba(var(--gold-rgb), .2), rgba(255, 255, 255, .04)); border-color: var(--color-border-gold); }
+.daily-step-7:not(.is-done):not(.is-next) { opacity: .78; }
+.daily-step-7 small { margin-inline-start: auto; font: 800 var(--text-md) var(--font-display); color: var(--color-gold-light); }
+.daily-step-7[data-n="7"]:not(.is-done) { background: linear-gradient(160deg, rgba(var(--gold-rgb), .2), rgba(255, 255, 255, .04)); }
+.daily-7-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.daily-7-text .daily-tick { font-size: var(--text-xl); }
+.daily-7-frame { font-size: var(--text-sm); font-weight: 700; color: var(--color-text-muted); }
+/* The mint frame, as a preview: the player's own picture in the ring day 7 gives. */
+.daily-frame { flex: none; display: inline-flex; border-radius: 50%; }
+:root .daily-frame .avatar-img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; display: block;
+                           box-shadow: 0 0 0 2px #6fe3b8, 0 0 0 4px rgba(0, 0, 0, .4), 0 0 12px 3px rgba(111, 227, 184, .5); }
+@media (prefers-reduced-motion: no-preference) {
+    .daily-step.is-next::after { animation: daily-glow 2.2s ease-in-out infinite; }   /* opacity only */
+    @keyframes daily-glow { 50% { opacity: 1; } }
+}
