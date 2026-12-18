@@ -1086,7 +1086,13 @@
     "credits_note": "Chkobba est fait avec ces outils libres. Merci !",
     "credits_code": "Code",
     "credits_fonts": "Polices",
-    "credits_sounds": "Musiques et sons"
+    "credits_sounds": "Musiques et sons",
+    "music": "Musique",
+    "music_note": "La musique d’ambiance",
+    "music_volume": "Volume de la musique",
+    "effects": "Effets",
+    "effects_note": "Cartes, prises, Chkobba, 7aya, le tic de l’horloge et les boutons",
+    "effects_volume": "Volume des effets"
   },
   "feedback": {
     "open": "Avis / Signaler un bug",

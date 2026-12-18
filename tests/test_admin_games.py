@@ -125,7 +125,7 @@ class OneVsOneTests(AdminTestCase):
         _start_bot_game(room_id, app.game_store)
         self.assertIn("Vs bots", self.admin.get("/admin/games").get_data(as_text=True))
         self.end(room_id, outcome="forfeit", loser=p.guest_id)
-        h = history(p.guest_id)
+        h = history(p.guest_id, include_hidden=True)      # a bot game left before any score is not listed
         self.assertEqual((h[0]["result"], h[0]["abandoned"]), ("L", True))
 
 

@@ -55,6 +55,10 @@ Replace `<site>` below with your public address, for example
 5. Switch the app from **Development** to **Live** (the switch at the top of
    the page; Meta checks the privacy policy URL first). While it is in
    Development, only people with a role in the app can sign in.
+   **The Facebook buttons stay hidden until you also set `FACEBOOK_LOGIN_LIVE=1`**
+   (Render → Environment). Set it only once the app is Live; with the App ID and
+   the App secret alone, the sign-in sheet, the save prompts and Settings →
+   Account show Google only, and `/auth/facebook` answers "unavailable".
 6. Check the data deletion callback: remove the app from a test Facebook
    account (Settings → Apps and websites → Remove). Facebook calls the URL.
    If the player also saved with Google or a recovery code, only Facebook is
@@ -72,7 +76,8 @@ Go to **Dashboard → your web service → Environment**, then add:
 | `GOOGLE_CLIENT_SECRET` | the Client secret | Google |
 | `FACEBOOK_APP_ID` | the App ID | Facebook |
 | `FACEBOOK_APP_SECRET` | the App secret | Facebook and the data deletion callback |
-| `PUBLIC_BASE_URL` | `https://<site>` (no trailing slash) | the redirect URIs. Only needed with a custom domain: without it, Render's own `RENDER_EXTERNAL_URL` is used |
+| `FACEBOOK_LOGIN_LIVE` | `1` | showing the Facebook buttons (only once the Meta app is Live) |
+| `PUBLIC_BASE_URL` | `https://<site>` (no trailing slash) | the redirect URIs and the invite links (always https, never the request's scheme). Only needed with a custom domain: without it, Render's own `RENDER_EXTERNAL_URL` is used |
 | `RECOVERY_CODE_KEY` | a long random string, e.g. the output of `python -c "import secrets; print(secrets.token_urlsafe(48))"` | the recovery codes. Without it, `SECRET_KEY` is used |
 
 Then press **Save, rebuild and deploy**.

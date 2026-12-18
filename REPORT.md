@@ -4052,3 +4052,25 @@ An empty table also happens in play, after a Chkobba.
    - the faint gold emblem in the middle and the gold line inside the rim;
    - the cards are as easy to read as before, in 1v1 and in 2v2, also with the phone in
      Arabic.
+
+## Fixes 2 (branch `fixes-2`)
+
+1. **Invite links are always https.** New `services/public_url.py`: `PUBLIC_BASE_URL`, else `RENDER_EXTERNAL_URL`, forced to https; never the request's scheme (behind the proxy it was `http://`). A local run keeps its own `http://127.0.0.1`. Used by the 1v1 invite, the public table and the 2v2 invite. Tests: `InviteLinkTests`.
+2. **Friends waiting room:** the raw link is no longer printed. WhatsApp and "Copier le lien" (confirmation "Lien copié ✓") stay.
+3. **Facebook buttons need `FACEBOOK_LOGIN_LIVE=1`** as well as the app id and secret (sign-in sheet, save prompts, Settings → Account, and `/auth/facebook`). Documented in `docs/ACCOUNTS.md` (env table and the Live step). Test: `test_off_until_login_is_live`.
+4. **Matchmaking waiting room:** the online count follows `MIN_ONLINE_TO_SHOW` like the home: hidden below it, and refreshed every 30 s from `/api/online` (it never refreshed before).
+5. **Match history** no longer lists computer games that ended before anyone scored (left at once, or closed by the server). The row is kept (admin, accounts); counts and stats are unchanged. Online forfeits still show.
+6. **Top bar order:** connection dot, sound, friends, then the account menu, on every page. The home was the odd one (friends before sound). Same in RTL (the bar mirrors). Test: `TopBarOrderTests`.
+7. **Connection banner and dot:** checked again with `tools/perf/bannershots.py` (1v1 and 2v2, 390×844, 375×667, 1280×800, fr and ar-TN): amber with the tea loader and "Reconnexion…", red only when offline or after 30 s of failed reconnecting. It never covers the score pills or the last-move line (the line steps aside while the banner is up). The amber dot is `#ffb22e` with a ring. No code change this round.
+8. **Saliha removed:** `saliha-bakhnoug-1min.ogg` deleted, its credits line and the comment in `music.js` removed (no code loaded it: music is the oud track). Credits now list the two sounds the game plays, with their sources as inferred from the file names (to confirm on Pixabay):
+   - `oud-c-arabian-400521` (music), `playzz-thud-491559` (Chkobba and 7aya thud): Pixabay.
+   - **Not in the credits, source unknown:** the five card sounds in `ui/static/assets/sounds/` (`card_play`, `capture`, `tap`, `deal`, `deal_start`). No note of where they came from is in the repo.
+   - Tracked but unused (cafe, lounge, ramadan, tea, shisha `.mp3` in `sounds/background/`): left as they are.
+   - Still on your disk, untracked and never deployed: `Saliha_-_Bakhnoug_Bent_Elmhamid.ogg` (the full track). I did not delete your file; remove it by hand if you don't want it around.
+9. **Music and Effects are separate.** Settings has two switches ("Musique", "Effets"), each with its own volume slider; saved on the server (`player_prefs`: `music`, `effects`, `music_volume`, `effects_volume`), so they follow a saved account.
+   - **Migration:** the old single setting is read as the start value of both (sound off → both off, on → both on; its volume → both volumes) until either is saved. No data is rewritten.
+   - **Top bar button:** a quick mute of the screen you are on only (kept per tab; the two saved switches don't change). Never chosen yet: it works like the chip.
+   - **"Activer le son ?" chip** turns on both. "No" turns both off.
+   - Effects = cards, captures, Chkobba, 7aya, the clock tick, the turn chime and buttons. Music = the background track.
+   - The home's volume slider in the sound hover panel is gone (volumes live in Settings).
+   - Tests: `SoundPrefMigrationTests` and, in headless Chrome, `MusicAndEffectsTests` (muting music keeps effects playing and the reverse; the quick mute; separate volumes).

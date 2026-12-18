@@ -112,6 +112,12 @@ from engine.utils import card_to_str
 
 from services.game_store import GameStore, get_game_store
 from services import computer_move
+from services.public_url import invite_url as _invite_url
+
+
+def invite_link(path: str) -> str:
+    """A shareable link to *path*: always https (services/public_url.py)."""
+    return _invite_url(path, request.host_url)
 from services.names import ensure_default_display_name, avatar_color, is_clean, is_reserved
 from services.avatars import (
     avatar_for_name,
@@ -838,7 +844,8 @@ def _inject_player_summary():
     def sound_pref():
         """The player's sound settings saved on the server (partials/sound_urls.html)."""
         if not session.get("guest_id"):
-            return {"muted": None, "volume": None, "vibrate": True, "ticks": True}
+            return {"music": None, "effects": None, "music_volume": None, "effects_volume": None,
+                    "vibrate": True, "ticks": True}
         if "sound_pref" not in g:
             from services.stats import sound_pref as _sp
             g.sound_pref = _sp(session["guest_id"])
@@ -4742,7 +4749,7 @@ def play_room(room_id: str):
         game_ctx = _empty_game_ctx()
 
     invite_url = (
-        request.host_url.rstrip("/") + f"/play/{room_id}"
+        invite_link(f"/play/{room_id}")
         if blob.get("visibility") in ("public", "private")
         else None
     )
@@ -5019,7 +5026,7 @@ def api_create_invite():
     _remember_target(guest_id, "friends_target", target_score)
     blob     = _create_mp_room("private", guest_id, display_name, target_score)
     room_id  = blob["room_id"]
-    invite_url = request.host_url.rstrip("/") + f"/play/{room_id}"
+    invite_url = invite_link(f"/play/{room_id}")
     return jsonify({"room_id": room_id, "invite_url": invite_url})
 
 

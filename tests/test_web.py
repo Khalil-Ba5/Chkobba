@@ -393,7 +393,9 @@ class StatsTests(WebTestCase):
         p.post("/api/solo/leave")
         st = self.stats(p)
         self.assertEqual((st["games"], st["bot"]["losses"], st["current_streak"]), (0, 0, 0))
-        self.assertTrue(st["recent"][0]["uncounted"])          # still in the history
+        self.assertEqual(st["recent"], [])                     # not listed: nothing was played
+        from services import stats as _stats
+        self.assertTrue(_stats.history(p.guest_id, include_hidden=True)[0]["uncounted"])   # the row is kept
 
     def test_starting_over_abandons_the_game_in_progress(self):
         p = Player()

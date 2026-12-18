@@ -54,7 +54,8 @@ class WaitingKindsTests(WebTestCase):
         self.assertIn("Friends table", s)
         # WhatsApp first and biggest, copy second, the whole link shown.
         self.assertLess(s.index('id="whatsapp-invite-btn"'), s.index('id="copy-invite-btn"'))
-        self.assertIn(f"/play/{room_id}</p>", s)
+        self.assertNotIn(f"/play/{room_id}</p>", s)        # the raw link is not printed (WhatsApp and Copy have it)
+        self.assertRegex(s, rf'data-url="https?://[^"]+/play/{room_id}"')      # Copy link still has it
         self.assertRegex(s, r'id="wait-copied" role="status">Link copied ✓')
         self.assertIn('id="bot-instead-btn"', s)
 

@@ -1127,7 +1127,8 @@ def team_room(room_id: str):
                                                               "room": room_view(blob, None),
                                                               "status": blob["status"]}
     in_game = bool(view and view.get("active") and not view.get("match_over"))
-    invite_url = request.host_url.rstrip("/") + url_for("team_room", room_id=room_id)
+    from services.public_url import invite_url as invite_link
+    invite_url = invite_link(url_for("team_room", room_id=room_id), request.host_url)
     return render_template(
         "team_online.html",
         **_merge_template_ctx(

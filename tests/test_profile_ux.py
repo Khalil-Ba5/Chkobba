@@ -45,11 +45,10 @@ class AbandonedEarlyTests(WebTestCase):
         self.assertEqual((st["current_streak"], st["best_streak"]), (1, 1))      # not broken by it
         self.assertEqual(stats.finished_games(p.guest_id), 1)
         self.assertEqual(stats.feats_summary(p.guest_id)["chkobbas"], 2)
-        hist = stats.history(p.guest_id)
+        hist = stats.history(p.guest_id, include_hidden=True)
         self.assertEqual([h["uncounted"] for h in hist], [True, False])
-        html = _profile(p)
-        self.assertIn('class="res res-A"', html)
-        self.assertIn(">Abandoned<", html)
+        self.assertEqual(len(stats.history(p.guest_id)), 1)              # the empty one is not listed
+        self.assertNotIn('class="res res-A"', _profile(p))
 
     def test_goals_not_ticked_by_an_abandoned_game(self):
         p = Player()
@@ -162,7 +161,7 @@ class ProfilePageTests(WebTestCase):
     def test_settings_and_account(self):
         p = Player()
         html = p.http.get("/settings").get_data(as_text=True)
-        for s in ('id="set-sound"', 'id="set-volume"', 'id="set-lang"', 'id="set-score-help"',
+        for s in ('id="set-music"', 'id="set-effects"', 'id="set-lang"', 'id="set-score-help"',
                   'id="acct-status"', "Not saved yet", 'id="delete-account-btn"', 'id="delete-dialog"'):
             self.assertIn(s, html)
         self.assertRegex(html, r'id="set-score-help" role="switch" checked')
@@ -171,7 +170,7 @@ class ProfilePageTests(WebTestCase):
         # The profile links to it (the gear) and no longer has the settings or the account.
         prof = _profile(p)
         self.assertIn('id="pf-settings-btn" href="/settings"', prof)
-        for s in ('id="set-sound"', 'id="acct-status"', 'id="delete-dialog"'):
+        for s in ('id="set-music"', 'id="acct-status"', 'id="delete-dialog"'):
             self.assertNotIn(s, prof)
 
     def test_ar_tn_profile_is_rtl(self):
@@ -242,7 +241,7 @@ class SettingsPageTests(WebTestCase):
     def test_settings_has_everything_and_about(self):
         p = Player()
         html = p.http.get("/settings").get_data(as_text=True)
-        for s in ('id="set-sound"', 'id="set-volume"', 'id="set-lang"', 'data-city-select', 'id="set-turn-vibrate"',
+        for s in ('id="set-music"', 'id="set-music-volume"', 'id="set-effects"', 'id="set-effects-volume"', 'id="set-lang"', 'data-city-select', 'id="set-turn-vibrate"',
                   'id="set-turn-ticks"', 'id="set-score-help"', 'id="blocked-list"', 'id="acct-status"',
                   'id="acct-recovery"', "js-open-signin", 'id="delete-account-btn"', 'id="delete-dialog"',
                   'id="about"', 'href="/rules"', 'href="/impressum"', 'href="/privacy"',

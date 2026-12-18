@@ -61,7 +61,8 @@ class RunningTests(Base):
         self.assertFalse(self.gone(room_id))
         self.sweep(STALE + 1)
         self.assertTrue(self.gone(room_id))
-        h = history(p.guest_id)
+        self.assertEqual(history(p.guest_id), [])         # nothing was played: not listed
+        h = history(p.guest_id, include_hidden=True)      # ...but the row is kept
         self.assertEqual((h[0]["result"], h[0]["abandoned"], h[0]["uncounted"]), ("L", True, True))
         self.assertGreaterEqual(S.counts["running"], 1)
         from services.stats import summary
@@ -114,7 +115,7 @@ class RunningTests(Base):
         self.assertFalse(self.gone(room_id))
         self.sweep(2 * STALE + 1)
         self.assertTrue(self.gone(room_id))
-        h = history(p.guest_id)
+        h = history(p.guest_id, include_hidden=True)
         self.assertEqual((h[0]["mode"], h[0]["uncounted"]), ("2v2", True))
 
     def test_admin_games_list_shows_the_count(self):
@@ -186,7 +187,7 @@ class StartupTests(Base):
         self.assertTrue(self.gone(old))
         self.assertTrue(self.gone(online))
         self.assertFalse(self.gone(fresh))                 # its 15 minutes run from when it was saved
-        self.assertEqual(history(p.guest_id)[0]["uncounted"], True)
+        self.assertEqual(history(p.guest_id, include_hidden=True)[0]["uncounted"], True)
         self.assertEqual(history(a.guest_id), [])          # a restart is no one's forfeit
         S.sweep(time.time() + STALE + 5)
         self.assertTrue(self.gone(fresh))

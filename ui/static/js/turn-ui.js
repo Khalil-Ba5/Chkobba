@@ -38,9 +38,9 @@
   function soundOn() {
     var A = root.ChkAudio;
     if (!A) return false;
-    try { return !A.isMuted() && A.settings().volume > 0; } catch (e) { return false; }
+    try { return A.effectsOn(); } catch (e) { return false; }      // the Effects switch (and the tab's quick mute)
   }
-  function volume() { try { return root.ChkAudio.settings().volume; } catch (e) { return 0.8; } }
+  function volume() { try { return root.ChkAudio.settings().effectsVolume; } catch (e) { return 0.8; } }
 
   /* ── Soft sounds, made here (no files) ─────────────────────────────── */
   var ctx = null;

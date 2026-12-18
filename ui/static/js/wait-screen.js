@@ -72,6 +72,20 @@
         });
         if (copied && !copied.hidden) setTimeout(function () { copied.hidden = true; }, 6000);
 
+        // ── Players online (Find a game): the same rule as the home, refreshed ──
+        // The server decides (MIN_ONLINE_TO_SHOW, /api/online "show"); nothing here
+        // shows the pill on its own.
+        var pill = doc.getElementById('online-pill'), pillLabel = doc.getElementById('online-label');
+        if (pill && pillLabel && root.fetch) {
+            setInterval(function () {
+                if (ws.classList.contains('wait-matched')) return;
+                root.fetch('/api/online').then(function (r) { return r.json(); }).then(function (d) {
+                    if (root.t) pillLabel.innerHTML = root.t('home.online_html', { count: +d.online || 0 });
+                    pill.hidden = d.show === false;
+                }).catch(function () {});
+            }, 30000);
+        }
+
         // ── Someone joined: status, chat, no more bot offer ──
         function matched() {
             ws.classList.add('wait-matched');

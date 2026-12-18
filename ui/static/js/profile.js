@@ -53,21 +53,29 @@
 
   // ── Settings ──
   var A = window.ChkAudio;
-  var snd = $('set-sound'), vol = $('set-volume');
+  // Music and Effects: each a saved switch with its own volume (js/audio.js).
+  var mSw = $('set-music'), mVol = $('set-music-volume'), eSw = $('set-effects'), eVol = $('set-effects-volume');
   function paintSound() {
     if (!A) return;
     var s = A.settings();
-    if (snd) snd.checked = !s.muted;
-    if (vol) vol.value = s.volume;
+    if (mSw) mSw.checked = s.music;
+    if (eSw) eSw.checked = s.effects;
+    if (mVol) { mVol.value = s.musicVolume; mVol.disabled = !s.music; }
+    if (eVol) { eVol.value = s.effectsVolume; eVol.disabled = !s.effects; }
   }
   if (A) {
     paintSound();
     window.addEventListener('chk-audio-change', paintSound);
-    if (snd) snd.addEventListener('change', function () { A.setMuted(!snd.checked); });
-    if (vol) vol.addEventListener('input', function () {
-      A.setVolume(+vol.value);
-      if (+vol.value > 0 && A.isMuted()) A.setMuted(false);
+    if (mSw) mSw.addEventListener('change', function () { A.setMusic(mSw.checked); });
+    if (eSw) eSw.addEventListener('change', function () {
+      A.setEffects(eSw.checked);
+      if (eSw.checked) A.play('tap');                       // a sample of the effects
     });
+    if (mVol) mVol.addEventListener('input', function () { A.setMusicVolume(+mVol.value); });
+    if (eVol) {
+      eVol.addEventListener('input', function () { A.setEffectsVolume(+eVol.value); });
+      eVol.addEventListener('change', function () { A.play('card_play'); });
+    }
   }
   var langSel = $('set-lang');
   if (langSel) langSel.addEventListener('change', function () {

@@ -7,7 +7,7 @@ from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 from tests.test_web import Player, WebTestCase, app, web  # noqa: F401  (sets up the test DB)
-from tests.oauth_helpers import fake_facebook, fb_sign_in, signed_request, start
+from tests.oauth_helpers import FB_ENV, fake_facebook, fb_sign_in, signed_request, start
 from services import accounts, oauth, stats
 
 
@@ -68,6 +68,20 @@ class FacebookFlowTests(WebTestCase):
             self.assertNotIn("Continue with Facebook", p.http.get("/profile").get_data(as_text=True))
         with fake_facebook():
             self.assertIn("Continue with Facebook", p.http.get("/profile").get_data(as_text=True))
+
+    def test_off_until_login_is_live(self):
+        """The id and the secret are not enough: FACEBOOK_LOGIN_LIVE=1 too."""
+        p = Player()
+        keys = {k: v for k, v in FB_ENV.items() if k != "FACEBOOK_LOGIN_LIVE"}
+        for live in ("", "0", "yes"):
+            with mock.patch.dict(os.environ, {**keys, "FACEBOOK_LOGIN_LIVE": live}):
+                self.assertFalse(oauth.enabled("facebook"), live)
+                self.assertIn("account=unavailable", start(p, provider="facebook")[0].headers["Location"])
+                for path in ("/settings", "/"):
+                    self.assertNotIn("Continue with Facebook", p.http.get(path).get_data(as_text=True), (live, path))
+        with mock.patch.dict(os.environ, {**keys, "FACEBOOK_LOGIN_LIVE": "1"}):
+            self.assertTrue(oauth.enabled("facebook"))
+            self.assertIn("Continue with Facebook", p.http.get("/settings").get_data(as_text=True))
 
     def test_apple_is_prepared_but_off(self):
         self.assertFalse(oauth.enabled("apple"))

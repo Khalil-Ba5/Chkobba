@@ -40,13 +40,24 @@
     <h1 class="page-title" id="settings-title">{{ _('settings.title') }}</h1>
 
     <section class="panel profile-settings" id="settings" aria-labelledby="settings-title">
+        {# Sound: Music and Effects, each a saved switch with its own volume (js/audio.js).
+           The top bar's button is only a quick mute of the screen you are on. #}
+        {% set sp = sound_pref() %}
         <div class="set-row">
-            <label class="set-label" for="set-sound">{{ _('sound.label') }}</label>
-            <input type="checkbox" class="set-switch" id="set-sound" role="switch" checked>
+            <label class="set-label" for="set-music">{{ _('settings.music') }}<small class="dim">{{ _('settings.music_note') }}</small></label>
+            <input type="checkbox" class="set-switch" id="set-music" role="switch"{% if sp.music is not false %} checked{% endif %}>
+        </div>
+        <div class="set-row set-row-volume">
+            <label class="set-label sr-only" for="set-music-volume">{{ _('settings.music_volume') }}</label>
+            <input type="range" id="set-music-volume" min="0" max="1" step="0.05" value="{{ sp.music_volume if sp.music_volume is not none else 0.8 }}" class="sound-slider" aria-label="{{ _('settings.music_volume') }}">
         </div>
         <div class="set-row">
-            <label class="set-label" for="set-volume">{{ _('sound.volume') }}</label>
-            <input type="range" id="set-volume" min="0" max="1" step="0.05" value="0.8" class="sound-slider">
+            <label class="set-label" for="set-effects">{{ _('settings.effects') }}<small class="dim">{{ _('settings.effects_note') }}</small></label>
+            <input type="checkbox" class="set-switch" id="set-effects" role="switch"{% if sp.effects is not false %} checked{% endif %}>
+        </div>
+        <div class="set-row set-row-volume">
+            <label class="set-label sr-only" for="set-effects-volume">{{ _('settings.effects_volume') }}</label>
+            <input type="range" id="set-effects-volume" min="0" max="1" step="0.05" value="{{ sp.effects_volume if sp.effects_volume is not none else 0.8 }}" class="sound-slider" aria-label="{{ _('settings.effects_volume') }}">
         </div>
         <div class="set-row">
             <label class="set-label" for="set-lang">{{ _('settings.language') }}</label>
@@ -171,7 +182,12 @@
                 <dt>{{ _('settings.credits_fonts') }}</dt>
                 <dd dir="ltr">Cinzel, Cairo, Caveat, IBM Plex Sans Arabic, Inter (<a href="{{ static_url('fonts/LICENSES.md') }}">SIL Open Font License 1.1</a>)</dd>
                 <dt>{{ _('settings.credits_sounds') }}</dt>
-                <dd dir="ltr">Pixabay (Pixabay Content License) · Saliha – Bakhnoug</dd>
+                <dd dir="ltr">
+                    <ul class="credits-sounds">
+                        <li>oud-c-arabian-400521 (music) · Pixabay, Pixabay Content License</li>
+                        <li>playzz-thud-491559 (Chkobba and 7aya) · Pixabay, Pixabay Content License</li>
+                    </ul>
+                </dd>
             </dl>
         </details>
     </section>
