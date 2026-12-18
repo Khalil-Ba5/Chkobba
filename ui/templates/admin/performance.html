@@ -1,0 +1,35 @@
+{% extends "admin/base.html" %}
+{% block title %}Performance{% endblock %}
+{% block body %}
+{% macro n(v) %}{{ '–' if v is none else v }}{% endmacro %}
+<h1>Performance</h1>
+<p class="adm-muted">
+  Reports sent from the hidden overlay (open any page with <code>?perf=1</code>, or tap the version line in Settings five times, then "Send report").
+  Numbers and the kind of device only, no player. The last 300 are kept.
+</p>
+<section class="adm-panel">
+  <table class="adm-table">
+    <thead><tr><th>When (UTC)</th><th>Device</th><th>Session</th><th>FPS avg / median</th><th>Dropped</th><th>Worst frame</th><th>Long tasks</th><th>Heap</th><th>Tap→answer</th><th>Animations (late / shortened / skipped)</th></tr></thead>
+    <tbody>
+    {% for r in reports %}
+    {% set e = r.env or {} %}
+    <tr>
+      <td data-label="When">{{ r._at[:16]|replace('T', ' ') }}</td>
+      <td data-label="Device">{{ e.os }} · {{ e.browser }}{% if e.standalone %} · app{% endif %} · {{ e.screen }}{% if e.reduced_motion %} · reduced motion{% endif %}{% if e.low_power_hint %} · low power?{% endif %}</td>
+      <td data-label="Session">{{ n(r.session_s) }} s</td>
+      <td data-label="FPS">{{ n(r.fps_avg) }} / {{ n(r.fps_median) }}</td>
+      <td data-label="Dropped">{{ n(r.dropped) }}</td>
+      <td data-label="Worst frame">{{ n(r.worst_frame_ms) }} ms</td>
+      <td data-label="Long tasks">{{ n(r.long_tasks) }} (worst {{ n(r.long_task_worst_ms) }} ms)</td>
+      <td data-label="Heap">{{ n(r.heap_mb) }}{% if r.heap_mb is not none %} MB{% endif %}</td>
+      <td data-label="Tap to answer">{{ n(r.tap_to_answer_ms) }}{% if r.tap_to_answer_ms is not none %} ms{% endif %}</td>
+      <td data-label="Animations">{{ n(r.animations) }} ({{ n(r.anim_late) }} / {{ n(r.anim_shortened) }} / {{ n(r.anim_skipped) }})</td>
+    </tr>
+    {% if r.by_kind %}
+    <tr><td colspan="10" class="adm-muted">{% for name, k in r.by_kind.items() %}{{ name }}: {{ k.n }}× at {{ n(k.real_over_intended) }} of intended{% if k.late %}, {{ k.late }} late{% endif %}{% if k.skipped %}, {{ k.skipped }} skipped{% endif %}{% if k.shortened %}, {{ k.shortened }} shortened{% endif %}{% if k.dropped %}, {{ k.dropped }} frames dropped{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
+    {% endif %}
+    {% else %}<tr><td>No report yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

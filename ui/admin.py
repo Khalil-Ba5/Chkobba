@@ -710,6 +710,17 @@ def connection():
 nav("admin.connection", "Connection health", "connection.view")
 
 
+@bp.route("/performance")
+@require("connection.view")
+def performance():
+    """Reports sent from the hidden performance overlay (services/perf_reports.py)."""
+    from services import perf_reports
+    return render("admin/performance.html", reports=perf_reports.recent())
+
+
+nav("admin.performance", "Performance", "connection.view")
+
+
 # ── Announcements and maintenance ───────────────────────────────────────────
 
 def _utc_field(value: str | None) -> str | None:

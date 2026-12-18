@@ -4081,3 +4081,21 @@ An empty table also happens in play, after a Chkobba.
 - **The watermark is back**, faint (13 %) under the cards: "orchom" in italics, "CHKOBBA", and the four suits (`partials/felt_logo.html`, on all four tables).
 - **Its words are one config value:** `FELT_TEXT` in `services/brand.py`, written `top|main` (now `orchom|CHKOBBA`; the environment variable `FELT_TEXT` overrides it). Change it when the brand is final; nothing else holds the words.
 - Before / after, 390×844, 1v1 with cards (left: before, right: after): ![](docs/media/table-and-motion/felt_before_after_fr.png) ![](docs/media/table-and-motion/felt_before_after_ar-TN.png)
+
+## Table and motion – Part 2: the performance overlay (measure first)
+
+A hidden overlay to measure on a real phone before changing anything. Off for everyone; `js/perf.js` returns at once unless it is turned on.
+
+**Turn on:** open any page with `?perf=1` (it is remembered on that device), or tap the version line in Settings five times (again to turn off). `?perf=0` or the overlay's "Off" turns it off.
+
+**What it shows (bottom left, live):**
+- FPS now and average, frames dropped, longest frame.
+- Long tasks over 50 ms (Chrome's `longtask` API; Safari has none, so frame gaps over 50 ms stand in and the overlay says "(gaps)").
+- JS heap in MB (Chrome only; "n/a" on Safari).
+- Time from a tap to the server's answer (`play_card` ack, hooked in `socket-client.js`).
+- Every card animation, measured by wrapping `Element.animate`: real duration against intended, `finished`, `shortened` (ended before 85 % of the intended time) or `skipped` (cancelled before it started or under half), started `late` (more than 50 ms after the intended start), frames dropped while it ran. Endless decorative loops are not counted.
+- A "LOW POWER?" hint when frames come at a steady 30–36 ms (iPhone Low Power Mode).
+
+**"Send report"** stores a summary in Admin → Performance (`/admin/performance`, permission `connection.view`): numbers, per-animation-kind real/intended ratios, OS, browser, installed app or not, screen, reduced motion, low-power hint, session length. No player id, name or IP. Rate limited per IP; the last 300 are kept (migration 0037, `services/perf_reports.py`).
+
+Tests: `tests/test_perf_overlay.py` (API, no player stored, CSRF, size limit, admin page, script first in `<head>`, overlay off by default, overlay measuring a real animation in headless Chrome).

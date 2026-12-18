@@ -170,6 +170,24 @@ def conn_summary():
     return jsonify({"ok": True})
 
 
+@bp.route("/api/perf/report", methods=["POST"])
+def perf_report():
+    """A report from the hidden performance overlay (js/perf.js, ?perf=1):
+    numbers and the kind of device, no player id (services/perf_reports.py)."""
+    from flask import jsonify
+    from services import perf_reports, rate_limit
+    from ui.accounts import client_ip
+    A = _app()
+    data = request.get_json(force=True, silent=True) or {}
+    if not A._json_csrf_ok(data):
+        return jsonify({"error": "invalid_csrf"}), 403
+    if not rate_limit.hit("perf_report", client_ip()):
+        return jsonify({"error": "rate_limited"}), 429
+    if not perf_reports.add(data.get("report")):
+        return jsonify({"error": "missing_data"}), 400
+    return jsonify({"ok": True})
+
+
 # --- Part 5: transfer code, Safari → the iPhone home-screen app ------------
 
 def pwa_page_info() -> dict:

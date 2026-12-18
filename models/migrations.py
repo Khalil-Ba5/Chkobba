@@ -902,6 +902,19 @@ def _m0036_name_asks(cur) -> None:
     _add_column(cur, "guests", "name_ask_after", "TEXT")
 
 
+def _m0037_perf_reports(cur) -> None:
+    """Performance reports from the hidden overlay (services/perf_reports.py,
+    admin "Performance"): a JSON summary of numbers and the kind of device.
+    No player id, no IP."""
+    cur.execute(f"""
+        CREATE TABLE IF NOT EXISTS perf_reports (
+            id          {_id_column(cur)},
+            created_at  TEXT NOT NULL,
+            data        TEXT NOT NULL
+        )
+    """)
+
+
 MIGRATIONS = [
     ("0001_player_stats", _m0001_player_stats),
     ("0002_guest_locale", _m0002_guest_locale),
@@ -939,6 +952,7 @@ MIGRATIONS = [
     ("0034_room_lease", _m0034_room_lease),
     ("0035_room_handoff", _m0035_room_handoff),
     ("0036_name_asks", _m0036_name_asks),
+    ("0037_perf_reports", _m0037_perf_reports),
 ]
 
 
