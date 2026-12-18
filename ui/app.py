@@ -896,7 +896,8 @@ def _inject_player_summary():
             "player_notices": player_notices, "footer_info": footer_info,
             "score_help_open": score_help_open, "sound_pref": sound_pref,
             "my_player_number": my_player_number, "my_blocked_ids": my_blocked_ids,
-            "app_version": app_version, "friend_requests_count": friend_requests_count}
+            "app_version": app_version, "friend_requests_count": friend_requests_count,
+            "felt_text": _brand.FELT_TEXT}
 
 
 # ---------------------------------------------------------------------------

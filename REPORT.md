@@ -4074,3 +4074,10 @@ An empty table also happens in play, after a Chkobba.
    - Effects = cards, captures, Chkobba, 7aya, the clock tick, the turn chime and buttons. Music = the background track.
    - The home's volume slider in the sound hover panel is gone (volumes live in Settings).
    - Tests: `SoundPrefMigrationTests` and, in headless Chrome, `MusicAndEffectsTests` (muting music keeps effects playing and the reverse; the quick mute; separate volumes).
+
+## Table and motion – Part 1: the table restored
+
+- **Back to the felt of before the Part 6 felt change** (smooth deep velvet green, soft light pool, the original fine noise, the faint gold inner line). The crosshatch grain and the large thin-line emblem (`felt-emblem.svg`) are gone.
+- **The watermark is back**, faint (13 %) under the cards: "orchom" in italics, "CHKOBBA", and the four suits (`partials/felt_logo.html`, on all four tables).
+- **Its words are one config value:** `FELT_TEXT` in `services/brand.py`, written `top|main` (now `orchom|CHKOBBA`; the environment variable `FELT_TEXT` overrides it). Change it when the brand is final; nothing else holds the words.
+- Before / after, 390×844, 1v1 with cards (left: before, right: after): ![](docs/media/table-and-motion/felt_before_after_fr.png) ![](docs/media/table-and-motion/felt_before_after_ar-TN.png)
