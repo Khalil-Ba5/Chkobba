@@ -141,10 +141,14 @@ def claim(guest_id: str) -> dict:
 
 
 def bonus_xp(conn, guest_ids: list[str]) -> dict:
-    """{guest_id: XP from daily rewards} (for the level)."""
+    """{guest_id: XP from daily rewards, missions and chests} (for the level)."""
     ids = [g for g in guest_ids if g]
     if not ids:
         return {}
     marks = ",".join("?" * len(ids))
-    return {r[0]: int(r[1] or 0) for r in conn.execute(
+    out = {r[0]: int(r[1] or 0) for r in conn.execute(
         f"SELECT guest_id, SUM(xp) FROM daily_claims WHERE guest_id IN ({marks}) GROUP BY guest_id", ids)}
+    from services import missions                     # claimed missions and chests join the same bonus
+    for gid, xp in missions.bonus_xp(conn, ids).items():
+        out[gid] = out.get(gid, 0) + xp
+    return out

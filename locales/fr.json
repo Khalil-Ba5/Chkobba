@@ -98,7 +98,11 @@
     "transfer_wrong": "Ce code ne marche pas. Vérifie-le, ou crée un nouveau code dans Safari.",
     "city_wait": "Tu peux changer de ville une fois par semaine.",
     "bad_city": "Choisis une ville dans la liste.",
-    "server_restarting": "Mise à jour du serveur. Ta partie est sauvegardée : on te reconnecte dans un instant."
+    "server_restarting": "Mise à jour du serveur. Ta partie est sauvegardée : on te reconnecte dans un instant.",
+    "no_change_left": "Tu as déjà utilisé ton changement gratuit aujourd’hui.",
+    "mission_done": "Cette mission est déjà accomplie.",
+    "not_done": "Cette mission n’est pas encore accomplie.",
+    "chest_locked": "Le coffre n’est pas encore prêt."
   },
   "commentary": {
     "chkobba_mine": "Mabrouk ! 🎉",
@@ -862,7 +866,7 @@
     "copy_link": "Copier le lien",
     "copy": "Copier",
     "whatsapp": "WhatsApp",
-    "whatsapp_text": "Joue à la Chkobba avec moi : {{url}}",
+    "whatsapp_text": "Je te défie à la chkobba 🌶️ — rejoins ma table : {{url}}",
     "waiting_for_html": "En attente depuis {{time}}",
     "bot_instead": "Jouer contre l’ordi",
     "cancel_room": "Annuler la table",
@@ -1126,7 +1130,15 @@
     "week_champion": "Champion de la semaine",
     "week_champion_desc": "Premier au classement de la semaine",
     "week_top10": "Top 10",
-    "week_top10_desc": "Dans le top 10 d’un classement de la semaine"
+    "week_top10_desc": "Dans le top 10 d’un classement de la semaine",
+    "back_zellige": "Dos de carte zellige",
+    "back_zellige_desc": "Gagné dans un coffre de la semaine.",
+    "back_sidi": "Dos de carte Sidi Daoued",
+    "back_sidi_desc": "Gagné dans un coffre de la semaine.",
+    "frame_olive": "Cadre olive",
+    "frame_olive_desc": "Gagné dans un coffre de la semaine.",
+    "frame_henna": "Cadre henné",
+    "frame_henna_desc": "Gagné dans un coffre de la semaine."
   },
   "player_number": {
     "label": "Numéro de joueur :",
@@ -1268,7 +1280,13 @@
     "players": "Joueurs",
     "your_city": "Ta ville",
     "cities_empty": "Aucune ville n’a encore de joueur classé cette semaine. Choisis la tienne et joue !",
-    "cities_rules": "Les points d’une ville sont le total de ses {{n}} meilleurs joueurs classés cette semaine : les petites villes ont aussi leur chance."
+    "cities_rules": "Les points d’une ville sont le total de ses {{n}} meilleurs joueurs classés cette semaine : les petites villes ont aussi leur chance.",
+    "rules_btn": "Règles du classement",
+    "rules_title": "Comment marche le classement",
+    "podium_title": "Le podium de la semaine",
+    "seat_free": "Place libre",
+    "enter_progress": "{{n}}/{{need}} parties pour entrer",
+    "win_hint": "À gagner cette semaine :"
   },
   "city": {
     "tunis": "Tunis",
@@ -1309,5 +1327,48 @@
     "ideas": "Touche une idée pour la prendre",
     "ok": "Garder ce nom",
     "more": "Autres idées"
+  },
+  "missions": {
+    "title": "Les missions du jour",
+    "next_in": "Nouvelles missions dans {{time}}",
+    "left_hm": "{{h}} h {{m}} min",
+    "progress": "{{have}} sur {{need}}",
+    "claim": "Réclamer",
+    "claimed": "Récupéré",
+    "xp": "+{{xp}} XP",
+    "change": "Changer",
+    "change_label": "Changer cette mission : {{name}}",
+    "change_free": "Un changement gratuit aujourd’hui : touche ↻ sur une mission pas encore faite.",
+    "change_used": "Changement gratuit utilisé aujourd’hui.",
+    "note_win": "Les parties contre l’ordi comptent pour les victoires en moyen ou difficile.",
+    "reward_kicker": "Mission accomplie",
+    "chest_kicker": "Coffre de la semaine",
+    "chest_reward_title": "Le coffre est ouvert !",
+    "chest_prize": "+{{xp}} XP · {{item}}",
+    "chest_title": "Coffre de la semaine",
+    "chest_progress": "{{n}} missions sur {{need}} cette semaine",
+    "chest_open": "Ouvrir le coffre",
+    "chest_opened": "Coffre ouvert cette semaine : {{item}}. Un nouveau commence lundi.",
+    "chest_hint": "Termine {{need}} missions dans la semaine pour l’ouvrir : +{{xp}} XP et une surprise pour ton profil. Nouveau coffre dans {{time}}.",
+    "m": {
+      "play3": "Joue 3 parties",
+      "play5": "Joue 5 parties",
+      "chkobba1": "Fais une Chkobba",
+      "chkobba2": "Fais 2 Chkobbas",
+      "haya1": "Prends la 7aya",
+      "karta1": "Gagne la Karta ou le Dinari sur une manche",
+      "win1": "Gagne une partie",
+      "win2": "Gagne 2 parties",
+      "win_online": "Gagne une partie en ligne",
+      "win_bot": "Bats l’ordi en moyen ou difficile",
+      "friends1": "Joue à une table entre amis"
+    }
+  },
+  "og": {
+    "home_title": "{{name}} : le jeu de cartes tunisien",
+    "home_description": "Joue à la chkobba avec tes amis ou contre l’ordi. Gratuit, rien à installer, directement dans ton navigateur.",
+    "invite_title": "Je te défie à la {{name}} 🌶️",
+    "invite_description": "Ton ami t’attend à la table. Touche le lien et fais une partie ensemble.",
+    "image_alt": "Sidi Daoued, en chéchia rouge, tient des cartes à une table de café"
   }
 }

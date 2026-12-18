@@ -164,7 +164,8 @@ def register(app, game_manager_cls, store_getter) -> None:
         match would (for the post-game name popup), without playing one.
         Optional JSON (screenshots of a returning player): mode, category,
         opponents, bots, my, opp, result, forfeit, left, chk, haya, ranked,
-        opp_ids (the weekly leaderboard), days_ago (the game ended that many days ago)."""
+        opp_ids (the weekly leaderboard), days_ago (the game ended that many days ago),
+        bot_level, friends, karta, dinari (the daily missions)."""
         import secrets
         from flask import request, session
         from services.stats import record_game
@@ -179,8 +180,10 @@ def register(app, game_manager_cls, store_getter) -> None:
                     opponent_bots=b.get("bots", [True] * len(opps)),
                     my_score=b.get("my", 11), opp_score=b.get("opp", 7), result=b.get("result", "W"),
                     forfeit_win=bool(b.get("forfeit")), abandoned=bool(b.get("left")),
-                    feats={"chk": int(b.get("chk", 0)), "haya": int(b.get("haya", 0))},
-                    ranked=bool(b.get("ranked")), opp_ids=b.get("opp_ids"))
+                    feats={"chk": int(b.get("chk", 0)), "haya": int(b.get("haya", 0)),
+                           "karta": int(b.get("karta", 0)), "dinari": int(b.get("dinari", 0))},
+                    ranked=bool(b.get("ranked")), opp_ids=b.get("opp_ids"),
+                    bot_level=b.get("bot_level"), friends=bool(b.get("friends")))
         if b.get("days_ago"):
             from datetime import timedelta
             from models.db import get_connection
@@ -211,6 +214,37 @@ def register(app, game_manager_cls, store_getter) -> None:
                 conn.execute("INSERT INTO daily_claims (guest_id, day, xp, claimed_at) VALUES (?, ?, ?, ?) "
                              "ON CONFLICT DO NOTHING", (gid, (today - timedelta(days=i)).isoformat(),
                                                         daily.XP[(n - i) % daily.CYCLE], weeks.iso(weeks.now())))
+            conn.commit()
+        finally:
+            conn.close()
+        return jsonify({"ok": True})
+
+    @app.post("/__test/missions_week")
+    def _test_missions_week():
+        """Screenshots: *n* missions of this week (before today) already reached, for the weekly
+        chest; "today": the ids of today's three missions."""
+        from datetime import timedelta
+        from flask import request, session
+        from models.db import get_connection
+        from services import missions, weeks
+        gid = session.get("guest_id")
+        body = request.get_json(silent=True) or {}
+        n = int(body.get("n", 0))
+        today, d = weeks.local_day(), weeks.monday(weeks.local_day())
+        conn = get_connection()
+        try:
+            for slot, mid in enumerate(body.get("today") or []):            # today's three, chosen
+                conn.execute("INSERT INTO daily_missions (guest_id, day, slot, mission) VALUES (?, ?, ?, ?) "
+                             "ON CONFLICT (guest_id, day, slot) DO UPDATE SET mission = excluded.mission",
+                             (gid, today.isoformat(), slot, mid))
+            while n > 0 and d < today:
+                for slot, mid in enumerate(missions.draw(gid, d)):
+                    if n > 0:
+                        conn.execute("INSERT INTO daily_missions (guest_id, day, slot, mission, done_at, seen_at, claimed_at, xp, closed) "
+                                     "VALUES (?, ?, ?, ?, 'x', 'x', 'x', ?, 1) ON CONFLICT DO NOTHING",
+                                     (gid, d.isoformat(), slot, mid, missions.POOL[mid][3]))
+                        n -= 1
+                d += timedelta(days=1)
             conn.commit()
         finally:
             conn.close()

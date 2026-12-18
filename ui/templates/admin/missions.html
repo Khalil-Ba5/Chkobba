@@ -1,0 +1,27 @@
+{% extends "admin/base.html" %}
+{% block title %}Missions{% endblock %}
+{% block body %}
+<h1>Missions</h1>
+<p class="adm-muted">
+  Daily missions per Tunis day (Africa/Tunis): how many were given to players who opened the Goals page,
+  how many were reached, how many were claimed. A weekly chest opens at {{ chest_need }} missions reached in a week.
+  Counts only: no player is named here.
+</p>
+<section class="adm-panel">
+  <table class="adm-table">
+    <thead><tr><th>Day</th><th>Players</th><th>Missions given</th><th>Reached</th><th>Claimed</th><th>Chests opened (that week)</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+      <td data-label="Day">{{ r.day }}</td>
+      <td data-label="Players">{{ r.players }}</td>
+      <td data-label="Given">{{ r.given }}</td>
+      <td data-label="Reached">{{ r.done }}</td>
+      <td data-label="Claimed">{{ r.claimed }}</td>
+      <td data-label="Chests">{{ r.chests }}</td>
+    </tr>
+    {% else %}<tr><td>No mission yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

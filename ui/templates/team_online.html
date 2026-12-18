@@ -5,6 +5,7 @@
     {% include 'partials/i18n_head.html' %}
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>{{ _('team.page_title') }}</title>
+    {% set og_kind = 'invite' %}{% include 'partials/og_meta.html' %}
     {% include 'partials/app_icons.html' %}
     <link rel="stylesheet" href="{{ static_url('css/fonts.css') }}">{# self-hosted: no request to Google #}
     <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
@@ -91,7 +92,7 @@
     <div class="wait-share t2-share" id="t2-share">
         <p class="wait-sub">{{ _('t2.share_label') }}</p>
         <a id="whatsapp-invite-btn" class="wait-whatsapp" target="_blank" rel="noopener"
-           href="https://wa.me/?text={{ _('play.whatsapp_text', url=invite_url)|urlencode }}">{{ icon('whatsapp', 22, 'ic-inline') }}{{ _('play.whatsapp') }}</a>
+           href="https://wa.me/?text={{ _('play.whatsapp_text', url=invite_url ~ ('?l=' ~ lang if lang != 'en' else ''))|urlencode }}">{{ icon('whatsapp', 22, 'ic-inline') }}{{ _('play.whatsapp') }}</a>
         <button id="copy-invite-btn" class="wait-copy" type="button" data-url="{{ invite_url }}">{{ icon('copy', 16, 'ic-inline') }}<span>{{ _('play.copy_link') }}</span></button>
         <p class="wait-copied" id="wait-copied" role="status"{% if not request.args.get('copied') %} hidden{% endif %}>{{ _('play.wait.link_copied') }}</p>
         <p class="wait-link" dir="ltr">{{ invite_url }}</p>

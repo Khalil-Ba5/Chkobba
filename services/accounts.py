@@ -455,6 +455,8 @@ def merge(src: str, dst: str) -> dict:
         conn.execute("INSERT INTO daily_claims (guest_id, day, xp, claimed_at) SELECT ?, day, xp, claimed_at "
                      "FROM daily_claims WHERE guest_id = ? ON CONFLICT DO NOTHING", (dst, src))
         conn.execute("DELETE FROM daily_claims WHERE guest_id = ?", (src,))
+        from services import missions
+        missions.merge(conn, src, dst)
         friends = [r[0] for r in conn.execute("SELECT friend_guest_id FROM guest_friends WHERE guest_id = ?", (src,))]
         for f in friends:
             if f in (src, dst):

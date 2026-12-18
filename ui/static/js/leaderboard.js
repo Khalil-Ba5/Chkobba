@@ -22,6 +22,13 @@
       try { history.replaceState(null, '', key === 'cities' ? '#villes' : location.pathname); } catch (_e) {}
     });
   });
+  /* The rules sheet (the ⓘ button): a bottom sheet on phones. */
+  var rules = document.getElementById('lb-rules');
+  var info = document.querySelector('[data-lb-rules]');
+  if (rules && info && rules.showModal) {
+    info.addEventListener('click', function () { rules.showModal(); });
+    rules.addEventListener('click', function (e) { if (e.target === rules || e.target.closest('[data-close]')) rules.close(); });
+  }
   if (location.hash === '#villes') {
     var c = document.querySelector('[data-lb-tab="cities"]'); if (c) c.click();
   }

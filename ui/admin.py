@@ -721,6 +721,17 @@ def performance():
 nav("admin.performance", "Performance", "connection.view")
 
 
+@bp.route("/missions")
+@require("leaderboard.view")
+def missions():
+    """Daily missions: how many were given, reached and claimed each day (services/missions.py)."""
+    from services import missions as M
+    return render("admin/missions.html", rows=M.per_day(14), chest_need=M.CHEST_NEED)
+
+
+nav("admin.missions", "Missions", "leaderboard.view")
+
+
 # ── Announcements and maintenance ───────────────────────────────────────────
 
 def _utc_field(value: str | None) -> str | None:

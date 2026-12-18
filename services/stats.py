@@ -67,14 +67,19 @@ def round_feats(state, team: bool = False) -> list[dict]:
         sides = [[], []]
         for p in state.players:
             sides[p.player_id % 2].extend(p.captured_cards)
-        berm = tunisian_barmila_points(sides[0], sides[1])
     else:
-        berm = tunisian_barmila_points(state.players[0].captured_cards, state.players[1].captured_cards)
+        sides = [state.players[0].captured_cards, state.players[1].captured_cards]
+    berm = tunisian_barmila_points(sides[0], sides[1])
+    # The Karta (most cards) and the Dinari (most diamonds): a tie gives nobody the point.
+    cards = [len(s) for s in sides]
+    dinari = [sum(1 for c in s if c.suit == Suit.DENARI) for s in sides]
     out = []
     for i, p in enumerate(state.players):
         side = (p.player_id % 2) if team else i
         out.append({"chk": int(p.chkobbas), "haya": int(seven in p.captured_cards),
-                    "berm": int(berm[side] > 0)})
+                    "berm": int(berm[side] > 0),
+                    "karta": int(cards[side] > cards[1 - side]),
+                    "dinari": int(dinari[side] > dinari[1 - side])})
     return out
 
 
@@ -82,9 +87,9 @@ def add_feats(total: list | None, rnd: list[dict]) -> list[dict]:
     """Running per-seat totals for the match."""
     total = [dict(t) for t in (total or [])]
     while len(total) < len(rnd):
-        total.append({"chk": 0, "haya": 0, "berm": 0})
+        total.append({"chk": 0, "haya": 0, "berm": 0, "karta": 0, "dinari": 0})
     for t, r in zip(total, rnd):
-        for k in ("chk", "haya", "berm"):
+        for k in ("chk", "haya", "berm", "karta", "dinari"):
             t[k] = int(t.get(k, 0)) + int(r.get(k, 0))
     return total
 
@@ -159,7 +164,8 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
                 forfeit_win: bool = False, partner_left: bool = False,
                 feats: dict | None = None, uncounted: bool | None = None,
                 opponent_bots: list[bool] | None = None, ranked: bool = False,
-                opp_ids: list[str] | None = None) -> bool:
+                opp_ids: list[str] | None = None, bot_level: str | None = None,
+                friends: bool = False) -> bool:
     """Store one finished game for one player and update their totals.
 
     Both writes happen in one transaction. Returns False (and changes nothing)
@@ -172,6 +178,8 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
     *opponent_bots*: which of *opponents* were bots, in the same order.
     *ranked*: the game scores on the weekly leaderboard (services/leaderboard.py);
     *opp_ids*: the opponents' guest ids (the "same opponent" rule).
+    *bot_level*: easy / medium / hard for a game against the computer; *friends*:
+    a friends table. Both are read by the daily missions (services/missions.py).
     """
     if not guest_id or guest_id in ("bot", "unknown") or category not in CATEGORIES:
         return False
@@ -186,14 +194,16 @@ def record_game(guest_id: str, *, match_key: str, mode: str, category: str,
         cur = conn.execute(
             "INSERT INTO player_matches (guest_id, match_key, mode, category, opponents, "
             "my_score, opp_score, result, abandoned, forfeit_win, duration_s, ended_at, partner_left, "
-            "chkobbas, haya, bermilas, uncounted, opp_bots, ranked, opp_ids) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            "chkobbas, haya, bermilas, uncounted, opp_bots, ranked, opp_ids, bot_level, friends, kartas, dinaris) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
             (guest_id, match_key, mode, category, json.dumps(opponents), my_score, opp_score,
              result, int(abandoned), int(forfeit_win),
              None if duration_s is None else max(0, int(duration_s)), now, int(partner_left),
              int(f.get("chk", 0)), int(f.get("haya", 0)), int(f.get("berm", 0)), int(uncounted),
              None if opponent_bots is None else json.dumps([int(bool(b)) for b in opponent_bots]),
-             int(bool(ranked) and category == "online"), None if opp_ids is None else json.dumps(list(opp_ids))))
+             int(bool(ranked) and category == "online"), None if opp_ids is None else json.dumps(list(opp_ids)),
+             bot_level if bot_level in ("easy", "medium", "hard") else None, int(bool(friends)),
+             int(f.get("karta", 0)), int(f.get("dinari", 0))))
         if cur.rowcount == 0:
             conn.rollback()
             return False
@@ -391,6 +401,8 @@ def summary(guest_id: str, recent: int = 5) -> dict:
         from services.daily import FRAME
         if FRAME in done:
             out["badges"].append(FRAME)
+        from services.missions import CHEST_ITEMS                  # the weekly chest's cosmetics
+        out["badges"].extend(i for i in CHEST_ITEMS if i in done)
         # The weekly leaderboard's badges (services/leaderboard.py), with how many times.
         out["awards"] = won
         if won["champion"]:

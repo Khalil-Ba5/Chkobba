@@ -363,6 +363,19 @@ The reconnect window is never written as a number in a text: it comes from
 | The player's city (a governorate, or abroad) | city · Diaspora (abroad) | ville · Diaspora (à l’étranger) | الولاية · الجالية (برّا) |
 | The weekly badges | Champion of the week · Top 10 | Champion de la semaine · Top 10 | بطل السيمانة · أحسن 10 |
 | Profile switch | This week · All time | Cette semaine · Depuis toujours | هالسيمانة · من الأوّل |
+| The three daily goals | Today’s missions | Les missions du jour | مهمّات اليوم |
+| One of them | mission | mission | مهمّة |
+| The once-a-day swap | Change (a free change) | Changer (un changement gratuit) | بدّل (تبديل ببلاش) |
+| The weekly reward for 10 missions | Weekly chest | Coffre de la semaine | صندوق السيمانة |
+| The chest's gifts (card backs, frames) | Zellige card back · Sidi Daoued card back · Olive frame · Henna frame | Dos de carte zellige · Dos de carte Sidi Daoued · Cadre olive · Cadre henné | ظهر كارطة زليج · ظهر كارطة سيدي داود · إطار الزيتون · إطار الحنّة |
+
+| An empty place on the podium | Free seat | Place libre | بلاصة فارغة |
+| The first-five-games line | {{n}}/5 games to enter | {{n}}/5 parties pour entrer | {{n}}/5 طروح باش تدخل |
+| The invite message (shared with a table link) | I challenge you at Chkobba 🌶️ — join my table: | Je te défie à la chkobba 🌶️ — rejoins ma table : | نتحدّاك في الشكبّة 🌶️ — ادخل لطاولتي: |
+| The link preview's title | I challenge you at Chkobba 🌶️ | Je te défie à la Chkobba 🌶️ | نتحدّاك في شكبّة 🌶️ |
+
+No money words anywhere (no coins, prizes, jackpots): the rewards are XP and
+cosmetics only.
 
 ## French typography and tone
 

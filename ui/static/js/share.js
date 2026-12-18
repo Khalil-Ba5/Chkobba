@@ -8,7 +8,11 @@
             return !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches
                       && root.matchMedia('(max-width: 900px)').matches && root.navigator.share);
         },
+        /* The text sent with a table link. A "?l=fr" on the link picks the language of the
+           preview card (a crawler has no cookie); English is the default and needs none. */
         message: function (url) {
+            var lang = (root.document && root.document.documentElement.lang) || 'en';
+            if (lang !== 'en' && url.indexOf('?') < 0) url += '?l=' + encodeURIComponent(lang);
             return root.t ? root.t('play.whatsapp_text', { url: url }) : url;
         },
         /** Share (phones) or copy (desktop). Resolves to 'shared', 'copied' or 'none'. */

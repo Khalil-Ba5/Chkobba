@@ -5,6 +5,7 @@
     {% include 'partials/i18n_head.html' %}
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>{{ brand_name }}</title>
+    {% include 'partials/og_meta.html' %}
     {% include 'partials/app_icons.html' %}
     <link rel="stylesheet" href="{{ static_url('css/fonts.css') }}">{# self-hosted: no request to Google #}
     <link rel="stylesheet" href="{{ static_url('css/tokens.css') }}">
@@ -43,7 +44,7 @@
 {% from 'partials/opponents.html' import opponents with context %}
 {% from 'partials/goals_panel.html' import goals_panel with context %}
 {% from 'partials/tab_bar.html' import tab_bar with context %}
-{% from 'partials/daily_reward.html' import daily_chip, daily_popup %}
+{% from 'partials/daily_reward.html' import daily_chip, daily_popup with context %}
 <div id="syncing-dot" aria-hidden="true"></div>
 
 {% include 'partials/hud_index.html' %}

@@ -3,7 +3,18 @@
 {% block body_class %}goals-page{% endblock %}
 {% block content %}
 {% from 'partials/goals_panel.html' import goals_panel %}
+{% from 'partials/missions.html' import missions_card, chest_card %}
+{% from 'partials/daily_reward.html' import daily_card with context %}
+{% set _all_first = goals.values()|select|list|length == goals|length %}
 <h1 class="simple-title">{{ _('goals.page_heading') }}</h1>
+{# Today's three missions, the weekly chest, the daily reward, then the first goals (gone once all three are reached). #}
+{{ missions_card(missions_state()) }}
+{{ chest_card(missions_state()) }}
+{{ daily_card(daily_state()) }}
+{% if not _all_first %}
+{{ goals_panel(goals, goal_xp) }}
+<p class="goals-note">{{ _('goals.page_note', xp=goal_xp) }}</p>
+{% endif %}
 <div class="panel goals-level">
     <div class="goals-head">
         <h2 class="panel-title">{{ _('account.level', level=st.level) }}</h2>
@@ -11,8 +22,6 @@
     </div>
     <div class="lvl-bar" role="progressbar" aria-label="{{ _('profile.progress_to', level=st.level + 1) }}" aria-valuetext="{{ _('home.xp', xp=st.xp, next=st.next_xp) }}" aria-valuenow="{{ st.progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ st.progress }}%"></span></div>
 </div>
-{% from 'partials/daily_reward.html' import daily_card %}{{ daily_card(daily_state()) }}
-{{ goals_panel(goals, goal_xp) }}
-<p class="goals-note">{{ _('goals.all_done') if goals.values()|select|list|length == goals|length else _('goals.page_note', xp=goal_xp) }}</p>
 <script src="{{ static_url('js/daily.js') }}" defer></script>
+<script src="{{ static_url('js/missions.js') }}" defer></script>
 {% endblock %}

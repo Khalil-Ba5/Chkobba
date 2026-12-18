@@ -1,0 +1,60 @@
+{# Daily missions and the weekly chest (services/missions.py) on the Goals page.
+   *m* is missions_state(). Texts: missions.* (locales). The buttons are js/missions.js. #}
+{% from 'partials/emoji.html' import ficon %}
+{% from 'partials/icons.html' import icon %}
+{% set ICONS = {'play': 'games', 'chkobba': 'chkobba', 'haya': 'haya', 'karta': 'bermila', 'win': 'trophy', 'online': 'friends', 'computer': 'bots', 'friends': 'friends'} %}
+{% macro left(secs) -%}
+{%- if secs >= 86400 -%}{{ _('lb.left_dh', d=secs // 86400, h=(secs % 86400) // 3600) }}{%- else -%}{{ _('missions.left_hm', h=secs // 3600, m=(secs % 3600) // 60) }}{%- endif -%}
+{%- endmacro %}
+{% macro missions_card(m) %}
+<section class="panel missions-card" id="missions" aria-labelledby="missions-title" data-missions>
+    <div class="goals-head">
+        <h2 class="panel-title" id="missions-title">{{ _('missions.title') }}</h2>
+        <span class="goals-count missions-left" data-left="{{ m.resets_in }}" data-key="missions.next_in">{{ _('missions.next_in', time=left(m.resets_in)) }}</span>
+    </div>
+    <ul class="missions-list">
+        {% for x in m.missions %}
+        <li class="mission{{ ' is-done' if x.done }}{{ ' is-claimed' if x.claimed }}{{ ' is-new' if x.done and not x.seen and not x.claimed }}" data-slot="{{ x.slot }}" data-mission="{{ x.id }}">
+            <span class="mission-icon" aria-hidden="true">{{ ficon(ICONS[x.family], 24) }}</span>
+            <div class="mission-body">
+                <span class="mission-name">{{ _('missions.m.' ~ x.id) }}</span>
+                <span class="mission-bar lvl-bar" role="progressbar" aria-label="{{ _('missions.m.' ~ x.id) }}"
+                      aria-valuenow="{{ x.progress }}" aria-valuemin="0" aria-valuemax="{{ x.target }}"
+                      aria-valuetext="{{ _('missions.progress', have=x.progress, need=x.target) }}"><span style="width:{{ (100 * x.progress / x.target)|round|int }}%"></span></span>
+            </div>
+            <span class="mission-side">
+                <span class="mission-count" dir="ltr">{{ x.progress }}/{{ x.target }}</span>
+                {% if x.claimed %}
+                <span class="mission-state">{{ icon('check', 16) }} {{ _('missions.claimed') }}</span>
+                {% elif x.done %}
+                <button type="button" class="btn-gold mission-claim" data-mission-claim>{{ _('missions.claim') }} <span dir="ltr">+{{ x.xp }} XP</span></button>
+                {% else %}
+                <span class="mission-xp" dir="ltr">{{ ficon('xp', 14) }}+{{ x.xp }} XP</span>
+                {% endif %}
+            </span>
+            {% if x.can_change %}<button type="button" class="mission-change" data-mission-change aria-label="{{ _('missions.change_label', name=_('missions.m.' ~ x.id)) }}"><span aria-hidden="true">↻</span> {{ _('missions.change') }}</button>{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    <p class="goals-note missions-note" data-missions-note>{{ _('missions.change_free') if m.free_change else _('missions.change_used') }} {{ _('missions.note_win') }}</p>
+</section>
+{% endmacro %}
+{% macro chest_card(m) %}
+{% set w = m.week %}
+<section class="panel chest-card{{ ' is-ready' if w.can_open }}{{ ' is-opened' if w.opened }}" id="chest" aria-labelledby="chest-title" data-chest>
+    <div class="goals-head">
+        <h2 class="panel-title" id="chest-title">{{ ficon('gift', 22) }} {{ _('missions.chest_title') }}</h2>
+        <span class="goals-count" dir="ltr" data-chest-count>{{ w.done }}/{{ w.need }}</span>
+    </div>
+    <div class="lvl-bar chest-bar" role="progressbar" aria-labelledby="chest-title" aria-valuenow="{{ w.done }}" aria-valuemin="0" aria-valuemax="{{ w.need }}"
+         aria-valuetext="{{ _('missions.chest_progress', n=w.done, need=w.need) }}"><span style="width:{{ (100 * w.done / w.need)|round|int }}%"></span></div>
+    {% if w.opened %}
+    <p class="chest-line">{{ _('missions.chest_opened', item=_('badges.' ~ w.item)) }}</p>
+    {% elif w.can_open %}
+    <button type="button" class="btn-gold chest-open" data-chest-open>{{ _('missions.chest_open') }} <span dir="ltr">+{{ w.xp }} XP</span></button>
+    {% else %}
+    <p class="chest-line">{{ _('missions.chest_progress', n=w.done, need=w.need) }}</p>
+    {% endif %}
+    <p class="goals-note">{{ _('missions.chest_hint', need=w.need, xp=w.xp, time=left(w.resets_in)) }}</p>
+</section>
+{% endmacro %}
