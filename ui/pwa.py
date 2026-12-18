@@ -107,7 +107,8 @@ def sw_context() -> dict:
     from ui import assets
     offline = offline_html()
     offline_url = f"/offline?v={_hash(offline)}"
-    precache = [assets.url(OFFLINE_LOGO)]
+    # The picture cards too: a J, Q or K must never wait for the network in the middle of a deal.
+    precache = [assets.url(OFFLINE_LOGO)] + [assets.url(f) for f in assets.COURT_FILES]
     return {"version": _hash(app_version.info()["hash"], offline_url, *precache),
             "offline_url": offline_url, "precache": precache}
 

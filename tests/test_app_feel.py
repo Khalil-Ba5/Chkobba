@@ -79,10 +79,10 @@ class LastMoveTopTests(WebTestCase):
     def test_script(self):
         js = css("js/side-panels.js")
         add = js[js.index("function add("):js.index("function move(")]
-        # Moves: the whole match in the sheet, the newest on the top line, never in the bar.
+        # Moves: the last two in the sheet, the newest on the top line, never in the bar.
         self.assertIn("while (list.children.length > MOVES_KEPT) list.lastChild.remove();", add)
         self.assertLess(add.index("lastMove(li);\n      return;"), add.index("$('qc-latest')"))
-        self.assertIn("var MOVES_KEPT = 300;", js)
+        self.assertIn("var MOVES_KEPT = 2;", js)        # only the last two moves, and no longer list on the client
         fit = js[js.index("function fitTop"):js.index("function chip")]
         for s in ("#table-match-scores", ".team-scores", "#seat-2 .seat-head", ".opp-zone .zone-identity"):
             self.assertIn(s, js[js.index("var TOP_ABOVE"):js.index("function fitTop")], s)

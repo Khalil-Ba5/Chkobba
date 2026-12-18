@@ -138,7 +138,7 @@
     } else {
       // The picture carries the suit signs; the letter says what it is worth.
       el.classList.add('court-art');
-      center = '<img class="c-art" src="' + courtSrc(rank, suit) + '" alt="" draggable="false">';
+      center = '<img class="c-art" src="' + courtSrc(rank, suit) + '" alt="" draggable="false" decoding="sync" loading="eager">';
     }
     // Corners show only the rank — the pips/court carry the suit (and its color).
     // 6 and 9 are underlined: the upside-down corner must not read as the other.
@@ -661,9 +661,11 @@
       job.ended = true;
       var i = _live.indexOf(job);
       if (i >= 0) _live.splice(i, 1);
+      if (!_live.length) document.documentElement.classList.remove('chk-flying');
       try { end(); } catch (e) {}
     };
     _live.push(job);
+    document.documentElement.classList.add('chk-flying');
     return job;
   }
   function finishAll(reason) {
@@ -1563,6 +1565,9 @@
     if (g.animate && !REDUCED_MOTION) {
       g.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }],
                 { duration: ms, fill: 'both' });
+    } else if (g.animate) {       // reduced motion: a short fade, so a Chkobba is still marked
+      g.animate([{ opacity: 0 }, { opacity: .8 }, { opacity: 0 }], { duration: 400, fill: 'both' });
+      ms = 400;
     }
     setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); }, ms);
   }
@@ -1713,7 +1718,26 @@
   window.addEventListener('orientationchange', function () { finishAll('rotate'); });
   document.addEventListener('visibilitychange', function () {
     finishAll(document.hidden ? 'hidden' : 'visible');
+    if (!document.hidden) redecodeFaces();
   });
+  window.addEventListener('pageshow', function () { redecodeFaces(); });
+
+  /* ── The picture cards after the page was in the background ─────────────
+     Safari throws away decoded pictures of a page that was hidden and decodes
+     them again, lazily, the next time they are painted: a J, Q or K turned
+     white for a moment (or stayed white). On return every face, the held
+     copies and the ones on the table, is decoded again before it is needed;
+     one that did not load at all is fetched again. */
+  function _again(img) {
+    if (!img) return;
+    if (img.complete && !img.naturalWidth && img.src) { var s = img.src; img.removeAttribute('src'); img.src = s; return; }
+    if (img.decode) img.decode().catch(function () {});
+  }
+  function redecodeFaces() {
+    _courtCache.forEach(_again);
+    var shown = document.querySelectorAll('img.c-art');
+    for (var i = 0; i < shown.length; i++) _again(shown[i]);
+  }
 
   /* ── Debug check: the cards on screen match the game state ─────────────
      A page registers what its state says (watchState(fn); fn returns null
@@ -1838,7 +1862,7 @@
     // opponent card reveal (every mode)
     revealCard: revealCard, floatingCard: floatingCard,
     // live flights + state check
-    finishAll: finishAll, flightsActive: flightsActive, prepare: prepare, whenPrepared: whenPrepared,
+    finishAll: finishAll, flightsActive: flightsActive, redecodeFaces: redecodeFaces, prepare: prepare, whenPrepared: whenPrepared,
     watchState: watchState, checkDom: checkDom, mismatches: mismatches,
     REDUCED_MOTION: REDUCED_MOTION,
     // celebration + feedback

@@ -4137,3 +4137,50 @@ Session drift (20 moves in one game, at 4×, in four batches of five): JS heap 5
 | 10 | "Ce match" sheet | Keeps 300 moves on the client and the sheet shows them all. | `MOVES_KEPT = 300` | Fix: last 2 only |
 
 Reproduce: `python tools/perf/pacing.py OUTDIR 10 4 1` (folder, moves, CPU slowdown, batches).
+
+## Table and motion – Part 4: the fixes
+
+| # | Finding | What changed |
+|---|---|---|
+| 1 | Endless animations | New `js/calm.js` + `css/calm.css` (every page): `html.chk-away` while the page is hidden pauses every endless animation; `html.chk-flying` (set by `chkobba-anim.js` while any card flies) pauses the small loops on the table (turn dots, turn ring, "thinking" and "your turn" badges, pending card, timers, reconnect ring). The reconnect dot's ring is now a `::after` that scales and fades (transform/opacity) instead of an animated `box-shadow`. |
+| 5 | Face cards (J, Q, K) white on iPhone | The 12 pictures are 320×454 px (were 400×568: 31 % fewer bytes, 36 % fewer pixels to decode). They are precached by the service worker with the offline page. They stay `decoding="sync" loading="eager"` (never lazy). They are decoded at game start (as before) and **again on `visibilitychange` (visible) and `pageshow`**: the held copies and every `img.c-art` on the table are `decode()`d; one that failed to load is fetched again. Cannot be reproduced on desktop Chrome: tested with a stub that counts the `decode()` calls on return and a face that failed to load. Needs your iPhone (step 4 below). |
+| 7 | Pacing | The computer's whole reply now lasts a random 0.7–1.3 s (was a fixed 1.0 s; a different value each move): `bot_reply_pause()` in `ui/sockets.py`. On the page, the computer's card never starts while one of mine is still flying (`resumeBotPendingAfterZoneAnim` waits, in 90 ms steps, at most 2.5 s). Flights are never compressed in normal play: `finishAll` still only runs for a real resize, a rotation or the page going to/from the background, where the table jumps to the current state and the last-move line says what happened. |
+| 8 | Reduced motion | Flights were already short fades. A Chkobba now also gets a short (400 ms) fade of the table's glow instead of nothing; the "Chkobba!" banner and sound were already there. |
+| 10 | "Ce match" sheet | Shows only the last two moves, newest on top (`MOVES_KEPT = 2`; the page no longer keeps a longer list). |
+| – | "Ce match" table overflow on phones | `table-layout: fixed`; the two player columns share 31 % each, a long name is cut with an ellipsis (`unicode-bidi: plaintext`, so a Latin name in the Arabic page is cut at the right end), every figure stays whole, the row labels wrap. Checked with a 32-letter name at 375 and 390 px, fr and ar-TN: every figure inside the sheet, no sideways scroll (`tools/perf/matchsheet.py`; pictures `docs/media/table-and-motion/match_*.png`). |
+| – | Connection banner and dot | Re-verified with `tools/perf/bannershots.py`: reconnecting is a calm amber banner with the tea loader and "Reconnexion…" and a bright amber dot; red only when offline or after 30 s of failing. 1v1 at 390×844, 375×667 and 1280×800, fr and ar-TN: no overlap with the scores, the last-move line, the hand, the opponent's cards or the bottom bar. Pictures in `docs/media/table-and-motion/banner/`. |
+
+**Not changed (and why):** the hand row's glide watcher still reads positions after each change (finding 3, the biggest remaining JS cost at 4× slowdown); the deal flights that start late on a very slow first load (finding 4) are not cut any more or less than before. Both need a careful rewrite of the glide code, which is larger than this round and risks the motion the table is liked for. The 6 000-node page (finding 9) is unchanged. Session drift: no leak found, nothing to fix.
+
+### Before and after (same script, `tools/perf/pacing.py OUT 10 <cpu> 1`, one run each: expect some noise)
+
+| 4× slower CPU | Before | After |
+|---|---|---|
+| Frames dropped | 438 | 164 |
+| Long tasks (>50 ms) | 38 | 10 |
+| Longest frame | 633 ms | 467 ms |
+| Animations started more than 50 ms late | 116 of 212 | 49 of 182 |
+| Animations shortened | 36 | 11 |
+| Tap → answer (median) | 118 ms | 86 ms |
+| FPS average | 48 | 55.5 |
+
+| 1× (this PC) | Before | After |
+|---|---|---|
+| Frames dropped | 141 | 101 |
+| Longest frame | 966 ms | 817 ms |
+| Late animations | 5 of 196 | 7 of 213 |
+| FPS average | 56 | 57.5 |
+
+Real ÷ intended duration of a card flight: 0.99 before and after (play 380 ms, capture 1030–1090 ms, deal 320 ms): the flights always ran for their full time. What changes is that the computer's reply no longer comes on the same beat every move, and that frames are not lost to endless loops and layout while a card flies. Which of the changes gave how much was not separated (one run each).
+
+## Table and motion – Part 5: test it on your iPhone
+
+Audience: you, on your phone. Five steps, about ten minutes. Do it first in Safari, then again in the app installed on the home screen.
+
+1. **Turn the overlay on.** Safari: open the game with `?perf=1` at the end of the address (for example `…/?perf=1`). Installed app: open Settings, tap the version line at the bottom five times, and the page reloads with the overlay. A small dark box shows at the bottom left: FPS, dropped frames, longest frame, long tasks, tap → answer, and the last card animations with "real / intended ms".
+2. **Play one game against the computer, five or six moves.** Watch the last lines of the overlay: each card flight should say about `380/380ms finished` (play), `1030/1030` (capture), `320/320` (deal). Anything saying `shortened`, `skipped` or `late…` is what to report. The FPS should stay near 60 (near 30 with a steady "LOW POWER?" means iPhone Low Power Mode is on: turn it off and repeat).
+3. **Watch the computer.** It should answer after a different short pause each time (under a second and a half), and its card should never start while yours is still flying.
+4. **The white face cards.** Get a hand with J, Q or K (or play until you see one on the table). Press the side button or swipe to the home screen, wait **30 seconds**, come back. Every J, Q and K must still show its picture, with no white flash when a card moves. Do it three times, once with the phone locked for a minute.
+5. **Send the report.** Tap "Send report" on the overlay. It appears under Admin → Performance with your phone model, browser or app, FPS, dropped frames, longest frame and the real-against-intended time of each kind of animation. Turn the overlay off with the "Off" button (or five taps on the version line again).
+
+If a J, Q or K goes white again in step 4, tell me which one, how long the phone was away, and whether it was Safari or the app: that tells where the picture is lost.

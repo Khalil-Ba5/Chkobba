@@ -881,15 +881,17 @@ body:not(.session-game) .hud .conn-dot { display: none; }
 /* Reconnecting: amber at full strength with a ring that spreads out, so it
    reads at a glance on the dark top bar (it used to fade to a dim dot). */
 .conn-dot.reconnecting {
+    position: relative;
     background: #ffb22e;
     box-shadow: 0 0 0 1.5px rgba(255,178,46,.45), 0 0 8px rgba(255,178,46,.85);
+}
+/* The ring spreads with transform and opacity only (a box-shadow would be repainted every frame). */
+.conn-dot.reconnecting::after {
+    content: ''; position: absolute; inset: 0; border-radius: 50%; background: rgba(255,178,46,.8);
     animation: connRing 1.2s ease-out infinite;
 }
-@keyframes connRing {
-    0%   { box-shadow: 0 0 0 0 rgba(255,178,46,.8), 0 0 8px rgba(255,178,46,.85); }
-    100% { box-shadow: 0 0 0 7px rgba(255,178,46,0), 0 0 8px rgba(255,178,46,.85); }
-}
-@media (prefers-reduced-motion: reduce) { .conn-dot.reconnecting { animation: none; } }
+@keyframes connRing { from { transform: scale(1); opacity: .8; } to { transform: scale(2.8); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .conn-dot.reconnecting::after { animation: none; } }
 
 /* ── Shared small card-back override (deck pile + captured piles) ── */
 /* Applies on top of .card-back — keeps the same design at a smaller scale */
@@ -3758,6 +3760,12 @@ body .zone-identity .zone-status .badge { font-size: .75rem !important; }
 .qc-stats th, .qc-stats td { padding: .25rem 0; border-top: 1px solid rgba(255,255,255,.1); text-align: end; font-variant-numeric: tabular-nums; }
 .qc-stats th[scope="row"] { text-align: start; font-weight: 500; }
 .qc-stats thead th { border-top: 0; color: var(--color-text); font-weight: 600; }
+/* Narrow phones: the two player columns have a fixed share, a long name is cut with an
+   ellipsis and every figure stays whole; the row labels wrap. */
+.qc-stats { table-layout: fixed; }
+.qc-stats thead th:not(:first-child) { width: 31%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline-start: .4rem; unicode-bidi: plaintext; }
+.qc-stats th[scope="row"] { overflow-wrap: anywhere; padding-inline-end: .4rem; }
+.qc-stats td { white-space: nowrap; }
 .qc-moves { display: flex; flex-direction: column; gap: .25rem; }
 .qc.wide .qc-moves { flex: 1 1 0; min-height: 0; }
 .qc.wide .qc-match > :not(.qc-moves) { flex-shrink: 0; }

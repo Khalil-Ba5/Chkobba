@@ -238,7 +238,7 @@ class TopBarTests(WebTestCase):
         self.assertIn("reconnect_failed", js)
         css = _src("static", "style.css")
         # Reconnecting: full-strength amber with a spreading ring, never faded.
-        self.assertIn(".conn-dot.reconnecting {\n    background: #ffb22e;", css)
+        self.assertIn(".conn-dot.reconnecting {\n    position: relative;\n    background: #ffb22e;", css)
         self.assertIn("animation: connRing", css)
         self.assertNotIn("connPulse", css)
         self.assertIn(".conn-dot.disconnected {\n    background: #e53935;", css)

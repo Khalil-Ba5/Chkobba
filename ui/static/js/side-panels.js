@@ -4,8 +4,8 @@
 (function () {
   'use strict';
 
-  // "This match" keeps every move of the match (newest first): the history.
-  var MOVES_KEPT = 300;
+  // "This match" shows only the last two moves (newest first): the page keeps no longer list.
+  var MOVES_KEPT = 2;
   var root = null, seen = { you: '', opp: '' }, sweeps = {}, target = 11;
 
   function $(id) { return document.getElementById(id); }
@@ -174,7 +174,7 @@
     li.appendChild(name);
     if (typeof text === 'string') li.appendChild(document.createTextNode(' ' + text));
     else { li.appendChild(document.createTextNode(' ')); li.appendChild(text); }
-    // Moves: the whole match, newest first; the newest also on the table's
+    // Moves: the last two, newest first; the newest also on the table's
     // top line. Talk: a running log.
     if (listId === 'qc-moves') {
       list.insertBefore(li, list.firstChild);
