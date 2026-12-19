@@ -109,7 +109,8 @@ class FacesAfterBackgroundBrowserTests(unittest.TestCase):
         cls.c.js("window.CHK_ASSET_URLS=(function(){var o={};'KQJ'.split('').forEach(function(r){'SHDC'.split('').forEach(function(s){"
                  "o['img/court/'+r+s+'.webp']='%s#'+r+s;});});return o;})(); 1" % png)
         cls.c.js("document.body.innerHTML='<div class=\"felt\"></div>'; window.ChkAudio={ready:function(){return new Promise(function(){});}}; 1")
-        cls.c.js(open(os.path.join(JS, "chkobba-anim.js"), encoding="utf-8").read() + "\n;1")
+        for _n in ("table-constants.js", "chkobba-anim.js"):
+            cls.c.js(open(os.path.join(JS, _n), encoding="utf-8").read() + "\n;1")
 
     @classmethod
     def tearDownClass(cls):

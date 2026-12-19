@@ -28,40 +28,41 @@
      - css/turn.css: the hand lift (.22s) and "Your turn!" (shown only once no
        card moves or is about to: js/turn-ui.js);
      - style.css .opp-reveal-inner: --flip-ms is set from BOT_REVEAL_FLIP_MS. */
-  var EASE = 'cubic-bezier(0.22,1,0.36,1)';
-  // Higher = snappier overall. Deal runs DEAL_ANIM_MULT× faster than base.
-  var ANIM_SPEED = 1.0;
+  /* Every number below comes from js/table-constants.js (one place). */
+  var K = window.ChkTableConst;
+  var EASE = K.EASE;
+  var ANIM_SPEED = 1.0;                      // kept for the pages that read it; durations are final numbers in K
   var DEAL_ANIM_MULT = 1.7 / ANIM_SPEED;
   function dealMs(x) { return Math.max(32, Math.round(x / DEAL_ANIM_MULT)); }
   function animMs(x) { return Math.max(16, Math.round(x / ANIM_SPEED)); }
 
   /* Capture choreography: the played card LANDS on its target, holds long
      enough to be read, then everything sweeps to the pile together. */
-  var CAPTURE_TRAVEL_MS = animMs(300);
-  var CAPTURE_HOLD_MS = animMs(300);
-  var CAPTURE_SWEEP_MS = animMs(430);
+  var CAPTURE_TRAVEL_MS = K.CAPTURE_TRAVEL_MS;
+  var CAPTURE_HOLD_MS = K.CAPTURE_HOLD_MS;
+  var CAPTURE_SWEEP_MS = K.CAPTURE_SWEEP_MS;
   var CAPTURE_FLY_BASE_MS = CAPTURE_TRAVEL_MS + CAPTURE_HOLD_MS + CAPTURE_SWEEP_MS;
-  var CAPTURE_FLY_PER_EXTRA_MS = animMs(30);
-  var CAPTURE_FLY_MIN_MS = animMs(480);
+  var CAPTURE_FLY_PER_EXTRA_MS = K.CAPTURE_FLY_PER_EXTRA_MS;
+  var CAPTURE_FLY_MIN_MS = K.CAPTURE_FLY_MIN_MS;
   /* A card played to the table, and the others making room for it. */
-  var PLAY_MS = animMs(380);
-  var SHIFT_MS = animMs(260);
-  /* Deals go one card at a time, 0.3 s apart, in the real dealing order
-     (see _dealOrder), so each player sees their cards arrive one by one. */
-  var DEAL_FLY_MS = animMs(320);
-  var DEAL_STEP_MS = animMs(300);
-  var CAPTURE_SYNC_PAD_MS = 80;             // sync buffer, not motion
-  var OPP_CAPTURE_REVEAL_MS = animMs(180);
-  var BOT_REVEAL_FLIP_MS = animMs(340);     // must match CSS --flip-ms
-  var BOT_REVEAL_SETTLE_MS = 40;
-  var BOT_REVEAL_WATCHDOG_MS = animMs(160);
-  var BOT_POST_REVEAL_CAPTURE_MS = animMs(220);
-  var BOT_CHKOBBA_PRE_ANIM_MS = animMs(440);
+  var PLAY_MS = K.PLAY_MS;
+  var SHIFT_MS = K.SHIFT_MS;
+  /* Deals go one card at a time, in the real dealing order (see _dealOrder),
+     so each player sees their cards arrive one by one. */
+  var DEAL_FLY_MS = K.DEAL_FLY_MS;
+  var DEAL_STEP_MS = K.DEAL_STEP_MS;
+  var CAPTURE_SYNC_PAD_MS = K.CAPTURE_SYNC_PAD_MS;             // sync buffer, not motion
+  var OPP_CAPTURE_REVEAL_MS = K.OPP_CAPTURE_REVEAL_MS;
+  var BOT_REVEAL_FLIP_MS = K.BOT_REVEAL_FLIP_MS;               // must match CSS --flip-ms
+  var BOT_REVEAL_SETTLE_MS = K.BOT_REVEAL_SETTLE_MS;
+  var BOT_REVEAL_WATCHDOG_MS = K.BOT_REVEAL_WATCHDOG_MS;
+  var BOT_POST_REVEAL_CAPTURE_MS = K.BOT_POST_REVEAL_CAPTURE_MS;
+  var BOT_CHKOBBA_PRE_ANIM_MS = K.BOT_CHKOBBA_PRE_ANIM_MS;
   /* Chkobba: the banner, shake and voice start, and after CHKOBBA_MS the
      swept cards leave for the pile while the banner is still up. The whole
      moment lasts about CHKOBBA_TOTAL_MS. */
-  var CHKOBBA_MS = animMs(380);
-  var CHKOBBA_TOTAL_MS = animMs(1200);
+  var CHKOBBA_MS = K.CHKOBBA_MS;
+  var CHKOBBA_TOTAL_MS = K.CHKOBBA_TOTAL_MS;
   var HAYA_CARD = '7\u2666';                 // 7 of dinari (diamonds)
 
   /* Mirrors _place_card_in_slots() in app.py — column fill priority [3,1,2,1,3]. */
@@ -577,8 +578,8 @@
     var hideRule = _hideLanding(el.dataset && el.dataset.cardStr);
     document.body.appendChild(g.el);
     var dx = (to.left + to.width / 2) - g.cx, dy = (to.top + to.height / 2) - g.cy;
-    _arcFly(g.el, dx, dy, { dur: PLAY_MS, endRot: g.rot, endScale: 1, arc: 0.6,
-                            shadowEnd: '0 6px 16px rgba(0,0,0,.55)' });
+    var flyAnim = _arcFly(g.el, dx, dy, { dur: PLAY_MS, endRot: g.rot, endScale: 1, arc: 0.6,
+                                          shadowEnd: '0 6px 16px rgba(0,0,0,.55)' });
     var job = { ghost: g.el, card: el.dataset && el.dataset.cardStr };
     var live = _track(function () {
       el.style.visibility = '';
@@ -588,7 +589,7 @@
     });
     job.done = live.end;
     _flyingIn = job;
-    setTimeout(job.done, PLAY_MS);
+    _landOn(flyAnim, PLAY_MS + 700, job.done);
     return true;
   }
 
@@ -678,6 +679,17 @@
     return jobs.length;
   }
   function flightsActive() { return _live.length; }
+  /* Calls fn once nothing flies any more (polled; at most maxMs, then it goes anyway). The next
+     step of a move - a deal, the next card - starts from here, never from a guess at when the
+     previous one ends: two moves are never on the table at once. */
+  function whenIdle(fn, maxMs) {
+    var t0 = Date.now(), cap = maxMs || 1500;
+    (function check() {
+      var busy = _live.length || document.querySelector('body > .card-in-flight, body > .opp-reveal-card, body > .fly-layer');
+      if (!busy || Date.now() - t0 > cap) { fn(); return; }
+      setTimeout(check, 24);
+    })();
+  }
 
   /* Compositor-only motion: flights animate transform and opacity. A copy
      gets will-change while it moves; it is removed when it lands. */
@@ -708,10 +720,10 @@
     if (REDUCED_MOTION) {
       // No travel: the copy fades where it is over the same time; the real
       // card fades in when the caller shows it (_reveal).
-      if (clone.animate) clone.animate([{ opacity: 1 }, { opacity: 0 }],
+      if (clone.animate) return clone.animate([{ opacity: 1 }, { opacity: 0 }],
         { duration: Math.round(dur * 0.6), delay: o.delay || 0, fill: 'both' });
-      else clone.style.opacity = '0';
-      return;
+      clone.style.opacity = '0';
+      return null;
     }
     if (!clone.animate) {  // legacy fallback: straight line, same timing contract
       clone.style.transition = 'transform ' + dur + 'ms cubic-bezier(.2,.8,.2,1)' +
@@ -719,7 +731,7 @@
       if (o.delay) clone.style.transitionDelay = o.delay + 'ms';
       clone.style.transform = endT;
       if (fade != null) clone.style.opacity = String(fade);
-      return;
+      return null;
     }
 
     var dist = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -752,10 +764,36 @@
                   ' rotate(' + endRot + 'deg) scale(' + endScale + ')',
                   opacity: fade != null ? fade : 1, offset: 1 });
     var timing = { duration: dur, delay: o.delay || 0, fill: 'both' };
-    clone.animate(frames, timing);
+    var anim = clone.animate(frames, timing);
     // Lifted: a bigger, softer shadow grows mid-flight and goes on landing.
     _layer(clone, 'fly-lift').animate(
       [{ opacity: 0 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], timing);
+    return anim;
+  }
+
+  /* A flight ends when ITS animation has finished, never on a timer counted from when it was asked
+     for: the animation starts a frame or two later (more under load), and a timer that ends the
+     copy first cuts the flight short. fallbackMs only covers an animation that never starts. */
+  function _landOn(anim, fallbackMs, fn) {
+    var done = false;
+    function f() { if (done) return; done = true; fn(); }
+    if (anim && anim.finished) anim.finished.then(f, f);
+    setTimeout(f, fallbackMs);
+  }
+  /* Same for a group of copies started together (a capture sweep). */
+  function _landAllOn(els, fallbackMs, fn) {
+    var done = false;
+    function f() { if (done) return; done = true; fn(); }
+    var tries = 0;
+    setTimeout(function chk() {
+      var running = els.some(function (e) {
+        return e && e.getAnimations && e.getAnimations({ subtree: true }).some(function (a) {
+          var t = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null;
+          return (a.playState === 'running' || a.playState === 'pending') && (!t || isFinite(t.endTime));
+        });
+      });
+      if (running && tries++ < 25) setTimeout(chk, 30); else f();
+    }, fallbackMs);
   }
 
   /* The real card appears where it belongs; under reduced motion it fades in. */
@@ -772,7 +810,7 @@
     var r;
     try { r = el.getBoundingClientRect(); } catch (e) { r = null; }
     if (!r || r.width < 2) { el.style.visibility = 'visible'; return; }
-    var ms = animMs(240);
+    var ms = K.LANDING_FLIP_MS;
     var wrap = document.createElement('div');
     wrap.className = 'opp-reveal-card';
     wrap.style.position = 'fixed';
@@ -1000,7 +1038,7 @@
     var job = _track(function () { items.forEach(function (it) { it.el.remove(); }); });
     setTimeout(function () { if (!job.ended) _sfx('tak', 0.18); }, Math.round(duration * travelEnd));
     setTimeout(function () { if (!job.ended) _sfx('capture', 0.35); }, Math.round(duration * 0.86));
-    setTimeout(job.end, duration + 40);
+    _landAllOn(items.map(function (it) { return it.el; }), duration + 40, job.end);
   }
 
   // Animate captured cards from the table to a capture pile (human or bot).
@@ -1130,7 +1168,7 @@
         });
       });
 
-      setTimeout(cjob.end, duration + 50);
+      _landAllOn([clone], duration + 50, cjob.end);
     });
   }
 
@@ -1139,8 +1177,8 @@
     var target = sweep.to_human_side ? '#player-cap' : '#bot-cap';
     var els = Array.from(document.querySelectorAll('#table-cards .table-card:not(.table-slot-empty)'));
     if (!els.length) { if (onDone) onDone(); return; }
-    var dur = animMs(560);
-    var stag = animMs(80);
+    var dur = K.ROUND_SWEEP_MS;
+    var stag = K.ROUND_SWEEP_STAGGER_MS;
     els.forEach(function (el, i) {
       setTimeout(function () { flyToPile([el], target, dur); }, i * stag);
     });
@@ -1202,20 +1240,21 @@
       document.body.appendChild(clone);
       var tx = (r.left + r.width / 2) - deckX;
       var ty = (r.top + r.height / 2) - deckY;
-      requestAnimationFrame(function () {
-        requestAnimationFrame(function () {
-          if (job.ended) return;
-          _arcFly(clone, tx, ty, { dur: dur, endRot: rot, arc: 0.6 });
-        });
-      });
-      setTimeout(function () {
+      function land() {
         if (job.ended) return;
         landed = true;
         job.end();
         // Face-up destinations turn over as they land; backs just appear.
         if (!el.classList.contains('card-back')) _landingFlip(el);
         else _reveal(el);
-      }, dur + 40);
+      }
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          if (job.ended) return;
+          _landOn(_arcFly(clone, tx, ty, { dur: dur, endRot: rot, arc: 0.6 }), dur + 700, land);
+        });
+      });
+      setTimeout(function () { if (!clone || !clone.getAnimations || !clone.getAnimations().length) land(); }, dur + 900);
     }, delayMs || 0);
   }
 
@@ -1268,7 +1307,7 @@
   // Deal animation: one card at a time (DEAL_STEP_MS apart) in dealing order.
   function animateDeal(st, onDone, includeTableCards) {
     requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
+      requestAnimationFrame(function () { whenIdle(function () {          // after the last move has landed
         var o = getDeckFlyOrigin();
         var deckX = o.x, deckY = o.y;
 
@@ -1333,14 +1372,7 @@
             var ty = (r.top + r.height / 2) - deckY;
             var rot = item.isBot ? -8 : 8;
 
-            requestAnimationFrame(function () {
-              requestAnimationFrame(function () {
-                if (job.ended) return;
-                _arcFly(clone, tx, ty, { dur: DEAL_FLY_MS, endRot: rot, arc: 0.6 });
-              });
-            });
-
-            setTimeout(function () {
+            function land() {
               if (job.ended) return;
               landed = true;
               job.end();
@@ -1348,15 +1380,22 @@
               // Face-up destinations (your hand, table) turn over as they land.
               if (!item.el.classList.contains('card-back')) _landingFlip(item.el);
               else _reveal(item.el);
-            }, DEAL_FLY_MS + 40);
+            }
+            requestAnimationFrame(function () {
+              requestAnimationFrame(function () {
+                if (job.ended) return;
+                _landOn(_arcFly(clone, tx, ty, { dur: DEAL_FLY_MS, endRot: rot, arc: 0.6 }), DEAL_FLY_MS + 700, land);
+              });
+            });
+            setTimeout(function () { if (!clone.getAnimations || !clone.getAnimations().length) land(); }, DEAL_FLY_MS + 900);
           }, lead + idx * step);
         });
         // + landing-flip allowance so onDone fires after the last card settles
-        var lastEnd = lead + (seq.length - 1) * step + DEAL_FLY_MS + animMs(240) + 40;
-        setTimeout(function () {
-          if (onDone) onDone();
-        }, lastEnd);
-      });
+        var lastEnd = lead + (seq.length - 1) * step + DEAL_FLY_MS + K.LANDING_FLIP_MS + 40;
+        // Done when the last card has landed and its flip is over: the planned time, but never before
+        // the real flights have ended (they start a frame or two after they are asked for).
+        setTimeout(function () { whenIdle(function () { if (onDone) onDone(); }, 1200); }, lastEnd);
+      }); });
     });
   }
 
@@ -1374,7 +1413,7 @@
       flyFromDeckToEl(it.el, r * DEAL_STEP_MS, { rot: it.rot, tick: tick });
       if (!beats[r]) { beats[r] = true; setTimeout(_dealSound, r * DEAL_STEP_MS); }   // one flick per beat
     });
-    return items.length ? last * DEAL_STEP_MS + DEAL_FLY_MS + animMs(240) + 100 : 0;
+    return items.length ? last * DEAL_STEP_MS + DEAL_FLY_MS + K.LANDING_FLIP_MS + 100 : 0;
   }
 
   /* Mid-round draw into the cards at *indices*; returns ms until all are down. */
@@ -1420,6 +1459,30 @@
       var seen = ws.map(function (x) { return x.measure(); });
       ws.forEach(function (x, i) { x.apply(seen[i]); });
     });
+  }
+  // Does this attribute change possibly move something? (old value vs new, minus what never moves anything)
+  var _NO_LAYOUT_STYLE = /^(will-change|opacity|visibility|z-index|transition|animation|pointer-events|filter|box-shadow|cursor|--[\w-]+)$/;
+  var _NO_LAYOUT_CLASS = /^(selectable|selected|highlighted|valid-capture|capture-flash|chkobba-glow|card-in-flight|turn-ring-host|bot-capture-card|glow|pulse|disabled)$/;
+  function _styleMap(s) {
+    var o = {};
+    String(s || '').split(';').forEach(function (kv) {
+      var i = kv.indexOf(':');
+      if (i > 0) { var k = kv.slice(0, i).trim().toLowerCase(); if (!_NO_LAYOUT_STYLE.test(k)) o[k] = kv.slice(i + 1).trim(); }
+    });
+    return o;
+  }
+  function _layoutChange(m) {
+    var now = m.target.getAttribute(m.attributeName) || '';
+    if (m.attributeName === 'class') {
+      var a = String(m.oldValue || '').split(/\s+/), b = now.split(/\s+/), d = [];
+      a.forEach(function (c) { if (c && b.indexOf(c) < 0) d.push(c); });
+      b.forEach(function (c) { if (c && a.indexOf(c) < 0) d.push(c); });
+      return d.some(function (c) { return !_NO_LAYOUT_CLASS.test(c); });
+    }
+    var x = _styleMap(m.oldValue), y = _styleMap(now), k;
+    for (k in y) if (x[k] !== y[k]) return true;
+    for (k in x) if (!(k in y)) return true;
+    return false;
   }
   function _watchRow(row) {
     var box = document.querySelector(row.sel);
@@ -1481,14 +1544,18 @@
       timer = setTimeout(function () { last = measure(); }, SHIFT_MS + 40);
     }
     // Checked as soon as anything changes, before it is painted: the cards
-    // never show in their new places first.
+    // never show in their new places first. Only a change that can move a card counts: cards added or
+    // removed, or a style/class change that touches layout. will-change, opacity, visibility,
+    // selection classes and the like never do, so they cost no measuring at all.
     var quiet = '.turn-ring, .turn-num, .turn-dots, .card-in-flight, .opp-reveal-card';
     new MutationObserver(function (ms) {
       for (var i = 0; i < ms.length; i++) {
-        var t = ms[i].target;
-        if (t === document.body || !(t.closest && t.closest(quiet))) { check(); return; }
+        var m = ms[i], t = m.target;
+        if (t !== document.body && t.closest && t.closest(quiet)) continue;
+        if (m.type === 'attributes' && !_layoutChange(m)) continue;
+        check(); return;
       }
-    }).observe(zone, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+    }).observe(zone, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'], attributeOldValue: true });
     new MutationObserver(check).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
   function _watchRows() { ROWS.forEach(_watchRow); }
@@ -1546,7 +1613,7 @@
     var k = [[0, 0], [-6, 2], [5, -2], [-4, 1], [3, -1], [-1, 0], [0, 0]];
     try {
       el.animate(k.map(function (p) { return { transform: 'translate(' + p[0] + 'px,' + p[1] + 'px)' }; }),
-                 { duration: animMs(340), easing: 'ease-out', composite: 'add' });
+                 { duration: K.SHAKE_MS, easing: 'ease-out', composite: 'add' });
     } catch (e) {}
   }
 
@@ -1862,7 +1929,7 @@
     // opponent card reveal (every mode)
     revealCard: revealCard, floatingCard: floatingCard,
     // live flights + state check
-    finishAll: finishAll, flightsActive: flightsActive, redecodeFaces: redecodeFaces, prepare: prepare, whenPrepared: whenPrepared,
+    finishAll: finishAll, flightsActive: flightsActive, whenIdle: whenIdle, redecodeFaces: redecodeFaces, prepare: prepare, whenPrepared: whenPrepared,
     watchState: watchState, checkDom: checkDom, mismatches: mismatches,
     REDUCED_MOTION: REDUCED_MOTION,
     // celebration + feedback

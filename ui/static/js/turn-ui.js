@@ -14,8 +14,10 @@
        short vibration, once the previous move's animations have finished and
        no card is still on its way (a deal's later cards included).
 
-   ChkTurn.clock({ host, mine, deadline, total, key } | null)
-     A ring around the active player's avatar (*host*) that empties with the
+   ChkTurn.clock({ host | hostFn, mine, deadline, total, key } | null)
+     A ring around the active player's avatar (*host*; or hostFn(), asked again
+     every time the clock draws and whenever the page changes, so a redrawn
+     avatar gets its ring back at once) that empties with the
      time left, with the seconds in it: green, orange from 5 s, red and pulsing
      for the last 3 s. *deadline* is in server time (js/server-clock.js). The
      number never shows more than *total* (the server's animation allowance
@@ -182,7 +184,8 @@
       o.spot.classList.remove('turn-dim');
       o.spot.classList.add('turn-spot');
       o.spot.classList.toggle('turn-ally', who === 'partner');
-      if (who !== 'me' && o.thinking !== false) dots(o.dotsIn || o.spot, o.dotsAfter);
+      // "…" only for a turn with no clock (the computer's): never in place of, or next to, the bar.
+      if (who !== 'me' && o.thinking !== false && !clk.ring) dots(o.dotsIn || o.spot, o.dotsAfter);
     }
     if (who !== 'me') body.classList.remove('turn-final');
     if (who === 'me' && cur.who !== 'me') { cur.who = who; cue(++cur.gen); return; }
@@ -192,9 +195,21 @@
 
   /* ── The turn clock ────────────────────────────────────────────────── */
   function nowMs() { return root.ChkClock ? root.ChkClock.now() : Date.now(); }
+  // Any change of the page: is the ring still in its avatar? One cheap check per frame at most.
+  var watching = false, checkQueued = false;
+  function watch() {
+    if (watching || !root.MutationObserver) return;
+    watching = true;
+    new root.MutationObserver(function () {
+      if (!clk.ring || checkQueued) return;
+      checkQueued = true;
+      (root.requestAnimationFrame || setTimeout)(function () { checkQueued = false; if (clk.ensure) clk.ensure(); });
+    }).observe(doc.body, { childList: true, subtree: true });
+  }
   function stopClock() {
     clearTimeout(clk.timer);
     clk.timer = null;
+    clk.ensure = null; clk.o = null; clk.host = null;
     if (clk.ring) clk.ring.remove();
     if (clk.num) clk.num.remove();
     clk.ring = clk.num = null;
@@ -213,23 +228,44 @@
     }
   }
   function clock(o) {
-    if (!o || !o.host || !o.deadline) { stopClock(); return; }
+    if (!o || !(o.host || o.hostFn) || !o.deadline) { stopClock(); return; }
     var total = o.total > 0 ? o.total : 12;
-    if (o.key && o.key === clk.key && clk.ring && clk.ring.parentNode === o.host) return;   // same turn
+    function hostNow() { var c = clk.o || o; return (c.hostFn ? c.hostFn() : c.host) || null; }
+    if (o.key && o.key === clk.key && clk.ring) {            // same turn: only make sure the ring is in the (maybe redrawn) avatar
+      clk.o = o;
+      if (clk.ensure) clk.ensure();
+      return;
+    }
     stopClock();
     clk.key = o.key || String(o.deadline);
+    clk.o = o;
     var ring = doc.createElement('span');
     ring.className = 'turn-ring';
     ring.setAttribute('aria-hidden', 'true');
     var num = doc.createElement('b');
     num.className = 'turn-num';
     num.setAttribute('aria-hidden', 'true');
-    o.host.classList.add('turn-ring-host');
-    o.host.appendChild(ring);
-    o.host.appendChild(num);           // beside the ring: its mask would cut the badge
     clk.ring = ring; clk.num = num;
+    clk.host = null;
+    // The ring goes in the avatar; if the page redraws that avatar, it goes into the new one.
+    function ensure() {
+      if (clk.ring !== ring) return;
+      var h = hostNow();
+      if (!h || (ring.parentNode === h && num.parentNode === h && ring.isConnected)) return;
+      doc.querySelectorAll('.turn-ring-host').forEach(function (x) { if (x !== h) x.classList.remove('turn-ring-host'); });
+      h.classList.add('turn-ring-host');
+      h.appendChild(ring);
+      h.appendChild(num);              // beside the ring: its mask would cut the badge
+      clk.host = h;
+      doc.querySelectorAll('.turn-dots').forEach(function (d) { d.remove(); });   // a clock runs: no "…"
+    }
+    clk.ensure = ensure;
+    ensure();
+    watch();
     if (o.mine) edge();
     function draw() {
+      if (clk.ring !== ring) return;
+      ensure();
       var left = Math.max(0, (o.deadline - nowMs()) / 1000);
       var secs = Math.ceil(Math.min(left, total));
       ring.style.setProperty('--tt', Math.min(1, left / total).toFixed(3));

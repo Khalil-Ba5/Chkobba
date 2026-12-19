@@ -1,0 +1,47 @@
+0 ('', 0, 0, '', 0, '', '')
+5901 ('me', 1, 0, 'me', 1, 'me', '0:0:0:cut_decision')
+6206 ('me', 1, 0, 'me', 1, 'me', '0:0:0:playing_human')
+10097 ('me', 0, 0, '', 1, 'me', '0:0:0:playing_human')
+10511 ('wait', 1, 0, 'opp', 1, 'opp', '0:1:1:playing_human')
+12298 ('me', 1, 0, 'me', 1, 'me', '0:2:0:playing_human')
+13597 ('me', 0, 0, '', 1, 'me', '0:2:0:playing_human')
+14000 ('wait', 1, 0, 'opp', 1, 'opp', '0:3:1:playing_human')
+14720 ('wait', 0, 0, '', 1, 'opp', '0:3:1:playing_human')
+14795 ('wait', 1, 0, 'opp', 1, 'opp', '0:3:1:playing_human')
+15798 ('me', 1, 0, 'me', 1, 'me', '0:4:0:playing_human')
+16996 ('me', 0, 0, '', 1, 'me', '0:4:0:playing_human')
+17397 ('wait', 1, 0, 'opp', 1, 'opp', '0:5:1:playing_human')
+19104 ('me', 1, 0, 'me', 1, 'me', '0:6:0:playing_human')
+--- events
+{'name': 'fetch', 'arrived': 1412.7000000029802, 'handled': 1412.7000000029802}
+{'name': 'fetch', 'arrived': 1416.2999999970198, 'handled': 1416.2999999970198}
+{'name': 'fetch', 'arrived': 1425.8999999985099, 'handled': 1425.8999999985099}
+{'name': 'waiting_state', 'arrived': 1967.2000000029802, 'seq': None, 'seat': None, 'card': None, 'handled': 1969.7000000029802}
+{'name': 'match_starting', 'arrived': 3325.7999999970198, 'seq': None, 'seat': None, 'card': None, 'handled': 3326}
+{'name': 'state_snapshot', 'arrived': 6478.5, 'seq': None, 'seat': None, 'card': None, 'handled': 6500.10000000149}
+{'name': 'turn_changed', 'arrived': 6761.70000000298, 'seq': 1, 'seat': None, 'card': None, 'handled': 6762.20000000298}
+{'name': 'state_snapshot', 'arrived': 7026.10000000149, 'seq': 2, 'seat': None, 'card': None, 'handled': 7059.39999999851}
+{'name': 'cards_captured', 'arrived': 10774.29999999702, 'seq': 3, 'seat': 0, 'card': 'J♦', 'handled': 10775.79999999702}
+{'name': 'score_updated', 'arrived': 11274.5, 'seq': 4, 'seat': 0, 'card': None, 'handled': 11274.70000000298}
+{'name': 'turn_changed', 'arrived': 11275.89999999851, 'seq': 5, 'seat': None, 'card': None, 'handled': 11276.20000000298}
+{'name': 'state_snapshot', 'arrived': 11277.39999999851, 'seq': 6, 'seat': None, 'card': None, 'handled': 11285}
+{'name': 'card_played', 'arrived': 12995.60000000149, 'seq': 7, 'seat': 1, 'card': '2♦', 'handled': 12996.5}
+{'name': 'score_updated', 'arrived': 13066.29999999702, 'seq': 8, 'seat': 1, 'card': None, 'handled': 13066.39999999851}
+{'name': 'turn_changed', 'arrived': 13068.20000000298, 'seq': 9, 'seat': None, 'card': None, 'handled': 13068.39999999851}
+{'name': 'state_snapshot', 'arrived': 13069.29999999702, 'seq': 10, 'seat': None, 'card': None, 'handled': 13083.20000000298}
+{'name': 'cards_captured', 'arrived': 14313.39999999851, 'seq': 11, 'seat': 0, 'card': '7♦', 'handled': 14314.39999999851}
+{'name': 'score_updated', 'arrived': 14827.79999999702, 'seq': 12, 'seat': 0, 'card': None, 'handled': 14828}
+{'name': 'turn_changed', 'arrived': 14828.79999999702, 'seq': 13, 'seat': None, 'card': None, 'handled': 14829.10000000149}
+{'name': 'state_snapshot', 'arrived': 14830, 'seq': 14, 'seat': None, 'card': None, 'handled': 14835.39999999851}
+{'name': 'card_played', 'arrived': 16553.5, 'seq': 15, 'seat': 1, 'card': '5♥', 'handled': 16553.70000000298}
+{'name': 'score_updated', 'arrived': 16620.10000000149, 'seq': 16, 'seat': 1, 'card': None, 'handled': 16620.20000000298}
+{'name': 'turn_changed', 'arrived': 16620.89999999851, 'seq': 17, 'seat': None, 'card': None, 'handled': 16620.89999999851}
+{'name': 'state_snapshot', 'arrived': 16621.70000000298, 'seq': 18, 'seat': None, 'card': None, 'handled': 16636}
+{'name': 'cards_captured', 'arrived': 17677.60000000149, 'seq': 19, 'seat': 0, 'card': '7♥', 'handled': 17678.39999999851}
+{'name': 'score_updated', 'arrived': 18184.5, 'seq': 20, 'seat': 0, 'card': None, 'handled': 18185}
+{'name': 'turn_changed', 'arrived': 18186.29999999702, 'seq': 21, 'seat': None, 'card': None, 'handled': 18186.5}
+{'name': 'state_snapshot', 'arrived': 18187.29999999702, 'seq': 22, 'seat': None, 'card': None, 'handled': 18190.29999999702}
+{'name': 'card_played', 'arrived': 19883.20000000298, 'seq': 23, 'seat': 1, 'card': 'A♥', 'handled': 19883.39999999851}
+{'name': 'score_updated', 'arrived': 19935.60000000149, 'seq': 24, 'seat': 1, 'card': None, 'handled': 19935.60000000149}
+{'name': 'turn_changed', 'arrived': 19936.39999999851, 'seq': 25, 'seat': None, 'card': None, 'handled': 19936.5}
+{'name': 'state_snapshot', 'arrived': 19937.29999999702, 'seq': 26, 'seat': None, 'card': None, 'handled': 19954.70000000298}

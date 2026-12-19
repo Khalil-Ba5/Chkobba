@@ -1,0 +1,59 @@
+METRICS {'turn_handover_ms': 1204.1000000014901, 'timer_missing': 30, 'timer_wrong_host': 0, 'timer_dots_only': 19, 'timer_worst_gap_ms': 1900, 'timed_turns_missing_bar': 2}
+797 ('', 0, 0, '', 0, '') 
+5932 ('', 0, 0, '', 1, 'opp') 0:0:1:cut_decision
+6277 ('wait', 1, 0, 'opp', 1, 'opp') 0:0:1:cut_decision
+10333 ('wait', 1, 0, 'opp', 1, 'me') 0:1:0:playing_human
+10546 ('me', 1, 0, 'me', 1, 'me') 0:1:0:playing_human
+11729 ('me', 0, 0, '', 1, 'me') 0:1:0:playing_human
+11935 ('me', 0, 0, '', 1, 'opp') 0:2:1:playing_human
+12128 ('wait', 1, 0, 'opp', 1, 'opp') 0:2:1:playing_human
+13732 ('wait', 1, 0, 'opp', 1, 'me') 0:3:0:playing_human
+14015 ('me', 0, 0, '', 1, 'me') 0:3:0:playing_human
+15633 ('me', 0, 0, '', 1, 'opp') 0:4:1:playing_human
+15837 ('wait', 1, 0, 'opp', 1, 'opp') 0:4:1:playing_human
+17432 ('wait', 1, 0, 'opp', 1, 'me') 0:5:0:playing_human
+17536 ('me', 1, 0, 'me', 1, 'me') 0:5:0:playing_human
+18488 ('wait', 1, 0, 'me', 1, 'me') 0:5:0:playing_human
+18547 ('wait', 1, 0, 'me', 1, 'opp') 0:6:1:playing_human
+18733 ('wait', 1, 0, 'opp', 1, 'opp') 0:6:1:playing_human
+19039 ('wait', 0, 1, '', 1, 'opp') 0:6:1:playing_human
+21432 ('wait', 0, 1, '', 1, 'me') 0:7:0:playing_human
+21650 ('me', 1, 0, 'me', 1, 'me') 0:7:0:playing_human
+21859 ('wait', 1, 0, 'me', 1, 'me') 0:7:0:playing_human
+23042 ('me', 1, 0, 'me', 1, 'me') 0:7:0:playing_human
+23532 ('me', 0, 0, '', 1, 'me') 0:7:0:playing_human
+23639 ('me', 0, 0, '', 1, 'opp') 0:8:1:playing_human
+23873 ('wait', 1, 0, 'opp', 1, 'opp') 0:8:1:playing_human
+25735 ('wait', 0, 0, '', 1, 'opp') 0:8:1:playing_human
+25932 ('wait', 0, 0, '', 1, 'me') 0:9:0:playing_human
+26171 ('me', 1, 0, 'me', 1, 'me') 0:9:0:playing_human
+27137 ('wait', 1, 0, 'me', 1, 'me') 0:9:0:playing_human
+27653 ('me', 1, 0, 'me', 1, 'me') 0:9:0:playing_human
+28483 ('me', 0, 0, '', 1, 'me') 0:9:0:playing_human
+29037 ('me', 0, 0, '', 1, 'opp') 0:10:1:playing_human
+29237 ('wait', 1, 0, 'opp', 1, 'opp') 0:10:1:playing_human
+events [(5876, 6057, 'state_snapshot', None), (5984, 6291, 'turn_changed', 1), (6491, 6604, 'state_snapshot', 2), (10229, 10367, 'card_played', 3), (10278, 10496, 'turn_changed', 5), (10280, 10525, 'state_snapshot', 6), (11374, 11558, 'cards_captured', 7), (11869, 12017, 'turn_changed', 9), (11871, 12053, 'state_snapshot', 10), (13592, 13818, 'card_played', 11), (13654, 14000, 'turn_changed', 13), (13656, 13932, 'state_snapshot', 14), (15085, 15202, 'cards_captured', 15), (15569, 15768, 'turn_changed', 17), (15570, 15772, 'state_snapshot', 18), (17301, 17372, 'card_played', 19), (17356, 17482, 'turn_changed', 21), (17356, 17494, 'state_snapshot', 22), (18498, 18702, 'card_played', 23), (18502, 18702, 'turn_changed', 25), (18503, 18702, 'state_snapshot', 26), (20865, 21070, 'cards_captured', 27), (21393, 21632, 'turn_changed', 29), (21393, 21635, 'state_snapshot', 30), (23092, 23347, 'cards_captured', 31), (23588, 23763, 'turn_changed', 33), (23589, 23773, 'state_snapshot', 34), (25340, 25596, 'cards_captured', 35), (25841, 26067, 'turn_changed', 37), (25842, 26096, 'state_snapshot', 38), (27999, 28255, 'cards_captured', 39), (29004, 29134, 'turn_changed', 41), (29004, 29203, 'state_snapshot', 42)]
+=====
+METRICS {'turn_handover_ms': 3093.8000000044703, 'timer_missing': 2, 'timer_wrong_host': 0, 'timer_dots_only': 0, 'timer_worst_gap_ms': 100, 'timed_turns_missing_bar': 0}
+793 ('', 0, 0, '', 0, '') 
+5785 ('', 0, 0, '', 1, 'opp') 0:0:1:cut_decision
+6108 ('wait', 1, 0, 'opp', 1, 'opp') 0:0:1:cut_decision
+10185 ('wait', 1, 0, 'opp', 1, 'me') 0:1:0:playing_human
+13189 ('me', 1, 0, 'me', 1, 'me') 0:1:0:playing_human
+14888 ('me', 0, 0, '', 1, 'me') 0:1:0:playing_human
+15186 ('me', 0, 0, '', 1, 'opp') 0:2:1:playing_human
+15290 ('wait', 1, 0, 'opp', 1, 'opp') 0:2:1:playing_human
+16883 ('wait', 1, 0, 'opp', 1, 'me') 0:3:0:playing_human
+17006 ('me', 1, 0, 'me', 1, 'me') 0:3:0:playing_human
+18685 ('me', 0, 0, '', 1, 'me') 0:3:0:playing_human
+18988 ('me', 0, 0, '', 1, 'opp') 0:4:1:playing_human
+19102 ('wait', 1, 0, 'opp', 1, 'opp') 0:4:1:playing_human
+20884 ('wait', 1, 0, 'opp', 1, 'me') 0:5:0:playing_human
+20990 ('me', 1, 0, 'me', 1, 'me') 0:5:0:playing_human
+22186 ('me', 0, 0, '', 1, 'me') 0:5:0:playing_human
+22487 ('me', 0, 0, '', 1, 'opp') 0:6:1:playing_human
+22588 ('wait', 1, 0, 'opp', 1, 'opp') 0:6:1:playing_human
+23306 ('wait', 0, 0, '', 1, 'opp') 0:6:1:playing_human
+23390 ('wait', 1, 0, 'opp', 1, 'opp') 0:6:1:playing_human
+events [(5742, 5874, 'state_snapshot', None), (5834, 6112, 'turn_changed', 1), (6315, 6472, 'state_snapshot', 2), (10056, 13057, 'card_played', 3), (10127, 13137, 'turn_changed', 5), (10128, 13149, 'state_snapshot', 6), (14600, 14705, 'cards_captured', 7), (15109, 15219, 'turn_changed', 9), (15110, 15226, 'state_snapshot', 10), (16795, 16901, 'card_played', 11), (16862, 16969, 'turn_changed', 13), (16862, 16986, 'state_snapshot', 14), (18412, 18521, 'cards_captured', 15), (18906, 19007, 'turn_changed', 17), (18906, 19019, 'state_snapshot', 18), (20727, 20833, 'card_played', 19), (20797, 20902, 'turn_changed', 21), (20798, 20914, 'state_snapshot', 22), (21878, 21990, 'cards_captured', 23), (22407, 22515, 'turn_changed', 25), (22408, 22521, 'state_snapshot', 26)]
+=====

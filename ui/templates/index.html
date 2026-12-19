@@ -24,6 +24,8 @@
     <script src="{{ static_url('js/socket-client.js') }}"></script>
     <script src="{{ static_url('js/conn-stats.js') }}"></script>
     <script src="{{ static_url('js/conn-life.js') }}"></script>
+    <script src="{{ static_url('js/table-constants.js') }}"></script>
+    <script src="{{ static_url('js/table-queue.js') }}"></script>
     <script src="{{ static_url('js/chkobba-anim.js') }}"></script>
     <script src="{{ static_url('js/capture-picker.js') }}"></script>
     <script src="{{ static_url('js/side-panels.js') }}"></script>
@@ -827,9 +829,22 @@ function _fpBot(st){
 }
 function _resetDomFp(){ _domFp = { table: '', hand: '', bot: '', tableSel: false, handSel: false }; }
 
+var _selWanted=false;
 function _applyHandSelectability(canSelect){
     var hc = document.getElementById('hand-cards');
     if(!hc) return;
+    // My card cannot start while another move is still in the air: two moves never overlap.
+    // The hand opens by itself the moment the table is quiet (at most ~1.5 s).
+    _selWanted=!!canSelect;
+    if(canSelect && window.ChkAnim && ChkAnim.flightsActive && ChkAnim.flightsActive()){
+        canSelect=false;
+        ChkAnim.whenIdle(function(){
+            // Only if it is STILL my turn when the table has gone quiet (my own card may have gone since).
+            var s=(typeof _state!=='undefined')?_state:null;
+            if(_selWanted && s && s.human_is_current && !s.has_pending_bot && !s.round_over && !s.awaiting_cut_choice &&
+               !(typeof _busy!=='undefined' && _busy)) _applyHandSelectability(true);
+        });
+    }
     hc.querySelectorAll('.hand-card').forEach(function(c){
         c.classList.toggle('selectable', !!canSelect);
     });
@@ -1345,7 +1360,15 @@ function _ensureBotPendingCardDom(st){
 function resumeBotPendingAfterZoneAnim(fallbackSt, opts){
     opts = opts || {};
     if(_isDealing) return;
-    if(_oppRevealInFlight()) return;
+    if(_oppRevealInFlight()){
+        // A reveal card is still in the air at this instant (WebKit wins this race often). Do not
+        // drop the resume: nothing else would re-run it and the hand would never become playable.
+        if((opts._rtries || 0) < 60){
+            opts._rtries = (opts._rtries || 0) + 1;
+            setTimeout(function(){ resumeBotPendingAfterZoneAnim(fallbackSt, opts); }, 60);
+        }
+        return;
+    }
     // The computer's card never starts while one of mine is still flying: wait for it to land
     // (at most ~2.5 s, so a stuck flight cannot freeze the game).
     if(window.ChkAnim && ChkAnim.flightsActive && ChkAnim.flightsActive() && !_botAnimating && (opts._tries || 0) < 28){
@@ -2408,6 +2431,13 @@ function applyState(st, snap, prevState){
 // ── Human play (optimistic) ───────────────────────────────────────────────
 function playCard(handIdx, tableIdxs, fromEl, capEls, isCapture, isChkobba){
     if(!_canHumanPlay()) return;
+    // My card never starts on top of another move still in the air: a tap during the opponent's landing
+    // waits for it (a fraction of a second) and then goes, if it is still my turn.
+    if(!playCard._replay && window.ChkAnim && ChkAnim.flightsActive && ChkAnim.flightsActive()){
+        var _args=arguments;
+        ChkAnim.whenIdle(function(){ playCard._replay=true; try{ playCard.apply(null,_args); } finally { playCard._replay=false; } });
+        return;
+    }
 
     var resolved = _resolveHandPlay(handIdx, fromEl);
     handIdx = resolved.index;
@@ -2890,7 +2920,15 @@ window.ChkAnim.watchState(function(){
     };
 });
 
+/* What still moves on this table (js/table-queue.js waits for it between two moves). */
+function _tableBusy(){
+    return !!(_isDealing || _botAnimating || _oppRevealInFlight() || _botCaptureFlyStarted ||
+              (_botCaptureFlyPending && !_botCaptureFlyDone) ||
+              (_botRevealPipelineActive && _botCaptureIntentStash && !_botCaptureFlyDone));
+}
+if(window.ChkTable) window.ChkTable.busyProbe(_tableBusy);
 window._gameEngine = {
+    isBusy: _tableBusy,
     applyState:    applyState,
     statesMatch:   statesMatch,
     reconcile:     reconcile,

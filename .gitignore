@@ -19,3 +19,6 @@ tools/perf/out/
 
 # Written by the build (tools/write_version.py)
 /VERSION
+
+# motion lab raw traces (tools/motion/out/raw)
+tools/motion/out/raw/

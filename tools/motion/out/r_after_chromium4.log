@@ -1,0 +1,57 @@
+chromium@4x|solo|base played 8 problems 1 31s
+chromium@4x|solo|lat150 played 8 problems 0 26s
+chromium@4x|solo|lat300 played 8 problems 1 27s
+chromium@4x|solo|burst played 8 problems 0 29s
+chromium@4x|solo|stall played 8 problems 1 33s
+chromium@4x|solo|background played 8 problems 1 36s
+chromium@4x|online1v1|base played 8 problems 0 39s
+chromium@4x|online1v1|lat150 played 8 problems 1 33s
+chromium@4x|online1v1|lat300 played 8 problems 2 47s
+chromium@4x|online1v1|burst played 8 problems 1 36s
+Traceback (most recent call last):
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\tools\motion\matrix.py", line 37, in main
+    d = getattr(lab, mode)(moves=moves, shape=SCENARIOS[sc])
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\tools\motion\lab.py", line 147, in online1v1
+    a = self.player("Amira", shape=shape)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\tools\motion\lab.py", line 73, in player
+    self.post(p, "/api/profile/name", {"name": name})
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\tools\motion\lab.py", line 79, in post
+    return p.evaluate("""([u, b]) => fetch(u, {method:'POST', headers:{'Content-Type':'application/json'},
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\sync_api\_generated.py", line 17106, in evaluate
+    self._sync(
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\_sync_base.py", line 125, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\page.py", line 895, in evaluate
+    return await self._main_frame.evaluate(expression=expression, arg=arg)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\frame.py", line 380, in evaluate
+    result = await self._channel.evaluateExpression(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 410, in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 394, in finish
+    raise e from None
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 353, in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\utils\zones.py", line 58, in run_async
+    return await func()
+           ^^^^^^^^^^^^
+playwright._impl._errors.Error: Page.evaluate: TypeError: Failed to fetch
+    at window.fetch (<anonymous>:121:23)
+    at window.fetch (http://127.0.0.1:63356/static/js/notices.js?v=1c46e5ba97c6:196:21)
+    at eval (eval at evaluate (:377:30), <anonymous>:1:13)
+    at UtilityScript.evaluate (<anonymous>:384:18)
+    at UtilityScript.<anonymous> (<anonymous>:1:47)
+chromium@4x|online1v1|background played 8 problems 2 2123s
+chromium@4x|team_online|base played 8 problems 1 96s
+chromium@4x|team_online|lat150 played 8 problems 0 94s
+chromium@4x|team_online|lat300 played 8 problems 0 96s
+chromium@4x|team_online|burst played 8 problems 0 104s
+chromium@4x|team_online|stall played 8 problems 0 94s
+chromium@4x|team_online|background played 8 problems 1 100s
