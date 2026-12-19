@@ -1,0 +1,13 @@
+{'moves': 10, 'frame_p95': 17, 'frame_median': 16.7, 'heap_mb': 3.22}
+{'moves': 20, 'frame_p95': 16.8, 'frame_median': 16.7, 'heap_mb': 3.5}
+{'moves': 30, 'frame_p95': 16.9, 'frame_median': 16.7, 'heap_mb': 3.69}
+{'moves': 40, 'frame_p95': 16.9, 'frame_median': 16.7, 'heap_mb': 3.78}
+{'moves': 50, 'frame_p95': 16.8, 'frame_median': 16.7, 'heap_mb': 3.91}
+{'moves': 60, 'frame_p95': 17, 'frame_median': 16.7, 'heap_mb': 3.98}
+{'moves': 70, 'frame_p95': 16.9, 'frame_median': 16.7, 'heap_mb': 4.21}
+{'moves': 80, 'frame_p95': 16.9, 'frame_median': 16.7, 'heap_mb': 4.36}
+{'moves': 90, 'frame_p95': 17.2, 'frame_median': 16.7, 'heap_mb': 4.41}
+{'moves': 100, 'frame_p95': 16.9, 'frame_median': 16.7, 'heap_mb': 4.56}
+{'moves': 110, 'frame_p95': 16.8, 'frame_median': 16.7, 'heap_mb': 4.71}
+{'moves': 120, 'frame_p95': 16.9, 'frame_median': 16.7, 'heap_mb': 4.79}
+{"browser": "chromium @4x CPU", "moves": 120, "frame_p95_first": 16.9, "frame_p95_last": 16.9, "frame_ok": true, "heap_first": 3.55, "heap_last": 4.62, "heap_ok": true}

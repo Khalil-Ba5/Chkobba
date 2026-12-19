@@ -1,0 +1,24 @@
+webkit|solo|base played 8 problems 3 34s
+webkit|solo|lat150 played 8 problems 3 34s
+Traceback (most recent call last):
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\tools\motion\matrix.py", line 38, in main
+    m = analyze.metrics(d, mode)
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\tools\motion\analyze.py", line 36, in metrics
+    rows.sort()
+TypeError: '<' not supported between instances of 'str' and 'NoneType'
+webkit|solo|burst played 8 problems 3 31s
+webkit|solo|stall played 8 problems 3 36s
+webkit|solo|background played 8 problems 3 35s
+webkit|online1v1|base played 8 problems 5 34s
+webkit|online1v1|lat150 played 8 problems 3 34s
+webkit|online1v1|lat300 played 8 problems 5 43s
+webkit|online1v1|burst played 8 problems 4 33s
+webkit|online1v1|stall played 8 problems 4 35s
+webkit|online1v1|background played 8 problems 5 42s
+webkit|team_online|base played 8 problems 2 91s
+webkit|team_online|lat150 played 8 problems 2 90s
+webkit|team_online|lat300 played 8 problems 2 97s
+webkit|team_online|burst played 8 problems 2 103s
+webkit|team_online|stall played 8 problems 2 101s
+webkit|team_online|background played 8 problems 3 96s

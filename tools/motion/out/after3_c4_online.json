@@ -1,0 +1,232 @@
+{
+ "chromium@4x|online1v1|base": {
+  "mode": "online1v1",
+  "flights": 30,
+  "cut": [
+   [
+    "cut",
+    null,
+    320,
+    178
+   ],
+   [
+    "cut",
+    "Q\u2665",
+    380,
+    338
+   ],
+   [
+    "cut",
+    "6\u2663",
+    380,
+    286
+   ]
+  ],
+  "bad_duration": [],
+  "late": [
+   [
+    null,
+    177
+   ],
+   [
+    "K\u2665",
+    54
+   ],
+   [
+    "Q\u2665",
+    72
+   ],
+   [
+    "6\u2663",
+    146
+   ]
+  ],
+  "overlaps": [],
+  "events": 11,
+  "no_flight": [],
+  "frame_p95": 16.8,
+  "frame_p95_flight": 16.8,
+  "frames": 1565,
+  "long_tasks": 11,
+  "long_tasks_flight": 1,
+  "turn_handover_ms": 542.7000000029802,
+  "timed_samples": 186,
+  "timer_missing": 1,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 100,
+  "timed_turns": 11,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 300,
+  "errors": [],
+  "played": 8,
+  "problems": [
+   "skipped or cut animations: [('cut', None, 320, 178), ('cut', 'Q\u2665', 380, 338), ('cut', '6\u2663', 380, 286)]"
+  ]
+ },
+ "chromium@4x|online1v1|lat300": {
+  "mode": "online1v1",
+  "flights": 27,
+  "cut": [],
+  "bad_duration": [],
+  "late": [],
+  "overlaps": [],
+  "events": 10,
+  "no_flight": [
+   [
+    18536,
+    "2\u2663"
+   ]
+  ],
+  "frame_p95": 16.8,
+  "frame_p95_flight": 16.8,
+  "frames": 1536,
+  "long_tasks": 10,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 962.5,
+  "timed_samples": 156,
+  "timer_missing": 3,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 300,
+  "timed_turns": 9,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 400,
+  "errors": [],
+  "played": 8,
+  "problems": [
+   "cards that appeared without flying: [(18536, '2\u2663')]"
+  ]
+ },
+ "chromium@4x|online1v1|burst": {
+  "mode": "online1v1",
+  "flights": 27,
+  "cut": [],
+  "bad_duration": [],
+  "late": [],
+  "overlaps": [],
+  "events": 9,
+  "no_flight": [],
+  "frame_p95": 16.8,
+  "frame_p95_flight": 16.8,
+  "frames": 1745,
+  "long_tasks": 7,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 846.6000000014901,
+  "timed_samples": 165,
+  "timer_missing": 1,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 100,
+  "timed_turns": 10,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 100,
+  "errors": [],
+  "played": 8,
+  "problems": []
+ },
+ "chromium@4x|online1v1|stall": {
+  "mode": "online1v1",
+  "flights": 25,
+  "cut": [],
+  "bad_duration": [
+   [
+    "6\u2665",
+    380,
+    451
+   ]
+  ],
+  "late": [
+   [
+    "5\u2660",
+    73
+   ]
+  ],
+  "overlaps": [],
+  "events": 9,
+  "no_flight": [],
+  "frame_p95": 16.8,
+  "frame_p95_flight": 16.8,
+  "frames": 1523,
+  "long_tasks": 6,
+  "long_tasks_flight": 1,
+  "turn_handover_ms": 3531.4000000059605,
+  "timed_samples": 134,
+  "timer_missing": 1,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 100,
+  "timed_turns": 7,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 400,
+  "errors": [],
+  "played": 8,
+  "problems": [
+   "duration off by >10%: [('6\u2665', 380, 451)]"
+  ]
+ },
+ "chromium@4x|team_online|base": {
+  "mode": "team_online",
+  "flights": 0,
+  "cut": [],
+  "bad_duration": [],
+  "late": [],
+  "overlaps": [],
+  "events": 0,
+  "no_flight": [],
+  "frame_p95": 16.9,
+  "frame_p95_flight": 0,
+  "frames": 9686,
+  "long_tasks": 3,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 0,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 0,
+  "errors": [
+   "_clockSeq is not defined"
+  ],
+  "played": 0,
+  "problems": []
+ },
+ "chromium@4x|team_online|lat300": {
+  "mode": "team_online",
+  "flights": 0,
+  "cut": [],
+  "bad_duration": [],
+  "late": [],
+  "overlaps": [],
+  "events": 0,
+  "no_flight": [],
+  "frame_p95": 17,
+  "frame_p95_flight": 0,
+  "frames": 9689,
+  "long_tasks": 3,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 0,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 0,
+  "errors": [
+   "_clockSeq is not defined"
+  ],
+  "played": 0,
+  "problems": []
+ },
+ "chromium@4x|team_online|burst": {
+  "error": "          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\sirB05\\Documents\\Personal projects\\Chkobba\\venv\\Lib\\site-packages\\playwright\\_impl\\utils\\zones.py\", line 58, in run_async\n    return await func()\n           ^^^^^^^^^^^^\nplaywright._impl._errors.Error: Page.evaluate: Target crashed \n"
+ },
+ "chromium@4x|team_online|stall": {
+  "error": "^^^^^^^^^\n  File \"C:\\Users\\sirB05\\Documents\\Personal projects\\Chkobba\\venv\\Lib\\site-packages\\playwright\\_impl\\utils\\zones.py\", line 58, in run_async\n    return await func()\n           ^^^^^^^^^^^^\nplaywright._impl._errors.TargetClosedError: Page.goto: Target page, context or browser has been closed\n"
+ }
+}

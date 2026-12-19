@@ -1,0 +1,72 @@
+chromium@4x|online1v1|base played 8 problems 1 33s
+chromium@4x|online1v1|lat300 played 8 problems 1 31s
+chromium@4x|online1v1|burst played 8 problems 0 34s
+chromium@4x|online1v1|stall played 8 problems 1 30s
+chromium@4x|team_online|base played 0 problems 0 164s
+chromium@4x|team_online|lat300 played 0 problems 0 164s
+Traceback (most recent call last):
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\tools\motion\matrix.py", line 37, in main
+    d = getattr(lab, mode)(moves=moves, shape=SCENARIOS[sc])
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\tools\motion\lab.py", line 174, in team_online
+    n = self.play_pages([a], moves)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\tools\motion\lab.py", line 142, in play_pages
+    done[i] += self.step(p)
+               ^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\tools\motion\lab.py", line 127, in step
+    p.evaluate(KEEP)
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\sync_api\_generated.py", line 17106, in evaluate
+    self._sync(
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\_sync_base.py", line 125, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\page.py", line 895, in evaluate
+    return await self._main_frame.evaluate(expression=expression, arg=arg)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\frame.py", line 380, in evaluate
+    result = await self._channel.evaluateExpression(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 410, in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 394, in finish
+    raise e from None
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 353, in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\utils\zones.py", line 58, in run_async
+    return await func()
+           ^^^^^^^^^^^^
+playwright._impl._errors.Error: Page.evaluate: Target crashed 
+Traceback (most recent call last):
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\tools\motion\matrix.py", line 37, in main
+    d = getattr(lab, mode)(moves=moves, shape=SCENARIOS[sc])
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\tools\motion\lab.py", line 163, in team_online
+    a = self.player("Amira", shape=shape)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\tools\motion\lab.py", line 72, in player
+    p.goto(self.base + "/lobby")
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\sync_api\_generated.py", line 18793, in goto
+    self._sync(
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\_sync_base.py", line 125, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\page.py", line 600, in goto
+    return await self._main_frame.goto(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\frame.py", line 217, in goto
+    await self._channel.goto(
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 410, in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 394, in finish
+    raise e from None
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 353, in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sirB05\Documents\Personal projects\Chkobba\venv\Lib\site-packages\playwright\_impl\utils\zones.py", line 58, in run_async
+    return await func()
+           ^^^^^^^^^^^^
+playwright._impl._errors.TargetClosedError: Page.goto: Target page, context or browser has been closed

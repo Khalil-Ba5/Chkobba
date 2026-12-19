@@ -1,0 +1,409 @@
+{
+ "webkit|solo|lat150": {
+  "mode": "solo",
+  "flights": 21,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "Q\u2663",
+    240
+   ],
+   [
+    null,
+    74
+   ],
+   [
+    null,
+    106
+   ],
+   [
+    null,
+    303
+   ],
+   [
+    null,
+    296
+   ],
+   [
+    null,
+    302
+   ],
+   [
+    null,
+    309
+   ],
+   [
+    null,
+    314
+   ],
+   [
+    null,
+    335
+   ],
+   [
+    null,
+    322
+   ],
+   [
+    null,
+    296
+   ],
+   [
+    null,
+    330
+   ],
+   [
+    null,
+    331
+   ],
+   [
+    null,
+    334
+   ],
+   [
+    null,
+    334
+   ],
+   [
+    null,
+    336
+   ]
+  ],
+  "overlaps": [
+   [
+    [
+     "5\u2665"
+    ],
+    [
+     "7\u2663"
+    ],
+    77
+   ]
+  ],
+  "events": 8,
+  "no_flight": [
+   [
+    26249,
+    "6\u2665"
+   ]
+  ],
+  "frame_p95": 325,
+  "frame_p95_flight": 341,
+  "frames": 472,
+  "layout_reads": 351,
+  "layout_reads_flight": 90,
+  "long_tasks": 0,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 975,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 300,
+  "errors": [],
+  "played": 8,
+  "problems": [
+   "overlapping events: [(['5\u2665'], ['7\u2663'], 77)]",
+   "cards that appeared without flying: [(26249, '6\u2665')]"
+  ]
+ },
+ "webkit|solo|lat300": {
+  "mode": "solo",
+  "flights": 21,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "Q\u2665",
+    246
+   ],
+   [
+    null,
+    73
+   ],
+   [
+    null,
+    105
+   ],
+   [
+    null,
+    305
+   ],
+   [
+    null,
+    309
+   ],
+   [
+    null,
+    314
+   ],
+   [
+    null,
+    327
+   ],
+   [
+    null,
+    335
+   ],
+   [
+    null,
+    322
+   ],
+   [
+    null,
+    337
+   ],
+   [
+    null,
+    343
+   ],
+   [
+    null,
+    352
+   ],
+   [
+    null,
+    340
+   ],
+   [
+    null,
+    341
+   ],
+   [
+    null,
+    352
+   ]
+  ],
+  "overlaps": [],
+  "events": 8,
+  "no_flight": [
+   [
+    24948,
+    "K\u2665"
+   ]
+  ],
+  "frame_p95": 338,
+  "frame_p95_flight": 353,
+  "frames": 359,
+  "layout_reads": 349,
+  "layout_reads_flight": 131,
+  "long_tasks": 0,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 1135,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 300,
+  "errors": [],
+  "played": 8,
+  "problems": [
+   "cards that appeared without flying: [(24948, 'K\u2665')]"
+  ]
+ },
+ "webkit|solo|burst": {
+  "mode": "solo",
+  "flights": 22,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "J\u2666",
+    239
+   ],
+   [
+    null,
+    72
+   ],
+   [
+    null,
+    122
+   ],
+   [
+    null,
+    304
+   ],
+   [
+    null,
+    327
+   ],
+   [
+    null,
+    307
+   ],
+   [
+    null,
+    157
+   ],
+   [
+    null,
+    310
+   ],
+   [
+    null,
+    319
+   ],
+   [
+    null,
+    323
+   ],
+   [
+    null,
+    334
+   ],
+   [
+    null,
+    334
+   ],
+   [
+    null,
+    351
+   ],
+   [
+    null,
+    348
+   ],
+   [
+    null,
+    335
+   ]
+  ],
+  "overlaps": [],
+  "events": 7,
+  "no_flight": [
+   [
+    14124,
+    "2\u2660"
+   ],
+   [
+    23262,
+    "7\u2660"
+   ]
+  ],
+  "frame_p95": 317,
+  "frame_p95_flight": 344,
+  "frames": 511,
+  "layout_reads": 339,
+  "layout_reads_flight": 87,
+  "long_tasks": 0,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 1169,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 300,
+  "errors": [],
+  "played": 8,
+  "problems": [
+   "cards that appeared without flying: [(14124, '2\u2660'), (23262, '7\u2660')]"
+  ]
+ },
+ "webkit|solo|stall": {
+  "mode": "solo",
+  "flights": 22,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "4\u2663",
+    236
+   ],
+   [
+    null,
+    73
+   ],
+   [
+    null,
+    108
+   ],
+   [
+    null,
+    291
+   ],
+   [
+    null,
+    277
+   ],
+   [
+    null,
+    175
+   ],
+   [
+    null,
+    292
+   ],
+   [
+    null,
+    310
+   ],
+   [
+    null,
+    329
+   ],
+   [
+    null,
+    324
+   ],
+   [
+    null,
+    327
+   ],
+   [
+    null,
+    327
+   ],
+   [
+    null,
+    338
+   ],
+   [
+    null,
+    337
+   ],
+   [
+    null,
+    337
+   ]
+  ],
+  "overlaps": [],
+  "events": 9,
+  "no_flight": [
+   [
+    15304,
+    "3\u2663"
+   ]
+  ],
+  "frame_p95": 331,
+  "frame_p95_flight": 345,
+  "frames": 329,
+  "layout_reads": 401,
+  "layout_reads_flight": 137,
+  "long_tasks": 0,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 3511,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 300,
+  "errors": [],
+  "played": 8,
+  "problems": [
+   "cards that appeared without flying: [(15304, '3\u2663')]"
+  ]
+ }
+}

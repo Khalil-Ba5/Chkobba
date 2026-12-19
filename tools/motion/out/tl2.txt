@@ -1,0 +1,51 @@
+972 ('', 0, 0, '', 0, '') 
+6586 ('wait', 1, 0, 'opp', 1, 'opp') 0:0:1:cut_decision
+10730 ('wait', 0, 0, '', 1, 'opp') 0:0:1:playing_human
+11119 ('me', 1, 0, 'me', 1, 'me') 0:1:0:playing_human
+12023 ('wait', 1, 0, 'me', 1, 'me') 0:1:0:playing_human
+12564 ('me', 1, 0, 'me', 1, 'me') 0:1:0:playing_human
+13037 ('me', 0, 0, '', 1, 'me') 0:1:0:playing_human
+13418 ('wait', 1, 0, 'opp', 1, 'opp') 0:2:1:playing_human
+15116 ('me', 1, 0, 'me', 1, 'me') 0:3:0:playing_human
+15937 ('wait', 1, 0, 'opp', 1, 'opp') 0:4:1:playing_human
+16512 ('wait', 0, 0, '', 1, 'opp') 0:4:1:playing_human
+16819 ('me', 1, 0, 'me', 1, 'me') 0:5:0:playing_human
+18034 ('me', 0, 0, '', 1, 'me') 0:5:0:playing_human
+18425 ('wait', 1, 0, 'opp', 1, 'opp') 0:6:1:playing_human
+21813 ('wait', 0, 0, '', 1, 'opp') 0:6:1:playing_human
+22216 ('me', 1, 0, 'me', 1, 'me') 0:7:0:playing_human
+23134 ('wait', 1, 0, 'me', 1, 'me') 0:7:0:playing_human
+23632 ('me', 1, 0, 'me', 1, 'me') 0:7:0:playing_human
+23866 ('wait', 1, 0, 'me', 1, 'me') 0:7:0:playing_human
+23920 ('wait', 1, 0, 'opp', 1, 'opp') 0:8:1:playing_human
+24828 ('me', 1, 0, 'me', 1, 'me') 0:9:0:playing_human
+26028 ('me', 0, 0, '', 1, 'me') 0:9:0:playing_human
+26422 ('wait', 1, 0, 'opp', 1, 'opp') 0:10:1:playing_human
+events [(6321, 6343, 'state_snapshot', None), (6591, 6591, 'turn_changed', 1), (6841, 6916, 'state_snapshot', 2), (10587, 10589, 'cards_captured', 3), (11100, 11101, 'turn_changed', 5), (11102, 11104, 'state_snapshot', 6), (12881, 12884, 'cards_captured', 7), (13320, 13320, 'turn_changed', 9), (13320, 13324, 'state_snapshot', 10), (15014, 15015, 'card_played', 11), (15061, 15062, 'turn_changed', 13), (15062, 15073, 'state_snapshot', 14), (15927, 15928, 'card_played', 15), (15931, 15931, 'turn_changed', 17), (15931, 15932, 'state_snapshot', 18), (16719, 16719, 'card_played', 19), (16786, 16786, 'turn_changed', 21), (16788, 16798, 'state_snapshot', 22), (17869, 17870, 'cards_captured', 23), (18368, 18369, 'turn_changed', 25), (18369, 18377, 'state_snapshot', 26), (21619, 21619, 'cards_captured', 27), (22132, 22132, 'turn_changed', 29), (22133, 22134, 'state_snapshot', 30), (23874, 23874, 'card_played', 31), (23883, 23884, 'turn_changed', 33), (23884, 23886, 'state_snapshot', 34), (24685, 24685, 'card_played', 35), (24756, 24757, 'turn_changed', 37), (24757, 24771, 'state_snapshot', 38), (25855, 25856, 'cards_captured', 39), (26372, 26372, 'turn_changed', 41), (26373, 26379, 'state_snapshot', 42)]
+=====
+568 ('', 0, 0, '', 0, '') 
+5751 ('', 0, 0, '', 1, 'me') 0:0:0:cut_decision
+6117 ('me', 1, 0, 'me', 1, 'me') 0:0:0:cut_decision
+10565 ('me', 0, 0, '', 1, 'me') 0:0:0:playing_human
+10846 ('me', 0, 0, '', 1, 'opp') 0:1:1:playing_human
+11041 ('wait', 1, 0, 'opp', 1, 'opp') 0:1:1:playing_human
+13147 ('wait', 0, 0, '', 1, 'opp') 0:1:1:playing_human
+13340 ('wait', 0, 0, '', 1, 'me') 0:2:0:playing_human
+13557 ('me', 1, 0, 'me', 1, 'me') 0:2:0:playing_human
+14458 ('wait', 1, 0, 'me', 1, 'me') 0:2:0:playing_human
+15157 ('wait', 1, 0, 'me', 1, 'opp') 0:3:1:playing_human
+15352 ('wait', 0, 0, '', 1, 'opp') 0:3:1:playing_human
+16751 ('wait', 0, 0, '', 1, 'me') 0:4:0:playing_human
+16939 ('me', 1, 0, 'me', 1, 'me') 0:4:0:playing_human
+17777 ('wait', 1, 0, 'me', 1, 'me') 0:4:0:playing_human
+18343 ('me', 1, 0, 'me', 1, 'me') 0:4:0:playing_human
+18456 ('wait', 1, 0, 'me', 1, 'me') 0:4:0:playing_human
+18547 ('wait', 1, 0, 'me', 1, 'opp') 0:5:1:playing_human
+18641 ('wait', 1, 0, 'opp', 1, 'opp') 0:5:1:playing_human
+19749 ('wait', 1, 0, 'opp', 1, 'me') 0:6:0:playing_human
+19858 ('me', 1, 0, 'me', 1, 'me') 0:6:0:playing_human
+22648 ('me', 0, 0, '', 1, 'me') 0:6:0:playing_human
+22845 ('me', 0, 0, '', 1, 'opp') 0:7:1:playing_human
+23058 ('wait', 1, 0, 'opp', 1, 'opp') 0:7:1:playing_human
+events [(5661, 5842, 'state_snapshot', None), (5767, 6134, 'turn_changed', 1), (6247, 6374, 'state_snapshot', 2), (10279, 10407, 'cards_captured', 3), (10776, 11004, 'turn_changed', 5), (10777, 10992, 'state_snapshot', 6), (12815, 13002, 'cards_captured', 7), (13339, 13487, 'turn_changed', 9), (13340, 13521, 'state_snapshot', 10), (15085, 15306, 'card_played', 11), (15092, 15346, 'turn_changed', 13), (15093, 15340, 'state_snapshot', 14), (16204, 16319, 'cards_captured', 15), (16705, 16910, 'turn_changed', 17), (16707, 16903, 'state_snapshot', 18), (18458, 18539, 'card_played', 19), (18496, 18620, 'turn_changed', 21), (18496, 18622, 'state_snapshot', 22), (19601, 19801, 'card_played', 23), (19660, 19831, 'turn_changed', 25), (19660, 19843, 'state_snapshot', 26), (22279, 22485, 'cards_captured', 27), (22776, 23033, 'turn_changed', 29), (22777, 23022, 'state_snapshot', 30)]
+=====

@@ -1,0 +1,394 @@
+{
+ "chromium@4x|solo|base": {
+  "mode": "solo",
+  "flights": 20,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    null,
+    153
+   ],
+   [
+    null,
+    104
+   ],
+   [
+    "K\u2660",
+    91
+   ],
+   [
+    "A\u2665",
+    56
+   ]
+  ],
+  "overlaps": [],
+  "events": 7,
+  "no_flight": [
+   [
+    12420,
+    "7\u2665"
+   ]
+  ],
+  "frame_p95": 17.1,
+  "frame_p95_flight": 17.3,
+  "frames": 1434,
+  "layout_reads": 382,
+  "layout_reads_flight": 63,
+  "long_tasks": 8,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 570.7999999970198,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 200,
+  "errors": [],
+  "played": 8,
+  "problems": [
+   "cards that appeared without flying: [(12420, '7\u2665')]"
+  ]
+ },
+ "chromium@4x|solo|lat150": {
+  "mode": "solo",
+  "flights": 18,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "3\u2666",
+    68
+   ]
+  ],
+  "overlaps": [],
+  "events": 6,
+  "no_flight": [],
+  "frame_p95": 16.9,
+  "frame_p95_flight": 16.9,
+  "frames": 1364,
+  "layout_reads": 315,
+  "layout_reads_flight": 68,
+  "long_tasks": 8,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 844.8999999985099,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 200,
+  "errors": [],
+  "played": 8,
+  "problems": []
+ },
+ "chromium@4x|solo|lat300": {
+  "mode": "solo",
+  "flights": 20,
+  "cut": [],
+  "bad_duration": [],
+  "late": [],
+  "overlaps": [],
+  "events": 6,
+  "no_flight": [],
+  "frame_p95": 17.1,
+  "frame_p95_flight": 17,
+  "frames": 1427,
+  "layout_reads": 298,
+  "layout_reads_flight": 42,
+  "long_tasks": 10,
+  "long_tasks_flight": 1,
+  "turn_handover_ms": 944.7000000029802,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 200,
+  "errors": [],
+  "played": 8,
+  "problems": []
+ },
+ "chromium@4x|solo|burst": {
+  "mode": "solo",
+  "flights": 19,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "K\u2663",
+    53
+   ]
+  ],
+  "overlaps": [],
+  "events": 7,
+  "no_flight": [
+   [
+    12812,
+    "J\u2666"
+   ]
+  ],
+  "frame_p95": 17,
+  "frame_p95_flight": 17.1,
+  "frames": 1388,
+  "layout_reads": 304,
+  "layout_reads_flight": 61,
+  "long_tasks": 9,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 822.6999999955297,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 300,
+  "errors": [],
+  "played": 8,
+  "problems": [
+   "cards that appeared without flying: [(12812, 'J\u2666')]"
+  ]
+ },
+ "chromium@4x|solo|stall": {
+  "mode": "solo",
+  "flights": 18,
+  "cut": [],
+  "bad_duration": [],
+  "late": [],
+  "overlaps": [],
+  "events": 6,
+  "no_flight": [],
+  "frame_p95": 17,
+  "frame_p95_flight": 17,
+  "frames": 1317,
+  "layout_reads": 276,
+  "layout_reads_flight": 50,
+  "long_tasks": 7,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 3504.8000000044703,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 200,
+  "errors": [],
+  "played": 8,
+  "problems": []
+ },
+ "chromium@4x|online1v1|base": {
+  "mode": "online1v1",
+  "flights": 39,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "Q\u2663",
+    56
+   ],
+   [
+    "4\u2666",
+    52
+   ]
+  ],
+  "overlaps": [],
+  "events": 15,
+  "no_flight": [],
+  "frame_p95": 16.8,
+  "frame_p95_flight": 16.8,
+  "frames": 1950,
+  "layout_reads": 825,
+  "layout_reads_flight": 292,
+  "long_tasks": 12,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 964.6999999955297,
+  "timed_samples": 223,
+  "timer_missing": 1,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 100,
+  "timed_turns": 14,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 0,
+  "errors": [],
+  "played": 8,
+  "problems": []
+ },
+ "chromium@4x|online1v1|lat150": {
+  "mode": "online1v1",
+  "flights": 30,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "2\u2663",
+    71
+   ]
+  ],
+  "overlaps": [],
+  "events": 12,
+  "no_flight": [],
+  "frame_p95": 16.8,
+  "frame_p95_flight": 16.8,
+  "frames": 1737,
+  "layout_reads": 652,
+  "layout_reads_flight": 248,
+  "long_tasks": 10,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 754.3999999985099,
+  "timed_samples": 189,
+  "timer_missing": 2,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 200,
+  "timed_turns": 11,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 400,
+  "errors": [],
+  "played": 8,
+  "problems": []
+ },
+ "chromium@4x|online1v1|lat300": {
+  "mode": "online1v1",
+  "flights": 26,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "4\u2665",
+    57
+   ],
+   [
+    "6\u2660",
+    71
+   ],
+   [
+    "3\u2663",
+    61
+   ]
+  ],
+  "overlaps": [],
+  "events": 10,
+  "no_flight": [],
+  "frame_p95": 16.8,
+  "frame_p95_flight": 16.8,
+  "frames": 1564,
+  "layout_reads": 600,
+  "layout_reads_flight": 159,
+  "long_tasks": 7,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 877.6999999955297,
+  "timed_samples": 158,
+  "timer_missing": 23,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 19,
+  "timer_worst_gap_ms": 1900,
+  "timed_turns": 10,
+  "timed_turns_missing_bar": 1,
+  "stuck_ms": 0,
+  "errors": [],
+  "played": 8,
+  "problems": [
+   "timer bar missing in 1 turns"
+  ]
+ },
+ "chromium@4x|online1v1|burst": {
+  "mode": "online1v1",
+  "flights": 26,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "6\u2663",
+    98
+   ],
+   [
+    "3\u2660",
+    97
+   ],
+   [
+    "J\u2660",
+    66
+   ],
+   [
+    "J\u2666",
+    61
+   ]
+  ],
+  "overlaps": [],
+  "events": 11,
+  "no_flight": [],
+  "frame_p95": 16.8,
+  "frame_p95_flight": 16.8,
+  "frames": 1534,
+  "layout_reads": 613,
+  "layout_reads_flight": 188,
+  "long_tasks": 11,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 866.7000000029802,
+  "timed_samples": 155,
+  "timer_missing": 2,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 200,
+  "timed_turns": 8,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 1100,
+  "errors": [],
+  "played": 8,
+  "problems": []
+ },
+ "chromium@4x|online1v1|stall": {
+  "mode": "online1v1",
+  "flights": 26,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "5\u2663",
+    54
+   ]
+  ],
+  "overlaps": [
+   [
+    [
+     "2\u2666"
+    ],
+    [],
+    197
+   ]
+  ],
+  "events": 10,
+  "no_flight": [],
+  "frame_p95": 16.8,
+  "frame_p95_flight": 16.8,
+  "frames": 1701,
+  "layout_reads": 601,
+  "layout_reads_flight": 201,
+  "long_tasks": 9,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 3515.10000000149,
+  "timed_samples": 160,
+  "timer_missing": 1,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 100,
+  "timed_turns": 8,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 500,
+  "errors": [],
+  "played": 8,
+  "problems": [
+   "overlapping events: [(['2\u2666'], [], 197)]"
+  ]
+ }
+}

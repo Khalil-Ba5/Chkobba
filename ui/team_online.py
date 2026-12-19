@@ -30,6 +30,7 @@ their own clock.
 from __future__ import annotations
 
 import logging
+import os
 import secrets
 import time
 from datetime import datetime, timezone
@@ -78,7 +79,7 @@ TURN_SECONDS = 12            # each player's turn
 TURN_GRACE = 1.0             # network slack after the clock shows 0
 # The reconnect window (30 s online, 90 s friends): services/reconnect.py.
 DISCONNECT_NOTICE_AFTER = 3  # a page reload is not announced as a disconnect
-BOT_OFFER_AFTER = 20         # online: "Fill empty seats with bots?"
+BOT_OFFER_AFTER = int(os.environ.get("CHKOBBA_BOT_OFFER_AFTER", "20"))        # online: "Fill empty seats with bots?"
 GHOST_SECONDS = 15           # online, before the start: a closed page frees its seat
 WAITING_MAX = 600            # online: a table nobody filled in 10 minutes closes
 BOT_THINK = 0.9              # a bot's pause before it plays

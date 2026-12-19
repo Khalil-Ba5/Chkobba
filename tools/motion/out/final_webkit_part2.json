@@ -1,0 +1,748 @@
+{
+ "webkit|solo|stall": {
+  "mode": "solo",
+  "flights": 25,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "3\u2660",
+    287
+   ],
+   [
+    null,
+    89
+   ],
+   [
+    null,
+    142
+   ],
+   [
+    null,
+    347
+   ],
+   [
+    null,
+    87
+   ],
+   [
+    null,
+    138
+   ],
+   [
+    null,
+    133
+   ],
+   [
+    null,
+    387
+   ],
+   [
+    null,
+    364
+   ],
+   [
+    null,
+    366
+   ],
+   [
+    null,
+    403
+   ],
+   [
+    null,
+    403
+   ],
+   [
+    null,
+    396
+   ],
+   [
+    null,
+    397
+   ],
+   [
+    null,
+    390
+   ],
+   [
+    "J\u2663",
+    61
+   ],
+   [
+    "J\u2660",
+    60
+   ]
+  ],
+  "overlaps": [],
+  "events": 10,
+  "no_flight": [
+   [
+    28061,
+    "J\u2663"
+   ]
+  ],
+  "frame_p95": 392,
+  "frame_p95_flight": 406,
+  "frames": 317,
+  "layout_reads": 446,
+  "layout_reads_flight": 101,
+  "long_tasks": 0,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 3821,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 400,
+  "errors": [],
+  "played": 8,
+  "problems": [
+   "cards that appeared without flying: [(28061, 'J\u2663')]"
+  ]
+ },
+ "webkit|solo|background": {
+  "mode": "solo",
+  "flights": 20,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "2\u2660",
+    289
+   ],
+   [
+    null,
+    78
+   ],
+   [
+    null,
+    139
+   ],
+   [
+    null,
+    345
+   ],
+   [
+    null,
+    447
+   ],
+   [
+    null,
+    478
+   ],
+   [
+    null,
+    379
+   ],
+   [
+    null,
+    380
+   ],
+   [
+    null,
+    379
+   ],
+   [
+    null,
+    380
+   ],
+   [
+    null,
+    352
+   ],
+   [
+    null,
+    366
+   ],
+   [
+    null,
+    365
+   ],
+   [
+    null,
+    364
+   ],
+   [
+    null,
+    347
+   ]
+  ],
+  "overlaps": [],
+  "events": 6,
+  "no_flight": [
+   [
+    21736,
+    "Q\u2663"
+   ],
+   [
+    21736,
+    "2\u2663"
+   ]
+  ],
+  "frame_p95": 356,
+  "frame_p95_flight": 493,
+  "frames": 425,
+  "layout_reads": 278,
+  "layout_reads_flight": 50,
+  "long_tasks": 0,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 5101,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 300,
+  "errors": [],
+  "played": 8,
+  "problems": [
+   "cards that appeared without flying: [(21736, 'Q\u2663'), (21736, '2\u2663')]"
+  ]
+ },
+ "webkit|online1v1|stall": {
+  "mode": "online1v1",
+  "flights": 23,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "Q\u2663",
+    303
+   ],
+   [
+    null,
+    336
+   ],
+   [
+    null,
+    344
+   ],
+   [
+    null,
+    353
+   ],
+   [
+    null,
+    347
+   ],
+   [
+    null,
+    374
+   ],
+   [
+    null,
+    368
+   ],
+   [
+    null,
+    388
+   ],
+   [
+    null,
+    367
+   ],
+   [
+    null,
+    367
+   ],
+   [
+    null,
+    497
+   ],
+   [
+    null,
+    495
+   ],
+   [
+    null,
+    448
+   ],
+   [
+    null,
+    454
+   ],
+   [
+    null,
+    459
+   ]
+  ],
+  "overlaps": [],
+  "events": 9,
+  "no_flight": [],
+  "frame_p95": 422,
+  "frame_p95_flight": 456,
+  "frames": 209,
+  "layout_reads": 414,
+  "layout_reads_flight": 153,
+  "long_tasks": 0,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 3652,
+  "timed_samples": 51,
+  "timer_missing": 1,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 100,
+  "timed_turns": 7,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 600,
+  "errors": [],
+  "played": 8,
+  "problems": []
+ },
+ "webkit|online1v1|background": {
+  "mode": "online1v1",
+  "flights": 8,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    "2\u2660",
+    317
+   ],
+   [
+    null,
+    346
+   ],
+   [
+    null,
+    388
+   ],
+   [
+    null,
+    387
+   ],
+   [
+    null,
+    394
+   ]
+  ],
+  "overlaps": [],
+  "events": 4,
+  "no_flight": [],
+  "frame_p95": 375,
+  "frame_p95_flight": 401,
+  "frames": 209,
+  "layout_reads": 300,
+  "layout_reads_flight": 39,
+  "long_tasks": 0,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 5735,
+  "timed_samples": 45,
+  "timer_missing": 1,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 100,
+  "timed_turns": 4,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 800,
+  "errors": [],
+  "played": 8,
+  "problems": []
+ },
+ "webkit|team_online|stall": {
+  "mode": "team_online",
+  "flights": 90,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    null,
+    163
+   ],
+   [
+    null,
+    158
+   ],
+   [
+    null,
+    153
+   ],
+   [
+    null,
+    148
+   ],
+   [
+    null,
+    143
+   ],
+   [
+    null,
+    267
+   ],
+   [
+    null,
+    262
+   ],
+   [
+    null,
+    257
+   ],
+   [
+    null,
+    251
+   ],
+   [
+    null,
+    246
+   ],
+   [
+    null,
+    333
+   ],
+   [
+    null,
+    335
+   ],
+   [
+    null,
+    331
+   ],
+   [
+    null,
+    327
+   ],
+   [
+    null,
+    322
+   ],
+   [
+    null,
+    338
+   ],
+   [
+    null,
+    117
+   ],
+   [
+    null,
+    111
+   ],
+   [
+    null,
+    106
+   ],
+   [
+    null,
+    101
+   ],
+   [
+    null,
+    262
+   ],
+   [
+    null,
+    256
+   ],
+   [
+    null,
+    251
+   ],
+   [
+    null,
+    244
+   ],
+   [
+    null,
+    348
+   ],
+   [
+    null,
+    343
+   ],
+   [
+    null,
+    338
+   ],
+   [
+    null,
+    334
+   ],
+   [
+    "7\u2665",
+    53
+   ],
+   [
+    "7\u2666",
+    52
+   ],
+   [
+    null,
+    123
+   ],
+   [
+    null,
+    118
+   ],
+   [
+    null,
+    114
+   ],
+   [
+    null,
+    108
+   ],
+   [
+    null,
+    307
+   ],
+   [
+    null,
+    302
+   ],
+   [
+    null,
+    297
+   ],
+   [
+    null,
+    292
+   ],
+   [
+    null,
+    374
+   ],
+   [
+    null,
+    371
+   ],
+   [
+    null,
+    365
+   ],
+   [
+    null,
+    360
+   ],
+   [
+    "A\u2665",
+    51
+   ],
+   [
+    "A\u2660",
+    51
+   ]
+  ],
+  "overlaps": [],
+  "events": 35,
+  "no_flight": [],
+  "frame_p95": 337,
+  "frame_p95_flight": 339,
+  "frames": 504,
+  "layout_reads": 2744,
+  "layout_reads_flight": 1390,
+  "long_tasks": 0,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 0,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 200,
+  "errors": [],
+  "played": 8,
+  "problems": []
+ },
+ "webkit|team_online|background": {
+  "mode": "team_online",
+  "flights": 90,
+  "cut": [],
+  "bad_duration": [],
+  "late": [
+   [
+    null,
+    166
+   ],
+   [
+    null,
+    160
+   ],
+   [
+    null,
+    155
+   ],
+   [
+    null,
+    150
+   ],
+   [
+    null,
+    144
+   ],
+   [
+    null,
+    263
+   ],
+   [
+    null,
+    256
+   ],
+   [
+    null,
+    251
+   ],
+   [
+    null,
+    247
+   ],
+   [
+    null,
+    240
+   ],
+   [
+    null,
+    345
+   ],
+   [
+    null,
+    348
+   ],
+   [
+    null,
+    341
+   ],
+   [
+    null,
+    336
+   ],
+   [
+    null,
+    332
+   ],
+   [
+    null,
+    465
+   ],
+   [
+    null,
+    121
+   ],
+   [
+    null,
+    117
+   ],
+   [
+    null,
+    114
+   ],
+   [
+    null,
+    109
+   ],
+   [
+    null,
+    320
+   ],
+   [
+    null,
+    315
+   ],
+   [
+    null,
+    310
+   ],
+   [
+    null,
+    306
+   ],
+   [
+    null,
+    340
+   ],
+   [
+    null,
+    335
+   ],
+   [
+    null,
+    331
+   ],
+   [
+    null,
+    327
+   ],
+   [
+    "Q\u2663",
+    52
+   ],
+   [
+    null,
+    134
+   ],
+   [
+    null,
+    130
+   ],
+   [
+    null,
+    124
+   ],
+   [
+    null,
+    119
+   ],
+   [
+    null,
+    294
+   ],
+   [
+    null,
+    286
+   ],
+   [
+    null,
+    279
+   ],
+   [
+    null,
+    271
+   ],
+   [
+    null,
+    494
+   ],
+   [
+    null,
+    489
+   ],
+   [
+    null,
+    480
+   ],
+   [
+    null,
+    474
+   ]
+  ],
+  "overlaps": [],
+  "events": 35,
+  "no_flight": [],
+  "frame_p95": 334,
+  "frame_p95_flight": 358,
+  "frames": 623,
+  "layout_reads": 3445,
+  "layout_reads_flight": 2123,
+  "long_tasks": 0,
+  "long_tasks_flight": 0,
+  "turn_handover_ms": 0,
+  "timed_samples": 0,
+  "timer_missing": 0,
+  "timer_wrong_host": 0,
+  "timer_dots_only": 0,
+  "timer_worst_gap_ms": 0,
+  "timed_turns": 0,
+  "timed_turns_missing_bar": 0,
+  "stuck_ms": 4000,
+  "errors": [],
+  "played": 8,
+  "problems": []
+ }
+}
