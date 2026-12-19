@@ -52,6 +52,13 @@
       this.socket  = io(window.ChkConn ? window.ChkConn.options()
                         : { transports: ['websocket', 'polling'], reconnectionDelay: 500, reconnectionDelayMax: 5000 });
       if (window.ChkConnStats) window.ChkConnStats.attach(this.socket);   // admin "Connection health"
+      // Every move is shown by the table's one queue (js/table-queue.js), in order, one at a time.
+      var me = this;
+      this.stream = window.ChkTable ? window.ChkTable.stream({
+        mySeat: function (d) { return typeof d.seat === 'number' && d.seat === me.mySeat; },
+        isAck: function () { var e = window._gameEngine; return !!(e && e._lastPredicted); },   // my move is on the table, waiting to be confirmed
+        onGap: function (had, got) { me._gap(had, got); }
+      }) : null;
       this._wireUp();
     },
 
@@ -63,7 +70,7 @@
       // trust what the page had), then send a move that never got its answer.
       function rejoin() {
         // Reset delta dedup on reconnect so post-rejoin events are not dropped.
-        if (hasConnected) self.lastSeq = 0;
+        if (hasConnected) { self.lastSeq = 0; if (self.stream) self.stream.reset(); }
         if (hasConnected && self._pending) self._pending.resend = true;
         hasConnected = true;
         if (self._moved) return;            // another tab has the game; wait for "Play here"
@@ -83,12 +90,12 @@
         if (self._pending) self._pending.resend = true;
         clearTimeout(self._handoffT);
         self._handoffT = setTimeout(function () {
-          if (self.socket.connected && !self._moved) { self.lastSeq = 0; self.socket.emit('game_join', { room_id: self.roomId }); }
+          if (self.socket.connected && !self._moved) { self.lastSeq = 0; if (self.stream) self.stream.reset(); self.socket.emit('game_join', { room_id: self.roomId }); }
         }, (d && d.retry_ms) || 500);
       });
       // Another instance saved a newer copy of the room (a deploy): join again.
       this.socket.on('resync_needed', function () {
-        self.lastSeq = 0;
+        self.lastSeq = 0; if (self.stream) self.stream.reset();
         if (!self._moved) self.socket.emit('game_join', { room_id: self.roomId });
       });
 
@@ -106,6 +113,10 @@
       // state_snapshot — authoritative full state from server
       // ------------------------------------------------------------------
       this.socket.on('state_snapshot', function (data) {
+        if (self.stream) self.stream.push('state_snapshot', data, function (job) { self._snapshot(data, job); });
+        else self._snapshot(data, {});
+      });
+      this._snapshot = function (data, job) {
         var eng = window._gameEngine;
         if (!eng) return;
         if (window.ChkConn && window.ChkConn.state !== 'connected' && self.socket.connected)
@@ -113,6 +124,8 @@
         self._maybeResend(data);
         // An older snapshot arriving after newer events would roll the table back.
         if (data && data.seq && data.seq < self.lastSeq) return;
+        // Back from the background with many moves waiting: show the state at once (js/table-queue.js).
+        if (job && job.jump && window.ChkAnim && window.ChkAnim.finishAll) window.ChkAnim.finishAll('jump');
         try {
 
         // Save the previous state BEFORE overwriting it, so applyState can
@@ -163,7 +176,7 @@
         } finally {
           if (eng.clearPlayBusy) eng.clearPlayBusy();
         }
-      });
+      };
 
       // ------------------------------------------------------------------
       // Delta events — used for animation hints; seq-deduped
@@ -190,8 +203,7 @@
         'play_invite_resolved',
       ];
       deltaEvents.forEach(function (evt) {
-        self.socket.on(evt, function (data) {
-          data = data || {};
+        function run(data) {
           if (data.seq && data.seq <= self.lastSeq) return; // dedupe
           if (data.seq) {
             // Every room update carries the next number: a jump means one was
@@ -200,6 +212,11 @@
             self.lastSeq = data.seq;
           }
           if (self.handlers[evt]) self.handlers[evt](data);
+        }
+        self.socket.on(evt, function (data) {
+          data = data || {};
+          if (self.stream) self.stream.push(evt, data, function () { run(data); });
+          else run(data);
         });
       });
 

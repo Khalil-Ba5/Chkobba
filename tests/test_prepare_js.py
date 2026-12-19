@@ -26,7 +26,7 @@ class PrepareJsTests(unittest.TestCase):
         # A felt for the warm-up, and sounds that never finish loading.
         cls.c.js("document.body.innerHTML='<div class=\"felt\"></div>';"
                  "window.ChkAudio={ready:function(){return new Promise(function(){});}}; 1")
-        for name in ("chkobba-anim.js",):
+        for name in ("table-constants.js", "chkobba-anim.js"):
             cls.c.js(open(os.path.join(JS, name), encoding="utf-8").read() + "\n;1")
 
     @classmethod

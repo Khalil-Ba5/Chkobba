@@ -14,6 +14,8 @@
     <link rel="stylesheet" href="{{ static_url('css/bar.css') }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <script src="{{ static_url('js/vendor/socket.io.min.js') }}"></script>
+    <script src="{{ static_url('js/table-constants.js') }}"></script>
+    <script src="{{ static_url('js/table-queue.js') }}"></script>
     <script src="{{ static_url('js/chkobba-anim.js') }}"></script>
     <script src="{{ static_url('js/capture-picker.js') }}"></script>
     <script src="{{ static_url('js/side-panels.js') }}"></script>
@@ -237,7 +239,14 @@ var socket = io(window.ChkConn ? ChkConn.options()
                 : { transports: ['websocket', 'polling'], reconnectionDelay: 500, reconnectionDelayMax: 5000 });
 ChkClock.attach(socket);                 // server time offset for the turn clock
 if (window.ChkConnStats) ChkConnStats.attach(socket);   // connection summary (admin "Connection health")
-var lastSeq = 0;
+var lastSeq = 0, _clockSeq = -1;
+// Every move is shown by the table's one queue (js/table-queue.js): in order, one at a time, never cut by the next.
+var stream = window.ChkTable ? ChkTable.stream({
+    perMessage: true, allowEqual: true,
+    isMine: function(name, d){ return name === 't_event' && !!(d && d.event && d.event.seat === 0); },
+    onGap: function(){ if(socket.connected) socket.emit('t_join', { room_id: ROOM }); }
+}) : null;
+function viaQueue(name, d, fn){ if(stream && d) return stream.push(name, d, fn); return fn(); }
 var pendingPlay = null;                  // a move with no answer yet (sent again after a reconnect)
 function $(id){ return document.getElementById(id); }
 function post(url, body){
@@ -266,7 +275,7 @@ function closed(reason){
     setTimeout(function(){ location.href = '/'; }, 2600);
 }
 function rejoin(){
-    lastSeq = 0;
+    lastSeq = 0; _clockSeq = -1; if(stream) stream.reset();
     if(pendingPlay) pendingPlay.resend = true;
     socket.emit('t_join', { room_id: ROOM });     // the whole state again, every time
 }
@@ -276,10 +285,10 @@ else socket.on('connect', rejoin);
 socket.on('room_handoff', function(d){
     if(window.ChkConn) ChkConn.setState('reconnecting');
     if(pendingPlay) pendingPlay.resend = true;
-    setTimeout(function(){ if(socket.connected){ lastSeq = 0; socket.emit('t_join', { room_id: ROOM }); } }, (d && d.retry_ms) || 500);
+    setTimeout(function(){ if(socket.connected){ lastSeq = 0; _clockSeq = -1; if(stream) stream.reset(); socket.emit('t_join', { room_id: ROOM }); } }, (d && d.retry_ms) || 500);
 });
 // Another instance saved a newer copy of the table (a deploy): join again.
-socket.on('resync_needed', function(){ lastSeq = 0; socket.emit('t_join', { room_id: ROOM }); });
+socket.on('resync_needed', function(){ lastSeq = 0; _clockSeq = -1; if(stream) stream.reset(); socket.emit('t_join', { room_id: ROOM }); });
 socket.on('t_closed', function(d){ closed(d && d.reason); });
 socket.on('t_started', function(){ location.reload(); });
 socket.on('t_back_to_room', function(){ location.reload(); });
@@ -428,9 +437,9 @@ function renderHeads(v){
 function showClock(turn){
     if(!window.ChkTurn) return;
     if(!turn || turn.paused){ ChkTurn.clock(null); return; }
-    var host = turn.seat === 0 ? document.querySelector('#my-identity .zone-avatar-inline')
-                               : document.querySelector('#seat-head-' + turn.seat + ' .t2-ava');
-    ChkTurn.clock({ host: host, mine: !!turn.mine, key: turn.key, deadline: ChkClock.deadlineOf(turn), total: turn.total });
+    var sel = turn.seat === 0 ? '#my-identity .zone-avatar-inline' : '#seat-head-' + turn.seat + ' .t2-ava';
+    ChkTurn.clock({ hostFn: function(){ return document.querySelector(sel); }, mine: !!turn.mine, key: turn.key,
+                    deadline: ChkClock.deadlineOf(turn), total: turn.total });
 }
 
 var nextBtn = $('team-next-round');
@@ -461,8 +470,9 @@ var table = window.ChkTeamTable.create({
     },
     canSend: function(){ return socket.connected && !(window.ChkConn && ChkConn.blocked()); },
     blocked: function(){ if(window.ChkConn) ChkConn.tapBlocked(); },
-    onRender: function(v){ V = v; renderHeads(v); showClock(v.turn); },
-    onMoveStart: function(){ showClock(null); },
+    // The clock follows the server's newest view as it ARRIVES (clockFollow below), not the table's pace:
+    // a queued, older render must never restart or hide the bar.
+    onRender: function(v){ V = v; renderHeads(v); },
     onRoundOver: function(v){
         readyLine(v);
         // Like 1v1: the page says "ready" by itself after a few seconds.
@@ -501,16 +511,28 @@ function maybeResend(v){
     setTimeout(sendPlay, 0);
 }
 function fresh(d){ if(!d || d.seq < lastSeq) return false; lastSeq = d.seq; return true; }
-socket.on('t_event', function(d){ if(fresh(d)) table.run([d.event], d.view); });
+
+function clockFollow(d){
+    if(!d || !d.view || typeof d.seq !== 'number' || d.seq < _clockSeq) return;
+    _clockSeq = d.seq;
+    showClock(d.view.turn);
+}
+socket.on('t_event', clockFollow);
+socket.on('t_state', clockFollow);
+socket.on('t_round', clockFollow);
+socket.on('t_event', function(d){ viaQueue('t_event', d, function(){ if(fresh(d)) return table.run([d.event], d.view); }); });
 socket.on('t_state', function(d){
-    if(!fresh(d)) return;
-    if(window.ChkConn && ChkConn.state !== 'connected' && socket.connected) ChkConn.setState('connected');
-    renderHeads(d.view);                       // who is away shows at once
-    if(!d.view.active){ location.reload(); return; }
-    table.setView(d.view);
-    maybeResend(d.view);
+    viaQueue('t_state', d, function(){
+        if(!fresh(d)) return;
+        if(window.ChkConn && ChkConn.state !== 'connected' && socket.connected) ChkConn.setState('connected');
+        renderHeads(d.view);                       // who is away shows at once
+        if(!d.view.active){ location.reload(); return; }
+        var p = table.setView(d.view);
+        maybeResend(d.view);
+        return p;
+    });
 });
-socket.on('t_round', function(d){ if(fresh(d)){ clearTimeout(_autoNext); table.freshRound(d.view, [], d.view); } });
+socket.on('t_round', function(d){ viaQueue('t_round', d, function(){ if(fresh(d)){ clearTimeout(_autoNext); return table.freshRound(d.view, [], d.view); } }); });
 socket.on('t_room', function(){ location.reload(); });
 socket.on('t_error', function(d){
     table.fail();

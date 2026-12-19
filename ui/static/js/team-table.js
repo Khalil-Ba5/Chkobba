@@ -203,7 +203,8 @@
           if (stale()) return;
           V.hand = ev.your_hand; V.counts = ev.counts;
           if (ev.dealt) {
-            animateDealTeam().then(resolve);
+            // The deal starts when the sweep has landed, not at a guessed time.
+            A.whenIdle(function () { if (!stale()) animateDealTeam().then(resolve); });
           } else {
             // Only what changed: the played card's seat was already redrawn.
             [1, 2, 3].forEach(function (n) {

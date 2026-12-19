@@ -24,6 +24,8 @@
     <script src="{{ static_url('js/conn-stats.js') }}"></script>
     <script src="{{ static_url('js/conn-life.js') }}"></script>
     <script src="{{ static_url('js/server-clock.js') }}"></script>
+    <script src="{{ static_url('js/table-constants.js') }}"></script>
+    <script src="{{ static_url('js/table-queue.js') }}"></script>
     <script src="{{ static_url('js/chkobba-anim.js') }}"></script>
     <script src="{{ static_url('js/capture-picker.js') }}"></script>
     <script src="{{ static_url('js/side-panels.js') }}"></script>
@@ -748,9 +750,22 @@ function _fpBot(st){
 }
 function _resetDomFp(){ _domFp={table:'',hand:'',bot:'',tableSel:false,handSel:false}; }
 
+var _selWanted=false;
 function _applyHandSelectability(canSelect){
     var hc=document.getElementById('hand-cards');
     if(!hc) return;
+    // My card cannot start while another move is still in the air: two moves never overlap.
+    // The hand opens by itself the moment the table is quiet (at most ~1.5 s).
+    _selWanted=!!canSelect;
+    if(canSelect && window.ChkAnim && ChkAnim.flightsActive && ChkAnim.flightsActive()){
+        canSelect=false;
+        ChkAnim.whenIdle(function(){
+            // Only if it is STILL my turn when the table has gone quiet (my own card may have gone since).
+            var s=(typeof _state!=='undefined')?_state:null;
+            if(_selWanted && s && s.human_is_current && !s.has_pending_bot && !s.round_over && !s.awaiting_cut_choice &&
+               !(typeof _busy!=='undefined' && _busy)) _applyHandSelectability(true);
+        });
+    }
     hc.querySelectorAll('.hand-card').forEach(function(c){
         c.classList.toggle('selectable', !!canSelect);
     });
@@ -1569,7 +1584,15 @@ function _ensureBotPendingCardDom(st){
 function resumeBotPendingAfterZoneAnim(fallbackSt, opts){
     opts = opts || {};
     if(_isDealing) return;
-    if(_oppRevealInFlight()) return;
+    if(_oppRevealInFlight()){
+        // A reveal card is still in the air at this instant (WebKit wins this race often). Do not
+        // drop the resume: nothing else would re-run it and the hand would never become playable.
+        if((opts._rtries || 0) < 60){
+            opts._rtries = (opts._rtries || 0) + 1;
+            setTimeout(function(){ resumeBotPendingAfterZoneAnim(fallbackSt, opts); }, 60);
+        }
+        return;
+    }
     var live = _playStateForBotAnim(fallbackSt);
     if(_botAnimating){
         if(live && !live.has_pending_bot && !_pendingPlayStash && !_botCaptureIntentStash) _finishBotCaptureSync(true);
@@ -2553,6 +2576,13 @@ function scheduleBotTurn(st){
 // ── playCard ──────────────────────────────────────────────────────────────
 function playCard(handIdx,tableIdxs,handEl,tableEls,isCapture,isChk,fromServer){
     if(!_canHumanPlay()) return;
+    // My card never starts on top of another move still in the air: a tap during the opponent's landing
+    // waits for it (a fraction of a second) and then goes, if it is still my turn.
+    if(!playCard._replay && window.ChkAnim && ChkAnim.flightsActive && ChkAnim.flightsActive()){
+        var _args=arguments;
+        ChkAnim.whenIdle(function(){ playCard._replay=true; try{ playCard.apply(null,_args); } finally { playCard._replay=false; } });
+        return;
+    }
     // Not connected: the tap is refused out loud (never played on screen only).
     if(!fromServer && window.Game && (!window.Game.socket || !window.Game.socket.connected ||
                                       (window.ChkConn && window.ChkConn.blocked()))){
@@ -2953,7 +2983,16 @@ window.ChkAnim.watchState(function(){
     };
 });
 
+/* What still moves on this table (js/table-queue.js waits for it between two moves).
+   Not the pending computer move itself (has_pending_bot): that clears with the next message. */
+function _tableBusy(){
+    return !!(_oppMove || _isDealing || _botAnimating || _oppRevealInFlight() || _botCaptureFlyStarted ||
+              (_botCaptureFlyPending && !_botCaptureFlyDone) ||
+              (_botRevealPipelineActive && _botCaptureIntentStash && !_botCaptureFlyDone));
+}
+if(window.ChkTable) window.ChkTable.busyProbe(_tableBusy);
 window._gameEngine={
+    isBusy:_tableBusy,
     applyState:applyState, statesMatch:statesMatch, reconcile:reconcile,
     onServerConfirm:onServerConfirm,
     clearPlayBusy:clearPlayBusy,
@@ -3344,13 +3383,19 @@ document.addEventListener('DOMContentLoaded', function(){
         window.Game.turnKey = turn ? (turn.key || null) : null;
         if(!window.ChkTurn) return;
         if(!turn){ window.ChkTurn.clock(null); return; }
-        var host = document.querySelector(turn.mine ? '.zone-identity-player .zone-avatar-inline' : '.opp-zone .zone-avatar-inline');
-        window.ChkTurn.clock({ host: host, mine: !!turn.mine, key: turn.key,
+        var sel = turn.mine ? '.zone-identity-player .zone-avatar-inline' : '.opp-zone .zone-avatar-inline';
+        // The active player is the server's: the frame follows the bar at once (the hand still waits for the table).
+        if(window.chkTurnSync && window.ChkTurn.who() !== (turn.mine ? 'me' : 'opp')) window.chkTurnSync(turn.mine ? 'me' : 'opp');
+        window.ChkTurn.clock({ hostFn: function(){ return document.querySelector(sel); }, mine: !!turn.mine, key: turn.key,
                                deadline: ChkClock.deadlineOf(turn), total: turn.total });
     }
     if(window.Game.socket) ChkClock.attach(window.Game.socket);
     showTurnClock(ps.turn);
     window.Game.socket.on('state_snapshot', function(data){ showTurnClock(data && data.turn); });
+    // A move ends the turn: the bar stops when the move ARRIVES, in socket order with the snapshot that
+    // starts the next one. (Done in the table queue it would run after that snapshot and kill the new bar.)
+    window.Game.socket.on('card_played', function(){ showTurnClock(null); });
+    window.Game.socket.on('cards_captured', function(){ showTurnClock(null); });
     window.Game.on('turn_timer', function(data){ showTurnClock(data && data.turn); });
     window.Game.on('turn_timeout', function(data){
         var engine = window._gameEngine;
@@ -3380,7 +3425,6 @@ document.addEventListener('DOMContentLoaded', function(){
 
     // ── Chkobba commentary ────────────────────────────────────────────────
     window.Game.on('card_played', function(data){
-        showTurnClock(null);
         var engine = window._gameEngine;
         var st = (engine && engine.getState) ? engine.getState() : null;
         if(!st || typeof data.seat !== 'number') return;
@@ -3394,7 +3438,6 @@ document.addEventListener('DOMContentLoaded', function(){
     });
 
     window.Game.on('cards_captured', function(data){
-        showTurnClock(null);
         var eng = window._gameEngine;
         if(!eng || !data || typeof data.seat !== 'number') return;
         var st = eng.getState ? eng.getState() : null;
